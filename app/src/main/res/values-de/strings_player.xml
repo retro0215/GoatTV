@@ -222,6 +222,12 @@
     <string name="player_reason_one_session_provider">Der Anbieter erlaubt jeweils nur eine Sitzung</string>
     <string name="player_reason_mpv_handoff">Diesen Sender an mpv übergeben</string>
     <string name="player_reason_stream_report">Streambericht</string>
+    <string name="player_tune_still_connecting">Verbindung wird noch hergestellt\u2026</string>
+    <string name="player_tune_trying_another_way">Eine andere Wiedergabeart für diesen Sender wird versucht\u2026</string>
+    <string name="player_tune_reconnecting">Verbindung wird wiederhergestellt\u2026</string>
+    <string name="player_tune_back_to_cancel">Zum Abbrechen Zurück drücken</string>
+    <string name="player_reason_portal_auth">Das Portal hat dieses Gerät nicht akzeptiert. Prüfe die MAC-Adresse und das Abo.</string>
+    <string name="player_reason_portal_busy">Das Portal ist ausgelastet oder vorübergehend nicht erreichbar. Versuche es gleich noch einmal.</string>
     <string name="player_stream_audio_output">Audioausgabe</string>
     <string name="player_stream_live_buffer">Live-Puffer</string>
     <string name="player_stream_audio_passthrough">Passthrough (TV/Receiver dekodiert)</string>
@@ -247,4 +253,7 @@
     <string name="player_reason_live_no_fallback">Live-Wiedergabe fehlgeschlagen – kein Fallback mehr übrig</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> Erneuter Versuch in <xliff:g id="seconds">%3$d</xliff:g> s.</string>
     <string name="player_provider_busy">Der Anbieter ist ausgelastet.</string>
+    <string name="player_audio_remembered">Für diese Serie gespeichert</string>
+    <string name="player_audio_use_default">Standardsprache verwenden</string>
+    <string name="player_audio_use_default_detail">Einstellungen: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

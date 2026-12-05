@@ -341,4 +341,10 @@
     <string name="content_epg_offset_channel_only">Apenas este canal · o desvio global é <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Usar o desvio global</string>
     <string name="content_preview_single_stream">Pré-visualização desativada — o seu fornecedor permite apenas uma transmissão de cada vez.</string>
+    <string name="content_downloads_no_storage_message">Armazenamento insuficiente — liberte espaço e, em seguida, toque em Tentar novamente para continuar.</string>
+    <string name="content_multiscreen_connection_limit">A conta desta lista de reprodução já está a utilizar todas as ligações. Remova primeiro um dos respetivos ecrãs.</string>
+    <string name="content_multiscreen_not_allowed">Este canal não está disponível neste perfil</string>
+    <string name="content_multiscreen_press_ok_retry">Prima OK para tentar novamente</string>
+    <string name="content_multiscreen_tile_connection_limit">Limite de ligações atingido para esta conta</string>
+    <string name="content_reminder_notifications_off">As notificações estão desativadas para esta aplicação, pelo que os lembretes só aparecem enquanto está aberta. Pode ativá-las nas definições do Android.</string>
 </resources>

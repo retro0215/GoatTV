@@ -169,14 +169,20 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.settings_backup_working), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
             is BackupViewModel.State.Done -> when (s.kind) {
-                DoneKind.EXPORTED -> Text(
+                DoneKind.EXPORTED -> Column {
+                    Text(
+                        if (s.passwordsOmitted) {
+                            stringResource(R.string.settings_backup_saved_to_without_passwords, s.path.orEmpty())
+                        } else {
+                            stringResource(R.string.settings_backup_saved_to, s.path.orEmpty())
+                        },
+                        style = MaterialTheme.typography.bodyLarge, color = colors.primary,
+                    )
+                    // SEC-001: say what else a passwordless backup leaves out.
                     if (s.passwordsOmitted) {
-                        stringResource(R.string.settings_backup_saved_to_without_passwords, s.path.orEmpty())
-                    } else {
-                        stringResource(R.string.settings_backup_saved_to, s.path.orEmpty())
-                    },
-                    style = MaterialTheme.typography.bodyLarge, color = colors.primary,
-                )
+                        Text(stringResource(R.string.settings_backup_login_links_omitted), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                }
                 DoneKind.RESTORED -> Column {
                     Text(pluralStringResource(R.plurals.settings_backup_restored, s.items, s.items), style = MaterialTheme.typography.bodyLarge, color = colors.primary)
                     Text(stringResource(R.string.settings_backup_restore_resync), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -185,6 +191,9 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     }
                     if (s.skippedSources > 0) {
                         Text(pluralStringResource(R.plurals.settings_backup_skipped_sources, s.skippedSources, s.skippedSources), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    if (s.playlistsNeedingLogin > 0) {
+                        Text(pluralStringResource(R.plurals.settings_backup_playlists_need_login, s.playlistsNeedingLogin, s.playlistsNeedingLogin), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
                     if (s.invalidLocale) {
                         Text(stringResource(R.string.settings_backup_invalid_locale), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -197,6 +206,7 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         BackupError.EXPORT -> R.string.settings_backup_export_error
                         BackupError.READ -> R.string.settings_backup_read_error
                         BackupError.IMPORT -> R.string.settings_backup_import_error
+                        BackupError.RESTORE_NOT_ALLOWED -> R.string.settings_backup_restore_not_allowed
                     },
                 ),
                 style = MaterialTheme.typography.bodyLarge, color = Color(0xFFEF4444),
@@ -213,6 +223,7 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 profiles = choices.profiles,
                 activeId = choices.activeId,
                 verifyPin = vm::verifyPin,
+                pinCooldownMs = vm::pinCooldownMs,
                 onConfirm = { picked ->
                     exportProfiles = picked
                     showProfilePicker = false
@@ -263,10 +274,12 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     // Export step 3: ask whether to protect passwords with a backup passphrase (or export without them).
+    // SEC-001: the export prompt also says which links a passwordless backup leaves out.
+    val encryptMessage = stringResource(R.string.settings_backup_encrypt_message_with_links, stringResource(R.string.settings_backup_encrypt_message))
     exportFolder?.let { folder ->
         BackupPasswordDialog(
             title = stringResource(R.string.settings_backup_encrypt_title),
-            message = stringResource(R.string.settings_backup_encrypt_message),
+            message = encryptMessage,
             confirmLabel = stringResource(R.string.settings_backup_encrypt_export),
             skipLabel = stringResource(R.string.settings_backup_export_unencrypted),
             onConfirm = { pass -> exportFolder = null; vm.export(folder, exportSections, pass, exportProfiles) },
@@ -313,7 +326,7 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     if (showRemoteExportPassword) {
         BackupPasswordDialog(
             title = stringResource(R.string.settings_backup_encrypt_title),
-            message = stringResource(R.string.settings_backup_encrypt_message),
+            message = encryptMessage,
             confirmLabel = stringResource(R.string.settings_backup_encrypt_prepare),
             skipLabel = stringResource(R.string.settings_backup_prepare_unencrypted),
             onConfirm = { pass -> showRemoteExportPassword = false; showRemoteExport = true; vm.exportRemote(exportSections, pass, exportProfiles) },
@@ -449,7 +462,8 @@ private fun BackupPasswordDialog(
 private fun ProfilePickerDialog(
     profiles: List<tv.own.owntv.core.database.entity.ProfileEntity>,
     activeId: Long,
-    verifyPin: (tv.own.owntv.core.database.entity.ProfileEntity, String) -> Boolean,
+    verifyPin: (tv.own.owntv.core.database.entity.ProfileEntity, String) -> tv.own.owntv.core.util.PinAttemptLimiter.Result,
+    pinCooldownMs: (tv.own.owntv.core.database.entity.ProfileEntity) -> Long,
     onConfirm: (Set<Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -508,6 +522,7 @@ private fun ProfilePickerDialog(
         ProfilePinDialog(
             profileName = profile.name,
             verify = { pin -> verifyPin(profile, pin) },
+            initialCooldownMs = pinCooldownMs(profile),
             onUnlocked = { ticked = ticked + profile.id; pinFor = null },
             onDismiss = { pinFor = null },
         )
@@ -518,13 +533,16 @@ private fun ProfilePickerDialog(
 @Composable
 private fun ProfilePinDialog(
     profileName: String,
-    verify: (String) -> Boolean,
+    verify: (String) -> tv.own.owntv.core.util.PinAttemptLimiter.Result,
+    initialCooldownMs: Long,
     onUnlocked: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = OwnTVTheme.colors
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    // BUG-043: the wait after too many wrong PINs; reopening the prompt shows it again.
+    var cooldownMs by remember { androidx.compose.runtime.mutableLongStateOf(initialCooldownMs) }
     val fieldFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { fieldFocus.requestFocus() } }
     BackHandler { onDismiss() }
@@ -545,9 +563,12 @@ private fun ProfilePinDialog(
                 isPassword = true,
                 focusRequester = fieldFocus,
             )
-            if (wrong) {
+            if (cooldownMs > 0 || wrong) {
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.settings_backup_pin_incorrect), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEF4444))
+                Text(
+                    if (cooldownMs > 0) tv.own.owntv.features.profiles.pinCooldownMessage(cooldownMs) else stringResource(R.string.settings_backup_pin_incorrect),
+                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEF4444),
+                )
             }
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -555,7 +576,13 @@ private fun ProfilePinDialog(
                 Spacer(Modifier.weight(1f))
                 OwnTVButton(
                     stringResource(R.string.settings_backup_unlock),
-                    onClick = { if (verify(pin)) onUnlocked() else { wrong = true; pin = "" } },
+                    onClick = {
+                        when (val result = verify(pin)) {
+                            tv.own.owntv.core.util.PinAttemptLimiter.Result.Accepted -> onUnlocked()
+                            is tv.own.owntv.core.util.PinAttemptLimiter.Result.Rejected -> { wrong = true; cooldownMs = result.cooldownMs; pin = "" }
+                            is tv.own.owntv.core.util.PinAttemptLimiter.Result.CoolingDown -> { cooldownMs = result.remainingMs; pin = "" }
+                        }
+                    },
                     enabled = pin.isNotBlank(),
                 )
             }

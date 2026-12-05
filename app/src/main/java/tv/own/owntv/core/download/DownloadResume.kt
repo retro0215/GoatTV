@@ -19,6 +19,15 @@ internal object DownloadResume {
      * Total size to report while transferring. When the server honoured our Range (206) the body is
      * only the remainder, so the already-written bytes have to be added back.
      */
+    /**
+     * Phase 10I review: where a 206 answer's bytes start, from `Content-Range: bytes START-END/TOTAL`; null when the
+     * header is absent or unreadable. A 206 that starts anywhere but at the bytes on disk must never be appended.
+     */
+    fun rangeStart(contentRange: String?): Long? {
+        val spec = contentRange?.trim()?.takeIf { it.startsWith("bytes", ignoreCase = true) } ?: return null
+        return spec.substring(5).trim().substringBefore('-').trim().toLongOrNull()
+    }
+
     fun expectedTotal(append: Boolean, existing: Long, bodyLength: Long): Long =
         (if (append) existing else 0L) + bodyLength.coerceAtLeast(0L)
 

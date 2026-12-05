@@ -86,6 +86,8 @@ data class MediaMeta(
     val episodeNumber: Int? = null,
     /** Semantic live-rewind start; formatted by the current HUD locale, never in the ViewModel. */
     val rewindStartMs: Long? = null,
+    /** Series audio memory: the profile and series an episode belongs to (null for movies and Live TV). */
+    val audioScope: tv.own.owntv.core.player.SeriesAudioScope? = null,
 )
 
 /** An item in a play queue (e.g. a season's episodes), for prev/next.
@@ -152,6 +154,8 @@ class OwnTVPlayer(
     private val vodEngineStore: tv.own.owntv.core.player.VodEngineStore,
     private val localeStore: LocaleStore,
     private val playbackPrefs: tv.own.owntv.core.player.PlaybackPrefsStore,
+    /** Series audio memory (brand flag SERIES_AUDIO_MEMORY); null in tests that do not need it. */
+    private val seriesAudio: tv.own.owntv.core.player.SeriesAudioPrefsStore? = null,
 ) : MPVLib.EventObserver {
     private val toastRenderer = PlayerToastRenderer(context, localeStore)
     private val toastEpoch = AtomicInteger(0)
@@ -517,10 +521,19 @@ class OwnTVPlayer(
     // error is shown. Covers auto-play advancing while the provider still holds the previous episode's
     // connection slot — the reset aborts the stuck request and the retry then opens cleanly.
     private var triedOpenReset = false
-    // A VOD that dies mid-stream (the provider drops the connection halfway through a film) gets ONE
-    // silent reload from the current position before an error is shown. Without it the picture simply
-    // froze and nothing ever said why.
-    private var triedMidStreamReload = false
+    // A VOD that dies mid-stream (the provider drops the connection halfway through a film) is reconnected from its
+    // position. It used to get ONE reload for the whole film, so the second drop ended it; now it is a bounded
+    // budget that healthy playback refills (VodReconnectBudget), on mpv and on ExoPlayer alike.
+    private val vodReconnects = VodReconnectBudget()
+    /** The last ExoPlayer start of this item, so a VOD reconnect on ExoPlayer restarts it the same way. */
+    private class ExoStartArgs(val url: String, val surface: Surface, val sub: TrackOption?)
+    @Volatile private var lastExoStart: ExoStartArgs? = null
+    private val _hasMedia = MutableStateFlow(false)
+    /** Keep-awake: an item is loaded (playing, paused, buffering or failed), as opposed to stopped. */
+    val hasMedia: StateFlow<Boolean> = _hasMedia.asStateFlow()
+    private val _pausedByUser = MutableStateFlow(false)
+    /** Keep-awake: the current pause is one the customer asked for (HUD, remote, audio focus), not a transition. */
+    val pausedByUser: StateFlow<Boolean> = _pausedByUser.asStateFlow()
     // What was playing when the app went to the background (Home / screensaver / TV off), reopened on return
     // — a film paused or playing at its position, a live channel at the live edge. See PlayerBackgroundRestore.
     private val backgroundRestore = BackgroundRestoreSlot()
@@ -753,10 +766,50 @@ class OwnTVPlayer(
      *  [AudioOutputPolicy] and every engine forces stereo for the rest of the session. Always decoded
      *  PCM, so the audio clock stays alive. */
     private fun audioChannelsValue(): String =
-        if (AudioOutputPolicy.allowsMultichannel(surroundMode)) "auto-safe" else "stereo"
+        if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) "auto-safe" else "stereo"
 
-    /** True when this load may use multichannel — the mode allows it and the session isn't latched. */
-    private fun multichannelAllowed(): Boolean = AudioOutputPolicy.allowsMultichannel(surroundMode)
+    /** True when this load may use multichannel — the mode allows it and no stereo recovery is in force. */
+    private fun multichannelAllowed(): Boolean = AudioOutputPolicy.allowsMultichannel(effectiveSurround())
+
+    /**
+     * AUDIO-008: the customer's one-tap "No sound? Switch to stereo" for this player too (Movies, Series, and Live
+     * channels played by mpv). Before, only the Live ExoPlayer engine had it. The same [StereoRecoverySession] rules:
+     * session-only (never writes the saved setting), behind the same brand flag, offered only when audio plays and is
+     * not already stereo; it ends when this player stops or the Surround setting changes.
+     */
+    private val stereoRecovery = StereoRecoverySession()
+
+    /** The mode in force: the customer's setting, or Stereo only while a recovery is in force. */
+    private fun effectiveSurround(): SurroundMode = if (stereoRecovery.forceStereo(surroundMode)) SurroundMode.STEREO else surroundMode
+
+    fun stereoRecoveryAvailable(): Boolean = stereoRecovery.isAvailable(
+        featureEnabled = tv.own.owntv.BuildConfig.AUDIO_STEREO_RECOVERY,
+        mode = surroundMode,
+        tuned = currentUrl != null,
+        hasAudioTrack = _audioCount.value > 0,
+        silencedOnPurpose = _volume.value == 0,
+    )
+
+    /** AUDIO-008: rebuild the audio chain as stereo for this session, the way a Surround change does (same item, same position). */
+    fun recoverAudioAsStereo() {
+        if (!stereoRecoveryAvailable() || !stereoRecovery.begin()) return
+        if (currentUrl == null) { stereoRecovery.finish(false); return }
+        applyAudioOutputMode()
+        reloadCurrentInPlace()
+        stereoRecovery.finish(true)
+        android.util.Log.i(TAG, "AUDIO_RECOVERY_STEREO_APPLIED sound_unverified=true")
+    }
+
+    /** The audio-output options for [effectiveSurround], applied to mpv (the ExoPlayer engine reads it at load). */
+    private fun applyAudioOutputMode() {
+        if (!initialized) return
+        mpvAsync {
+            val sur = multichannelAllowed()
+            setPropertyString("audio-channels", audioChannelsValue())
+            setPropertyString("audio-format", if (sur) "s16" else "")
+            setPropertyString("audio-samplerate", if (sur) "48000" else "0")
+        }
+    }
 
     /**
      * Trim FFmpeg's stream probe for **live** sources so channels start faster (the default ~5 MB / 5 s
@@ -1054,16 +1107,11 @@ class OwnTVPlayer(
         settings.surroundMode.onEach { mode ->
             val changed = surroundMode != mode
             surroundMode = mode
-            // Touching the setting is the user asking the audio output for another chance.
-            if (changed) AudioOutputPolicy.clearLatch()
+            // A setting change is the customer's own choice: any session stereo recovery ends with it (AUDIO-008).
+            if (changed) stereoRecovery.clear()
             // A reload re-inits the audio chain so the new channel layout takes effect on the playing stream.
             if (initialized) {
-                mpvAsync {
-                    val sur = multichannelAllowed()
-                    setPropertyString("audio-channels", audioChannelsValue())
-                    setPropertyString("audio-format", if (sur) "s16" else "")
-                    setPropertyString("audio-samplerate", if (sur) "48000" else "0")
-                }
+                applyAudioOutputMode()
                 reloadCurrentInPlace()
             }
         }.launchIn(scope)
@@ -1161,10 +1209,19 @@ class OwnTVPlayer(
     private var errorCheckJob: Job? = null
     private var videoCheckJob: Job? = null
     // Live silent-freeze watchdog (see companion constants): polls time-pos while a live stream is playing
-    // and reconnects when it stops advancing. liveStallReconnects is the consecutive-failure budget; it
-    // resets to 0 once playback is healthy again (or on a genuinely new item).
+    // and reconnects when it stops advancing. liveReconnects is the consecutive-failure budget; BUG-008: it is
+    // forgiven only after a minute of healthy playback with a picture (or on a genuinely new item).
     private var liveStallJob: Job? = null
-    private var liveStallReconnects = 0
+    private val liveReconnects = LiveReconnectBudget(MAX_LIVE_RECONNECTS)
+    private val liveStallReconnects: Int get() = liveReconnects.used
+
+    /**
+     * BUG-008: asked when mpv detects audio without a picture on a live channel, before it reconnects on its own.
+     * Live TV installs it while it owns the channel; it returns true when it took the channel to the next engine or
+     * format of its fallback ladder — mpv then does not reconnect (no extra provider request). Null, or false
+     * (nothing left on the ladder), keeps mpv's own bounded reconnects.
+     */
+    @Volatile var liveNoVideoHandoff: (() -> Boolean)? = null
     // Movies/Series: the mpv → ExoPlayer handover in flight (at most one), and the start deadline that
     // bounds the whole start across both engines.
     private val engineHandover = EngineHandover(scope) { loadGeneration }
@@ -1232,12 +1289,21 @@ class OwnTVPlayer(
     private val vodAudioSession = VodAudioSelectionSession(
         enabled = tv.own.owntv.BuildConfig.VOD_AUDIO_SELECTION_CARRY,
         guardEnabled = tv.own.owntv.BuildConfig.VOD_MAIN_AUDIO_GUARD,
+        liveEnabled = tv.own.owntv.BuildConfig.LIVE_MAIN_AUDIO_GUARD,
     )
     /** ExoPlayer's latest diagnostic track list, paired with its candidates for the 5C guard. */
     @Volatile private var lastExoAudioInfos: List<VodAudioTrackInfo> = emptyList()
     /** The latest audio list of the engine that owns playback ("mpv"/"exo"), for turning a HUD pick into
      *  engine-independent metadata. In memory only. */
     @Volatile private var lastAudioCandidates: Pair<String, List<AudioCandidate>>? = null
+    /** mpv's latest diagnostic track list (roles), paired with its candidates for the series audio memory. */
+    @Volatile private var lastMpvAudioInfos: List<VodAudioTrackInfo> = emptyList()
+    /** Series audio memory for the current item (see [tv.own.owntv.core.player.SeriesAudioSession]). */
+    private val seriesAudioSession = tv.own.owntv.core.player.SeriesAudioSession(tv.own.owntv.BuildConfig.SERIES_AUDIO_MEMORY)
+    private val _seriesAudioUi = MutableStateFlow(tv.own.owntv.core.player.SeriesAudioUi())
+    /** For the audio menu: whether a series memory applies to this episode, and the track it chose. */
+    val seriesAudioUi: StateFlow<tv.own.owntv.core.player.SeriesAudioUi> = _seriesAudioUi.asStateFlow()
+    private var currentAudioScope: tv.own.owntv.core.player.SeriesAudioScope? = null
     /** Serialized (mpv event thread + main) and fail-safe: a diagnostics fault must never touch playback. */
     private fun vodAudio(block: VodAudioDiagnostics.() -> Unit) {
         synchronized(vodAudioDiag) { runCatching { vodAudioDiag.block() } }
@@ -1254,6 +1320,25 @@ class OwnTVPlayer(
     val duration: StateFlow<Long> = _duration.asStateFlow()
     private val _buffering = MutableStateFlow(false)
     val buffering: StateFlow<Boolean> = _buffering.asStateFlow()
+
+    // Declared after the state flows it reads (an init block runs in declaration order).
+    init {
+        // Keep-awake: playing again ends a customer pause. VOD reconnects: real progress refills the budget.
+        _isPlaying.onEach { if (it) _pausedByUser.value = false }.launchIn(scope)
+        _buffering.onEach { if (it) vodReconnects.noteUnhealthy() }.launchIn(scope)
+        run {
+            var lastPos = -1L
+            _position.onEach { pos ->
+                if (isLiveContent || currentUrl == null) { lastPos = -1L; return@onEach }
+                if (lastPos in 0 until pos && _isPlaying.value && !_buffering.value) {
+                    if (vodReconnects.noteProgress(android.os.SystemClock.elapsedRealtime())) {
+                        PlaybackSessionLog.event("VOD reconnect budget: one attempt restored after healthy playback (${vodReconnects.used}/${VodReconnectBudget.MAX} used)")
+                    }
+                }
+                lastPos = pos
+            }.launchIn(scope)
+        }
+    }
     private val _error = MutableStateFlow<PlaybackFailure?>(null)
     val error: StateFlow<PlaybackFailure?> = _error.asStateFlow()
     private val _errorInfo = MutableStateFlow<ErrorInfo?>(null)
@@ -1580,8 +1665,13 @@ class OwnTVPlayer(
         override fun onAudioCandidates(candidates: List<AudioCandidate>) {
             if (isLiveContent) return
             lastAudioCandidates = "exo" to candidates
-            // Same 5C rule as mpv; ExoPlayer applies through its own selectAudio (ordinal ids), not the HUD
-            // path, so the move is never recorded as the customer's pick.
+            // Series audio memory first (it never runs once the customer picked), then the same 5C rule as mpv.
+            // Both apply through ExoPlayer's own selectAudio (ordinal ids), not the HUD path, so neither move is
+            // ever recorded as the customer's pick.
+            applySeriesAudio("exo", lastExoAudioInfos, candidates) { id ->
+                val e = exoEngine ?: return@applySeriesAudio false
+                runCatching { e.selectAudio(id) }.isSuccess
+            }
             guardMainAudio("exo", lastExoAudioInfos, candidates) { id ->
                 val e = exoEngine ?: return@guardMainAudio false
                 runCatching { e.selectAudio(id) }.isSuccess
@@ -1619,6 +1709,42 @@ class OwnTVPlayer(
             }
         }
         override fun onEnded() { scope.launch { onExoEnded() } }
+
+        /**
+         * VOD reconnects on ExoPlayer: a network failure after playback had started. Handled here (true) while the
+         * budget lasts: the old player is stopped and idle pooled connections are closed first, then the same item
+         * restarts at its position on ExoPlayer, keeping the engine, the audio pick and the subtitle. Returning false
+         * lets [onError] apply the usual fallback (mpv, or the error).
+         */
+        override fun onRecoverableInterruption(httpStatus: Int?, retryAfterMs: Long?): Boolean {
+            if (isLiveContent || archiveThisItem || !exoActive) return false
+            val kind = VodReconnect.classify(httpStatus)
+            if (kind == VodReconnect.Kind.TERMINAL) return false
+            val args = lastExoStart ?: return false
+            val attempt = vodReconnects.tryConsume()
+            if (attempt == null) {
+                PlaybackSessionLog.event("VOD (ExoPlayer) connection lost: reconnect budget exhausted (${VodReconnectBudget.MAX})")
+                return false
+            }
+            val waitMs = VodReconnect.delayMs(attempt, kind, retryAfterMs)
+            val pos = _position.value
+            PlaybackSessionLog.event("VOD (ExoPlayer) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()}${if (retryAfterMs != null) ", Retry-After" else ""})")
+            _buffering.value = true
+            val gen = loadGeneration
+            scope.launch {
+                // The previous connection is closed on our side before a new one opens: the player is stopped
+                // (its loads cancelled) and every idle socket in the streaming pool is closed.
+                runCatching { exoEngine?.stop() }
+                runCatching { streamingHttp.client.connectionPool.evictAll() }
+                delay(waitMs)
+                if (gen == loadGeneration && exoActive && currentUrl != null) {
+                    startExo(args.url, pos, args.surface, args.sub)
+                } else {
+                    _buffering.value = false
+                }
+            }
+            return true
+        }
     }
 
     /** ExoPlayer can decode this VOD's active audio? Always-safe codecs (AAC/AC3/…) pass immediately;
@@ -1878,6 +2004,7 @@ class OwnTVPlayer(
         // overrides of the last one), so the main-audio guard may decide again for "exo". Customer picks
         // still win: mayGuard() refuses while one exists.
         if (!isLiveContent) vodAudioSession.engineStarted("exo")
+        if (!isLiveContent) seriesAudioSession.engineStarted("exo")
         _engineChip.value = "EXO"
         _exoActiveState.value = true // mount the SubtitleView overlay now (only while Exo owns playback)
         _directRender.value = true // ExoPlayer also renders direct-to-surface → the view sizes for zoom
@@ -1886,13 +2013,14 @@ class OwnTVPlayer(
         val engine = exoEngine ?: ExoSubtitleEngine(context, streamingHttp, budget, exoCallbacks).also { exoEngine = it }
         // Keep the handoff engine on the same audio policy as mpv, and let its watchdog restart the item
         // on a stereo sink — the session latch is already set by the time this fires, so `start` rebuilds.
-        engine.surroundMode = surroundMode
+        engine.surroundMode = effectiveSurround() // AUDIO-008: Stereo only while a recovery is in force
         engine.hwDecodingEnabled = hwDecoding
         // Auto frame rate and the preferred languages used to reach mpv only, so an item that landed on
         // ExoPlayer (image-subtitle handoff, "prefer ExoPlayer for VOD", or an mpv fallback) quietly
         // ignored three settings the user had set. Same values, same source of truth.
         engine.autoFrameRateEnabled = autoFrameRate
-        engine.prefAudioLang = prefAudioLang
+        // Series audio memory: an episode's remembered language is ExoPlayer's preferred one from its start.
+        engine.prefAudioLang = if (isLiveContent) prefAudioLang else seriesAudioSession.exoLanguage(prefAudioLang)
         engine.prefSubLang = prefSubLang
         // Carry this item's request identity across the handoff (F16) — a stream that needs a custom
         // UA/Referer on mpv needs exactly the same on ExoPlayer.
@@ -1920,6 +2048,7 @@ class OwnTVPlayer(
         }
         val extSelect = pendingExoExternalSelect
         pendingExoExternalSelect = null
+        lastExoStart = ExoStartArgs(url, surface, sub)
         engine.start(
             url, pos, surface, sub?.lang, sub?.typeIndex ?: -1, fallback = exoVodFallback,
             // Re-seed this session's external subs so they stay listed across the engine switch (§10);
@@ -2295,7 +2424,7 @@ class OwnTVPlayer(
         if (reachedEnd && autoPlayNext && !autoNextCancelled && playlist.isNotEmpty()) {
             val gen = loadGeneration
             if (playlistIndex < playlist.size - 1) {
-                scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) next() } // next ep (loadUrl drops Exo)
+                scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) advanceQueue() } // next ep (loadUrl drops Exo)
             } else {
                 scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) _queueEnded.tryEmit(Unit) } // → next season
             }
@@ -2552,6 +2681,57 @@ class OwnTVPlayer(
 
     /** Play a single item (movie / live channel) — clears any queue. [muted] is used by the live preview.
      *  [userAgent] is the per-source custom UA from source settings; null means use the default. */
+    /**
+     * BUG-015 (Phase 10C): a title whose playable link is still being looked up (a Stalker movie's create_link)
+     * before [play]. Any start of another item, or a stop, supersedes the token, so a slow lookup can never start
+     * the title after the customer picked something else or left.
+     */
+    @Volatile private var pendingStartSeq = 0
+
+    /**
+     * BUG-015 follow-up (Phase 10D): what Retry does after a failed link lookup. Before, Retry replayed [currentUrl] —
+     * null for a movie whose lookup failed (Retry did nothing), and for a Stalker episode the PREVIOUS episode's
+     * expired link. Now it repeats the lookup itself: the movie start (which re-checks the profile and keeps the
+     * chosen version and resume point) or the queue item. Used once, and dropped by any new item or stop.
+     */
+    @Volatile private var pendingRetry: (() -> Unit)? = null
+
+    /** True while a link lookup is in flight: Retry is ignored then, so a double press never starts two lookups. */
+    @Volatile private var awaitingLink = false
+
+    /** The lookup begins: the spinner shows (instead of an empty player) and no earlier error is left on screen. */
+    fun beginPendingStart(): Int {
+        pendingStartSeq++
+        pendingRetry = null
+        awaitingLink = true
+        _error.value = null
+        _errorInfo.value = null
+        _buffering.value = true
+        return pendingStartSeq
+    }
+
+    /** Whether [token]'s lookup is still the start the customer is waiting for. */
+    fun isPendingStartCurrent(token: Int): Boolean = token == pendingStartSeq
+
+    /**
+     * The lookup failed: say so with [failure] (the existing playback-error overlay), unless it was superseded.
+     * [retry] is what the overlay's Retry runs: a fresh, authorized lookup for the same title.
+     */
+    fun failPendingStart(token: Int, failure: PlaybackFailure, retry: (() -> Unit)? = null) {
+        if (token != pendingStartSeq) return
+        awaitingLink = false
+        pendingRetry = retry
+        _buffering.value = false
+        _error.value = failure
+    }
+
+    /** The lookup was abandoned (refused, superseded): clear the spinner it raised, if it is still the current one. */
+    fun endPendingStart(token: Int) {
+        if (token != pendingStartSeq) return
+        awaitingLink = false
+        _buffering.value = false
+    }
+
     fun play(
         url: String,
         title: String? = null,
@@ -2583,6 +2763,8 @@ class OwnTVPlayer(
         // item left behind; live keeps the field as-is when none is passed, because LiveViewModel
         // installs the live provider on BOTH engines just before calling this.
         if (reconnectProvider != null || !isLive) reconnectUrlProvider = reconnectProvider
+        pendingStartSeq++ // BUG-015: a new item supersedes any title still waiting for its link
+        pendingRetry = null; awaitingLink = false
         mutedNow = muted
         currentHeaders = StreamHeaders.decode(httpHeaders)
         currentDrm = tv.own.owntv.core.drm.DrmConfig.decode(drmConfig)
@@ -2611,6 +2793,8 @@ class OwnTVPlayer(
     /** Play a queue (a season's episodes) starting at [startIndex] — enables prev/next.
      *  [userAgent] is the per-source custom UA from source settings; null means use the default. */
     fun playEpisodes(items: List<PlaylistItem>, startIndex: Int, startPositionMs: Long = 0, userAgent: String? = null) {
+        pendingStartSeq++ // BUG-015: as for play()
+        pendingRetry = null; awaitingLink = false
         // Headers are a per-ITEM property in a queue (an M3U episode line can carry its own
         // #EXTVLCOPT), so they're applied in loadItem, not once for the whole queue.
         queueUserAgent = userAgent?.takeIf { it.isNotBlank() }
@@ -2623,8 +2807,17 @@ class OwnTVPlayer(
         updateNav()
     }
 
+    /**
+     * BUG-037 (Phase 10C): called before a customer's Next / Previous (HUD, mini player, media keys, the next-up
+     * card) replaces the current queue item, while the outgoing item's position is still readable. The series
+     * screen saves it there; before, up to the last periodic save (about 10 s) was lost, and Next during the
+     * credits left the episode unwatched. Not called for the automatic advance at the end of an episode.
+     */
+    @Volatile var beforeQueueStep: (() -> Unit)? = null
+
     fun next() {
         if (playlistIndex < playlist.size - 1) {
+            beforeQueueStep?.invoke()
             playlistIndex++
             playCurrent()
         }
@@ -2632,7 +2825,16 @@ class OwnTVPlayer(
 
     fun previous() {
         if (playlistIndex > 0) {
+            beforeQueueStep?.invoke()
             playlistIndex--
+            playCurrent()
+        }
+    }
+
+    /** The automatic advance after an episode ended: the finished item's progress is the player's own business. */
+    private fun advanceQueue() {
+        if (playlistIndex < playlist.size - 1) {
+            playlistIndex++
             playCurrent()
         }
     }
@@ -2667,18 +2869,24 @@ class OwnTVPlayer(
         }
         val gen = loadGeneration
         _buffering.value = true // resolving counts as loading — keep the spinner up instead of a dead frame
+        pendingRetry = null
+        awaitingLink = true
         scope.launch {
             val url = try {
                 kotlinx.coroutines.withContext(Dispatchers.IO) { resolve() }
             } catch (e: Exception) {
                 tv.own.owntv.core.diagnostics.SafeLog.w(TAG, "queue item resolve failed", e)
                 if (gen == loadGeneration) {
+                    awaitingLink = false
+                    // BUG-015 follow-up: Retry asks the portal again for THIS episode, not the previous one's link.
+                    pendingRetry = { loadItem(item, startPositionMs) }
                     _buffering.value = false
                     _error.value = PlaybackFailure.StreamLink
                 }
                 return@launch
             }
             if (gen != loadGeneration) return@launch // superseded by another load/stop meanwhile
+            awaitingLink = false
             loadUrl(url, item.meta, isLive = false, startPositionMs)
         }
     }
@@ -2692,7 +2900,7 @@ class OwnTVPlayer(
      *  background restore) re-passes this rather than rebuilding it field by field, so a field added
      *  to [MediaMeta] can't be dropped on the way (P6: [MediaMeta.contentKey] is one such field). */
     private fun currentMetaSnapshot() =
-        MediaMeta(currentTitle, currentSubtitle, currentYear, currentLogoUrl, currentContentKey, currentSeasonNumber, currentEpisodeNumber, currentRewindStartMs)
+        MediaMeta(currentTitle, currentSubtitle, currentYear, currentLogoUrl, currentContentKey, currentSeasonNumber, currentEpisodeNumber, currentRewindStartMs, currentAudioScope)
 
     /**
      * The `.ts` ⇄ `.m3u8` sibling of the item's ORIGINAL URL, or null when there is nothing to swap
@@ -2743,6 +2951,9 @@ class OwnTVPlayer(
         resetRetries: Boolean = true,
         isArchive: Boolean = false,
         startPaused: Boolean = false,
+        // BUG-008: a live reconnect that otherwise starts the item over (retry semantics) still spends the
+        // consecutive-failure budget instead of refilling it.
+        keepLiveBudget: Boolean = false,
     ) {
         // Internal retries keep the current item's notice; a new item must never inherit it.
         if (resetRetries) clearToast()
@@ -2769,7 +2980,11 @@ class OwnTVPlayer(
         // A brand-new item (not an in-place reload / retry) starts fresh VOD audio diagnostics.
         if (resetRetries) vodAudio { if (isLive) stopItem() else startItem(meta.contentKey) }
         if (resetRetries) { vodAudioSession.newItem(isLive); lastAudioCandidates = null }
+        currentAudioScope = meta.audioScope
+        if (resetRetries) startSeriesAudio(if (isLive) null else meta.audioScope)
         currentUrl = url
+        _hasMedia.value = true
+        if (resetRetries) _pausedByUser.value = false
         currentContentKey = meta.contentKey
         applyRememberedPrefs(meta.contentKey ?: url)
         LiveDiagnosticsLog.event(
@@ -2798,7 +3013,7 @@ class OwnTVPlayer(
         if (resetRetries) {
             autoRetries = 0
             autoNextCancelled = false // genuinely new item → re-arm the auto-advance / countdown card
-            liveStallReconnects = 0 // genuinely new item → fresh live-reconnect budget
+            if (!keepLiveBudget) liveReconnects.reset() // genuinely new item → fresh live-reconnect budget
             triedAltFormat = false
             triedCatchupPhpForm = false
             altFormatBaseUrl = url
@@ -2808,7 +3023,7 @@ class OwnTVPlayer(
             triedUaFallback = false
             uaFallbackPending = false
             triedOpenReset = false
-            triedMidStreamReload = false
+            vodReconnects.reset()
             triedExoVodFallback = false // genuinely new item → the ExoPlayer engine fallback is armed again
             pendingSelectSid = null // stale handoff leftovers must not apply to the new item
             pendingExternalAdd = null
@@ -3155,14 +3370,16 @@ class OwnTVPlayer(
                     // while mpv itself is buffering (paused-for-cache already drives the spinner there).
                     if (exoActive || expectingPlayback || _error.value != null || !_isPlaying.value) {
                         stalls = 0; lastPos = -1L; noVideoStalls = 0
+                        liveReconnects.noteUnhealthy()
                         continue
                     }
                     val pos = _position.value
                     if (pos > 0 && pos == lastPos) {
                         // No progress since the last poll.
+                        liveReconnects.noteUnhealthy()
                         if (++stalls < LIVE_STALL_LIMIT) continue
                         val frozenMs = LIVE_STALL_LIMIT * LIVE_STALL_POLL_MS
-                        if (!connectivity.isOnlineNow()) {
+                        if (!connectivity.canAttemptNow()) { // NET-001 review: lost validation alone never parks a stall
                             // Offline: keep the spinner up and wait for the network rather than burning the
                             // reconnect budget on a dead connection (it resumes once connectivity returns).
                             android.util.Log.w(TAG, "live stall (mpv, Live) — frozen ~${frozenMs}ms but offline; showing spinner, waiting for network")
@@ -3170,8 +3387,7 @@ class OwnTVPlayer(
                             stalls = 0
                             continue
                         }
-                        if (liveStallReconnects < MAX_LIVE_RECONNECTS) {
-                            liveStallReconnects++
+                        if (liveReconnects.tryConsume()) {
                             android.util.Log.w(TAG, "live stall (mpv, Live) — no progress for ~${frozenMs}ms, reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                             _buffering.value = true // spinner while we re-fetch the live edge
                             // Re-fetch in place, preserving the decoder retry budget; reloadLive bumps the
@@ -3193,26 +3409,42 @@ class OwnTVPlayer(
                             return@launch
                         }
                     } else {
-                        // Progress (or not yet started) → healthy on the position check. Clear any stall
-                        // state and, if we'd been reconnecting, log the recovery and reset the budget.
-                        if (stalls > 0 || liveStallReconnects > 0) {
+                        // Progress (or not yet started) → healthy on the position check. Clear the stall
+                        // state. BUG-008: the reconnect budget is NOT refilled here any more — only a minute
+                        // of healthy playback with a picture forgives it (LiveReconnectBudget). Resetting it
+                        // on every audio tick is what let "audio, no picture" reconnect forever.
+                        if (stalls > 0) {
                             android.util.Log.i(TAG, "live playback resumed (mpv, Live) after stall/reconnect")
                         }
                         stalls = 0
-                        liveStallReconnects = 0
                         lastPos = pos
                         // Audio is advancing, but a video track was selected and still hasn't produced a
                         // single decoded frame — the "audio plays, no picture" case position-only checks
                         // above can't see. Audio Mode is exempt: `vid=no` is the app deliberately turning
                         // the picture off, and reporting "no video frame" for it would reconnect a healthy
-                        // channel and eventually show a decode error over working audio.
-                        if (!_audioOnly.value && currentVideoCodec != null && currentHeightPx == 0) {
+                        // channel and eventually show a decode error over working audio. A channel with no
+                        // video track at all (radio) never enters this branch either.
+                        val noPicture = LiveNoVideoCheck.noPicture(
+                            audioMode = _audioOnly.value, videoCodec = currentVideoCodec, heightPx = currentHeightPx,
+                        )
+                        if (pos > 0 && liveReconnects.noteProgress(System.currentTimeMillis(), pictureOk = !noPicture)) {
+                            LiveDiagnosticsLog.event("mpv live healthy for ${LiveReconnectBudget.HEALTHY_MS}ms — reconnect budget reset")
+                        }
+                        if (noPicture) {
+                            // A late first frame is not a failure: this needs LIVE_STALL_LIMIT polls in a row
+                            // (~10 s of audio) with no frame, and a frame arriving resets the count below.
                             if (++noVideoStalls < LIVE_STALL_LIMIT) continue
                             val elapsedMs = LIVE_STALL_LIMIT * LIVE_STALL_POLL_MS
                             LiveDiagnosticsLog.event("no-video (mpv, Live) — audio progressing but no video frame after ~${elapsedMs}ms")
-                            if (liveStallReconnects < MAX_LIVE_RECONNECTS) {
-                                liveStallReconnects++
-                                noVideoStalls = 0
+                            noVideoStalls = 0
+                            // Reconnecting the same stream on the same engine is what looped; hand the channel to
+                            // the next rung of Live TV's ladder first (the other format or ExoPlayer), as the
+                            // ExoPlayer engine's own no-video detection already does.
+                            if (liveNoVideoHandoff?.invoke() == true) {
+                                LiveDiagnosticsLog.event("no-video (mpv, Live) — handed to the fallback ladder")
+                                return@launch
+                            }
+                            if (liveReconnects.tryConsume()) {
                                 android.util.Log.w(TAG, "no-video (mpv, Live) — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                                 _buffering.value = true
                                 val stalledUrl = currentUrl ?: return@launch
@@ -3289,7 +3521,13 @@ class OwnTVPlayer(
             // 5B: an `aid` set at runtime survives into the next file when its track list looks the same
             // (mpv's documented track-selection behaviour), so a new item starts from auto again. `alang`
             // (the preferred-language setting) is a separate option and still applies.
-            if (vodAudioSession.takeAidReset()) setPropertyString("aid", "auto")
+            val aidReset = vodAudioSession.takeAidReset()
+            // Series audio memory: this episode's preferred language is set before the file opens, so the right
+            // track is chosen at start (no switch, no re-prime). Every load writes it, so a movie or a channel
+            // after a series is back on the global preference. A remembered language also starts `aid` from auto
+            // on every brand, or a number picked in the previous episode would override it.
+            if (tv.own.owntv.BuildConfig.SERIES_AUDIO_MEMORY) setPropertyString("alang", seriesAudioSession.mpvLanguage(prefAudioLang))
+            if (aidReset || seriesAudioSession.preference() != null) setPropertyString("aid", "auto")
             loadfileWithStopClassification(url, "replacement loadfile")
             setPropertyBoolean("pause", false)
         }
@@ -3306,6 +3544,8 @@ class OwnTVPlayer(
     }
 
     fun togglePlayPause() {
+        // Keep-awake: a pause asked for from the HUD, the remote or audio focus releases the screen at once.
+        _pausedByUser.value = _isPlaying.value
         if (exoActive) { exoEngine?.togglePlayPause(); return }
         if (initialized) mpvAsync { command(arrayOf("cycle", "pause")) }
     }
@@ -3510,6 +3750,16 @@ class OwnTVPlayer(
      * from a previous channel — could even mint and play a live URL instead of the movie (F11).
      */
     fun retry() {
+        // BUG-015 follow-up: a failed link lookup is retried by looking the link up again (never by replaying a
+        // missing or expired URL), once, and not while a lookup is already running.
+        if (awaitingLink) return
+        pendingRetry?.let { again ->
+            pendingRetry = null
+            _error.value = null
+            _errorInfo.value = null
+            again()
+            return
+        }
         val url = currentUrl ?: return
         reload(url, isLive = isLiveContent, resetRetries = true)
     }
@@ -3528,11 +3778,11 @@ class OwnTVPlayer(
      * Live restarts at the edge; VOD resumes where it stopped, which is the whole point of retrying
      * a movie 40 minutes in.
      */
-    private fun reload(url: String, isLive: Boolean, resetRetries: Boolean) {
+    private fun reload(url: String, isLive: Boolean, resetRetries: Boolean, keepLiveBudget: Boolean = false) {
         val startAt = if (isLive) 0L else vodSession.resumePositionMs(_position.value)
         val provider = reconnectUrlProvider
         if (provider == null) {
-            loadUrl(url, currentMetaSnapshot(), isLive = isLive, startPositionMs = startAt, resetRetries = resetRetries)
+            loadUrl(url, currentMetaSnapshot(), isLive = isLive, startPositionMs = startAt, resetRetries = resetRetries, keepLiveBudget = keepLiveBudget)
             return
         }
         val gen = loadGeneration
@@ -3541,15 +3791,18 @@ class OwnTVPlayer(
                 runCatching { provider.freshUrl() }.getOrNull()
             }
             if (gen != loadGeneration || currentUrl == null) return@launch // zapped/stopped during resolve
-            loadUrl(fresh ?: url, currentMetaSnapshot(), isLive = isLive, startPositionMs = startAt, resetRetries = resetRetries)
+            loadUrl(fresh ?: url, currentMetaSnapshot(), isLive = isLive, startPositionMs = startAt, resetRetries = resetRetries, keepLiveBudget = keepLiveBudget)
         }
     }
 
     fun stop() {
         clearToast()
+        stereoRecovery.clear() // AUDIO-008: the session ends with the player
         deactivateExo() // give the surface back to mpv before tearing down
         pendingExoStart = false
         loadGeneration++ // cancels any queued-but-not-yet-executed load
+        pendingStartSeq++ // BUG-015: leaving the player abandons a title still waiting for its link
+        pendingRetry = null; awaitingLink = false
         engineHandover.cancel() // a fallback waiting to start ExoPlayer for the item being left
         firstFrameJob?.cancel()
         firstFrameDeadline = null
@@ -3560,10 +3813,33 @@ class OwnTVPlayer(
         liveStallJob?.cancel()
         if (initialized) mpvAsync { stopWithStopClassification("stop") }
         currentUrl = null
+        _hasMedia.value = false
+        _pausedByUser.value = false
         pendingUrl = null
         _isPlaying.value = false
         _buffering.value = false
         _audioOnlyMedia.value = false
+    }
+
+    /**
+     * Phase 10N: the active profile is changing. Stops, and forgets everything that could bring the old item back or
+     * still name it: [stop] keeps the episode queue (Next and Previous, also from the remote's media keys), the link
+     * lookup, the item remembered for the return from Home, and its title.
+     */
+    fun endForProfileChange() {
+        stop()
+        discardBackgroundRestore()
+        reconnectUrlProvider = null
+        playlist = emptyList()
+        playlistIndex = 0
+        updateNav()
+        currentTitle = null
+        currentSubtitle = null
+        currentYear = null
+        currentLogoUrl = null
+        _currentMeta.value = MediaMeta()
+        _error.value = null
+        _errorInfo.value = null
     }
 
     /** True while mpv owns a stream (loaded or loading) — i.e. while it may still hold a provider session. */
@@ -4036,7 +4312,9 @@ class OwnTVPlayer(
         }.getOrNull() ?: return
         vodAudio { onTracks("mpv", infos) }
         lastAudioCandidates = "mpv" to candidates
+        lastMpvAudioInfos = infos
         carryAudioChoiceIntoMpv(m, candidates)
+        applySeriesAudio("mpv", infos, candidates) { aid -> runCatching { m.setPropertyInt("aid", aid) }.isSuccess }
         guardMainAudio("mpv", infos, candidates) { aid -> runCatching { m.setPropertyInt("aid", aid) }.isSuccess }
     }
 
@@ -4052,7 +4330,16 @@ class OwnTVPlayer(
         apply: (engineId: Int) -> Boolean,
     ) {
         if (!vodAudioSession.mayGuard(engine)) return
-        val decision = MainAudioGuard.decide(infos, prefAudioLang.takeIf { it.isNotBlank() })
+        // Live (Phase 3C): the live rule, which also keeps audio description for customers who ask the system for it.
+        val live = vodAudioSession.isLiveItem()
+        val decision = if (live) {
+            LiveMainAudio.decide(infos, prefAudioLang, LiveMainAudio.audioDescriptionRequested(context))
+        } else {
+            MainAudioGuard.decide(infos, prefAudioLang.takeIf { it.isNotBlank() })
+        }
+        if (live && decision.reason != GuardReason.NO_SELECTION) {
+            LiveDiagnosticsLog.event("mpv audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"}")
+        }
         if (decision.reason == GuardReason.NO_SELECTION) return // nothing chosen yet: look at the next report
         vodAudioSession.markGuarded(engine)
         val engineId = decision.to?.let { idx -> candidates.firstOrNull { it.index == idx }?.engineId }
@@ -4126,9 +4413,105 @@ class OwnTVPlayer(
             lastAudioCandidates?.takeIf { it.first == engine }?.second?.let { list ->
                 list.firstOrNull { it.engineId == mpvId }?.let { picked -> vodAudioSession.userSelected(engine, picked, list) }
             }
+        } else if (tv.own.owntv.BuildConfig.LIVE_MAIN_AUDIO_GUARD && !exoActive) {
+            // Live on mpv: remember the pick for this channel (kept across its retries, never carried to the next).
+            lastAudioCandidates?.takeIf { it.first == "mpv" }?.second?.let { list ->
+                list.firstOrNull { it.engineId == mpvId }?.let { picked -> vodAudioSession.userSelected("mpv", picked, list) }
+            }
         }
+        if (!isLiveContent) rememberSeriesAudioPick(mpvId)
         if (exoActive) exoEngine?.selectAudio(mpvId) else if (initialized) mpvAsync { setPropertyInt("aid", mpvId) }
         _audioTrackList.value = _audioTrackList.value.map { it.copy(selected = it.mpvId == mpvId) }
+    }
+
+    // --- Series audio memory -------------------------------------------------------------------------------------
+
+    /** A new item: look up its series' remembered language (from memory, so it is set before the stream opens). */
+    private fun startSeriesAudio(scope: tv.own.owntv.core.player.SeriesAudioScope?) {
+        val store = seriesAudio
+        val gen = seriesAudioSession.newItem(scope, scope?.let { store?.peek(it) })
+        _seriesAudioUi.value = tv.own.owntv.core.player.SeriesAudioUi(hasPreference = seriesAudioSession.preference() != null)
+        // Not in memory yet (the file is read once at startup): read it, and apply it to the tracks once known.
+        if (scope == null || store == null || seriesAudioSession.preference() != null || store.entries.value != null) return
+        scope.let { s ->
+            this.scope.launch {
+                val pref = runCatching { store.get(s) }.getOrNull()
+                if (!seriesAudioSession.preferenceLoaded(gen, pref)) return@launch
+                _seriesAudioUi.value = tv.own.owntv.core.player.SeriesAudioUi(hasPreference = true)
+                val (engine, candidates) = lastAudioCandidates ?: return@launch
+                if (engine == "exo") {
+                    applySeriesAudio("exo", lastExoAudioInfos, candidates) { id -> exoEngine?.let { e -> runCatching { e.selectAudio(id) }.isSuccess } ?: false }
+                } else if (initialized) {
+                    mpvAsync { applySeriesAudio("mpv", lastMpvAudioInfos, candidates) { aid -> runCatching { setPropertyInt("aid", aid) }.isSuccess } }
+                }
+            }
+        }
+    }
+
+    /**
+     * Once per engine start, with no customer pick on this item: choose the remembered language's track (same role,
+     * see [tv.own.owntv.core.player.SeriesAudioMatch.pick]). Missing here: nothing changes and the memory is kept.
+     */
+    private fun applySeriesAudio(
+        engine: String,
+        infos: List<VodAudioTrackInfo>,
+        candidates: List<AudioCandidate>,
+        apply: (engineId: Int) -> Boolean,
+    ) {
+        if (isLiveContent || candidates.isEmpty() || !seriesAudioSession.mayApply(engine)) return
+        val pref = seriesAudioSession.preference() ?: return
+        seriesAudioSession.markApplied(engine)
+        val target = tv.own.owntv.core.player.SeriesAudioMatch.pick(pref, tv.own.owntv.core.player.SeriesAudioMatch.tracksOf(infos, candidates))
+        if (target == null) {
+            vodAudio { onSeriesMemory(engine, applied = false) }
+            _seriesAudioUi.value = tv.own.owntv.core.player.SeriesAudioUi(hasPreference = true, rememberedTrackId = null)
+            return
+        }
+        val ok = target.selected || apply(target.engineId)
+        if (ok && !target.selected && engine == "mpv") {
+            _audioTrackList.value = _audioTrackList.value.map { it.copy(selected = it.mpvId == target.engineId) }
+        }
+        vodAudio { onSeriesMemory(engine, applied = ok) }
+        _seriesAudioUi.value = tv.own.owntv.core.player.SeriesAudioUi(hasPreference = true, rememberedTrackId = target.engineId.takeIf { ok })
+    }
+
+    /** The customer picked [engineId] from the audio menu: remember its language for this series. */
+    private fun rememberSeriesAudioPick(engineId: Int) {
+        if (seriesAudioSession.scope() == null) return
+        val engine = if (exoActive) "exo" else "mpv"
+        val candidates = lastAudioCandidates?.takeIf { it.first == engine }?.second ?: return
+        val infos = if (exoActive) lastExoAudioInfos else lastMpvAudioInfos
+        val track = tv.own.owntv.core.player.SeriesAudioMatch.tracksOf(infos, candidates).firstOrNull { it.engineId == engineId }
+        val pref = track?.let { tv.own.owntv.core.player.SeriesAudioMatch.prefOf(it, System.currentTimeMillis()) }
+        val scope = seriesAudioSession.customerPicked(pref)
+        if (scope != null && pref != null) {
+            _seriesAudioUi.value = tv.own.owntv.core.player.SeriesAudioUi(hasPreference = true, rememberedTrackId = engineId)
+            seriesAudio?.let { store -> this.scope.launch { store.remember(scope, pref) } }
+        }
+    }
+
+    /** The global preferred audio language from Settings (ISO code, blank = none), for the audio menu. */
+    fun globalAudioLanguage(): String = prefAudioLang
+
+    /**
+     * "Use default language" in the audio menu: forget this series' memory (this profile and playlist only) and
+     * switch to what a fresh start would choose — the global language, else the file's default; never commentary or
+     * audio description. Playback continues from where it is: no reload. Not a customer pick, so nothing is stored.
+     */
+    fun useDefaultAudioLanguage() {
+        if (isLiveContent) return
+        val scope = seriesAudioSession.forget() ?: return
+        seriesAudio?.let { store -> this.scope.launch { store.forget(scope) } }
+        _seriesAudioUi.value = tv.own.owntv.core.player.SeriesAudioUi()
+        val engine = if (exoActive) "exo" else "mpv"
+        if (initialized && !exoActive) mpvAsync { setPropertyString("alang", prefAudioLang) }
+        val candidates = lastAudioCandidates?.takeIf { it.first == engine }?.second ?: return
+        val infos = if (exoActive) lastExoAudioInfos else lastMpvAudioInfos
+        val target = tv.own.owntv.core.player.SeriesAudioMatch.defaultTrack(prefAudioLang, tv.own.owntv.core.player.SeriesAudioMatch.tracksOf(infos, candidates))
+            ?: return
+        if (target.selected) return
+        if (exoActive) exoEngine?.selectAudio(target.engineId) else if (initialized) mpvAsync { setPropertyInt("aid", target.engineId) }
+        _audioTrackList.value = _audioTrackList.value.map { it.copy(selected = it.mpvId == target.engineId) }
     }
 
     fun selectSubtitle(mpvId: Int) {
@@ -4447,7 +4830,8 @@ class OwnTVPlayer(
                     currentUrl?.let { LiveStreamQuirks.rememberBlocksDefaultUserAgent(it) }
                 }
                 _audioTrackList.value = queryTracks("audio")
-                if (!isLiveContent) recordMpvAudioDiagnostics()
+                // Phase 3C: Live TV on mpv gets the track list too (guard + kept HUD pick), behind its brand flag.
+                if (!isLiveContent || tv.own.owntv.BuildConfig.LIVE_MAIN_AUDIO_GUARD) recordMpvAudioDiagnostics()
                 _subTrackList.value = queryTracks("sub")
                 _audioCount.value = _audioTrackList.value.size
                 _subCount.value = _subTrackList.value.size
@@ -4500,6 +4884,7 @@ class OwnTVPlayer(
                 if (pendingStartPaused) { // restored a backgrounded VOD — hold it paused at the resume point
                     pendingStartPaused = false
                     mpvAsync { setPropertyBoolean("pause", true) }
+                    _pausedByUser.value = true
                     _isPlaying.value = false
                 }
                 // F14: frame rate for a stream that never declares one. Live MPEG-TS usually has no
@@ -4654,7 +5039,7 @@ class OwnTVPlayer(
                         if (!expectingPlayback || gen != loadGeneration) return@launch
                         // No internet → don't burn the retry budget on a dead connection; surface the
                         // offline error straight away.
-                        if (!connectivity.isOnlineNow()) {
+                        if (!connectivity.canAttemptNow()) { // NET-001 review: not on validation alone
                             android.util.Log.w(TAG, "playback didn't start — offline, skipping retries")
                             _buffering.value = false
                             _error.value = PlaybackFailure.NoInternet
@@ -4801,16 +5186,18 @@ class OwnTVPlayer(
                     // to finish releasing — a 4K decoder on TV-class silicon takes ~3 s, and re-initializing
                     // it sooner throws 0x80001000 and churns forever. Once it releases cleanly the reconnect
                     // succeeds, so the loop ends in playback rather than an endless re-init storm.
-                    if (!connectivity.isOnlineNow()) {
+                    if (!connectivity.canAttemptNow()) { // NET-001 review: not on validation alone
                         _buffering.value = false
                         _error.value = PlaybackFailure.NoInternet
-                    } else if (liveStallReconnects >= MAX_LIVE_RECONNECTS) {
+                    } else if (liveReconnects.exhausted) {
                         // Bounded, like every other live recovery path. This one used to call retry(),
                         // which reloads with resetRetries = true — so a channel dying immediately after
                         // each reconnect reset its own budget and looped forever behind a spinner, with
                         // no message and no way out but Back. The stall watchdog clears the counter as
                         // soon as the picture is genuinely progressing again, so this only ever fires on
-                        // consecutive failures.
+                        // consecutive failures. BUG-008: and only after a minute of healthy playback with a
+                        // picture (LiveReconnectBudget), so a feed that plays a few seconds between deaths is
+                        // bounded too.
                         android.util.Log.w(TAG, "live died mid-play — reconnect budget exhausted after $MAX_LIVE_RECONNECTS attempts, surfacing error")
                         LiveDiagnosticsLog.event("mpv live mid-play reconnects exhausted ($MAX_LIVE_RECONNECTS) — surfacing error")
                         expectingPlayback = false
@@ -4818,13 +5205,20 @@ class OwnTVPlayer(
                         _buffering.value = false
                         _error.value = PlaybackFailure.LostConnection
                     } else {
-                        liveStallReconnects++
+                        liveReconnects.tryConsume()
                         android.util.Log.w(TAG, "live died mid-play — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                         _buffering.value = true
                         val gen = loadGeneration
                         scope.launch {
                             delay(LIVE_RECONNECT_DELAY_MS)
-                            if (gen == loadGeneration && currentUrl != null) retry() else _buffering.value = false
+                            // retry() semantics (a clean reload of this item), but the attempt just spent stays spent:
+                            // retry() itself refills the budget, which made this path unbounded (BUG-008).
+                            val url = currentUrl
+                            if (gen == loadGeneration && url != null) {
+                                reload(url, isLive = true, resetRetries = true, keepLiveBudget = true)
+                            } else {
+                                _buffering.value = false
+                            }
                         }
                     }
                 } else if (!isLiveContent && currentUrl != null) {
@@ -4840,7 +5234,7 @@ class OwnTVPlayer(
                         // Surface in loadUrl is what actually prevents the back-to-back >1080p 0x80001000.
                         val gen = loadGeneration
                         if (playlistIndex < playlist.size - 1) {
-                            scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) next() } // next ep, same season
+                            scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) advanceQueue() } // next ep, same season
                         } else {
                             scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) _queueEnded.tryEmit(Unit) } // → next season
                         }
@@ -4854,13 +5248,18 @@ class OwnTVPlayer(
                         // support, so reopening at an offset fails outright ("not formatted for streaming")
                         // — the very trap [resumePositionForHandoff] exists for. It goes straight to the
                         // error, which is still better than the silent freeze it used to get.
-                        if (!triedMidStreamReload && !archiveThisItem && currentUrl != null) {
-                            triedMidStreamReload = true
-                            android.util.Log.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — reloading once from position")
+                        // END_FILE: mpv has already closed this file's input (and FFmpeg's own reconnects inside the
+                        // connection are spent), so the reload below never overlaps the old provider connection.
+                        val kind = VodReconnect.classify(VodReconnect.mpvStatus(lastMpvError))
+                        val attempt = if (archiveThisItem || currentUrl == null || kind == VodReconnect.Kind.TERMINAL) null else vodReconnects.tryConsume()
+                        if (attempt != null) {
+                            val waitMs = VodReconnect.delayMs(attempt, kind)
+                            android.util.Log.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs}ms ($kind)")
+                            PlaybackSessionLog.event("VOD (mpv) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()})")
                             _buffering.value = true
                             val gen = loadGeneration
                             scope.launch {
-                                delay(DECODER_RELEASE_MS)
+                                delay(waitMs)
                                 if (gen == loadGeneration && currentUrl != null) {
                                     reload(currentUrl!!, isLive = false, resetRetries = false)
                                 } else {
@@ -4868,7 +5267,13 @@ class OwnTVPlayer(
                                 }
                             }
                         } else {
-                            android.util.Log.w(TAG, "VOD ended mid-stream again at ${pos}ms of ${dur}ms — surfacing error")
+                            val why = when {
+                                kind == VodReconnect.Kind.TERMINAL -> "the server refused it (not retried)"
+                                archiveThisItem -> "a catch-up archive cannot resume at an offset"
+                                else -> "reconnect budget exhausted (${VodReconnectBudget.MAX})"
+                            }
+                            android.util.Log.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — surfacing error: $why")
+                            PlaybackSessionLog.event("VOD (mpv) connection lost at ${pos / 1000}s: $why")
                             _isPlaying.value = false
                             _buffering.value = false
                             _error.value = vodErrorMessage(PlaybackFailure.LostConnection)

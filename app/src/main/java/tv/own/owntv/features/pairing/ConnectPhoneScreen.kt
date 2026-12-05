@@ -15,8 +15,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
@@ -25,7 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import tv.own.owntv.R
 import tv.own.owntv.core.companion.CompanionLink
+import tv.own.owntv.core.diagnostics.SafeLog
 import tv.own.owntv.rooms.BrandResolver
 import tv.own.owntv.rooms.PairingStatus
 import tv.own.owntv.rooms.RoomResult
@@ -57,6 +61,13 @@ fun ConnectPhoneScreen(
     val actionFocus = remember { FocusRequester() }
     var uiState by remember { mutableStateOf<ConnectPhoneUiState>(ConnectPhoneUiState.Loading) }
 
+    // ROOMS-007: the screen shows a translated message; the technical English detail goes to the (redacted) log.
+    val failureDetail = (uiState as? ConnectPhoneUiState.Error)?.message
+    LaunchedEffect(failureDetail) {
+        if (failureDetail != null) SafeLog.w("ConnectPhone", failureDetail)
+    }
+
+    val pairingAddress = stringResource(R.string.pairing_address)
     val brandId = remember { BrandResolver.resolveBrandId() }
     val brandName = remember {
         when (brandId) {
@@ -124,20 +135,16 @@ fun ConnectPhoneScreen(
         }
     }
 
-    val handleBack: () -> Unit = {
-        val current = uiState
-        if (current is ConnectPhoneUiState.Active) {
-            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                pairingService.cancelPairing()
-                pairingService.clear()
-            }
-        } else if (current is ConnectPhoneUiState.Expired || current is ConnectPhoneUiState.Error || current is ConnectPhoneUiState.Cancelled) {
-            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                pairingService.clear()
-            }
-        }
-        onBack()
+    // BUG-040: requests started from this screen end with it.
+    val screenScope = androidx.compose.runtime.rememberCoroutineScope()
+    // BUG-040: the session is tidied up however the screen is left (Back, the sidebar, Home, a profile switch),
+    // with the Back button's rules (see PairingCleanup); once, when the screen goes.
+    val latestState by androidx.compose.runtime.rememberUpdatedState(uiState)
+    androidx.compose.runtime.DisposableEffect(pairingService) {
+        onDispose { PairingCleanup.run(pairingService, PairingCleanup.actionFor(latestState)) }
     }
+
+    val handleBack: () -> Unit = { onBack() }
 
     Box(modifier.fillMaxSize().roundedPanel()) {
         Column(
@@ -149,14 +156,14 @@ fun ConnectPhoneScreen(
         ) {
             Column(modifier = Modifier.widthIn(max = 700.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "CONNECT YOUR PHONE",
+                    text = stringResource(R.string.pairing_title),
                     style = MaterialTheme.typography.headlineLarge,
                     color = colors.onSurface,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Link your mobile device to control $brandName Social Rooms",
+                    text = stringResource(R.string.pairing_subtitle, brandName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -165,12 +172,13 @@ fun ConnectPhoneScreen(
 
                 when (val state = uiState) {
                     is ConnectPhoneUiState.Loading -> {
-                        Text("Initializing secure pairing session...", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                        Text(stringResource(R.string.pairing_loading), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                     }
                     is ConnectPhoneUiState.Active -> {
                         val qrBitmap = remember(state.info.qrToken) {
                             val url = state.info.qrUrl()
-                            Log.d("ConnectPhone", "QR_DEBUG: tokenValid=${state.info.qrToken.isNotBlank()}, code=${state.info.pairingCode}")
+                            // SEC-004: never the pairing code itself (a live secret any app with log access could read).
+                            Log.d("ConnectPhone", "QR_DEBUG: tokenValid=${state.info.qrToken.isNotBlank()}, codePresent=${state.info.pairingCode.isNotBlank()}")
                             CompanionLink.renderQr(url, sizePx = 512)
                         }
 
@@ -181,11 +189,11 @@ fun ConnectPhoneScreen(
                         ) {
                             if (qrBitmap != null) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Scan QR Code", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                                    Text(stringResource(R.string.pairing_scan_qr), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                                     Spacer(Modifier.height(8.dp))
                                     Image(
                                         bitmap = qrBitmap,
-                                        contentDescription = "Pairing QR Code",
+                                        contentDescription = stringResource(R.string.pairing_qr_description),
                                         modifier = Modifier
                                             .size(180.dp)
                                             .clip(RoundedCornerShape(14.dp))
@@ -198,11 +206,12 @@ fun ConnectPhoneScreen(
                             }
 
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Or Enter Code", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                                Text(stringResource(R.string.pairing_enter_code), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = formatPairingCode(state.info.pairingCode),
-                                    style = MaterialTheme.typography.displayMedium,
+                                    // Two groups of digits: a right-to-left line would swap them ("456 123").
+                                    style = MaterialTheme.typography.displayMedium.copy(textDirection = TextDirection.Ltr),
                                     fontWeight = FontWeight.Bold,
                                     color = colors.primary,
                                     letterSpacing = 6.sp,
@@ -211,13 +220,13 @@ fun ConnectPhoneScreen(
                                 val mins = state.secondsRemaining / 60
                                 val secs = state.secondsRemaining % 60
                                 Text(
-                                    text = String.format(java.util.Locale.ROOT, "Code expires in: %02d:%02d", mins, secs),
+                                    text = stringResource(R.string.pairing_code_expires, mins, secs),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(16.dp))
                                 Text(
-                                    text = "Don't want to scan?\nGo to connect.goattv.net/pair on your phone\nand enter the 6-digit code above.",
+                                    text = stringResource(R.string.pairing_manual_hint, pairingAddress),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.onSurface,
                                     textAlign = TextAlign.Center,
@@ -235,15 +244,15 @@ fun ConnectPhoneScreen(
                                 .padding(16.dp),
                             horizontalAlignment = Alignment.Start
                         ) {
-                            Text("Instructions:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onSurface)
+                            Text(stringResource(R.string.pairing_instructions), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onSurface)
                             Spacer(Modifier.height(4.dp))
-                            Text("1. Open connect.goattv.net/pair on your phone.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                            Text("2. Scan the QR code or enter the 6-digit code to connect.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            Text(stringResource(R.string.pairing_step_open, pairingAddress), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            Text(stringResource(R.string.pairing_step_scan), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         }
 
                         Spacer(Modifier.height(24.dp))
                         OwnTVButton(
-                            label = "Cancel",
+                            label = stringResource(R.string.common_cancel),
                             onClick = handleBack,
                             style = OwnTVButtonStyle.SECONDARY,
                             modifier = Modifier.focusRequester(actionFocus)
@@ -251,21 +260,19 @@ fun ConnectPhoneScreen(
                     }
                     is ConnectPhoneUiState.Claimed -> {
                         Text(
-                            text = "PHONE CONNECTED",
+                            text = stringResource(R.string.pairing_connected_title),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF22C55E)
                         )
                         Spacer(Modifier.height(12.dp))
-                        val detailText = if (state.info.roomId != null) {
-                            "Connected to social room successfully."
-                        } else {
-                            "Your phone is connected."
-                        }
+                        val detailText = stringResource(
+                            if (state.info.roomId != null) R.string.pairing_connected_room else R.string.pairing_connected_phone,
+                        )
                         Text(detailText, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(24.dp))
                         OwnTVButton(
-                            label = "Done",
+                            label = stringResource(R.string.common_done),
                             onClick = {
                                 Log.d("RoomNav", "ROOM_NAV done")
                                 onBack()
@@ -274,12 +281,12 @@ fun ConnectPhoneScreen(
                         )
                     }
                     is ConnectPhoneUiState.Expired -> {
-                        Text("Pairing code expired", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEF4444))
+                        Text(stringResource(R.string.pairing_expired), style = MaterialTheme.typography.titleLarge, color = Color(0xFFEF4444))
                         Spacer(Modifier.height(16.dp))
                         OwnTVButton(
-                            label = "Generate New Code",
+                            label = stringResource(R.string.pairing_new_code),
                             onClick = {
-                                kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                                screenScope.launch {
                                     uiState = ConnectPhoneUiState.Loading
                                     val result = pairingService.createPairingSession(roomId)
                                     uiState = when (result) {
@@ -291,20 +298,20 @@ fun ConnectPhoneScreen(
                             modifier = Modifier.focusRequester(actionFocus)
                         )
                         Spacer(Modifier.height(12.dp))
-                        OwnTVButton(label = "Back", onClick = handleBack, style = OwnTVButtonStyle.SECONDARY)
+                        OwnTVButton(label = stringResource(R.string.common_back), onClick = handleBack, style = OwnTVButtonStyle.SECONDARY)
                     }
                     is ConnectPhoneUiState.Cancelled -> {
-                        Text("Pairing cancelled", style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
+                        Text(stringResource(R.string.pairing_cancelled), style = MaterialTheme.typography.titleLarge, color = colors.onSurfaceVariant)
                         Spacer(Modifier.height(16.dp))
-                        OwnTVButton(label = "Back", onClick = handleBack, modifier = Modifier.focusRequester(actionFocus))
+                        OwnTVButton(label = stringResource(R.string.common_back), onClick = handleBack, modifier = Modifier.focusRequester(actionFocus))
                     }
                     is ConnectPhoneUiState.Error -> {
-                        Text("Error: ${state.message}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEF4444), textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.pairing_failed), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEF4444), textAlign = TextAlign.Center)
                         Spacer(Modifier.height(16.dp))
                         OwnTVButton(
-                            label = "Retry",
+                            label = stringResource(R.string.common_retry),
                             onClick = {
-                                kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                                screenScope.launch {
                                     uiState = ConnectPhoneUiState.Loading
                                     val result = pairingService.createPairingSession(roomId)
                                     uiState = when (result) {
@@ -316,7 +323,7 @@ fun ConnectPhoneScreen(
                             modifier = Modifier.focusRequester(actionFocus)
                         )
                         Spacer(Modifier.height(12.dp))
-                        OwnTVButton(label = "Back", onClick = handleBack, style = OwnTVButtonStyle.SECONDARY)
+                        OwnTVButton(label = stringResource(R.string.common_back), onClick = handleBack, style = OwnTVButtonStyle.SECONDARY)
                     }
                 }
             }

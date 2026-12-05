@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -22,30 +21,59 @@ class ConnectivityObserver(private val context: Context) {
     private val cm: ConnectivityManager?
         get() = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
-    /** A best-effort snapshot of whether the active network has validated internet. */
+    /** NET-001: validated internet, with the "validated once" rule for networks that never validate. */
+    private val reachability = InternetReachability()
+
+    private fun online(network: Network?, caps: NetworkCapabilities?): Boolean = reachability.isOnline(
+        networkId = network?.networkHandle,
+        hasInternet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+        validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+        captivePortal = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true,
+    )
+
+    /**
+     * A best-effort snapshot of whether the default network reaches the internet (see [InternetReachability]).
+     * NET-001: a network that only claims internet no longer counts once it has been seen validated and lost it.
+     */
     fun isOnlineNow(): Boolean {
         val manager = cm ?: return true
         val network = manager.activeNetwork ?: return false
-        val caps = manager.getNetworkCapabilities(network) ?: return false
-        val online = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        return online
+        return online(network, manager.getNetworkCapabilities(network))
+    }
+
+    /**
+     * Phase 10E (NET-001 review): a usable default network is present (internet claimed, not a captive portal), so a
+     * playback start, reconnect or import should be tried. Unlike [isOnlineNow], lost validation alone does not say
+     * no: the provider may still answer (see [InternetReachability.canAttempt]).
+     */
+    fun canAttemptNow(): Boolean {
+        val manager = cm ?: return true
+        val network = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(network)
+        return reachability.canAttempt(
+            networkId = network.networkHandle,
+            hasInternet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+            captivePortal = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true,
+        )
     }
 
     val isOnline: Flow<Boolean> = callbackFlow {
+        // NET-001: the DEFAULT network only (the one requests use). Listening to every network let a second
+        // interface that claims internet (a cable-less Ethernet port, a VPN) answer for the one in use.
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { trySend(true) }
-            override fun onLost(network: Network) { trySend(isOnlineNow()) }
+            override fun onAvailable(network: Network) { trySend(isOnlineNow()) }
+            override fun onLost(network: Network) {
+                reachability.forget(network.networkHandle)
+                trySend(isOnlineNow())
+            }
             override fun onUnavailable() { trySend(false) }
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                trySend(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                trySend(online(network, caps))
             }
         }
         trySend(isOnlineNow())
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
         val manager = cm
-        manager?.registerNetworkCallback(request, callback)
+        manager?.registerDefaultNetworkCallback(callback)
         // Poll every 20s — on devices where a network interface stays "up" forever
         // (Ethernet without cable, some TV firmwares), callbacks never fire. This
         // ensures the offline banner still appears when internet is unreachable.

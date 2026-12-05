@@ -14,7 +14,25 @@ import tv.own.owntv.core.model.MediaType
  * produced by the content DAOs (LEFT JOIN content_order). See [ContentOrderEntity].
  */
 @Dao
-interface ContentOrderDao {
+interface ContentOrderDao : ContextRows {
+    @Query(UserDataRelinkSql.O_FIND)
+    override suspend fun findInContext(profileId: Long, type: MediaType, contextKey: String, itemId: Long): PositionedRow?
+
+    @Query(UserDataRelinkSql.O_REPOINT)
+    override suspend fun repointRow(rowId: Long, newItemId: Long): Int
+
+    @Query(UserDataRelinkSql.O_DELETE_ROW)
+    override suspend fun deleteRow(rowId: Long): Int
+
+    /** Adds the row unless the item already has one in its context (a record kept while its content was missing). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(row: ContentOrderEntity): Long
+
+    /** Phase 10O re-sync: moves the item's row to its new id, keeping its position; never writes a position. */
+    @Transaction
+    suspend fun relinkItem(profileId: Long, type: MediaType, contextKey: String, oldItemId: Long, newItemId: Long): RelinkOutcome =
+        relinkInContext(profileId, type, contextKey, oldItemId, newItemId)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(rows: List<ContentOrderEntity>)
 

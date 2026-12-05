@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import tv.own.owntv.core.catalog.VodSortBeforeMove
+import tv.own.owntv.core.catalog.VodSortDefaults
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -49,7 +52,7 @@ import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.SeriesDao
 import tv.own.owntv.core.database.dao.SeriesSortOrderDao
 import tv.own.owntv.core.database.dao.SourceDao
-import tv.own.owntv.core.database.dao.resolveExistingProfileId
+import tv.own.owntv.core.database.dao.existingProfileIdOrNull
 import tv.own.owntv.core.database.entity.DownloadEntity
 import tv.own.owntv.core.database.entity.EpisodeEntity
 import tv.own.owntv.core.database.entity.FavoriteEntity
@@ -68,7 +71,13 @@ import tv.own.owntv.features.live.parseLiveKey
 import tv.own.owntv.features.live.serialize
 import tv.own.owntv.features.customize.MoveTarget
 import tv.own.owntv.features.live.LiveRailItem
-import tv.own.owntv.core.repository.activeProfileSources
+import tv.own.owntv.core.profiles.ProfileTransitions
+import tv.own.owntv.core.profiles.SectionRules
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.currentPages
+import tv.own.owntv.core.profiles.sectionRules
+import tv.own.owntv.core.profiles.whileProfileShown
+import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.player.MediaMeta
 import tv.own.owntv.player.OwnTVPlayer
@@ -98,6 +107,9 @@ class SeriesViewModel(
     private val subtitleController: tv.own.owntv.core.subtitles.SubtitleController,
     private val versionRepository: tv.own.owntv.core.catalog.versions.VersionRepository,
     private val deviceVideo: tv.own.owntv.core.player.DeviceVideoCapabilities,
+    /** PERF-012: the "All" searches with a direct count; absent only in hand-built unit tests (Room's source then). */
+    private val searchPaging: tv.own.owntv.core.database.CatalogSearchPaging? = null,
+    private val transitions: ProfileTransitions = ProfileTransitions(),
 ) : ViewModel() {
 
     data class SeriesMoveState(val items: List<SeriesEntity>, val activeIndex: Int, val contextKey: String)
@@ -105,12 +117,20 @@ class SeriesViewModel(
     val moveState: StateFlow<SeriesMoveState?> = _moveState.asStateFlow()
 
     private data class Ctx(val profileId: Long, val sourceIds: List<Long>)
+    /** BUG-047: the final playback check (shared content rules, playlist ownership, fail closed). */
+    private val playbackAccess = tv.own.owntv.core.content.VodPlaybackAccess(
+        settings, profileDao, sourceDao, tv.own.owntv.features.home.HomeContentRulesReader(customize, profileDao, categoryDao, sourceDao),
+    )
+
     // Observe the active profile's sources reactively so adding/removing a playlist refreshes Series
     // immediately (was read once at startup, so a new playlist showed nothing until app restart).
-    private val ctx: StateFlow<Ctx> = activeProfileSources(settings, sourceDao)
+    private val ctx: StateFlow<Ctx> = currentProfileSources(settings, sourceDao)
         .map { aps -> Ctx(aps.profileId, aps.seriesSourceIds) }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, Ctx(-1L, emptyList()))
+
+    /** For values that belong to a profile: kept between screens, but never into the next profile (Phase 10N). */
+    private val whileShown = whileProfileShown(settings.activeProfileId)
 
     private val folderContextKeys: StateFlow<Map<Long, String>> = ctx
         .flatMapLatest { c ->
@@ -132,7 +152,7 @@ class SeriesViewModel(
 
     /** This profile's hide/rename/reorder customizations for Series. */
     private val custom: StateFlow<SectionCustomizations> = ctx
-        .flatMapLatest { c ->
+        .currentOnly(owner = { it.profileId }, none = SectionCustomizations()) { c ->
             if (c.profileId < 0) flowOf(SectionCustomizations())
             else customize.observe(c.profileId, MediaType.SERIES)
         }
@@ -196,30 +216,47 @@ class SeriesViewModel(
      * Category DB ids of this profile's hidden Series categories — so hiding a category hides its
      * series everywhere (All, search, Home rails), not just the rail folder (mirrors Live TV).
      */
-    private val hiddenCategoryIds: StateFlow<Set<Long>> = ctx
-        .flatMapLatest { c ->
-            if (c.profileId < 0) {
-                flowOf(emptySet())
-            } else {
-                combine(categoryDao.observe(c.sourceIds, MediaType.SERIES), custom, profileDao.observeById(c.profileId)) { cats, cust, profile ->
-                    tv.own.owntv.core.content.AdultCategoryClassifier.hiddenCategoryIds(
-                        cats,
-                        cust.hiddenCategories,
-                        profile?.isKids == true,
-                    )
-                }
-            }
+    // Phase 10N: null until the profile's own rules have loaded, and then nothing is listed.
+    private val rules: StateFlow<SectionRules?> = sectionRules(
+        ctx.map { it.profileId to it.sourceIds }, MediaType.SERIES, customize, categoryDao, profileDao,
+    ).stateIn(viewModelScope, whileShown, null)
+
+    /**
+     * The order the list uses: the customer's saved choice, else the automatic default for this profile's playlists
+     * ([VodSortDefaults]: Date added — the series' `last_modified ?: added` — when it can see a dated series, else
+     * playlist order). With a saved choice nothing is looked up. Decided once per screen visit (and again on a profile
+     * or playlist change), never because a sync wrote while the customer browses. Null until known: the list waits
+     * rather than flashing another order first (this used to start as A–Z).
+     */
+    private val effectiveSort: StateFlow<SettingsRepository.SortMode?> = VodSortDefaults.effectiveSort(
+        saved = settings.savedSortSeries,
+        rules = rules,
+        scopeOf = { it.profileId to it.sourceIds },
+        automatic = ::automaticSort,
+    ).stateIn(viewModelScope, whileShown, null)
+
+    /** List ordering for the sort chip, the folder rail and Move mode. */
+    val sortMode: StateFlow<SettingsRepository.SortMode> = effectiveSort.filterNotNull()
+        .stateIn(viewModelScope, whileShown, VodSortDefaults.WHEN_DATED)
+
+    private suspend fun automaticSort(r: SectionRules): SettingsRepository.SortMode = try {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            VodSortDefaults.automatic(
+                VodSortDefaults.hasVisibleDatedTitle(
+                    hiddenItemCount = r.customizations.hiddenItems.size,
+                    rows = { limit ->
+                        seriesDao.datedTitles(r.sourceIds.ifEmpty { listOf(-1L) }, VodSortDefaults.hiddenCategoryArg(r.hiddenCategoryIds), limit)
+                    },
+                    visible = r::shows,
+                ),
+            )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
-
-    /** Customizations + resolved hidden-category ids, bundled so the list pipeline takes one flow. */
-    private data class CustState(val cust: SectionCustomizations, val hiddenCats: Set<Long>)
-    private val custResolved: StateFlow<CustState> = combine(custom, hiddenCategoryIds) { c, h -> CustState(c, h) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CustState(SectionCustomizations(), emptySet()))
-
-    /** List ordering for this section (Provider order vs A–Z), persisted in DataStore. */
-    val sortMode: StateFlow<SettingsRepository.SortMode> = settings.sortSeries
-        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.SortMode.ALPHA)
+    } catch (c: kotlinx.coroutines.CancellationException) {
+        throw c
+    } catch (t: Throwable) {
+        Log.w(TAG, "default sort check failed; using playlist order", t)
+        VodSortDefaults.WHEN_UNDATED
+    }
 
     fun toggleSort() {
         viewModelScope.launch {
@@ -276,7 +313,7 @@ class SeriesViewModel(
             if (s == null) null
             else SeriesMeta(s.id, runCatching { metadata.resolveSeries(s, allowNetwork = false) }.getOrNull())
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, whileShown, null)
 
     data class SeriesMeta(val seriesId: Long, val cache: tv.own.owntv.core.database.entity.MetadataCacheEntity?)
 
@@ -365,6 +402,8 @@ class SeriesViewModel(
         viewModelScope.launch {
             player.queueEnded.collect { continueToNextSeason() }
         }
+        // BUG-037: a customer's Next / Previous saves the outgoing episode first (its position is still readable).
+        player.beforeQueueStep = { saveEpisodeProgressNow() }
         // In-season advance (auto-next / HUD prev-next) happens inside the player — re-point the
         // subtitle context at the NEW episode (subtitle plan Phase 5), else a subtitle search or §9
         // restore mid-episode-2 would still target episode 1. Index into the queue this VM submitted.
@@ -394,15 +433,32 @@ class SeriesViewModel(
 
     private var playingQueue: PlayingQueue? = null
 
-    /** A season's last episode finished with auto-play on — start the next season's first episode, if any.
-     *  Matches the just-finished episode by its stream URL (robust to in-season auto-advance). */
+    /** BUG-013: the one next-season start in flight, so a repeated end signal never starts two. */
+    private var seasonRollJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * A season's last episode finished with auto-play on — start the next season's first episode, if any.
+     *
+     * BUG-013: the finished episode is the one the player is actually on ([playingEpisodeRef], re-pinned on every
+     * in-season advance) in the queue this view model submitted ([playingQueue]). Before, it was matched by stream
+     * URL within whichever series page was open, so Stalker (URLs minted per play), another open series and the mini
+     * player never continued; and only season n+1 counted, so a gap (1, 2, 4) stopped. The episode list is read
+     * fresh (newly added episodes count, deleted ones do not), within the same series row (a 4K version's queue
+     * never continues into the 1080p version), and the start still goes through [playEpisodeQueue] and its BUG-047
+     * check. Nothing happens once the customer has left or something else plays.
+     */
     private fun continueToNextSeason() {
-        val url = player.currentMediaUrl ?: return
-        val all = episodes.value
-        val finished = all.firstOrNull { it.streamUrl == url } ?: return // not one of this series' episodes
-        // Within the same series row: a queue in one version never continues into another's episodes.
-        val nextEpisode = EpisodeQueues.nextSeasonFirst(all, finished) ?: return // no next season — series finished
-        playEpisode(nextEpisode)
+        val ref = playingEpisodeRef ?: return
+        val queue = playingQueue ?: return
+        if (ref.episode.seriesId != queue.show.id || !playerIsOn(ref)) return
+        val epoch = transitions.epoch
+        seasonRollJob?.cancel()
+        seasonRollJob = viewModelScope.launch {
+            val all = seriesDao.episodesBySeriesOnce(queue.show.id)
+            val nextEpisode = EpisodeQueues.nextSeasonFirst(all, ref.episode) ?: return@launch // the series is finished
+            if (playingEpisodeRef !== ref || !playerIsOn(ref)) return@launch // left, or another title started meanwhile
+            playQueueAskedAt(epoch, queue.show, EpisodeQueues.seasonQueue(all, nextEpisode), nextEpisode, 0, openPage = false)
+        }
     }
 
     /**
@@ -414,15 +470,33 @@ class SeriesViewModel(
         if (ref.contentKey != null) player.currentMediaContentKey == ref.contentKey
         else player.currentMediaUrl != null && player.currentMediaUrl == ref.episode.streamUrl
 
+    /** The episode the player is on and its position and length. */
+    private fun watchedNow(): Triple<PlayingEpisodeRef, Long, Long>? {
+        val ref = playingEpisodeRef ?: return null
+        if (player.isLiveContent || !playerIsOn(ref)) return null
+        // Only a title that genuinely started has a position of its own; until then the player may
+        // still hold the previous title's values, which must never become this title's resume point.
+        val (pos, dur) = player.persistableVodProgress() ?: return null
+        return Triple(ref, pos, dur)
+    }
+
+    /** Phase 10N: as for movies: the last position, saved for the profile that was watching, and published nowhere. */
+    private fun saveBeforeProfileChange() {
+        val (ref, pos, dur) = watchedNow() ?: return
+        viewModelScope.launch {
+            runCatching {
+                progressDao.save(
+                    PlaybackProgressEntity(profileId = ref.profileId, mediaType = MediaType.EPISODE, itemId = ref.episode.id, positionMs = pos, durationMs = dur),
+                )
+            }.onFailure { t -> Log.w(TAG, "saveEpisodeProgressNow progress save failed episodeId=${ref.episode.id} profile=${ref.profileId}", t) }
+        }
+    }
+
     /** Saves the position of the episode the player is actually on — including one the player itself
      *  switched to via prev/next or auto-advance, which re-pins the ref in [init]. */
     fun saveEpisodeProgressNow() {
-        val ref = playingEpisodeRef ?: return
+        val (ref, pos, dur) = watchedNow() ?: return
         val ep = ref.episode
-        if (player.isLiveContent || !playerIsOn(ref)) return
-        // Only a title that genuinely started has a position of its own; until then the player may
-        // still hold the previous title's values, which must never become this title's resume point.
-        val (pos, dur) = player.persistableVodProgress() ?: return
         viewModelScope.launch {
             // The position belongs to the profile that started playback. If the user switched
             // profiles mid-episode, drop it rather than writing it into the new profile's list.
@@ -436,12 +510,16 @@ class SeriesViewModel(
             }.onFailure { t ->
                 Log.w(TAG, "saveEpisodeProgressNow progress save failed episodeId=${ep.id} profile=$pid", t)
             }
+            if (watchNextRestoreCheckedFor !== ref) { // BUG-036: once per start, before this episode is published
+                watchNextRestoreCheckedFor = ref
+                restoreWatchNextOnPlay(pid, ep.seriesId)
+            }
             launcherIntegrationRepository.publishEpisodeProgress(pid, ep.id, pos, dur)
         }
     }
 
     val railItems: StateFlow<List<LiveRailItem>> = ctx
-        .flatMapLatest { c ->
+        .currentOnly(owner = { it.profileId }, none = defaultRail) { c ->
             if (c.profileId < 0) flowOf(defaultRail)
             else combine(
                 categoryDao.observe(c.sourceIds, MediaType.SERIES),
@@ -452,7 +530,7 @@ class SeriesViewModel(
                 // A–Z also sorts the category folders (custom categories included); manually moved
                 // categories stay pinned first. Custom categories ride the SAME customization keys,
                 // so renames/hides/reorders apply to them with no extra code (#87).
-                val kids = profile?.isKids == true
+                val kids = profile?.isKids != false
                 val visibleCats = if (kids) cats.filterNot { tv.own.owntv.core.content.AdultCategoryClassifier.isAdult(it.name) } else cats
                 val visibleCustoms = if (kids) cust.customCategories.filterNot { tv.own.owntv.core.content.AdultCategoryClassifier.isAdult(it.name) } else cust.customCategories
                 val folders = visibleCats.applyCustomizationsWithCustoms(cust, visibleCustoms, alphaRest = sort == SettingsRepository.SortMode.ALPHA)
@@ -464,27 +542,30 @@ class SeriesViewModel(
                 }
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), defaultRail)
+        .stateIn(viewModelScope, whileShown, defaultRail)
 
     val series: Flow<PagingData<SeriesEntity>> = combine(
-        _selected, ctx, _search.map { it.trim() }.debounce(300).distinctUntilChanged(), sortMode, _listRefresh,
-    ) { key, c, query, sort, _ -> Args(key, c, query, sort) }
-        .combine(custResolved) { args, cs -> args to cs }
+        _selected, rules, _search.map { it.trim() }.debounce(300).distinctUntilChanged(), effectiveSort, _listRefresh,
+    ) { key, rules, query, sort, refresh -> Args(key, rules, query, sort, refresh) }
         // Rebuild the pager when a folder gains/loses manual order (C3): the fast-path plain
         // PagingSource doesn't observe content_order, so the switch must recreate it.
         .combine(orderedContexts) { p, _ -> p }
-        .flatMapLatest { (args, cs) ->
+        .currentPages(owner = { it.rules?.profileId }) { args ->
+            val rules = args.rules ?: return@currentPages flowOf()
+            val sort = args.sort ?: return@currentPages flowOf() // default sort not known yet: list nothing, no flash
+            val c = Ctx(rules.profileId, rules.sourceIds)
             // Hidden items/categories are filtered on each fresh PagingData inside the pager chain —
             // a customization change re-creates the pager (same pattern as Live TV).
             Pager(PagingConfig(pageSize = 60, prefetchDistance = 30, initialLoadSize = 90, maxSize = 300)) {
-                pagingSource(args.key, args.ctx, args.query, args.sort)
+                // Phase 9C: a grid holds its refresh during a sync only while no category is hidden (see pagingSource).
+                pagingSource(args.key, c, args.query, sort, coalesceDuringSync = rules.hiddenCategoryIds.isEmpty())
             }.flow.map { paging ->
-                val cust = cs.cust
+                val cust = rules.customizations
                 val movedFrom = cust.movedFromOrigin
-                if (cust.hiddenItems.isEmpty() && cust.itemNames.isEmpty() && cs.hiddenCats.isEmpty() && movedFrom.isEmpty()) paging
+                if (cust.hiddenItems.isEmpty() && cust.itemNames.isEmpty() && rules.hiddenCategoryIds.isEmpty() && movedFrom.isEmpty()) paging
                 else paging.filter { s ->
                     CustomizeKeys.series(s) !in cust.hiddenItems &&
-                        (s.categoryId == null || s.categoryId !in cs.hiddenCats) &&
+                        (s.categoryId == null || s.categoryId !in rules.hiddenCategoryIds) &&
                         // Moved-out items leave ONLY their origin folder (they stay in All/search).
                         (movedFrom[CustomizeKeys.series(s)]?.let { origin ->
                             args.key !is LiveKey.Folder || origin != folderContextKeys.value[args.key.id]
@@ -497,19 +578,29 @@ class SeriesViewModel(
         }
         .cachedIn(viewModelScope)
 
-    private data class Args(val key: LiveKey, val ctx: Ctx, val query: String, val sort: SettingsRepository.SortMode)
+    private data class Args(
+        val key: LiveKey,
+        val rules: SectionRules?,
+        val query: String,
+        val sort: SettingsRepository.SortMode?,
+        val refresh: Int,
+    )
 
-    val count: StateFlow<Int> = combine(_selected, ctx, hiddenCategoryIds) { key, c, hidden -> Triple(key, c, hidden) }
-        .flatMapLatest { (key, c, hidden) -> countFlow(key, c, hidden).throttleLatest() } // C2: cap live COUNT re-runs during bulk sync
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    val count: StateFlow<Int> = combine(_selected, rules) { key, rules -> key to rules }
+        .currentOnly(owner = { it.second?.profileId }, none = 0) { (key, rules) ->
+            if (rules == null) flowOf(0)
+            // C2: cap live COUNT re-runs during bulk sync
+            else countFlow(key, Ctx(rules.profileId, rules.sourceIds), rules.hiddenCategoryIds).throttleLatest()
+        }
+        .stateIn(viewModelScope, whileShown, 0)
 
     val favoriteIds: StateFlow<Set<Long>> = ctx
-        .flatMapLatest { favoriteDao.observeFavoriteIds(it.profileId, MediaType.SERIES) }
+        .currentOnly(owner = { it.profileId }, none = emptyList()) { favoriteDao.observeFavoriteIds(it.profileId, MediaType.SERIES) }
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     val episodes: StateFlow<List<EpisodeEntity>> = _openedSeries
-        .flatMapLatest { s -> if (s == null) flowOf(emptyList()) else seriesDao.episodesBySeries(s.id) }
+        .currentOnly(owner = { it?.id }, none = emptyList()) { s -> if (s == null) flowOf(emptyList()) else seriesDao.episodesBySeries(s.id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Per-episode resume progress for the open series (keyed by episode id). Reactive so the UI's watched
@@ -517,12 +608,12 @@ class SeriesViewModel(
      *  is saved — no manual refresh needed. Re-seeds when the profile or open series changes. */
     val episodeProgress: StateFlow<Map<Long, PlaybackProgressEntity>> =
         combine(ctx, _openedSeries) { c, s -> c to s }
-            .flatMapLatest { (c, s) ->
+            .currentOnly(owner = { (c, s) -> c.profileId to s?.id }, none = emptyList()) { (c, s) ->
                 if (c.profileId < 0 || s == null) flowOf(emptyList())
                 else progressDao.observeSeriesEpisodeProgress(c.profileId, s.id)
             }
             .map { list -> list.associateBy { it.itemId } }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+            .stateIn(viewModelScope, whileShown, emptyMap())
 
     /** Episode ids in the open series that have been watched to ≥95% — drives ✓ marks, season "x/y" counts,
      *  and the "Hide watched" filter. */
@@ -569,6 +660,7 @@ class SeriesViewModel(
             progressDao.save(
                 PlaybackProgressEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id, positionMs = 1L, durationMs = 1L),
             )
+            refreshWatchNext(pid) // BUG-036
         }
     }
 
@@ -577,6 +669,7 @@ class SeriesViewModel(
         viewModelScope.launch {
             val pid = currentProfileId() ?: return@launch
             progressDao.clear(pid, MediaType.EPISODE, episode.id)
+            refreshWatchNext(pid) // BUG-036
         }
     }
 
@@ -687,7 +780,7 @@ class SeriesViewModel(
             if (ep == null || show == null) null
             else EpisodeMeta(ep.id, runCatching { metadata.resolveEpisode(show, ep) }.getOrNull())
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, whileShown, null)
 
     data class EpisodeMeta(val episodeId: Long, val cache: tv.own.owntv.core.database.entity.MetadataCacheEntity?)
 
@@ -747,7 +840,37 @@ class SeriesViewModel(
                     )
                 }
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+            .stateIn(viewModelScope, whileShown, emptyMap())
+
+    /**
+     * Phase 10N: the profile is changing. What it was watching is saved first (see [saveBeforeProfileChange]); then
+     * the queue, the open series page and the focused items go. LiveViewModel stops the player.
+     */
+    private fun endForProfileChange() {
+        seasonRollJob?.cancel()
+        seriesVersionsJob?.cancel()
+        choosingEpisodeVersion?.cancel()
+        playingEpisodeRef = null
+        playingQueue = null
+        _playingSeries.value = null
+        closeSeries()
+        foundVersions = emptyList()
+        _seriesVersions.value = null
+        _versionNotice.value = null
+        _openedSeriesMeta.value = null
+        openedMetaSeriesId = null
+        _episodesLoading.value = false
+        _lastPlayedEpisodeId.value = null
+        _selectedSeason.value = 1
+        _selectedEpisode.value = null
+        _selectedSeries.value = null
+        _moveState.value = null
+        subtitleController.clear()
+    }
+
+    init {
+        transitions.onChange(viewModelScope, save = ::saveBeforeProfileChange, clear = ::endForProfileChange)
+    }
 
     fun openSeries(s: SeriesEntity) {
         switchingVersion?.cancel()
@@ -759,15 +882,18 @@ class SeriesViewModel(
         _openedSeriesMeta.value = null
         openedMetaSeriesId = s.id
         Log.d(TAG, "openSeries seriesId=${s.id} profile=${ctx.value.profileId}")
+        val epoch = transitions.epoch
         viewModelScope.launch {
             _episodesLoading.value = true
             val info = seriesRepository.loadEpisodesWithInfo(s)
+            if (epoch != transitions.epoch) return@launch // opened by the previous profile
             _openedSeriesMeta.value = info
             // Jump to where you left off: seed the last-watched episode (and its season) from saved progress
             // BEFORE clearing loading, so the screen's focus effect lands on it instead of episode 1 (#22).
             val eps = seriesDao.episodesBySeries(s.id).first()
             val lastEp = progressDao.lastWatchedEpisodeId(ctx.value.profileId, s.id)
                 ?.let { id -> eps.firstOrNull { it.id == id } }
+            if (epoch != transitions.epoch) return@launch
             if (lastEp != null) {
                 _selectedSeason.value = lastEp.seasonNumber
                 _lastPlayedEpisodeId.value = lastEp.id
@@ -777,9 +903,10 @@ class SeriesViewModel(
     }
 
     fun openSeriesById(seriesId: Long) {
+        val epoch = transitions.epoch
         viewModelScope.launch {
             val show = seriesDao.getSeriesById(seriesId) ?: return@launch
-            openSeries(show)
+            if (epoch == transitions.epoch) openSeries(show)
         }
     }
 
@@ -790,22 +917,24 @@ class SeriesViewModel(
     }
 
     suspend fun playFromHomeAsync(seriesId: Long, episodeId: Long, startPositionMs: Long = 0): Boolean {
+        val epoch = transitions.epoch
         val episode = seriesDao.getEpisodeById(episodeId) ?: return false
         val showId = if (seriesId > 0) seriesId else episode.seriesId
         val show = seriesDao.getSeriesById(showId) ?: return false
         if (episode.seriesId != show.id) return false
-        val pid = currentProfileId() ?: return false
-        if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao)) return false
+        // BUG-047: the same final check as every other episode start (playEpisodeQueue re-checks too).
+        playbackAccess.authorizeSeries(show) ?: return false
         // The same call the catalog path makes; its info block (plot, trailer, cast) was dropped here
         // before RC4, so a show opened from Keep Watching had no plot or trailer.
         val info = seriesRepository.loadEpisodesWithInfo(show)
         val queue = seriesDao.episodesBySeries(show.id).first()
-        if (queue.isEmpty()) return false
+        if (queue.isEmpty() || epoch != transitions.epoch) return false
         // A fresh look-up, as opening the show from the catalog does (RC4: Keep Watching never looked).
         loadSeriesVersions(show)
-        playEpisodeQueue(show, queue, episode, startPositionMs)
-        _openedSeriesMeta.value = info
-        openedMetaSeriesId = show.id
+        playQueueAskedAt(epoch, show, queue, episode, startPositionMs, openPage = true) {
+            _openedSeriesMeta.value = info
+            openedMetaSeriesId = show.id
+        }
         return true
     }
 
@@ -869,12 +998,14 @@ class SeriesViewModel(
         seriesVersionsJob?.cancel()
         foundVersions = emptyList()
         _seriesVersions.value = tv.own.owntv.features.versions.VersionsUi.loading(show.id)
+        val epoch = transitions.epoch
         seriesVersionsJob = viewModelScope.launch {
             val ui = kotlinx.coroutines.withTimeoutOrNull(VERSION_LOOKUP_TIMEOUT_MS) {
                 runCatching { buildSeriesVersions(show) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "series version lookup failed seriesId=${show.id}", it) }
                     .getOrNull()
             }
+            if (epoch != transitions.epoch) return@launch // asked for by the previous profile
             _seriesVersions.value = ui ?: tv.own.owntv.features.versions.VersionsUi.single(show.id)
         }
     }
@@ -940,6 +1071,7 @@ class SeriesViewModel(
         if (option.isCurrent || switchingVersion?.isActive == true) return
         val from = _openedSeries.value ?: return
         val fromSeason = _selectedSeason.value
+        val epoch = transitions.epoch
         switchingVersion = viewModelScope.launch {
             val target = seriesDao.getSeriesById(option.itemId) ?: return@launch
             val pid = currentProfileId() ?: return@launch
@@ -959,6 +1091,7 @@ class SeriesViewModel(
                 )
                 val focusId = carry.episodeId
                     ?: progressDao.lastWatchedEpisodeId(pid, target.id)?.takeIf { id -> carry.episodeLost.not() && loaded.episodes.any { it.id == id } }
+                if (epoch != transitions.epoch) return@launch // chosen by the previous profile
                 adoptVersion(target, loaded.info, carry.season, focusId)
                 if (carry.episodeLost) _versionNotice.value = VersionNotice.EPISODE_NOT_IN_VERSION
             } finally {
@@ -1002,10 +1135,12 @@ class SeriesViewModel(
         if (episodeVersionsJob?.isActive == true && _episodeVersions.value?.itemId == episode.id) return
         episodeVersionsJob?.cancel()
         _episodeVersions.value = tv.own.owntv.features.versions.VersionsUi.loading(episode.id)
+        val epoch = transitions.epoch
         episodeVersionsJob = viewModelScope.launch {
             val ui = runCatching { buildEpisodeVersions(show, episode, found) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "episode version lookup failed episodeId=${episode.id}", it) }
                 .getOrNull()
+            if (epoch != transitions.epoch) return@launch // asked for by the previous profile
             _episodeVersions.value = ui ?: tv.own.owntv.features.versions.VersionsUi.single(episode.id)
         }
     }
@@ -1072,6 +1207,7 @@ class SeriesViewModel(
         onPlan: (SeriesEntity, EpisodeEntity, tv.own.owntv.features.versions.VersionChoice.StartPlan) -> Unit,
     ) {
         if (option.unavailable != null || choosingEpisodeVersion?.isActive == true) return
+        val epoch = transitions.epoch
         choosingEpisodeVersion = viewModelScope.launch {
             val episode = seriesDao.getEpisodeById(option.itemId) ?: return@launch
             val show = seriesDao.getSeriesById(episode.seriesId) ?: return@launch
@@ -1084,8 +1220,10 @@ class SeriesViewModel(
                 val info = runCatching { seriesRepository.loadEpisodesWithInfo(show) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                     .getOrNull()
+                if (epoch != transitions.epoch) return@launch // chosen by the previous profile
                 adoptVersion(show, info, episode.seasonNumber, episode.id)
             } else {
+                if (epoch != transitions.epoch) return@launch
                 closeEpisodeVersions()
             }
             onPlan(show, episode, plan)
@@ -1094,15 +1232,50 @@ class SeriesViewModel(
 
     /** Play [episode] of [show] with its season from the database — not from the open list, which may still be another version's. */
     fun playEpisodeOf(show: SeriesEntity, episode: EpisodeEntity, startPositionMs: Long) {
+        val epoch = transitions.epoch
         viewModelScope.launch {
             val queue = EpisodeQueues.seasonQueue(seriesDao.episodesBySeriesOnce(show.id), episode).ifEmpty { listOf(episode) }
-            playEpisodeQueue(show, queue, episode, startPositionMs)
+            playQueueAskedAt(epoch, show, queue, episode, startPositionMs, openPage = true)
         }
     }
 
     /** The user's resume preference (Always / Ask / Never) — the screen drives the prompt. */
     val resumeMode: StateFlow<SettingsRepository.ResumeMode> = settings.resumeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsRepository.ResumeMode.ASK)
+
+    /**
+     * BUG-012: where Play starts [episode] — Settings → Resume (Always / Ask / Never), a watched episode (including Mark
+     * watched) from the start, and only this episode's own progress. Before, "Always" started at 0:00 and a watched
+     * episode asked "Resume at 0:00".
+     */
+    suspend fun startPlan(episode: EpisodeEntity): tv.own.owntv.core.player.ResumeStart.Plan {
+        val progress = currentProfileId()?.let { progressDao.get(it, MediaType.EPISODE, episode.id) }
+        return tv.own.owntv.core.player.ResumeStart.plan(settings.resumeMode.first(), episode.id, progress)
+    }
+
+    /** The context menu's "Play" (resume intent): the saved place unless the episode is finished. */
+    suspend fun resumePositionMs(episode: EpisodeEntity): Long {
+        val progress = currentProfileId()?.let { progressDao.get(it, MediaType.EPISODE, episode.id) }
+        return when (val plan = tv.own.owntv.core.player.ResumeStart.plan(SettingsRepository.ResumeMode.AUTO, episode.id, progress)) {
+            is tv.own.owntv.core.player.ResumeStart.Plan.Play -> plan.startMs
+            is tv.own.owntv.core.player.ResumeStart.Plan.Ask -> plan.positionMs
+        }
+    }
+
+    /** BUG-012: the Resume setting applied to a version picker's own start point. */
+    suspend fun startPlanAt(positionMs: Long): tv.own.owntv.core.player.ResumeStart.Plan =
+        tv.own.owntv.core.player.ResumeStart.forPosition(settings.resumeMode.first(), positionMs)
+
+    /**
+     * BUG-014: whether starting [episode] plays in the app (so the screen opens the full-screen player) or goes to the
+     * external player. A protected (DRM) episode always plays here. Before, Series always opened the in-app player,
+     * which sat idle (with an extra mpv instance) behind the external app.
+     */
+    fun opensInApp(episode: EpisodeEntity): Boolean = !externalPlayerOn.value || episode.drmConfig != null
+
+    /** [opensInApp] for a start by id (Home rails, Continue Watching). */
+    suspend fun opensInAppByEpisodeId(episodeId: Long): Boolean =
+        !externalPlayerOn.value || seriesDao.getEpisodeById(episodeId)?.drmConfig != null
 
     /** Saved resume position for [episode] (0 when none) — used by the screen to decide the prompt. */
     suspend fun savedPositionMs(episode: EpisodeEntity): Long =
@@ -1133,28 +1306,31 @@ class SeriesViewModel(
         seriesDao.getSeriesById(episode.seriesId)?.let { sourceDao.getById(it.sourceId) }?.userAgent
 
     fun playEpisodeExternal(episode: EpisodeEntity) {
+        val epoch = transitions.epoch
         _lastPlayedEpisodeId.value = episode.id
         viewModelScope.launch {
-            val pid = currentProfileId()
             val show = seriesDao.getSeriesById(episode.seriesId) ?: return@launch
-            if (pid != null && !tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao)) return@launch
+            // BUG-047: the active profile, its hidden/Kids rules and its playlists, read now; fails closed.
+            val pid = playbackAccess.authorizeSeries(show) ?: return@launch
             Log.d(TAG, "playEpisodeExternal episodeId=${episode.id}")
             val url = resolvedEpisodeUrlOrNull(episode) ?: return@launch
-            externalPlayerLauncher.launch(
+            val userAgent = episodeSourceUa(episode)
+            if (!playbackAccess.stillActive(pid)) return@launch // profile switched during the lookup
+            if (epoch != transitions.epoch) return@launch // also when it switched back; last, with nothing to wait for after it
+            val handedOff = externalPlayerLauncher.launch(
                 url = url,
                 title = episode.name.takeIf { it.isNotBlank() },
                 subtitle = show.name,
-                userAgent = episodeSourceUa(episode),
+                userAgent = userAgent,
                 httpHeaders = episode.httpHeaders,
             )
-            if (pid != null) {
-                runCatching {
-                    historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
-                }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
-                runCatching {
-                    historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
-                }.onFailure { t -> Log.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
-            }
+            if (handedOff) restoreWatchNextOnPlay(pid, show.id) // BUG-036: the furthest the app can see playback go
+            runCatching {
+                historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
+            }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
+            runCatching {
+                historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
+            }.onFailure { t -> Log.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
         }
     }
 
@@ -1164,16 +1340,33 @@ class SeriesViewModel(
         // The open show just changed (another version) and its episode list has not caught up yet:
         // build the queue from the database instead of from the previous version's list.
         if (show.id != episode.seriesId || seasonEpisodes.none { it.id == episode.id }) {
+            val epoch = transitions.epoch
             viewModelScope.launch {
                 val owner = if (show.id == episode.seriesId) show else seriesDao.getSeriesById(episode.seriesId) ?: return@launch
-                playEpisodeQueue(owner, EpisodeQueues.seasonQueue(seriesDao.episodesBySeriesOnce(owner.id), episode).ifEmpty { listOf(episode) }, episode, startPositionMs)
+                val queue = EpisodeQueues.seasonQueue(seriesDao.episodesBySeriesOnce(owner.id), episode).ifEmpty { listOf(episode) }
+                playQueueAskedAt(epoch, owner, queue, episode, startPositionMs, openPage = true)
             }
             return
         }
         playEpisodeQueue(show, seasonEpisodes, episode, startPositionMs)
     }
 
-    fun playEpisodeQueue(show: SeriesEntity, queue: List<EpisodeEntity>, episode: EpisodeEntity, startPositionMs: Long = 0) {
+    fun playEpisodeQueue(
+        show: SeriesEntity,
+        queue: List<EpisodeEntity>,
+        episode: EpisodeEntity,
+        startPositionMs: Long = 0,
+        /** False for the automatic next-season start: the details page the customer is browsing stays as it is. */
+        openPage: Boolean = true,
+    ) = playQueueAskedAt(transitions.epoch, show, queue, episode, startPositionMs, openPage)
+
+    /** The show being played, and its details page (with [onPageOpened] for its info) when [openPage]. */
+    private fun showPlaying(show: SeriesEntity, episode: EpisodeEntity, openPage: Boolean, onPageOpened: () -> Unit) {
+        _playingSeries.value = show
+        if (!openPage) {
+            if (_openedSeries.value?.id == show.id) _lastPlayedEpisodeId.value = episode.id
+            return
+        }
         if (_openedSeries.value?.id != show.id) {
             // Another show: drop the previous one's info and pickers so its plot never shows here.
             switchingVersion?.cancel()
@@ -1182,11 +1375,30 @@ class SeriesViewModel(
             openedMetaSeriesId = null
         }
         _openedSeries.value = show
-        _playingSeries.value = show
         _lastPlayedEpisodeId.value = episode.id
+        onPageOpened()
+    }
+
+    /**
+     * [playEpisodeQueue], asked for while [epoch] was current: nothing starts if the profile changed since, away and
+     * back included. Phase 10N: the details page opens only once the show is allowed; a refused episode left it open.
+     */
+    private fun playQueueAskedAt(
+        epoch: Int,
+        show: SeriesEntity,
+        queue: List<EpisodeEntity>,
+        episode: EpisodeEntity,
+        startPositionMs: Long,
+        openPage: Boolean,
+        onPageOpened: () -> Unit = {},
+    ) {
         viewModelScope.launch {
-            val pid = currentProfileId()
-            if (pid != null && !tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, show.categoryId, profileDao, categoryDao)) return@launch
+            // BUG-047: the active profile, its hidden/Kids rules and its playlists, read now from the stored show;
+            // the episode must belong to it. Fails closed (no resolvable profile, no rules, another playlist).
+            if (episode.seriesId != show.id) return@launch
+            val pid = playbackAccess.authorizeSeries(seriesDao.getSeriesById(show.id)) ?: return@launch
+            if (epoch != transitions.epoch) return@launch // asked for by the previous profile
+            showPlaying(show, episode, openPage, onPageOpened)
             // External player (global toggle): launch only the selected episode (external players are
             // single-item — no prev/next queue). History is still recorded; resume position and the
             // in-app HUD/progress tick are not, since OwnTV can't observe the external app.
@@ -1196,21 +1408,23 @@ class SeriesViewModel(
             if (settings.externalPlayerSeries.first() && episode.drmConfig == null) {
                 Log.d(TAG, "playEpisodeQueue seriesId=${show.id} episodeId=${episode.id} -> external player")
                 val url = resolvedEpisodeUrlOrNull(episode) ?: return@launch
-                externalPlayerLauncher.launch(
+                val userAgent = sourceDao.getById(show.sourceId)?.userAgent
+                if (!playbackAccess.stillActive(pid)) return@launch // profile switched during the lookup
+                if (epoch != transitions.epoch) return@launch // also when it switched back
+                val handedOff = externalPlayerLauncher.launch(
                     url = url,
                     title = episode.name.takeIf { it.isNotBlank() },
                     subtitle = show.name,
-                    userAgent = sourceDao.getById(show.sourceId)?.userAgent,
+                    userAgent = userAgent,
                     httpHeaders = episode.httpHeaders,
                 )
-                if (pid != null) {
-                    runCatching {
-                        historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
-                    }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
-                    runCatching {
-                        historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
-                    }.onFailure { t -> Log.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
-                }
+                if (handedOff) restoreWatchNextOnPlay(pid, show.id) // BUG-036: the furthest the app can see playback go
+                runCatching {
+                    historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
+                }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
+                runCatching {
+                    historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
+                }.onFailure { t -> Log.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
                 return@launch
             }
             val startIndex = queue.indexOfFirst { it.id == episode.id }.coerceAtLeast(0)
@@ -1221,11 +1435,10 @@ class SeriesViewModel(
             // stored streamUrl is the season cmd (shared by the whole season), and the per-episode
             // create_link URL is short-lived, so next/prev/autoplay must each mint a fresh one.
             val needsResolve = streamUrlResolver.needsResolve(source)
-            playingEpisodeRef = pid?.let {
-                PlayingEpisodeRef(
-                    episode, it, tv.own.owntv.core.player.enginePinKey(show.sourceId, "EPISODE", episode.remoteId),
-                )
-            }
+            if (epoch != transitions.epoch) return@launch // the profile changed during the reads above
+            playingEpisodeRef = PlayingEpisodeRef(
+                episode, pid, tv.own.owntv.core.player.enginePinKey(show.sourceId, "EPISODE", episode.remoteId),
+            )
             player.playEpisodes(
                 items = queue.map { ep ->
                     PlaylistItem(
@@ -1238,6 +1451,9 @@ class SeriesViewModel(
                             // P6 — engine pins key on this, not on the URL: for Stalker the queue's
                             // stored URL is the shared season cmd and the played URL is minted per item.
                             contentKey = tv.own.owntv.core.player.enginePinKey(show.sourceId, "EPISODE", ep.remoteId),
+                            // Series audio memory: every episode of this series (any season) shares the profile's
+                            // remembered audio language for it, on this playlist.
+                            audioScope = tv.own.owntv.core.player.SeriesAudioScope.of(pid, show.sourceId, show.remoteId),
                         ),
                         resolveUrl = if (needsResolve && source != null) {
                             { streamUrlResolver.resolve(source, ep.streamUrl, vod = true, episode = ep.episodeNumber) }
@@ -1252,23 +1468,21 @@ class SeriesViewModel(
             )
             // Enable the player's OpenSubtitles search for this episode (subtitle plan §4). The parent
             // series' TMDB id gives the strongest episode match (review R7) when metadata is available.
-            if (pid != null) {
-                val parentTmdbId = runCatching { metadata.resolveSeries(show)?.tmdbId?.toLong() }.getOrNull()
+            val parentTmdbId = runCatching { metadata.resolveSeries(show)?.tmdbId?.toLong() }.getOrNull()
+            if (epoch == transitions.epoch) {
                 subtitleController.setEpisode(pid, show, episode, parentTmdbId)
                 // Remember the queue so player-driven advances re-point the context (Phase 5, init).
                 playingQueue = PlayingQueue(show, queue, pid, parentTmdbId)
             }
-            if (pid != null) {
-                runCatching {
-                    historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
-                }.onFailure { t ->
-                    Log.w(TAG, "playEpisodeQueue episode history record failed episodeId=${episode.id} profile=$pid", t)
-                }
-                runCatching {
-                    historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
-                }.onFailure { t ->
-                    Log.w(TAG, "playEpisodeQueue series history record failed seriesId=${episode.seriesId} profile=$pid", t)
-                }
+            runCatching {
+                historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
+            }.onFailure { t ->
+                Log.w(TAG, "playEpisodeQueue episode history record failed episodeId=${episode.id} profile=$pid", t)
+            }
+            runCatching {
+                historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
+            }.onFailure { t ->
+                Log.w(TAG, "playEpisodeQueue series history record failed seriesId=${episode.seriesId} profile=$pid", t)
             }
         }
     }
@@ -1285,8 +1499,7 @@ class SeriesViewModel(
     }
 
     private suspend fun currentProfileId(): Long? {
-        val preferred = settings.activeProfileId.first()
-        return if (preferred >= 0) profileDao.resolveExistingProfileId(preferred) else null
+        return profileDao.existingProfileIdOrNull(settings.activeProfileId.first())
     }
 
     /** Download states for the open show's episodes, keyed by episode id. */
@@ -1366,13 +1579,14 @@ class SeriesViewModel(
             _moveState.value = SeriesMoveState(items, idx, contextKey)
             // Manual order is only visible in playlist order, so Move switches the list to it — but that
             // is a means, not a choice the user made. Remember what they had so Cancel can put it back.
-            sortBeforeMove = sortMode.value
+            // Default sort: whether that order was the customer's choice or the automatic default matters to Cancel.
+            sortBeforeMove = VodSortBeforeMove(sortMode.value, saved = settings.savedSortSeries.first() != null)
             settings.setSortSeries(SettingsRepository.SortMode.PLAYLIST)
         }
     }
 
     /** The sort the user was on before [enterMoveMode] switched the list to playlist order. */
-    private var sortBeforeMove: SettingsRepository.SortMode? = null
+    private var sortBeforeMove: VodSortBeforeMove? = null
 
     fun moveUp() {
         val s = _moveState.value ?: return
@@ -1414,8 +1628,10 @@ class SeriesViewModel(
         // Cancel means nothing changed — including the sort Move switched away from.
         val previous = sortBeforeMove ?: return
         sortBeforeMove = null
-        if (previous != SettingsRepository.SortMode.PLAYLIST) {
-            viewModelScope.launch { settings.setSortSeries(previous) }
+        when (VodSortBeforeMove.onCancel(previous)) {
+            VodSortBeforeMove.Restore.CHOICE -> viewModelScope.launch { settings.setSortSeries(previous.mode) }
+            VodSortBeforeMove.Restore.AUTOMATIC -> viewModelScope.launch { settings.clearSortSeries() }
+            VodSortBeforeMove.Restore.NOTHING -> Unit
         }
     }
 
@@ -1425,30 +1641,98 @@ class SeriesViewModel(
         viewModelScope.launch {
             val pid = currentProfileId() ?: return@launch
             customize.setItemHidden(pid, MediaType.SERIES, CustomizeKeys.series(series), series.name, true)
+            refreshWatchNext(pid) // BUG-036
         }
     }
 
     fun removeFromHistory(seriesId: Long) {
         viewModelScope.launch {
             val pid = currentProfileId() ?: return@launch
-            historyDao.remove(pid, MediaType.SERIES, seriesId)
+            val removed = try {
+                historyDao.remove(pid, MediaType.SERIES, seriesId)
+                true
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                Log.w(TAG, "remove from history failed seriesId=$seriesId profile=$pid", e)
+                false
+            }
+            if (!removed) return@launch // nothing changed: the series does not leave Watch Next either
+            // BUG-036 (approved): the series also leaves Android TV's Watch Next for this profile. Every episode
+            // position, resume point and watched state is kept (nothing in progress is touched); watching the series
+            // again brings it back ([restoreWatchNextOnPlay]).
+            seriesDao.getSeriesById(seriesId)?.let { show ->
+                try {
+                    val profiles = profileDao.getAllOnce().map { it.id }.toSet()
+                    val sources = sourceDao.getAllOnce().map { it.id }.toSet()
+                    settings.removeSeriesFromWatchNext(pid, show, profiles, sources)
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    throw c
+                } catch (e: Exception) {
+                    Log.w(TAG, "watch next removal not saved seriesId=$seriesId", e)
+                }
+            }
+            refreshWatchNext(pid)
             refreshList() // the History category uses a manual PagingSource — force a rebuild
         }
     }
 
-    private fun pagingSource(key: LiveKey, c: Ctx, query: String, sort: SettingsRepository.SortMode): PagingSource<Int, SeriesEntity> {
+    /** BUG-036: the start whose first genuine save already checked for a removed series. */
+    private var watchNextRestoreCheckedFor: PlayingEpisodeRef? = null
+
+    /**
+     * BUG-036: the customer watches a series again: an authorised start ([playEpisodeQueue] checks the profile's
+     * rules first) that genuinely played (in-app: the first progress save, which exists only once the player has
+     * picture, sound or an opened paused start; external app: a player took the hand-off). The series comes back to
+     * Watch Next under its usual rules. Opening details, a trailer, a failed or refused start, a catalog refresh or a
+     * restart never get here.
+     */
+    private suspend fun restoreWatchNextOnPlay(profileId: Long, seriesId: Long) {
+        val show = seriesDao.getSeriesById(seriesId) ?: return
+        val restored = try {
+            settings.restoreSeriesToWatchNext(profileId, show)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Log.w(TAG, "watch next restore failed seriesId=$seriesId", e)
+            false
+        }
+        if (restored) refreshWatchNext(profileId)
+    }
+
+    /** BUG-036: rebuild Android TV's Continue (Watch Next) row from the same rules after a library action. */
+    private suspend fun refreshWatchNext(profileId: Long) {
+        runCatching { launcherIntegrationRepository.refreshProfile(profileId) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "watch next refresh failed", it) }
+    }
+
+    private fun pagingSource(
+        key: LiveKey,
+        c: Ctx,
+        query: String,
+        sort: SettingsRepository.SortMode,
+        coalesceDuringSync: Boolean,
+    ): PagingSource<Int, SeriesEntity> {
         val ids = c.sourceIds.ifEmpty { listOf(-1L) }
         val playlist = sort == SettingsRepository.SortMode.PLAYLIST
         val rating = sort == SettingsRepository.SortMode.RATING
         val dateAdded = sort == SettingsRepository.SortMode.DATE_ADDED
+        // PERF-014: the grids that read only the catalogue refresh once per sync (see SyncCoalescedPagingSource);
+        // Favorites, History, custom categories and manually ordered folders keep Room's own source.
+        // Phase 9C: never while this profile hides a category (Kids' adult categories, or the user's own). A sync
+        // can move a title the grid already shows into a hidden category; the held page would keep showing it
+        // until the sync ended, so those grids keep Room's refresh on every commit. A change to the hidden set
+        // itself (a new adult category, a category hidden now) rebuilds the pager at once either way.
+        fun <V : Any> catalogOnly(source: PagingSource<Int, V>): PagingSource<Int, V> =
+            if (coalesceDuringSync) tv.own.owntv.core.database.SyncCoalescedPagingSource(source) else source
         return if (query.isBlank()) when (key) {
             // Catch-up is a Live TV-only rail (channels have archives, series don't), but the rail model
             // is shared across all three sections — so it degrades to All here rather than existing.
             LiveKey.All, LiveKey.Catchup -> when {
-                rating -> seriesDao.pagingAllRating(ids)
-                playlist -> seriesDao.pagingAllOriginal(ids)
-                dateAdded -> seriesDao.pagingAllDateAdded(ids)
-                else -> seriesDao.pagingAll(ids)
+                rating -> catalogOnly(seriesDao.pagingAllRating(ids))
+                playlist -> catalogOnly(seriesDao.pagingAllOriginal(ids))
+                dateAdded -> catalogOnly(seriesDao.pagingAllDateAdded(ids))
+                else -> catalogOnly(seriesDao.pagingAll(ids))
             }
             LiveKey.Favorites -> seriesDao.pagingFavoritesManual(c.profileId, ContentOrderEntity.FAV_CONTEXT, ids)
             LiveKey.History -> seriesDao.pagingHistory(c.profileId, ids)
@@ -1456,24 +1740,26 @@ class SeriesViewModel(
             is LiveKey.Folder -> {
                 val ctxKey = folderContextKeys.value[key.id] ?: ""
                 when {
-                    rating -> seriesDao.pagingByCategoryRating(key.id)
-                    dateAdded -> seriesDao.pagingByCategoryDateAdded(key.id)
+                    rating -> catalogOnly(seriesDao.pagingByCategoryRating(key.id))
+                    dateAdded -> catalogOnly(seriesDao.pagingByCategoryDateAdded(key.id))
                     // C3 fast path: no manual order in this folder → the plain indexed query has
                     // the identical (sortOrder, name) order without the join-sort.
-                    ctxKey !in orderedContexts.value -> seriesDao.pagingByCategory(key.id)
+                    ctxKey !in orderedContexts.value -> catalogOnly(seriesDao.pagingByCategory(key.id))
                     else -> seriesDao.pagingByCategoryManual(key.id, c.profileId, ctxKey)
                 }
             }
         } else when (key) {
-            LiveKey.All, LiveKey.Catchup ->
-                if (dateAdded) seriesDao.searchAllDateAdded(query, ids)
-                else seriesDao.searchAll(query, ids)
+            // PERF-012: same rows, order and paging as Room's source, counted without the sort.
+            LiveKey.All, LiveKey.Catchup -> catalogOnly(
+                searchPaging?.series(query, ids, dateAdded)
+                    ?: if (dateAdded) seriesDao.searchAllDateAdded(query, ids) else seriesDao.searchAll(query, ids),
+            )
             LiveKey.Favorites -> seriesDao.searchFavorites(query, c.profileId, ids)
             LiveKey.History -> seriesDao.searchHistory(query, c.profileId, ids)
             is LiveKey.Custom -> customCategoryDao.searchSeries(query, c.profileId, key.id, ids)
             is LiveKey.Folder ->
-                if (dateAdded) seriesDao.searchInCategoryDateAdded(query, key.id)
-                else seriesDao.searchInCategory(query, key.id)
+                if (dateAdded) catalogOnly(seriesDao.searchInCategoryDateAdded(query, key.id))
+                else catalogOnly(seriesDao.searchInCategory(query, key.id))
         }
     }
 

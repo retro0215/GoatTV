@@ -923,9 +923,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g>件</item>
     </plurals>
     <string name="settings_surround_stereo">ステレオのみ</string>
-    <string name="settings_surround_auto_description">自動 — Dolby/DTSサラウンドを試し、テレビまたはサウンドバーで再生できない場合は自動的にステレオに切り替えます。推奨。</string>
     <string name="settings_surround_stereo_description">ステレオのみ — 常にアプリ内でデコードし、通常の2.0サウンドを送信します。テレビの内蔵スピーカーやステレオサウンドバーで使用するか、音声が映像より遅れる場合に使用してください。</string>
-    <string name="settings_surround_forced_description">サラウンド — Dolby/DTSを実際の5.1/7.1レシーバーに送信します。無音になったりカクついたりする場合は、<xliff:g id="app_name">%1$s</xliff:g>はステレオに切り替えてその旨通知します。</string>
     <string name="settings_panel_width">パネル幅の調整</string>
     <string name="settings_panel_width_description">ライブTV、映画、シリーズで、カテゴリ、一覧、プレビューの各パネルのサイズを変更します。</string>
     <string name="settings_search_keywords_epg_offset">epg 番組表 時刻オフセット 時差 ずらす シフト タイムゾーン 東 西 時間</string>
@@ -1012,4 +1010,16 @@
     <string name="settings_glass_full_transparency_description">最も透明なガラスにするため、自動の読みやすさ制限を無効にします。</string>
     <string name="settings_glass_depth_title">奥行きと影</string>
     <string name="settings_glass_depth_description">フォーカス移動ライト、控えめな視差、奥行きの動きを有効にします。</string>
+    <string name="settings_audio_auto_description">自動 — テレビやレシーバーが対応を通知した場合はDolby/DTS音声をそのまま送信し、それ以外はデコードして再生します。音が出ない場合は「ステレオのみ」を選択してください。推奨。</string>
+    <string name="settings_audio_surround_description">サラウンド — 現在は「自動」と同じ動作です：テレビやレシーバーが対応を通知した場合、Dolby/DTS音声をそのまま送信します。ステレオへの自動切り替えはありません。音が出なくなった場合は「ステレオのみ」を選択してください。</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nプロバイダーのログイン情報を含むプレイリストや番組表のリンクも除外されるため、復元後にそれらのプレイリストを追加し直す必要があります。</string>
+    <string name="settings_backup_login_links_omitted">ログイン情報を含むプレイリストと番組表のリンクは除外されました。</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g>件のプレイリストは、リンクに含まれるログイン情報がこのバックアップにないため、復元されませんでした。「設定」→「ソース」で追加し直してください。</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">バックアップは保護者のプロフィールからのみ復元できます。</string>
+    <string name="settings_reset_series_audio">シリーズの記憶された音声</string>
+    <string name="settings_reset_series_audio_description">シリーズで音声トラックを選ぶと、このプロフィールとプレイリストでそのシリーズの言語として記憶されます。リセットすると、すべてのシリーズが再び優先する音声言語に従います。</string>
+    <string name="settings_reset_series_audio_confirm">シリーズの記憶された音声を消去しますか？</string>
+    <string name="settings_reset_series_audio_confirm_description">すべてのプロフィールのすべてのシリーズが、優先する音声言語に戻ります。優先する音声言語の設定自体は変わりません。</string>
 </resources>

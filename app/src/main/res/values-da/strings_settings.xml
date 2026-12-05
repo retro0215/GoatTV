@@ -941,9 +941,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> overstyringer</item>
     </plurals>
     <string name="settings_surround_stereo">Kun stereo</string>
-    <string name="settings_surround_auto_description">Auto – prøv Dolby/DTS-surround, og skift automatisk tilbage til stereo, hvis tv’et eller soundbaren ikke kan afspille det. Anbefalet.</string>
     <string name="settings_surround_stereo_description">Kun stereo – afkod altid i appen og send almindelig 2.0-lyd. Brug dette på tv-højttalere eller en stereo-soundbar, eller hvis lyden halter efter billedet.</string>
-    <string name="settings_surround_forced_description">Surround – send Dolby/DTS til en ægte 5.1/7.1-modtager. Hvis lyden forsvinder eller hakker, falder <xliff:g id="app_name">%1$s</xliff:g> stadig tilbage til stereo og fortæller dig det.</string>
     <string name="settings_panel_width">Panelbreddejustering</string>
     <string name="settings_panel_width_description">Ændr størrelsen på kategori-, liste- og forhåndsvisningspanelerne i live-tv, film og serier.</string>
     <string name="settings_search_keywords_epg_offset">epg programguide tid offset tidsforskydning skift tidszone øst vest timer</string>
@@ -1030,4 +1028,17 @@
     <string name="settings_glass_full_transparency_description">Slår den automatiske læsbarhedsgrænse fra for det klarest mulige glas.</string>
     <string name="settings_glass_depth_title">Dybde og skygger</string>
     <string name="settings_glass_depth_description">Aktiverer fokuslys, diskret parallakse og dybdebevægelse.</string>
+    <string name="settings_audio_auto_description">Automatisk — sender Dolby/DTS-lyd til tv\'et eller receiveren, når den melder understøttelse, og afspiller den ellers afkodet. Hvis du ikke hører nogen lyd, skal du vælge Kun stereo. Anbefales.</string>
+    <string name="settings_audio_surround_description">Surroundsound — fungerer i øjeblikket som Automatisk: Dolby/DTS-lyd sendes til tv\'et eller receiveren, når den melder understøttelse. Der skiftes ikke automatisk til stereo; hvis lyden forsvinder, skal du vælge Kun stereo.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nLinks til afspilningslister og EPG, der indeholder dit login hos udbyderen, udelades også, så de afspilningslister skal tilføjes igen efter gendannelsen.</string>
+    <string name="settings_backup_login_links_omitted">Links til afspilningslister og EPG, der indeholder et login, blev udeladt.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> afspilningsliste blev ikke gendannet, fordi dens link indeholder et login, der ikke findes i denne sikkerhedskopi. Tilføj den igen under Indstillinger → Kilder.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> afspilningslister blev ikke gendannet, fordi deres links indeholder et login, der ikke findes i denne sikkerhedskopi. Tilføj dem igen under Indstillinger → Kilder.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Sikkerhedskopier kan kun gendannes fra en forælders profil.</string>
+    <string name="settings_reset_series_audio">Husket lyd for serier</string>
+    <string name="settings_reset_series_audio_description">Når du vælger et lydspor i en serie, huskes sproget for den serie på denne profil og denne playliste. Nulstil for at få alle serier til at følge dit foretrukne lydsprog igen.</string>
+    <string name="settings_reset_series_audio_confirm">Glem husket lyd for serier?</string>
+    <string name="settings_reset_series_audio_confirm_description">Alle serier på alle profiler vender tilbage til dit foretrukne lydsprog. Selve indstillingen for foretrukket lydsprog ændres ikke.</string>
 </resources>

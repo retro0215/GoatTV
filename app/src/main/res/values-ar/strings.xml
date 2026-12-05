@@ -221,4 +221,53 @@
         <item quantity="many">«الرائج الآن» مخفي · <xliff:g id="count">%1$d</xliff:g> مطابقةً فقط</item>
         <item quantity="other">«الرائج الآن» مخفي · <xliff:g id="count">%1$d</xliff:g> مطابقة فقط</item>
     </plurals>
+    <string name="room_channel_restricted_desc">قناة هذه الغرفة غير متاحة في هذا الملف الشخصي.</string>
+    <string name="room_unavailable">هذه الغرفة لم تعد متاحة.</string>
+    <string name="sports_watch_choose_playlist">اختر قائمة تشغيل نشطة (من الإعدادات) لعرض قنوات هذا الحدث.</string>
+    <string name="room_screen_title">الغرف الاجتماعية</string>
+    <string name="room_screen_subtitle">الغرف الاجتماعية في <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="room_list_title">الغرف المتاحة</string>
+    <string name="room_list_loading">جارٍ تحميل الغرف…</string>
+    <string name="room_list_error">تعذّر تحميل الغرف الاجتماعية</string>
+    <string name="room_list_empty">لا توجد غرف اجتماعية متاحة</string>
+    <string name="room_status_upcoming">قادمة</string>
+    <string name="room_status_upcoming_at">قادمة • موعد البدء: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">انتهت</string>
+    <string name="room_opens_at">موعد فتح الغرفة: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">موعد فتح الغرفة: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">الغرفة غير مفتوحة</string>
+    <string name="room_select">اختيار ←</string>
+    <string name="room_locked">مقفلة 🔒</string>
+    <string name="room_upcoming">لم تُفتح الغرفة بعد</string>
+    <string name="room_closed">انتهت هذه الغرفة أو أُغلقت</string>
+    <string name="room_viewer">مشاهد</string>
+    <string name="room_connect_phone">توصيل الهاتف</string>
+    <string name="room_phone_connected">الهاتف متصل</string>
+    <string name="room_chat_title">الدردشة</string>
+    <string name="pairing_title">وصّل هاتفك</string>
+    <string name="pairing_subtitle">اربط جهازك المحمول للتحكم في الغرف الاجتماعية في <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="pairing_loading">جارٍ بدء جلسة اقتران آمنة…</string>
+    <string name="pairing_scan_qr">امسح رمز QR</string>
+    <string name="pairing_qr_description">رمز QR للاقتران</string>
+    <string name="pairing_enter_code">أو أدخل الرمز</string>
+    <string name="pairing_code_expires">تنتهي صلاحية الرمز خلال: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">لا تريد مسح الرمز؟\nافتح <xliff:g id="address">%1$s</xliff:g> على هاتفك\nوأدخل الرمز أعلاه المكوّن من 6 أرقام.</string>
+    <string name="pairing_instructions">التعليمات:</string>
+    <string name="pairing_step_open">1. افتح <xliff:g id="address">%1$s</xliff:g> على هاتفك.</string>
+    <string name="pairing_step_scan">2. امسح رمز QR أو أدخل الرمز المكوّن من 6 أرقام للاتصال.</string>
+    <string name="pairing_connected_title">الهاتف متصل</string>
+    <string name="pairing_connected_room">تم الاتصال بالغرفة الاجتماعية بنجاح.</string>
+    <string name="pairing_connected_phone">هاتفك متصل.</string>
+    <string name="pairing_expired">انتهت صلاحية رمز الاقتران</string>
+    <string name="pairing_new_code">إنشاء رمز جديد</string>
+    <string name="pairing_cancelled">أُلغي الاقتران</string>
+    <string name="pairing_failed">تعذّر إنشاء رمز اقتران. تحقّق من اتصالك بالإنترنت وحاول مجددًا.</string>
+    <string name="common_nav_social_rooms">الغرف الاجتماعية</string>
+    <string name="room_channel_unavailable">● القناة غير متاحة</string>
+    <string name="room_chat_input_indicator">تُرسَل الرسائل من الهاتف المتصل</string>
+    <string name="room_loading_channel">جارٍ تحميل القناة…</string>
+    <string name="room_loading_feed">جارٍ تحميل البث المباشر…</string>
+    <string name="room_no_messages">لا توجد رسائل بعد.\nأرسل من الهاتف المتصل.</string>
+    <string name="room_reaction_format">تفاعل <xliff:g id="user">%1$s</xliff:g>: <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">تعذّر العثور على القناة المباشرة المرتبطة على هذا الجهاز.</string>
 </resources>

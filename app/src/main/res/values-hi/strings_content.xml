@@ -327,4 +327,10 @@
     <string name="content_epg_offset_channel_only">केवल यह चैनल · ग्लोबल ऑफ़सेट <xliff:g id="offset">%1$s</xliff:g> है</string>
     <string name="content_epg_offset_use_global">ग्लोबल का उपयोग करें</string>
     <string name="content_preview_single_stream">प्रीव्यू बंद है — आपका प्रदाता एक समय में केवल एक स्ट्रीम की अनुमति देता है</string>
+    <string name="content_downloads_no_storage_message">पर्याप्त स्टोरेज नहीं है — जगह खाली करें, फिर जारी रखने के लिए फिर से कोशिश करें पर टैप करें।</string>
+    <string name="content_multiscreen_connection_limit">इस प्लेलिस्ट का खाता पहले से अपने सभी कनेक्शन इस्तेमाल कर रहा है। पहले इसकी कोई एक स्क्रीन हटाएँ।</string>
+    <string name="content_multiscreen_not_allowed">यह चैनल इस प्रोफ़ाइल पर उपलब्ध नहीं है</string>
+    <string name="content_multiscreen_press_ok_retry">फिर से कोशिश करने के लिए ठीक है दबाएँ</string>
+    <string name="content_multiscreen_tile_connection_limit">इस खाते की कनेक्शन सीमा पूरी हो गई है</string>
+    <string name="content_reminder_notifications_off">इस ऐप की सूचनाएँ बंद हैं, इसलिए रिमाइंडर सिर्फ़ तभी दिखते हैं जब ऐप खुला हो। आप इन्हें Android सेटिंग में चालू कर सकते हैं।</string>
 </resources>

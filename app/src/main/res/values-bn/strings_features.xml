@@ -180,4 +180,46 @@
     <string name="home_trending_resume">আবার চালান</string>
     <string name="home_trending_next">পরেরটি</string>
     <string name="home_trending_unavailable">এই সংস্করণটি আর পাওয়া যাচ্ছে না</string>
+    <string name="profiles_add_from_gate_blocked">প্রোফাইল যোগ করতে, অভিভাবকের প্রোফাইল থেকে সেটিংস → প্রোফাইলগুলো খুলুন।</string>
+    <string name="profiles_manage_kids_blocked">প্রোফাইল শুধু অভিভাবকের প্রোফাইল থেকেই পরিবর্তন করা যায়।</string>
+    <string name="profiles_manage_pin_again">এই পরিবর্তন করতে প্রোফাইলের PIN আবার লিখুন।</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">অনেকবার ভুল PIN — <xliff:g id="count">%1$d</xliff:g> মিনিট পরে আবার চেষ্টা করুন</item>
+        <item quantity="other">অনেকবার ভুল PIN — <xliff:g id="count">%1$d</xliff:g> মিনিট পরে আবার চেষ্টা করুন</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">অনেকবার ভুল PIN — <xliff:g id="count">%1$d</xliff:g> সেকেন্ড পরে আবার চেষ্টা করুন</item>
+        <item quantity="other">অনেকবার ভুল PIN — <xliff:g id="count">%1$d</xliff:g> সেকেন্ড পরে আবার চেষ্টা করুন</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">কয়েকবার চেষ্টার পরেও স্বয়ংক্রিয় মেরামত সফল হয়নি। ডেটাবেসটি এই ডিভাইসে অপরিবর্তিত রাখা হয়েছে।</string>
+    <string name="recovery_busy">ডেটাবেস ব্যস্ত, অথবা স্টোরেজ সাড়া দেয়নি। একটু পরে আবার চেষ্টা করুন। কিছুই মোছা হয়নি।</string>
+    <string name="recovery_continue">চালিয়ে যান</string>
+    <string name="recovery_damaged_body">ডেটাবেস ফাইলের একটি অংশ ক্ষতিগ্রস্ত, যা বিদ্যুৎ চলে যাওয়ার পরে হতে পারে। কিছুই মোছা হয়নি।\n\nমেরামত আপনার প্রোফাইল, প্লেলিস্ট, পছন্দেরগুলো, ইতিহাস ও সেটিংস একটি নতুন ডেটাবেসে কপি করে। প্রয়োজন হলে টিভি নির্দেশিকা ও কিছু ক্যাশ করা তথ্য আবার ডাউনলোড করা হয়। এতে কয়েক মিনিট লাগতে পারে।</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> একটি ক্ষতিগ্রস্ত ডেটাবেস খুঁজে পেয়েছে</string>
+    <string name="recovery_lost_downloads">ডাউনলোড</string>
+    <string name="recovery_lost_favorites">পছন্দেরগুলো</string>
+    <string name="recovery_lost_history">দেখার ইতিহাস ও অগ্রগতি</string>
+    <string name="recovery_lost_other">অন্যান্য পছন্দসই সেটিং</string>
+    <string name="recovery_lost_playlists">প্লেলিস্ট</string>
+    <string name="recovery_lost_profiles">প্রোফাইল</string>
+    <string name="recovery_lost_reminders">রিমাইন্ডার</string>
+    <string name="recovery_repair">মেরামত করুন</string>
+    <string name="recovery_repairing">মেরামত হচ্ছে… ডিভাইস বন্ধ করবেন না।</string>
+    <string name="recovery_result_all">মেরামত সম্পূর্ণ। আপনার সব ডেটা পুনরুদ্ধার করা হয়েছে।</string>
+    <string name="recovery_result_catalog">মেরামত সম্পূর্ণ। আপনার প্রোফাইল, প্লেলিস্ট, পছন্দেরগুলো, ইতিহাস ও সেটিংস পুনরুদ্ধার করা হয়েছে। কিছু চ্যানেল বা টাইটেল পরের প্লেলিস্ট রিফ্রেশে ফিরে আসবে, এবং সেই টাইটেলগুলো হয়তো আবার পছন্দেরগুলোতে যোগ করতে হবে।</string>
+    <string name="recovery_result_customer">মেরামত সম্পূর্ণ। আপনার প্রোফাইল, প্লেলিস্ট, পছন্দেরগুলো, ইতিহাস ও সেটিংস পুনরুদ্ধার করা হয়েছে। টিভি নির্দেশিকা ও ক্যাশ করা তথ্য আবার ডাউনলোড হবে।</string>
+    <string name="recovery_result_failed">ডেটাবেস মেরামত করা যায়নি। এটি এই ডিভাইসে অপরিবর্তিত রাখা হয়েছে।</string>
+    <string name="recovery_result_low_storage">মেরামতের জন্য যথেষ্ট খালি স্টোরেজ নেই। প্রায় <xliff:g id="size">%1$s</xliff:g> জায়গা খালি করে আবার চেষ্টা করুন। কিছুই পরিবর্তন করা হয়নি।</string>
+    <string name="recovery_result_no_damage">কোনো ক্ষতি পাওয়া যায়নি। কিছুই পরিবর্তন করা হয়নি।</string>
+    <string name="recovery_result_partial">মেরামত শেষ হয়েছে, তবে আপনার কিছু ডেটা পুনরুদ্ধার করা যায়নি: <xliff:g id="lost">%1$s</xliff:g>। ক্ষতিগ্রস্ত ডেটাবেসের একটি কপি এই ডিভাইসে রাখা হয়েছে।</string>
+    <string name="recovery_storage_full">ডিভাইসের স্টোরেজ পূর্ণ, তাই ডেটাবেস খোলা যাচ্ছে না। কিছু জায়গা খালি করে আবার চেষ্টা করুন। কিছুই মোছা হয়নি।</string>
+    <string name="update_damaged_download">আপডেটটি পুরোপুরি ডাউনলোড হয়নি বা ক্ষতিগ্রস্ত অবস্থায় এসেছে, তাই ইনস্টল করা হয়নি। আপনার কানেকশন দেখে আবার চেষ্টা করুন।</string>
+    <string name="update_discovery_incomplete">আপডেট পরীক্ষায় এই অ্যাপের সর্বশেষ রিলিজ পাওয়া যায়নি। পরে আবার চেষ্টা করুন।</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g>-কে এখনও আপডেট ইনস্টল করার অনুমতি দেওয়া হয়নি। সেটিং খুলতে আবার চেষ্টা করুন চাপুন, \"অজানা অ্যাপ ইনস্টল করুন\" অনুমতি দিন, তারপর আবার আপডেট করুন। কোনো সেটিং না খুললে সেটিংস → অ্যাপ → বিশেষ অ্যাপ অ্যাক্সেস-এ দেখুন।</string>
+    <string name="update_install_rejected">সিস্টেম ইনস্টলার আপডেটটি প্রত্যাখ্যান করেছে: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">আপডেটের জন্য যথেষ্ট খালি স্টোরেজ নেই। প্রায় <xliff:g id="size">%1$s</xliff:g> জায়গা খালি করে আবার চেষ্টা করুন।</string>
+    <string name="update_not_newer">ডাউনলোড করা আপডেটটি ইনস্টল করা ভার্সনের চেয়ে নতুন নয়, তাই ইনস্টল করা হয়নি।</string>
+    <string name="update_not_this_app">ডাউনলোড করা ফাইলটি এই অ্যাপের জন্য বৈধ আপডেট নয়, তাই ইনস্টল করা হয়নি।</string>
+    <string name="update_rate_limited">আপডেট সার্ভার এখন ব্যস্ত। পরে আবার চেষ্টা করুন।</string>
+    <string name="update_untrusted_source">আপডেটটি নিরাপদ কানেকশনে অফিসিয়াল রিলিজ সার্ভার থেকে আসেনি, তাই ডাউনলোড করা হয়নি।</string>
 </resources>

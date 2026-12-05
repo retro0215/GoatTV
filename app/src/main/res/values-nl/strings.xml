@@ -161,4 +161,53 @@
         <item quantity="one">Nu populair verborgen · slechts <xliff:g id="count">%1$d</xliff:g> overeenkomst</item>
         <item quantity="other">Nu populair verborgen · slechts <xliff:g id="count">%1$d</xliff:g> overeenkomsten</item>
     </plurals>
+    <string name="room_channel_restricted_desc">Het kanaal van deze room is niet beschikbaar op dit profiel.</string>
+    <string name="room_unavailable">Deze room is niet meer beschikbaar.</string>
+    <string name="sports_watch_choose_playlist">Kies een actieve afspeellijst (Instellingen) om de kanalen van dit evenement te zien.</string>
+    <string name="room_screen_title">SOCIALE ROOMS</string>
+    <string name="room_screen_subtitle">Sociale rooms in <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="room_list_title">BESCHIKBARE ROOMS</string>
+    <string name="room_list_loading">Rooms laden…</string>
+    <string name="room_list_error">Kan sociale rooms niet laden</string>
+    <string name="room_list_empty">Geen sociale rooms beschikbaar</string>
+    <string name="room_status_upcoming">BINNENKORT</string>
+    <string name="room_status_upcoming_at">BINNENKORT • Begint <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">AFGELOPEN</string>
+    <string name="room_opens_at">Room opent om <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">Room opent: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">Room is niet open</string>
+    <string name="room_select">Selecteren →</string>
+    <string name="room_locked">Vergrendeld 🔒</string>
+    <string name="room_upcoming">Room opent binnenkort</string>
+    <string name="room_closed">Deze room is afgelopen of gesloten</string>
+    <string name="room_viewer">Kijker</string>
+    <string name="room_connect_phone">Telefoon verbinden</string>
+    <string name="room_phone_connected">Telefoon verbonden</string>
+    <string name="room_chat_title">CHAT</string>
+    <string name="pairing_title">VERBIND JE TELEFOON</string>
+    <string name="pairing_subtitle">Koppel je mobiele apparaat om sociale rooms in <xliff:g id="brand_name">%1$s</xliff:g> te bedienen</string>
+    <string name="pairing_loading">Beveiligde koppeling voorbereiden…</string>
+    <string name="pairing_scan_qr">QR-code scannen</string>
+    <string name="pairing_qr_description">QR-code om te koppelen</string>
+    <string name="pairing_enter_code">Of voer de code in</string>
+    <string name="pairing_code_expires">Code verloopt over: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">Liever niet scannen?\nGa op je telefoon naar <xliff:g id="address">%1$s</xliff:g>\nen voer de 6-cijferige code hierboven in.</string>
+    <string name="pairing_instructions">Instructies:</string>
+    <string name="pairing_step_open">1. Open <xliff:g id="address">%1$s</xliff:g> op je telefoon.</string>
+    <string name="pairing_step_scan">2. Scan de QR-code of voer de 6-cijferige code in om verbinding te maken.</string>
+    <string name="pairing_connected_title">TELEFOON VERBONDEN</string>
+    <string name="pairing_connected_room">Verbonden met de sociale room.</string>
+    <string name="pairing_connected_phone">Je telefoon is verbonden.</string>
+    <string name="pairing_expired">Koppelcode verlopen</string>
+    <string name="pairing_new_code">Nieuwe code maken</string>
+    <string name="pairing_cancelled">Koppelen geannuleerd</string>
+    <string name="pairing_failed">Kan geen koppelcode maken. Controleer je internetverbinding en probeer het opnieuw.</string>
+    <string name="common_nav_social_rooms">Sociale rooms</string>
+    <string name="room_channel_unavailable">● Kanaal niet beschikbaar</string>
+    <string name="room_chat_input_indicator">Chat verstuur je met de verbonden telefoon</string>
+    <string name="room_loading_channel">Kanaal laden…</string>
+    <string name="room_loading_feed">Livestream laden…</string>
+    <string name="room_no_messages">Nog geen berichten.\nVerstuur ze met de verbonden telefoon.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> heeft gereageerd met <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">Het gekoppelde livekanaal is niet gevonden op dit apparaat.</string>
 </resources>

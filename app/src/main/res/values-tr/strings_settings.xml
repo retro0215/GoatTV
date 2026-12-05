@@ -941,9 +941,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> ayar</item>
     </plurals>
     <string name="settings_surround_stereo">Yalnızca stereo</string>
-    <string name="settings_surround_auto_description">Otomatik — Dolby/DTS surround\'u dener; TV ya da soundbar çalamazsa otomatik olarak stereoya geri döner. Önerilir.</string>
     <string name="settings_surround_stereo_description">Yalnızca stereo — her zaman uygulamada kod çözün ve düz 2.0 ses gönderin. Bunu TV hoparlörlerinde veya stereo soundbar\'da, ya da ses görüntünün gerisinde kalıyorsa kullanın.</string>
-    <string name="settings_surround_forced_description">Surround — Dolby/DTS\'yi gerçek bir 5.1/7.1 alıcıya gönderin. Ses kesilirse veya takılırsa <xliff:g id="app_name">%1$s</xliff:g> yine de stereoya geri döner ve size bildirir.</string>
     <string name="settings_panel_width">Panel genişliği ayarı</string>
     <string name="settings_panel_width_description">Canlı TV, Filmler ve Diziler bölümlerindeki kategori, liste ve önizleme panellerini yeniden boyutlandırın.</string>
     <string name="settings_search_keywords_epg_offset">epg program rehberi zaman farkı kaydırma saat dilimi doğu batı saatler</string>
@@ -1030,4 +1028,17 @@
     <string name="settings_glass_full_transparency_description">Mümkün olan en şeffaf cam için otomatik okunabilirlik sınırını kapatır.</string>
     <string name="settings_glass_depth_title">Derinlik ve gölgeler</string>
     <string name="settings_glass_depth_description">Odak geçişi ışığını, hafif paralaksı ve derinlik hareketini açar.</string>
+    <string name="settings_audio_auto_description">Otomatik — TV veya alıcı destek bildirdiğinde Dolby/DTS sesini ona gönderir, aksi hâlde sesi çözerek oynatır. Ses duymuyorsanız Yalnızca stereo\'yu seçin. Önerilir.</string>
+    <string name="settings_audio_surround_description">Çevresel ses — şu anda Otomatik ile aynı şekilde çalışır: TV veya alıcı destek bildirdiğinde Dolby/DTS sesi ona gönderilir. Stereoya otomatik geçiş yoktur; ses kesilirse Yalnızca stereo\'yu seçin.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nSağlayıcı giriş bilgilerinizi içeren oynatma listesi ve rehber bağlantıları da dâhil edilmez; bu nedenle geri yüklemeden sonra bu oynatma listelerinin yeniden eklenmesi gerekir.</string>
+    <string name="settings_backup_login_links_omitted">Giriş bilgisi içeren oynatma listesi ve rehber bağlantıları dâhil edilmedi.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> oynatma listesi geri yüklenmedi çünkü bağlantısı bu yedeklemede bulunmayan bir giriş bilgisi içeriyor. Ayarlar → Kaynaklar bölümünden yeniden ekleyin.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> oynatma listesi geri yüklenmedi çünkü bağlantıları bu yedeklemede bulunmayan bir giriş bilgisi içeriyor. Ayarlar → Kaynaklar bölümünden yeniden ekleyin.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Yedeklemeler yalnızca bir ebeveyn profilinden geri yüklenebilir.</string>
+    <string name="settings_reset_series_audio">Dizilerin hatırlanan sesi</string>
+    <string name="settings_reset_series_audio_description">Bir dizide ses parçası seçtiğinizde, dili bu profil ve çalma listesinde o dizi için hatırlanır. Tüm dizilerin yeniden tercih ettiğiniz ses dilini izlemesi için sıfırlayın.</string>
+    <string name="settings_reset_series_audio_confirm">Dizilerin hatırlanan sesi unutulsun mu?</string>
+    <string name="settings_reset_series_audio_confirm_description">Tüm profillerdeki tüm diziler tercih ettiğiniz ses diline döner. Tercih edilen ses dili ayarının kendisi değişmez.</string>
 </resources>

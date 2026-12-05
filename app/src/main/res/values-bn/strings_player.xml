@@ -222,6 +222,12 @@
     <string name="player_reason_one_session_provider">প্রদানকারী একসাথে একটি সেশন অনুমতি দেয়</string>
     <string name="player_reason_mpv_handoff">এই চ্যানেলটি mpv-কে হস্তান্তর করা হয়েছে</string>
     <string name="player_reason_stream_report">স্ট্রিম রিপোর্ট</string>
+    <string name="player_tune_still_connecting">এখনও সংযোগ করা হচ্ছে\u2026</string>
+    <string name="player_tune_trying_another_way">এই চ্যানেলটি চালানোর অন্য উপায় চেষ্টা করা হচ্ছে\u2026</string>
+    <string name="player_tune_reconnecting">আবার সংযোগ করা হচ্ছে\u2026</string>
+    <string name="player_tune_back_to_cancel">বাতিল করতে Back চাপুন</string>
+    <string name="player_reason_portal_auth">পোর্টাল এই ডিভাইসটি গ্রহণ করেনি। MAC ঠিকানা ও সাবস্ক্রিপশন পরীক্ষা করুন।</string>
+    <string name="player_reason_portal_busy">পোর্টাল ব্যস্ত বা সাময়িকভাবে অনুপলব্ধ। একটু পরে আবার চেষ্টা করুন।</string>
     <string name="player_stream_audio_output">অডিও আউটপুট</string>
     <string name="player_stream_live_buffer">লাইভ বাফার</string>
     <string name="player_stream_audio_passthrough">পাসথ্রু (টিভি/রিসিভার ডিকোড করে)</string>
@@ -247,4 +253,7 @@
     <string name="player_reason_live_no_fallback">লাইভ প্লেব্যাক ব্যর্থ হয়েছে — আর কোনো ফলব্যাক অবশিষ্ট নেই</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> <xliff:g id="seconds">%3$d</xliff:g> সেকেন্ডের মধ্যে আবার চেষ্টা করা হবে।</string>
     <string name="player_provider_busy">প্রদানকারী ব্যস্ত।</string>
+    <string name="player_audio_remembered">এই সিরিজের জন্য মনে রাখা হয়েছে</string>
+    <string name="player_audio_use_default">ডিফল্ট ভাষা ব্যবহার করুন</string>
+    <string name="player_audio_use_default_detail">সেটিংস: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

@@ -941,9 +941,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> সেট</item>
     </plurals>
     <string name="settings_surround_stereo">শুধুমাত্র স্টেরিও</string>
-    <string name="settings_surround_auto_description">অটো — Dolby/DTS সারাউন্ড ব্যবহার করার চেষ্টা করে, আর টিভি বা সাউন্ডবার তা চালাতে না পারলে স্বয়ংক্রিয়ভাবে স্টেরিওতে ফিরে যায়। প্রস্তাবিত।</string>
     <string name="settings_surround_stereo_description">শুধুমাত্র স্টেরিও — সবসময় অ্যাপের ভেতরেই ডিকোড করে সাধারণ 2.0 সাউন্ড পাঠায়। টিভির স্পিকার বা স্টেরিও সাউন্ডবারে এটি ব্যবহার করুন, অথবা অডিও ছবির পেছনে পড়ে গেলে।</string>
-    <string name="settings_surround_forced_description">সারাউন্ড — Dolby/DTS একটি সত্যিকারের 5.1/7.1 রিসিভারে পাঠায়। যদি শব্দ নিঃশব্দ হয়ে যায় বা ঝিমিয়ে পড়ে, <xliff:g id="app_name">%1$s</xliff:g> তবুও স্টেরিওতে ফিরে আসে এবং আপনাকে জানায়।</string>
     <string name="settings_panel_width">প্যানেল প্রস্থ সামঞ্জস্য</string>
     <string name="settings_panel_width_description">লাইভ টিভি, সিনেমা ও সিরিজে ক্যাটাগরি, তালিকা এবং প্রিভিউ প্যানেলের আকার বদলান।</string>
     <string name="settings_search_keywords_epg_offset">ইপিজি অনুষ্ঠান সূচি সময় অফসেট শিফট টাইমজোন পূর্ব পশ্চিম ঘণ্টা</string>
@@ -1030,4 +1028,17 @@
     <string name="settings_glass_full_transparency_description">সবচেয়ে স্বচ্ছ কাচের জন্য স্বয়ংক্রিয় পাঠযোগ্যতার সীমা বন্ধ করে।</string>
     <string name="settings_glass_depth_title">গভীরতা ও ছায়া</string>
     <string name="settings_glass_depth_description">ফোকাস-ভ্রমণ আলো, সূক্ষ্ম প্যারালাক্স ও গভীরতার গতি চালু করে।</string>
+    <string name="settings_audio_auto_description">স্বয়ংক্রিয় — টিভি বা রিসিভার সাপোর্ট জানালে Dolby/DTS সাউন্ড সেখানে পাঠায়, নইলে ডিকোড করে চালায়। কোনো শব্দ না শুনলে শুধুমাত্র স্টেরিও বেছে নিন। প্রস্তাবিত।</string>
+    <string name="settings_audio_surround_description">সারাউন্ড — এখন স্বয়ংক্রিয়-এর মতোই কাজ করে: টিভি বা রিসিভার সাপোর্ট জানালে Dolby/DTS সাউন্ড সেখানে পাঠানো হয়। স্টেরিওতে স্বয়ংক্রিয়ভাবে বদলায় না; শব্দ বন্ধ হয়ে গেলে শুধুমাত্র স্টেরিও বেছে নিন।</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nযেসব প্লেলিস্ট ও নির্দেশিকার লিংকে আপনার প্রোভাইডারের লগইন আছে, সেগুলোও বাদ দেওয়া হয়, তাই পুনরুদ্ধারের পরে সেই প্লেলিস্টগুলো আবার যোগ করতে হবে।</string>
+    <string name="settings_backup_login_links_omitted">লগইন থাকা প্লেলিস্ট ও নির্দেশিকার লিংক বাদ দেওয়া হয়েছে।</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g>টি প্লেলিস্ট পুনরুদ্ধার করা হয়নি, কারণ এর লিংকে এমন লগইন আছে যা এই ব্যাকআপে নেই। সেটিংস → উৎসগুলো থেকে এটি আবার যোগ করুন।</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g>টি প্লেলিস্ট পুনরুদ্ধার করা হয়নি, কারণ এগুলোর লিংকে এমন লগইন আছে যা এই ব্যাকআপে নেই। সেটিংস → উৎসগুলো থেকে এগুলো আবার যোগ করুন।</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">ব্যাকআপ শুধু অভিভাবকের প্রোফাইল থেকেই পুনরুদ্ধার করা যায়।</string>
+    <string name="settings_reset_series_audio">সিরিজের মনে রাখা অডিও</string>
+    <string name="settings_reset_series_audio_description">কোনো সিরিজে অডিও ট্র্যাক বেছে নিলে এই প্রোফাইল ও প্লেলিস্টে সেই সিরিজের জন্য তার ভাষা মনে রাখা হয়। সব সিরিজ আবার আপনার পছন্দের অডিও ভাষা অনুসরণ করাতে রিসেট করুন।</string>
+    <string name="settings_reset_series_audio_confirm">সিরিজের মনে রাখা অডিও ভুলে যাবেন?</string>
+    <string name="settings_reset_series_audio_confirm_description">সব প্রোফাইলের প্রতিটি সিরিজ আপনার পছন্দের অডিও ভাষায় ফিরে যাবে। পছন্দের অডিও ভাষার সেটিং নিজে বদলাবে না।</string>
 </resources>

@@ -19,6 +19,18 @@ val databaseModule = module {
     single {
         Room.databaseBuilder(androidContext(), OwnTVDatabase::class.java, OwnTVDatabase.NAME)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            // DATA-001: a corruption report no longer deletes the database file (the platform default); it is
+            // recorded and repaired from the recovery screen. Opening is refused while a repair is pending.
+            .openHelperFactory(
+                tv.own.owntv.core.database.recovery.PreservingOpenHelperFactory(
+                    onCorruption = {
+                        tv.own.owntv.core.database.recovery.DatabaseRecoveryState
+                            .forDatabase(androidContext().getDatabasePath(OwnTVDatabase.NAME))
+                            .markCorruption("sqlite")
+                    },
+                    openAllowed = { tv.own.owntv.core.database.recovery.DatabaseRecoveryGate.openAllowed },
+                ),
+            )
             .addMigrations(
                 OwnTVDatabase.MIGRATION_1_2,
                 OwnTVDatabase.MIGRATION_2_3,
@@ -56,6 +68,7 @@ val databaseModule = module {
                 OwnTVDatabase.MIGRATION_35_36,
                 OwnTVDatabase.MIGRATION_36_37,
                 OwnTVDatabase.MIGRATION_37_38,
+                OwnTVDatabase.MIGRATION_38_39,
             )
             .addCallback(object : RoomDatabase.Callback() {
                 // Self-heal index/FTS drift on every open (no-op when healthy): an interrupted bulk
@@ -84,6 +97,7 @@ val databaseModule = module {
     single { get<OwnTVDatabase>().channelDao() }
     single { get<OwnTVDatabase>().movieDao() }
     single { get<OwnTVDatabase>().seriesDao() }
+    single { tv.own.owntv.core.database.CatalogSearchPaging(get()) } // PERF-012
     single { get<OwnTVDatabase>().favoriteDao() }
     single { get<OwnTVDatabase>().historyDao() }
     single { get<OwnTVDatabase>().progressDao() }
@@ -99,5 +113,9 @@ val databaseModule = module {
     single { get<OwnTVDatabase>().subtitleDao() }
     single { get<OwnTVDatabase>().providerMetadataDao() }
     single { get<OwnTVDatabase>().reminderDao() }
+    // PERF-008: catalogue changes for the Home Top-10 cache (the database is only touched on first use, off Main).
+    single<tv.own.owntv.core.database.CatalogChangeSignal> {
+        tv.own.owntv.core.database.RoomCatalogChangeSignal({ get<OwnTVDatabase>().invalidationTracker })
+    }
     single { tv.own.owntv.core.notification.ReminderNotifier(androidContext()) }
 }

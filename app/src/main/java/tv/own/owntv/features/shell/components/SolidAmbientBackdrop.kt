@@ -82,3 +82,13 @@ fun SolidAmbientBackdrop(
         }
     }
 }
+
+/**
+ * PERF-011: when the ambient pulse may run. Off behind full-screen playback and Multiscreen, where the backdrop is
+ * covered; it resumes the moment the shell is shown again (the transition restarts with the composition). In the
+ * background the frame clock is stopped anyway.
+ */
+object AmbientPulse {
+    fun active(pulseSetting: Boolean, animationsOff: Boolean, fullscreen: Boolean, multiscreen: Boolean): Boolean =
+        pulseSetting && !animationsOff && !fullscreen && !multiscreen
+}

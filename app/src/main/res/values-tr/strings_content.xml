@@ -327,4 +327,10 @@
     <string name="content_epg_offset_channel_only">Yalnızca bu kanal · genel fark: <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Genel farkı kullan</string>
     <string name="content_preview_single_stream">Önizleme kapalı — sağlayıcınız aynı anda yalnızca bir yayına izin veriyor</string>
+    <string name="content_downloads_no_storage_message">Yeterli depolama alanı yok — yer açın, ardından devam etmek için Tekrar dene\'ye basın.</string>
+    <string name="content_multiscreen_connection_limit">Bu oynatma listesinin hesabı tüm bağlantılarını zaten kullanıyor. Önce ekranlarından birini kaldırın.</string>
+    <string name="content_multiscreen_not_allowed">Bu kanal bu profilde kullanılamıyor</string>
+    <string name="content_multiscreen_press_ok_retry">Tekrar denemek için Tamam\'a basın</string>
+    <string name="content_multiscreen_tile_connection_limit">Bu hesabın bağlantı sınırına ulaşıldı</string>
+    <string name="content_reminder_notifications_off">Bu uygulamanın bildirimleri kapalı, bu yüzden hatırlatıcılar yalnızca uygulama açıkken görünür. Bildirimleri Android ayarlarından açabilirsiniz.</string>
 </resources>

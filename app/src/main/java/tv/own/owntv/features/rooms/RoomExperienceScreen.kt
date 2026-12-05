@@ -44,6 +44,7 @@ import tv.own.owntv.rooms.SupabaseRoomRepository
 import tv.own.owntv.ui.components.OwnTVButton
 import tv.own.owntv.ui.components.OwnTVButtonStyle
 import tv.own.owntv.ui.components.roundedPanel
+import tv.own.owntv.ui.format.rememberSystemTimeFormatter
 import tv.own.owntv.ui.theme.OwnTVTheme
 
 sealed interface SocialFeedItem {
@@ -99,9 +100,11 @@ fun RoomExperienceScreen(
                 )
                 Spacer(Modifier.height(16.dp))
                 val msg = if (accessState == RoomAccessState.UPCOMING) {
-                    room.startsAt?.let { "Room opens at " + java.text.SimpleDateFormat("EEE, MMM d • h:mm a", java.util.Locale.US).format(java.util.Date(it)) } ?: "Room is upcoming"
+                    val context = LocalContext.current
+                    room.startsAt?.let { stringResource(R.string.room_opens_on, RoomTimes.fullStart(context, it)) }
+                        ?: stringResource(R.string.room_upcoming)
                 } else {
-                    "This room has ended or is closed"
+                    stringResource(R.string.room_closed)
                 }
                 Text(
                     text = msg,
@@ -110,7 +113,7 @@ fun RoomExperienceScreen(
                 )
                 Spacer(Modifier.height(32.dp))
                 OwnTVButton(
-                    label = "Back",
+                    label = stringResource(R.string.common_back),
                     onClick = onBack,
                     style = OwnTVButtonStyle.SECONDARY
                 )
@@ -121,17 +124,39 @@ fun RoomExperienceScreen(
 
     val streamingHttp = koinInject<StreamingHttpClient>()
     val context = LocalContext.current
+    // Playback reliability: the room keeps the screen on through the one keep-awake owner, so leaving it can never
+    // clear the flag while another surface still plays (it used to clear the window flag directly).
+    val keepAwake = koinInject<tv.own.owntv.player.PlaybackKeepAwake>()
     DisposableEffect(Unit) {
-        val activity = context as? android.app.Activity
-        activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
-            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        keepAwake.hold("rooms")
+        onDispose { keepAwake.release("rooms") }
     }
-    val roomExoEngine = remember { RoomExoEngine(context, streamingHttp) }
+    // ROOMS-001: the room's player follows the activity. Home or the screensaver (ON_STOP) releases it — sound,
+    // decoder, provider connection and audio focus — and ON_START builds one fresh player for the same channel.
+    // Handled in the observer itself: a stopped activity may not get another frame to recompose in.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val roomPlayback = remember {
+        RoomPlayback(
+            newPlayer = { RoomExoEngine(context, streamingHttp) },
+            foreground = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED),
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> roomPlayback.onBackground()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> roomPlayback.onForeground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val channelDao = koinInject<ChannelDao>()
     val sourceDao = koinInject<tv.own.owntv.core.database.dao.SourceDao>()
     val settingsRepo = koinInject<tv.own.owntv.features.settings.data.SettingsRepository>()
+    val channelAccessReader = koinInject<tv.own.owntv.core.content.LiveChannelAccessReader>()
+    val activeProfileId by settingsRepo.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
 
     val realtimeSession = remember {
         RoomRealtimeSession(
@@ -144,6 +169,8 @@ fun RoomExperienceScreen(
 
     var channelResolution by remember { mutableStateOf<ChannelResolutionResult?>(null) }
     val profileNames = remember { mutableStateMapOf<String, String>() }
+    val viewerName = stringResource(R.string.room_viewer)
+    val formatTime = rememberSystemTimeFormatter()
     val scope = rememberCoroutineScope()
 
     val resolveName: (String, String?) -> String = { userId, explicitName ->
@@ -152,31 +179,38 @@ fun RoomExperienceScreen(
             explicitName
         } else {
             profileNames[userId] ?: run {
-                profileNames[userId] = "Viewer"
+                profileNames[userId] = viewerName
                 scope.launch {
                     val name = roomRepository.fetchDisplayName(userId)
                     if (!name.isNullOrBlank()) {
                         profileNames[userId] = name
                     }
                 }
-                "Viewer"
+                viewerName
             }
         }
     }
 
-    LaunchedEffect(room.id) {
+    // ROOMS-008: resolved again whenever the active profile changes. The previous profile's stream stops
+    // first, and the room's channel only plays if the new profile's Live TV rules allow it. Nothing is
+    // resolved until a real profile is known, so entering a room still builds its player once.
+    LaunchedEffect(room.id, activeProfileId) {
+        roomPlayback.stop()
         channelResolution = null
-        val resolver = RoomChannelResolver(channelDao, sourceDao, settingsRepo)
+        if (activeProfileId < 0) return@LaunchedEffect
+        val resolver = RoomChannelResolver(channelDao, sourceDao, settingsRepo) { channelAccessReader.current() }
         val result = resolver.resolve(room.channelReference)
         channelResolution = result
         if (result is ChannelResolutionResult.Resolved) {
             val ch = result.channel
             val headers = StreamHeaders.decode(ch.httpHeaders)
-            roomExoEngine.play(
-                url = ch.streamUrl,
-                headersMap = headers,
-                userAgent = null,
-                drmConfig = ch.drmConfig
+            roomPlayback.play(
+                RoomPlayback.Request(
+                    url = ch.streamUrl,
+                    headers = headers,
+                    userAgent = null,
+                    drmConfig = ch.drmConfig,
+                ),
             )
         }
     }
@@ -206,9 +240,14 @@ fun RoomExperienceScreen(
 
     DisposableEffect(room.id) {
         realtimeSession.joinRoom(room.id)
+        onDispose { realtimeSession.leaveRoom() }
+    }
+    // ROOMS-003: the session's own coroutine scope ends with the screen (it was never cancelled), and so does
+    // the player.
+    DisposableEffect(Unit) {
         onDispose {
-            realtimeSession.leaveRoom()
-            roomExoEngine.release()
+            realtimeSession.release()
+            roomPlayback.release()
         }
     }
 
@@ -251,7 +290,7 @@ fun RoomExperienceScreen(
                                         .background(Color(0xFF22C55E), RoundedCornerShape(50))
                                 )
                                 Text(
-                                    text = "LIVE",
+                                    text = stringResource(R.string.player_live),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF22C55E),
                                     fontWeight = FontWeight.Bold
@@ -293,6 +332,7 @@ fun RoomExperienceScreen(
                             }
                         }
                         is ChannelResolutionResult.Unavailable,
+                        is ChannelResolutionResult.Restricted,
                         is ChannelResolutionResult.Ambiguous -> {
                             Text(
                                 text = stringResource(R.string.room_channel_unavailable),
@@ -310,7 +350,7 @@ fun RoomExperienceScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OwnTVButton(
-                        label = if (isPhoneConnected) "Phone Connected" else "Connect Phone",
+                        label = stringResource(if (isPhoneConnected) R.string.room_phone_connected else R.string.room_connect_phone),
                         onClick = {
                             if (!isPhoneConnected) {
                                 onConnectPhone()
@@ -320,7 +360,7 @@ fun RoomExperienceScreen(
                         modifier = Modifier.focusRequester(connectFocus)
                     )
                     OwnTVButton(
-                        label = "Back",
+                        label = stringResource(R.string.common_back),
                         onClick = onBack,
                         style = OwnTVButtonStyle.SECONDARY
                     )
@@ -361,11 +401,11 @@ fun RoomExperienceScreen(
                                         keepScreenOn = true
                                         holder.addCallback(object : android.view.SurfaceHolder.Callback {
                                             override fun surfaceCreated(holder: android.view.SurfaceHolder) {
-                                                roomExoEngine.setSurface(holder.surface)
+                                                roomPlayback.setSurface(holder.surface)
                                             }
                                             override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {}
                                             override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
-                                                roomExoEngine.setSurface(null)
+                                                roomPlayback.setSurface(null)
                                             }
                                         })
                                     }
@@ -376,6 +416,7 @@ fun RoomExperienceScreen(
                             )
                         }
                         is ChannelResolutionResult.Unavailable,
+                        is ChannelResolutionResult.Restricted,
                         is ChannelResolutionResult.Ambiguous -> {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -390,7 +431,7 @@ fun RoomExperienceScreen(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = stringResource(R.string.room_channel_unresolved_desc),
+                                    text = stringResource(if (channelResolution is ChannelResolutionResult.Restricted) R.string.room_channel_restricted_desc else R.string.room_channel_unresolved_desc),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.onSurfaceVariant
                                 )
@@ -408,7 +449,7 @@ fun RoomExperienceScreen(
                         .padding(16.dp)
                 ) {
                     Text(
-                        text = "CHAT",
+                        text = stringResource(R.string.room_chat_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colors.onSurface
@@ -469,7 +510,7 @@ fun RoomExperienceScreen(
                                                         color = colors.primary
                                                     )
                                                     Text(
-                                                        text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(msg.createdAtMs)),
+                                                        text = formatTime(msg.createdAtMs),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = colors.onSurfaceVariant
                                                     )
@@ -486,7 +527,7 @@ fun RoomExperienceScreen(
                                     is SocialFeedItem.ReactionItem -> {
                                         val react = item.delivered.reaction
                                         val displayName = resolveName(react.userId, react.displayName)
-                                        val timeStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(react.createdAtMs))
+                                        val timeStr = formatTime(react.createdAtMs)
 
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),

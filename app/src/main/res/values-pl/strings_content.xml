@@ -355,4 +355,10 @@
     <string name="content_epg_offset_channel_only">Tylko ten kanał · globalne przesunięcie: <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Użyj globalnego</string>
     <string name="content_preview_single_stream">Podgląd wyłączony — twój dostawca pozwala tylko na jeden strumień naraz</string>
+    <string name="content_downloads_no_storage_message">Za mało pamięci — zwolnij miejsce, a potem naciśnij Spróbuj ponownie, aby kontynuować.</string>
+    <string name="content_multiscreen_connection_limit">Konto tej listy odtwarzania wykorzystuje już wszystkie swoje połączenia. Najpierw usuń jeden z jej ekranów.</string>
+    <string name="content_multiscreen_not_allowed">Ten kanał jest niedostępny w tym profilu</string>
+    <string name="content_multiscreen_press_ok_retry">Naciśnij OK, aby spróbować ponownie</string>
+    <string name="content_multiscreen_tile_connection_limit">Osiągnięto limit połączeń dla tego konta</string>
+    <string name="content_reminder_notifications_off">Powiadomienia tej aplikacji są wyłączone, więc przypomnienia pojawiają się tylko wtedy, gdy jest otwarta. Możesz je włączyć w ustawieniach Androida.</string>
 </resources>

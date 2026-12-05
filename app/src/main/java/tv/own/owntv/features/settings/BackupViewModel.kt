@@ -12,13 +12,14 @@ import java.io.File
 
 /** Phase 12 — drives Backup & Restore (selective export/import to a JSON file). */
 enum class DoneKind { EXPORTED, RESTORED }
-enum class BackupError { EXPORT, READ, IMPORT }
+enum class BackupError { EXPORT, READ, IMPORT, RESTORE_NOT_ALLOWED }
 
 class BackupViewModel(
     private val backup: BackupManager,
     private val profileDao: tv.own.owntv.core.database.dao.ProfileDao,
     private val settings: tv.own.owntv.features.settings.data.SettingsRepository,
     private val companion: tv.own.owntv.core.companion.CompanionController,
+    private val pinLimiter: tv.own.owntv.core.util.PinAttemptLimiter,
 ) : ViewModel() {
 
     // ---- Remote restore: another device uploads a backup JSON to the TV over the LAN companion server. ----
@@ -65,9 +66,16 @@ class BackupViewModel(
         }
     }
 
-    /** PIN check for ticking a locked, non-active profile in the export picker. */
-    fun verifyPin(profile: tv.own.owntv.core.database.entity.ProfileEntity, pin: String): Boolean =
-        tv.own.owntv.core.util.Pin.verify(pin, profile.pinHash)
+    /**
+     * PIN check for ticking a locked, non-active profile in the export picker. BUG-043: rate-limited on the
+     * same per-profile record as the profile gate, so this prompt is not a second way to guess.
+     */
+    fun verifyPin(profile: tv.own.owntv.core.database.entity.ProfileEntity, pin: String): tv.own.owntv.core.util.PinAttemptLimiter.Result =
+        pinLimiter.verify(tv.own.owntv.core.util.PinAttemptLimiter.profileKey(profile.id), pin) { tv.own.owntv.core.util.Pin.verify(it, profile.pinHash) }
+
+    /** How long [profile]'s PIN still refuses guesses (0 = a PIN may be entered now). */
+    fun pinCooldownMs(profile: tv.own.owntv.core.database.entity.ProfileEntity): Long =
+        pinLimiter.remainingCooldownMs(tv.own.owntv.core.util.PinAttemptLimiter.profileKey(profile.id))
 
     sealed interface State {
         data object Idle : State
@@ -88,6 +96,8 @@ class BackupViewModel(
             val items: Int = 0,
             val passwordsOmitted: Boolean = false,
             val skippedSources: Int = 0,
+            /** SEC-001: playlists left out because their login-bearing link was not in the backup. */
+            val playlistsNeedingLogin: Int = 0,
             val invalidLocale: Boolean = false,
         ) : State
         data class Error(val kind: BackupError) : State
@@ -176,12 +186,15 @@ class BackupViewModel(
                         items = summary.items,
                         passwordsOmitted = backupPassword.isNullOrBlank(),
                         skippedSources = summary.skippedSources,
+                        playlistsNeedingLogin = summary.playlistsNeedingLogin,
                         invalidLocale = summary.invalidLocale,
                     )
                 },
                 onFailure = {
                     if (it is BackupManager.WrongPasswordException) {
                         _state.value = State.NeedPassword(file, sections, retry = true)
+                    } else if (it is BackupManager.RestoreNotAllowedException) {
+                        _state.value = State.Error(BackupError.RESTORE_NOT_ALLOWED)
                     } else {
                         _state.value = State.Error(BackupError.IMPORT)
                     }

@@ -41,7 +41,13 @@ class DownloadEngine(
     private val movieDao: MovieDao,
     private val seriesDao: SeriesDao,
     private val streamUrlResolver: StreamUrlResolver,
+    /** BUG-044: the download volume's free space (a fake in tests). */
+    private val space: DownloadSpace = FileDownloadSpace,
+    /** BUG-044: "not enough storage" per download, for the Downloads screen and Retry. */
+    val failures: DownloadFailureReasons = DownloadFailureReasons(),
 ) {
+    /** One attempt's result: done, try again (network, short body), or stop: the volume is full (BUG-044). */
+    private enum class Attempt { DONE, RETRY, NO_SPACE }
     /** Jobs of transfers currently running, so pause/delete/retry can stop one precisely. */
     private val active = ConcurrentHashMap<Long, Job>()
 
@@ -113,6 +119,23 @@ class DownloadEngine(
         // process death — instead of only after an explicit pause. retry() deletes the file first,
         // so a deliberate restart still starts from zero.
         if (file.exists() && file.length() == 0L) runCatching { file.delete() }
+        // STORAGE-009: the same title downloaded by another profile is already complete in this file. Adopt it
+        // rather than download it again into a file that profile may be watching. Checked before the space check
+        // (Phase 10I review): adopting needs no space, so a full drive must not refuse it.
+        if (DownloadFileCleanup.completedSibling(downloadDao.othersAtPath(file.path, id), file) != null) {
+            val size = file.length()
+            failures.clear(id)
+            downloadDao.upsert(d.copy(status = DownloadStatus.COMPLETED, downloadedBytes = size, totalBytes = size, updatedAt = System.currentTimeMillis()))
+            return
+        }
+        // BUG-044: not even the reserve is free on this volume: stop before asking the server for anything.
+        if (DownloadSpaceGuard.check(space.usableBytes(file.parentFile!!), space.totalBytes(file.parentFile!!), remainingBytes = null) ==
+            DownloadSpaceGuard.Verdict.INSUFFICIENT
+        ) {
+            failForStorage(id, file, d.totalBytes)
+            return
+        }
+        failures.clear(id)
         // Attempt loop (plan D-3): a Stalker `create_link` URL dies after ~2-4 h, so a long download
         // can fail mid-stream. Each attempt re-resolves a FRESH URL from the stored cmd and resumes
         // with an HTTP Range from the bytes already written; a server that ignores Range restarts the
@@ -121,15 +144,20 @@ class DownloadEngine(
         var attempt = 0
         while (currentCoroutineContext().isActive) {
             attempt++
-            val done = try {
+            val result = try {
                 attemptDownload(id, d, file, onProgress)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w(TAG, "download attempt $attempt/$MAX_ATTEMPTS failed id=$id: ${e.message}")
-                false
+                // BUG-044: a full volume is not a network error: retrying only writes into it again.
+                if (DownloadSpaceGuard.isDiskFull(e)) Attempt.NO_SPACE
+                else {
+                    android.util.Log.w(TAG, "download attempt $attempt/$MAX_ATTEMPTS failed id=$id: ${e.message}")
+                    Attempt.RETRY
+                }
             }
-            if (done) return
+            if (result == Attempt.DONE) return
+            if (result == Attempt.NO_SPACE) { failForStorage(id, file, d.totalBytes); return }
             if (!currentCoroutineContext().isActive) return // paused/deleted — status already set by caller
             if (attempt >= MAX_ATTEMPTS) { markFailed(id, file.length(), d.totalBytes); return }
             delay(RETRY_DELAY_MS * attempt)
@@ -143,13 +171,13 @@ class DownloadEngine(
         return parent.isDirectory && parent.canWrite()
     }
 
-    /** One download attempt. Returns true when the file completed; false/throws = retryable failure. */
+    /** One download attempt. DONE when the file completed; RETRY/throws = retryable failure; NO_SPACE = stop. */
     private suspend fun attemptDownload(
         id: Long,
         d: DownloadEntity,
         file: File,
         onProgress: (DownloadProgress) -> Unit,
-    ): Boolean {
+    ): Attempt {
         // Resolve at download-start time, fresh every attempt — the row keeps the stored cmd as the
         // item's identity; only this attempt's HTTP request sees the minted URL. A resolve failure
         // (portal down / bad auth) is a retryable attempt like any HTTP failure.
@@ -163,13 +191,31 @@ class DownloadEngine(
             // a crash/disconnect). Without this, the retry loop would mark a finished file FAILED.
             if (resp.code == 416 && existing > 0) {
                 downloadDao.upsert(d.copy(status = DownloadStatus.COMPLETED, downloadedBytes = existing, totalBytes = existing, updatedAt = System.currentTimeMillis()))
-                return true
+                failures.clear(id)
+                return Attempt.DONE
             }
             val body = resp.body
-            if (!resp.isSuccessful) return false
+            if (!resp.isSuccessful) return Attempt.RETRY
             val append = resp.code == 206 && existing > 0 // server honoured the Range
+            // Phase 10I review: a 206 that starts elsewhere than the bytes on disk would splice wrong bytes into the
+            // film. Nothing is written; the attempt is retried (the partial file is kept as it is).
+            if (append) {
+                val start = DownloadResume.rangeStart(resp.header("Content-Range"))
+                if (start != null && start != existing) {
+                    android.util.Log.w(TAG, "download range mismatch id=$id asked=$existing got=$start")
+                    return Attempt.RETRY
+                }
+            }
             val total = DownloadResume.expectedTotal(append, existing, body.contentLength())
             var done = if (append) existing else 0L
+            val dir = file.parentFile!!
+            // BUG-044: with a known size, what is still to come (a resume needs only the remainder) plus the reserve
+            // must fit on this volume before a byte is written.
+            val remaining = if (total > 0) (total - done).coerceAtLeast(0L) else null
+            if (DownloadSpaceGuard.check(space.usableBytes(dir), space.totalBytes(dir), remaining) == DownloadSpaceGuard.Verdict.INSUFFICIENT) {
+                return Attempt.NO_SPACE
+            }
+            var nextSpaceCheck = done + DownloadSpaceGuard.CHECK_EVERY_BYTES
             downloadDao.updateProgress(id, DownloadStatus.RUNNING, done, total, System.currentTimeMillis())
             onProgress(DownloadProgress(d.title, done, total))
             body.byteStream().use { input ->
@@ -177,11 +223,19 @@ class DownloadEngine(
                     val buf = ByteArray(128 * 1024)
                     var lastTick = 0L
                     while (true) {
-                        if (!currentCoroutineContext().isActive) return false
+                        if (!currentCoroutineContext().isActive) return Attempt.RETRY
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n
+                        // BUG-044: other apps share the disk; stop before it is full (the partial file is kept).
+                        if (done >= nextSpaceCheck) {
+                            nextSpaceCheck = done + DownloadSpaceGuard.CHECK_EVERY_BYTES
+                            val left = if (total > 0) (total - done).coerceAtLeast(0L) else null
+                            if (DownloadSpaceGuard.check(space.usableBytes(dir), space.totalBytes(dir), left) == DownloadSpaceGuard.Verdict.INSUFFICIENT) {
+                                return Attempt.NO_SPACE
+                            }
+                        }
                         val t = System.currentTimeMillis()
                         if (t - lastTick > 500) {
                             downloadDao.updateProgress(id, DownloadStatus.RUNNING, done, total, t)
@@ -192,9 +246,23 @@ class DownloadEngine(
                 }
             }
             val size = file.length()
+            // BUG-044: a body that ended before its declared length is not a finished file (it was being shown as
+            // complete): the next attempt resumes from the bytes on disk. Without a length there is nothing to compare.
+            if (total > 0 && size < total) {
+                android.util.Log.w(TAG, "download ended short id=$id bytes=$size of $total")
+                return Attempt.RETRY
+            }
             downloadDao.upsert(d.copy(status = DownloadStatus.COMPLETED, downloadedBytes = size, totalBytes = size, updatedAt = System.currentTimeMillis()))
-            return true
+            failures.clear(id)
+            return Attempt.DONE
         }
+    }
+
+    /** BUG-044: FAILED with the storage reason; the partial file stays for Retry (which then resumes). */
+    private suspend fun failForStorage(id: Long, file: File, total: Long) {
+        android.util.Log.w(TAG, "download stopped: not enough storage id=$id")
+        failures.markStorage(id)
+        markFailed(id, DownloadResume.bytesOnDisk(file, 0), total)
     }
 
     /**

@@ -55,7 +55,11 @@ object AudioOutputPolicy {
         }
     }
 
-    /** No-op in stabilized build; auto-latching removed. */
+    /**
+     * No-op: automatic latching to stereo was removed (the watchdog only reports). AUDIO-007: the Settings copy no
+     * longer promises an automatic fallback; the customer's way back to sound is Stereo only, or the player's
+     * "No sound? Switch to stereo" where the brand has it.
+     */
     fun clearLatch() {}
 }
 
@@ -148,6 +152,25 @@ class PassthroughFilteringAudioSink(
     override fun getFormatOffloadSupport(format: Format): androidx.media3.exoplayer.audio.AudioOffloadSupport =
         if (PassthroughPolicy.mayReachSinkDirectly(format)) super.getFormatOffloadSupport(format)
         else androidx.media3.exoplayer.audio.AudioOffloadSupport.DEFAULT_UNSUPPORTED
+}
+
+/**
+ * Last-resort "Stereo only" sink: whatever Media3 built, encoded formats (Dolby, DTS, …) are refused, so the
+ * renderer decodes to PCM instead of bitstreaming. It cannot add the downmix to a sink that is already built.
+ */
+@UnstableApi
+class PcmOnlyAudioSink(sink: AudioSink) : androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
+    override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
+
+    override fun getFormatSupport(format: Format): Int =
+        if (isPcm(format)) super.getFormatSupport(format) else AudioSink.SINK_FORMAT_UNSUPPORTED
+
+    override fun getFormatOffloadSupport(format: Format): androidx.media3.exoplayer.audio.AudioOffloadSupport =
+        androidx.media3.exoplayer.audio.AudioOffloadSupport.DEFAULT_UNSUPPORTED
+
+    companion object {
+        fun isPcm(format: Format): Boolean = androidx.media3.common.MimeTypes.AUDIO_RAW == format.sampleMimeType
+    }
 }
 
 /** How an AudioTrack output encoding should be reported. Diagnostics only — never drives playback. */
@@ -273,10 +296,14 @@ open class OwnTVRenderersFactory( // open only so the unit test can reach buildA
             when (kind) {
                 // The context-less builder is the only one that honours fixed capabilities. Fixed is
                 // right here: stereo PCM is what the user asked for whatever the HDMI output reports.
+                // AUDIO-006: PCM-only refuses passthrough, but decoders still deliver every channel, so the
+                // downmix makes the output true 2.0. DefaultAudioSink runs custom processors only on the
+                // 16-bit path (float output bypasses the chain), so float output stays off here.
                 AudioSinkKind.STEREO_PCM -> DefaultAudioSink.Builder()
                     .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                    .setAudioProcessors(arrayOf(StereoDownmixAudioProcessor()))
                     .setAudioTrackProvider(DiagnosticAudioTrackProvider(audioDiagnostics))
-                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableFloatOutput(false)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                     .build()
                 // With a Context, Media3 reads capabilities lazily on the playback thread and keeps
@@ -297,12 +324,35 @@ open class OwnTVRenderersFactory( // open only so the unit test can reach buildA
         }.getOrElse {
             android.util.Log.w("AudioOutputPolicy", "sink build failed, falling back", it)
             audioDiagnostics.event("AUDIO_SINK build failed (${it.javaClass.simpleName}); using Media3 default")
+            if (kind == AudioSinkKind.STEREO_PCM) return@getOrElse stereoFallbackSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
             val fallback = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
             if (kind == AudioSinkKind.DYNAMIC_FILTERED && fallback != null) {
                 PassthroughFilteringAudioSink(fallback, onCapabilitiesChanged = ::logCapabilitiesChanged)
             } else fallback
         }
     }
+
+    /**
+     * Phase 3C: the stereo sink's fallback used to be Media3's default sink — passthrough-capable and without
+     * the downmix — so a failed build quietly undid "Stereo only". The fallback now stays stereo: the same
+     * PCM-only, downmixed sink without the diagnostics provider (the extra part that can fail), and as a last
+     * resort Media3's default wrapped so that it can never bitstream ([PcmOnlyAudioSink]).
+     */
+    @Suppress("DEPRECATION") // the context-less Builder honours fixed capabilities
+    private fun stereoFallbackSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
+        runCatching<AudioSink> {
+            DefaultAudioSink.Builder()
+                .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                .setAudioProcessors(arrayOf(StereoDownmixAudioProcessor()))
+                .setEnableFloatOutput(false)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .build()
+        }.onSuccess {
+            audioDiagnostics.event("AUDIO_SINK stereo fallback: downmixed PCM sink without diagnostics")
+        }.getOrElse {
+            audioDiagnostics.event("AUDIO_SINK stereo fallback failed (${it.javaClass.simpleName}); Media3 default, PCM only")
+            super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)?.let(::PcmOnlyAudioSink)
+        }
 
     /** Media3 saw the output change (HDMI plug, the Global surround setting, a routed-device change). */
     private fun logCapabilitiesChanged() {

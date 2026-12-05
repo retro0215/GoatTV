@@ -115,7 +115,8 @@ fun SportsWhereToWatchDialog(
                     Text(stringResource(R.string.sports_watch_checking), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                 }
                 rows.isEmpty() -> Text(
-                    text = stringResource(R.string.sports_watch_none),
+                    // BUG-026: say what to do when the only obstacle is choosing the active playlist.
+                    text = stringResource(if (state.needsActivePlaylist) R.string.sports_watch_choose_playlist else R.string.sports_watch_none),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp),
@@ -223,6 +224,28 @@ private fun DialogButton(icon: OwnTVIcon, label: String, onClick: () -> Unit, mo
 /** How long the tune may take to even start before the pane gives up and returns to Game Center. */
 private const val EVENT_VIDEO_START_TIMEOUT_MS = 4000L
 
+/**
+ * BUG-032: whether the event video's tune started, from engine states that belong to THIS tune only. [onState] gets
+ * whether the engine is on this channel right now. Phase 10H review: "cannot tell" is no longer a pass (it let an
+ * unrelated stream's state disarm the timeout); the caller identifies the tune by its content key.
+ */
+internal class SportsEventVideoStart {
+    private var started = false
+
+    /** True when this state means the tune failed. */
+    fun onState(s: LivePreviewEngine.State, onThisChannel: Boolean): Boolean {
+        val mine = onThisChannel
+        return when (s) {
+            LivePreviewEngine.State.LOADING, LivePreviewEngine.State.PLAYING -> { if (mine) started = true; false }
+            LivePreviewEngine.State.ERROR -> started && mine
+            LivePreviewEngine.State.IDLE -> false
+        }
+    }
+
+    /** At the start timeout: nothing of this tune ever started. */
+    fun timedOut(): Boolean = !started
+}
+
 /** How long the scoreboard stays over the video once the picture is playing. */
 private const val SCOREBOARD_VISIBLE_MS = 4000L
 
@@ -239,24 +262,22 @@ fun SportsEventVideoPane(
     engineState: LivePreviewEngine.State,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
+    /** BUG-032: whether the engine is on THIS channel now (by the tune's own content key); unknown is "no". */
+    onThisChannel: () -> Boolean = { false },
 ) {
     val colors = OwnTVTheme.colors
     val stateNow by rememberUpdatedState(engineState)
     val failed by rememberUpdatedState(onFailed)
+    val isThisChannel by rememberUpdatedState(onThisChannel)
     LaunchedEffect(event.id, channel.id) {
-        // Only failures AFTER this tune started count (the engine may still report the last stream's state).
-        var started = false
+        // BUG-032: only this tune's own state counts. A preview still playing the previous stream used to report
+        // PLAYING here first, which disarmed the timeout, so a new tune that hung never went back to Game Center.
+        val watch = SportsEventVideoStart()
         launch {
             delay(EVENT_VIDEO_START_TIMEOUT_MS)
-            if (!started) failed()
+            if (watch.timedOut()) failed()
         }
-        snapshotFlow { stateNow }.collect { s ->
-            when (s) {
-                LivePreviewEngine.State.LOADING, LivePreviewEngine.State.PLAYING -> started = true
-                LivePreviewEngine.State.ERROR -> if (started) failed()
-                LivePreviewEngine.State.IDLE -> Unit
-            }
-        }
+        snapshotFlow { stateNow }.collect { s -> if (watch.onState(s, isThisChannel())) failed() }
     }
     // Up while the feed tunes, then fades a few seconds after the picture actually appears.
     var scoreboardVisible by remember(event.id, channel.id) { mutableStateOf(true) }

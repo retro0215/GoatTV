@@ -66,6 +66,10 @@ interface MovieDao {
     @Query("SELECT remoteId, id, contentHash, sortOrder FROM movies WHERE sourceId = :sourceId AND remoteId IS NOT NULL")
     suspend fun contentHashesForSource(sourceId: Long): List<ContentHashProjection>
 
+    /** Phase 10O: the local rows of [remoteIds] (rows a sync just inserted), for the position pass. */
+    @Query("SELECT remoteId, id, contentHash, sortOrder FROM movies WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)")
+    suspend fun storedForRemoteIds(sourceId: Long, remoteIds: List<String>): List<ContentHashProjection>
+
     @Query("DELETE FROM movies WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)")
     suspend fun deleteByRemoteIds(sourceId: Long, remoteIds: List<String>)
 
@@ -117,11 +121,18 @@ interface MovieDao {
     @Query("SELECT * FROM movies WHERE categoryId = :categoryId ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun pagingByCategoryDateAdded(categoryId: Long): PagingSource<Int, MovieEntity>
 
-    @Query("SELECT * FROM movies WHERE sourceId IN (:sourceIds) AND name LIKE '%' || :query || '%' ORDER BY addedAt DESC, sortOrder DESC, id DESC")
+    @Query(CatalogSearchSql.MOVIES_ALL_DATE_ADDED)
     fun searchAllDateAdded(query: String, sourceIds: List<Long>): PagingSource<Int, MovieEntity>
 
     @Query("SELECT * FROM movies WHERE categoryId = :categoryId AND name LIKE '%' || :query || '%' ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun searchInCategoryDateAdded(query: String, categoryId: Long): PagingSource<Int, MovieEntity>
+
+    /**
+     * Default sort: up to [limit] dated movies of [sourceIds] outside [hiddenCategoryIds] — an existence check on
+     * the (sourceId, addedAt, sortOrder) index, never a count. The caller drops individually hidden titles.
+     */
+    @Query(VodSortSql.MOVIES_DATED)
+    suspend fun datedTitles(sourceIds: List<Long>, hiddenCategoryIds: List<Long>, limit: Int): List<DatedTitleRow>
 
     // --- Manual order (Move) — see ChannelDao for the join shape. ---
     @Query(
@@ -204,8 +215,18 @@ interface MovieDao {
     fun search(query: String, sourceIds: List<Long>): PagingSource<Int, MovieEntity>
 
     // --- Inline folder-scoped search (substring) ---
-    @Query("SELECT * FROM movies WHERE sourceId IN (:sourceIds) AND name LIKE '%' || :query || '%' ORDER BY name ASC")
+    @Query(CatalogSearchSql.MOVIES_ALL)
     fun searchAll(query: String, sourceIds: List<Long>): PagingSource<Int, MovieEntity>
+
+    // --- PERF-012: the same "All" searches with a direct count (see CatalogSearchSql, CatalogSearchPaging) ---
+    @Query(CatalogSearchSql.MOVIES_ALL_COUNT)
+    suspend fun searchAllCount(query: String, sourceIds: List<Long>): Int
+
+    @Query(CatalogSearchSql.PAGE_PREFIX + CatalogSearchSql.MOVIES_ALL + CatalogSearchSql.PAGE_SUFFIX)
+    suspend fun searchAllPage(query: String, sourceIds: List<Long>, limit: Int, offset: Int): List<MovieEntity>
+
+    @Query(CatalogSearchSql.PAGE_PREFIX + CatalogSearchSql.MOVIES_ALL_DATE_ADDED + CatalogSearchSql.PAGE_SUFFIX)
+    suspend fun searchAllDateAddedPage(query: String, sourceIds: List<Long>, limit: Int, offset: Int): List<MovieEntity>
 
     @Query("SELECT * FROM movies WHERE categoryId = :categoryId AND name LIKE '%' || :query || '%' ORDER BY sortOrder ASC, name ASC")
     fun searchInCategory(query: String, categoryId: Long): PagingSource<Int, MovieEntity>

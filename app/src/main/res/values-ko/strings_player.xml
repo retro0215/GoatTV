@@ -215,6 +215,12 @@
     <string name="player_reason_one_session_provider">제공자는 한 번에 하나의 세션만 허용합니다.</string>
     <string name="player_reason_mpv_handoff">이 채널을 mpv로 넘겼습니다.</string>
     <string name="player_reason_stream_report">스트림 보고서</string>
+    <string name="player_tune_still_connecting">아직 연결 중\u2026</string>
+    <string name="player_tune_trying_another_way">이 채널을 다른 방법으로 재생하는 중\u2026</string>
+    <string name="player_tune_reconnecting">다시 연결하는 중\u2026</string>
+    <string name="player_tune_back_to_cancel">취소하려면 뒤로를 누르세요</string>
+    <string name="player_reason_portal_auth">포털에서 이 기기를 허용하지 않았습니다. MAC 주소와 구독을 확인하세요.</string>
+    <string name="player_reason_portal_busy">포털이 사용 중이거나 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.</string>
     <string name="player_stream_audio_output">오디오 출력</string>
     <string name="player_stream_live_buffer">실시간 버퍼</string>
     <string name="player_stream_audio_passthrough">패스스루 (TV/리시버가 디코딩)</string>
@@ -240,4 +246,7 @@
     <string name="player_reason_live_no_fallback">실시간 재생 실패 — 남은 대체 방식이 없습니다</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> <xliff:g id="seconds">%3$d</xliff:g>초 후 다시 시도합니다.</string>
     <string name="player_provider_busy">제공업체가 사용 중입니다.</string>
+    <string name="player_audio_remembered">이 시리즈에 기억됨</string>
+    <string name="player_audio_use_default">기본 언어 사용</string>
+    <string name="player_audio_use_default_detail">설정: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

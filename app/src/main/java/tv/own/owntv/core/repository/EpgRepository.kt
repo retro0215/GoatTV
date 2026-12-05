@@ -5,6 +5,16 @@ import android.util.Log
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import tv.own.owntv.core.database.WalGuard
+import tv.own.owntv.core.epg.GuidePrune
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import tv.own.owntv.core.database.BulkInsertHelper
@@ -38,7 +48,71 @@ class EpgRepository(
     private val context: android.content.Context,
     private val db: tv.own.owntv.core.database.OwnTVDatabase,
     private val bulkInsertHelper: BulkInsertHelper,
+    walGuardOverride: WalGuard? = null,
+    private val budgets: Budgets = Budgets(),
+    /** Phase 10O: whether a catalogue sync is bulk-writing right now (Guide deletions give way to it). */
+    private val catalogBusy: () -> Boolean = { tv.own.owntv.core.database.CatalogWriteGate.shared.writing },
 ) {
+
+    /** Phase 10O: per-run limits of the guide's clean-up steps, and of the programmes compared in memory at once. */
+    data class Budgets(
+        val preImportPrune: GuidePrune.Budget = PRE_IMPORT_PRUNE_BUDGET,
+        val prune: GuidePrune.Budget = PRUNE_BUDGET,
+        val staleSweep: GuidePrune.Budget = STALE_SWEEP_BUDGET,
+        val trackerCap: Int = MAX_TRACKED_PROGRAMMES,
+        /** At most this long per run, Guide deletions wait for a catalogue sync's writes; then they go ahead anyway. */
+        val maxDeferMs: Long = MAX_DEFER_MS,
+        val deferPollMs: Long = DEFER_POLL_MS,
+        /** Below this much free space, deletions never wait: they are how space comes back. */
+        val urgentFreeBytes: Long = URGENT_FREE_BYTES,
+    )
+
+    /**
+     * Phase 10O, measured on the onn: catalogue writes took 3.16 ms per row while the Guide prune was deleting and
+     * 0.75 ms while the Guide only downloaded (4.2x). Guide deletions therefore wait before each batch while a
+     * catalogue sync is writing, for at most [Budgets.maxDeferMs] per run (so they are never starved), never when
+     * storage is short ([Budgets.urgentFreeBytes]), and cancellably. Nothing is persisted or scheduled: what a run
+     * leaves is done by the next import or the daily maintenance, as before. The catalogue never waits for the Guide.
+     */
+    private inner class CatalogYield {
+        private var waited = 0L
+
+        fun urgent(): Boolean = walGuard.freeBytes() < budgets.urgentFreeBytes
+
+        suspend fun pause(): Long {
+            if (waited >= budgets.maxDeferMs || !catalogBusy() || urgent()) return 0L
+            val started = System.nanoTime()
+            fun now() = (System.nanoTime() - started) / 1_000_000
+            while (catalogBusy() && !urgent() && waited + now() < budgets.maxDeferMs) delay(budgets.deferPollMs)
+            val w = now()
+            waited += w
+            if (w > 0) Log.i("EpgRepository", "EPG clean-up waited for the catalogue sync ms=$w total=$waited")
+            return w
+        }
+    }
+
+
+    /** Phase 10O: stops a long run of guide writes before it fills the device (see [WalGuard]). */
+    private val walGuard: WalGuard = walGuardOverride ?: WalGuard(tv.own.owntv.core.database.RoomWal(db, context))
+
+    /** Bulk guide writes running now: imports, prunes, removals and cache fills (every one of them is in this class). */
+    private val bulkWrites = MutableStateFlow(0)
+
+    /**
+     * Phase 10O: false while bulk guide writes run, so screens that show the programme count observe it only in
+     * between. Room re-runs an observed COUNT after every committed batch; on the onn each run took 12-17 s, so a
+     * reader always held an old snapshot, the WAL could never restart, and it grew to 3.5 GB and filled the device.
+     */
+    val guideWritesIdle: Flow<Boolean> = bulkWrites.map { it == 0 }.distinctUntilChanged()
+
+    private suspend fun <T> bulkWrite(block: suspend () -> T): T {
+        bulkWrites.update { it + 1 }
+        try {
+            return block()
+        } finally {
+            bulkWrites.update { it - 1 }
+        }
+    }
 
     /** Where a source's downloaded XMLTV is cached, so a later smart-match can top up programmes from it
      *  without re-hitting the network (see [storeProgrammesForIdsFromCache]). */
@@ -158,7 +232,7 @@ class EpgRepository(
         userAgent: String?,
         onProgress: (channels: Int, programmes: Int) -> Unit = { _, _ -> },
         onSuccess: suspend (programmes: Int) -> Unit = {},
-    ): Int = importGate.exclusive(onSuccess) { refreshUrlExclusive(storeId, url, userAgent, onProgress) }
+    ): Int = importGate.exclusive(onSuccess) { bulkWrite { refreshUrlExclusive(storeId, url, userAgent, onProgress) } }
 
     /** Whether a guide import is running right now (a hint for the worker; [tryRefreshUrlIfStillNeeded] decides). */
     fun isImportRunning(): Boolean = importGate.isBusy
@@ -177,7 +251,7 @@ class EpgRepository(
         onProgress: (channels: Int, programmes: Int) -> Unit = { _, _ -> },
         onSuccess: suspend (programmes: Int) -> Unit = {},
     ): tv.own.owntv.core.epg.EpgImportGate.Turn<Int> =
-        importGate.tryExclusiveIfStillNeeded(stillNeeded, onSuccess) { refreshUrlExclusive(storeId, url, userAgent, onProgress) }
+        importGate.tryExclusiveIfStillNeeded(stillNeeded, onSuccess) { bulkWrite { refreshUrlExclusive(storeId, url, userAgent, onProgress) } }
 
     private suspend fun refreshUrlExclusive(
         storeId: Long,
@@ -189,6 +263,7 @@ class EpgRepository(
         val startedAt = SystemClock.elapsedRealtime()
         val from = now - WINDOW_BACK_MS
         val to = now + WINDOW_AHEAD_MS
+        walGuard.beforeRun() // Phase 10O: never start an import on a device that is already short of space
         val globallyEmpty = bulkInsertHelper.tableIsEmpty("epg_programmes")
         val sourceEmpty = epgDao.countForSources(listOf(storeId)) == 0
         val freshSource = sourceEmpty
@@ -197,6 +272,26 @@ class EpgRepository(
         // feeds carry far more channels than the user owns, so this is the single biggest sync speedup —
         // ~10–20× fewer rows. We still store ALL <channel> entries (cheap, needed as smart-match candidates).
         // Null = couldn't determine any ids → don't filter (never reduce the guide to empty).
+        // STORAGE-001: expired programmes are removed FIRST, on every attempt. The prune used to run only after
+        // the import, so a large guide that Android kept stopping (or that failed) never pruned at all, and each
+        // attempt added days without removing any. Bounded batches, cancellable between them.
+        val catalogYield = CatalogYield()
+        try {
+            // Phase 10O: while a catalogue sync is writing, the prune waits for after the import (it runs there anyway).
+            if (catalogBusy() && !catalogYield.urgent()) {
+                Log.i("EpgRepository", "EPG pre-import prune deferred: a catalogue sync is writing")
+            } else {
+                pruneExpired(now, budgets.preImportPrune, catalogYield)
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            // Phase 10O: the onn ran out of storage here, and the import still started. A storage failure ends the run.
+            if (WalGuard.isStorageFailure(e)) throw e
+            Log.w("EpgRepository", "EPG pre-import prune failed", e)
+        }
+        // STORAGE-002: what the source covered before this run, for the incomplete-guide guard below.
+        val channelsBefore = if (sourceEmpty) 0 else epgDao.channelsInWindow(storeId, from, to)
         val needed = neededEpgIds()
         Log.d("EpgRepository", "EPG channel filter sourceId=$storeId ids=${needed?.size ?: 0} active=${needed != null}")
         val chunkSize = if (freshSource) BulkInsertHelper.CHUNK_FRESH else BulkInsertHelper.CHUNK
@@ -206,7 +301,7 @@ class EpgRepository(
         // Per-channel, lazily-loaded and capped hash tracker: huge guides (millions of programme rows)
         // must never be mirrored into one giant in-memory map on a low-RAM TV box. Channels beyond the
         // cap degrade to write-through (REPLACE on the natural-key unique index keeps that correct).
-        val hashTracker = ProgrammeHashTracker(epgDao, storeId, freshSource, MAX_TRACKED_PROGRAMMES)
+        val hashTracker = ProgrammeHashTracker(epgDao, storeId, freshSource, budgets.trackerCap)
         var processedCount = 0
         var writtenCount = 0
         var inserted = 0
@@ -241,6 +336,7 @@ class EpgRepository(
                 "EpgRepository",
                 "EPG batch store sourceId=$storeId rows=${batch.size} writeMs=${SystemClock.elapsedRealtime() - startedAt}",
             )
+            walGuard.afterBatch()
         }
         try {
             bulkInsertHelper.withOptimizedBulkInsert(
@@ -332,6 +428,12 @@ class EpgRepository(
         } catch (e: NoProgrammesInWindowException) {
             throw e
         } catch (e: Exception) {
+            // Phase 10O: out of storage (or the guard stopped the run first). Writing what is buffered would only fail
+            // again; the rows already committed stay, and the run ends as a failure.
+            if (WalGuard.isStorageFailure(e)) {
+                Log.w("EpgRepository", "EPG sync stopped: storage (written=$writtenCount accepted=$processedCount)", e)
+                throw e
+            }
             // Network drop or an unrecoverable parse position. Keep whatever we already pulled — a partial
             // guide beats none — and only fail outright if we got nothing at all.
             if (writtenCount == 0 && buffer.isEmpty() && channels.isEmpty()) throw e
@@ -362,13 +464,22 @@ class EpgRepository(
             }
             if (tmpFile.exists()) tmpFile.delete() // no-op after a successful rename
         }
+        hashTracker.finish()
         if (parseCompleted) {
-            removedProgrammes = pruneRemovedProgrammes(storeId, hashTracker)
-            removedChannels = pruneRemovedChannels(storeId, channels.keys)
+            if (GuideSweepGuard.allows(channelsBefore, channelsWithProgrammes.size)) {
+                // Phase 10O: the guide is stored by now, so the clean-up is bounded and a storage stop ends only the clean-up.
+                removedProgrammes = afterImport("stale sweep") { sweepStale(storeId, hashTracker, catalogYield) } ?: 0
+                // Channels that had programmes count as present even when the feed lists no <channel> entry for them:
+                // a feed without those entries used to read as "every channel left" and removed the guide it had just stored.
+                removedChannels = afterImport("channel prune") { pruneRemovedChannels(storeId, channels.keys + channelsWithProgrammes) } ?: 0
+            } else {
+                // A feed that suddenly covers far fewer channels is more likely a short answer from the provider
+                // than a real line-up change: keep the stored guide (the age prune still bounds it).
+                Log.w("EpgRepository", "EPG stale sweep skipped sourceId=$storeId channels before=$channelsBefore now=${channelsWithProgrammes.size}")
+            }
         }
-        val pruneStartedAt = SystemClock.elapsedRealtime()
-        epgDao.prune(now - WINDOW_BACK_MS)
-        Log.d("EpgRepository", "EPG prune sourceId=$storeId ms=${SystemClock.elapsedRealtime() - pruneStartedAt}")
+        afterImport("expiry prune") { pruneExpired(now, budgets.prune, catalogYield) }
+        walGuard.finish()
         ensureEpgIndexes() // new/refreshed EPG → make sure the Guide read-index exists (no-op if already there)
         val analyzeStartedAt = SystemClock.elapsedRealtime()
         runCatching { bulkInsertHelper.analyzeTables("epg_programmes", "epg_channels") }
@@ -389,35 +500,121 @@ class EpgRepository(
 
     class NoProgrammesInWindowException : java.io.IOException()
 
-    private suspend fun pruneRemovedProgrammes(sourceId: Long, tracker: ProgrammeHashTracker): Int {
-        val startedAt = SystemClock.elapsedRealtime()
-        val staleIds = tracker.staleTrackedIds()
-        staleIds.chunked(QUERY_CHUNK).forEach { epgDao.deleteProgrammesByIds(it) }
-        Log.d("EpgRepository", "EPG programme prune sourceId=$sourceId stale=${staleIds.size} overflowed=${tracker.overflowed} ms=${SystemClock.elapsedRealtime() - startedAt}")
-        return staleIds.size
+    /**
+     * STORAGE-001: delete programmes that finished before the retention window, in bounded batches (each one a
+     * short transaction on the `stopMs` index), checking for cancellation between them. Imports call it inside
+     * the import gate; anything else uses [maintainWhenIdle] so it never overlaps one. Returns rows deleted.
+     */
+    suspend fun pruneExpired(
+        now: Long = System.currentTimeMillis(),
+        budget: GuidePrune.Budget = budgets.prune,
+    ): Int = pruneExpired(now, budget, CatalogYield())
+
+    private suspend fun pruneExpired(now: Long, budget: GuidePrune.Budget, catalogYield: CatalogYield): Int = withContext(Dispatchers.IO) {
+        bulkWrite {
+            val before = now - WINDOW_BACK_MS
+            // Phase 10O: bounded per run, reported as it goes, and stopped by the storage guard between batches.
+            val result = GuidePrune.run(
+                budget = budget,
+                batchSize = PRUNE_BATCH,
+                clock = SystemClock::elapsedRealtime,
+                batch = {
+                    currentCoroutineContext().ensureActive()
+                    epgDao.pruneBatch(before, PRUNE_BATCH)
+                },
+                afterBatch = walGuard::afterBatch,
+                report = { Log.i("EpgRepository", "EPG prune progress removed=${it.removed} batches=${it.batches} ms=${it.ms}") },
+                pause = catalogYield::pause,
+            )
+            walGuard.finish()
+            Log.i(
+                "EpgRepository",
+                "EPG prune removed=${result.removed} batches=${result.batches} complete=${result.complete} ms=${result.ms}",
+            )
+            result.removed
+        }
     }
 
+    /**
+     * Run [block] only while no guide import is running, holding the import gate so none starts meanwhile
+     * (STORAGE-003: maintenance must not overlap an import). Never waits: null when an import holds the gate.
+     */
+    suspend fun <T : Any> maintainWhenIdle(block: suspend () -> T): T? =
+        when (val turn = importGate.tryExclusiveIfStillNeeded({ true }) { block() }) {
+            is tv.own.owntv.core.epg.EpgImportGate.Turn.Ran -> turn.value
+            else -> null
+        }
+
+    /**
+     * Phase 10O: clean-up after an import that is already stored. A storage stop ends the clean-up and is logged; the
+     * import still succeeds, because the guide itself is complete. Anything else (and cancellation) propagates as before.
+     */
+    private suspend fun <T> afterImport(step: String, block: suspend () -> T): T? = try {
+        block()
+    } catch (c: CancellationException) {
+        throw c
+    } catch (e: Exception) {
+        if (!WalGuard.isStorageFailure(e)) throw e
+        Log.w("EpgRepository", "EPG $step stopped for storage; the imported guide is kept", e)
+        null
+    }
+
+    /**
+     * STORAGE-002: programmes the feed no longer carries (an 18:00 to 18:05 shift leaves both rows, overlapping), after
+     * a complete parse. First the rows the tracker found while reading, then the channels past its memory cap, compared
+     * with their stored rows one channel at a time. Phase 10O, from the onn: the second part ran for 15.6 minutes with
+     * no limit (1,379,935 rows). Now both share one budget ([Budgets.staleSweep]), [PRUNE_BATCH] rows per transaction,
+     * the storage guard after each, progress in the log. What is left is found again by the next import, which
+     * compares every channel afresh.
+     */
+    private suspend fun sweepStale(sourceId: Long, tracker: ProgrammeHashTracker, catalogYield: CatalogYield): Int {
+        val tracked = tracker.staleIds()
+        var next = 0
+        val untracked = tracker.untrackedSeen().entries.iterator()
+        val result = GuidePrune.run(
+            budget = budgets.staleSweep,
+            batchSize = PRUNE_BATCH,
+            clock = SystemClock::elapsedRealtime,
+            batch = {
+                currentCoroutineContext().ensureActive()
+                val ids = ArrayList<Long>(PRUNE_BATCH)
+                while (ids.size < PRUNE_BATCH && next < tracked.size) ids.add(tracked[next++])
+                while (ids.size < PRUNE_BATCH && untracked.hasNext()) {
+                    val (channel, seen) = untracked.next()
+                    epgDao.epgHashesForChannel(sourceId, channel).forEach { if (!seen.contains(it.startMs)) ids.add(it.id) }
+                }
+                if (ids.isNotEmpty()) db.withTransaction { ids.chunked(QUERY_CHUNK).forEach { epgDao.deleteProgrammesByIds(it) } }
+                ids.size
+            },
+            afterBatch = walGuard::afterBatch,
+            report = { Log.i("EpgRepository", "EPG stale sweep progress removed=${it.removed} batches=${it.batches} ms=${it.ms}") },
+            pause = catalogYield::pause,
+        )
+        Log.i(
+            "EpgRepository",
+            "EPG stale sweep sourceId=$sourceId removed=${result.removed} batches=${result.batches} complete=${result.complete} " +
+                "untracked=${tracker.overflowed} ms=${result.ms}",
+        )
+        return result.removed
+    }
+
+    /**
+     * Channels no longer in the feed: their channel rows and programmes, [REMOVED_CHANNEL_CHUNK] channels per statement.
+     * Phase 10O: these used to go 500 channels per statement, or, for a feed with no channel at all, the whole source
+     * in one. Removing rows is how space comes back, so storage never stops it; the log is checkpointed between statements.
+     */
     private suspend fun pruneRemovedChannels(sourceId: Long, seenChannelIds: Set<String>): Int {
         val startedAt = SystemClock.elapsedRealtime()
-        val existingChannelIds = epgDao.epgChannelIdsForSource(sourceId)
-        val staleIds = if (seenChannelIds.isEmpty()) {
-            if (existingChannelIds.isNotEmpty()) {
-                epgDao.clearChannelsForSource(sourceId)
-                epgDao.clearSource(sourceId)
-            }
-            existingChannelIds
-        } else {
-            existingChannelIds.filterNot(seenChannelIds::contains).also { stale ->
-                stale.chunked(QUERY_CHUNK).forEach {
-                    epgDao.deleteChannelsByEpgIds(sourceId, it)
-                    // The per-channel hash tracker never loads channels absent from the feed, so
-                    // their leftover programmes must be dropped here rather than by the id prune.
-                    epgDao.deleteProgrammesForChannels(sourceId, it)
-                }
-            }
+        val stale = epgDao.epgChannelIdsForSource(sourceId).filterNot(seenChannelIds::contains)
+        stale.chunked(REMOVED_CHANNEL_CHUNK).forEach {
+            currentCoroutineContext().ensureActive()
+            epgDao.deleteChannelsByEpgIds(sourceId, it)
+            // The tracker never loads channels absent from the feed, so their programmes are dropped here.
+            epgDao.deleteProgrammesForChannels(sourceId, it)
+            walGuard.finish()
         }
-        Log.d("EpgRepository", "EPG channel prune sourceId=$sourceId stale=${staleIds.size} ms=${SystemClock.elapsedRealtime() - startedAt}")
-        return staleIds.size
+        Log.d("EpgRepository", "EPG channel prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - startedAt}")
+        return stale.size
     }
 
     /**
@@ -426,7 +623,9 @@ class EpgRepository(
      * have, so a freshly-matched id wasn't stored). Parses each cache file ONCE for the whole id set. Returns
      * false if there's no fresh (≤24h) cache to read — the caller then does a full network re-sync.
      */
-    suspend fun storeProgrammesForIdsFromCache(epgIds: Set<String>): Boolean = withContext(Dispatchers.IO) {
+    suspend fun storeProgrammesForIdsFromCache(epgIds: Set<String>): Boolean = withContext(Dispatchers.IO) { bulkWrite { storeFromCache(epgIds) } }
+
+    private suspend fun storeFromCache(epgIds: Set<String>): Boolean = withContext(Dispatchers.IO) {
         val keys = epgIds.map { it.trim().lowercase() }.filterTo(HashSet()) { it.isNotBlank() }
         if (keys.isEmpty()) return@withContext true
         val now = System.currentTimeMillis()
@@ -466,12 +665,20 @@ class EpgRepository(
         }
 
         var insertedTotal = 0
+        var sinceCheck = 0
         for ((key, rows) in collected) {
             if (rows.isEmpty()) continue
             epgDao.clearChannelForSources(key, storeIds)
             rows.chunked(QUERY_CHUNK).forEach { epgDao.upsertProgrammes(it) }
             insertedTotal += rows.size
+            sinceCheck += rows.size
+            // Phase 10O: a fill for many channels is a bulk write too; the storage guard runs every PRUNE_BATCH rows.
+            if (sinceCheck >= PRUNE_BATCH) {
+                walGuard.afterBatch()
+                sinceCheck = 0
+            }
         }
+        walGuard.finish()
         // Report handled ONLY if the cache actually yielded programmes for a requested id. A fresh cache
         // that contains none of them (stale file, or a channel whose programmes weren't in the earlier
         // tee'd download) must fall through to a network re-sync — the match is now persisted, so the
@@ -497,7 +704,9 @@ class EpgRepository(
      * Deliberately never starts a download: EPG is opt-in, and no cache means the user hasn't synced
      * a guide for this feed yet.
      */
-    suspend fun fillGuideGapsForSource(sourceId: Long): Int = withContext(Dispatchers.IO) {
+    suspend fun fillGuideGapsForSource(sourceId: Long): Int = withContext(Dispatchers.IO) { bulkWrite { fillGuideGaps(sourceId) } }
+
+    private suspend fun fillGuideGaps(sourceId: Long): Int = withContext(Dispatchers.IO) {
         // Nothing to repair before the user has ever synced a guide — and without this the query
         // below would return every channel the source has.
         if (bulkInsertHelper.tableIsEmpty("epg_programmes")) return@withContext 0
@@ -554,11 +763,50 @@ class EpgRepository(
         override fun close() = src.close() // the caller owns [out] (closed by its own use{})
     }
 
-    /** Drop a removed EPG source's stored programmes. */
-    suspend fun clear(storeId: Long) = withContext(Dispatchers.IO) {
-        epgDao.clearSource(storeId)
+    /** Drop a removed EPG source's stored programmes, channels and cached download (see [clearStoredGuide]). */
+    suspend fun clear(storeId: Long) { clearStoredGuide(storeId) }
+
+    /**
+     * STORAGE-005: remove everything stored for one guide id: its programmes in bounded batches ([PRUNE_BATCH]
+     * rows per transaction, cancellable between them), its channels, and its promoted XMLTV cache file. Returns
+     * the programmes removed. An in-flight `.xmltv.tmp` is left to the age-based temp sweep, never deleted here.
+     */
+    suspend fun clearStoredGuide(storeId: Long): Int = withContext(Dispatchers.IO) { bulkWrite { clearGuide(storeId) } }
+
+    private suspend fun clearGuide(storeId: Long): Int = withContext(Dispatchers.IO) {
+        var removed = 0
+        while (true) {
+            ensureActive()
+            val n = epgDao.clearSourceBatch(storeId, PRUNE_BATCH)
+            removed += n
+            if (n < PRUNE_BATCH) break
+            // Phase 10O: checkpoint only. Removing a guide is how space comes back, so storage never stops it.
+            walGuard.finish()
+        }
+        walGuard.finish()
         epgDao.clearChannelsForSource(storeId)
+        runCatching { cacheFile(storeId).delete() }
+        futileGapFills.remove(storeId)
+        removed
     }
+
+    /** STORAGE-005: guide ids with stored rows or a promoted cache file (the orphan sweep compares them with the live ids). */
+    suspend fun storedGuideIds(): Set<Long> = withContext(Dispatchers.IO) {
+        val ids = epgDao.storedGuideSourceIds().toMutableSet()
+        context.cacheDir.listFiles()?.forEach { f -> epgCacheStoreId(f.name)?.let(ids::add) }
+        ids
+    }
+
+    /**
+     * STORAGE-005: delete promoted XMLTV caches that can never be read again — older than the cache TTL, so
+     * [isUsableEpgCache] already rejects them (a whole uncompressed feed each, often 50–200 MB). The next refresh
+     * of that guide writes a fresh one. Call with the import gate held.
+     */
+    fun sweepExpiredGuideCaches(now: Long): Int = runCatching {
+        context.cacheDir.listFiles()
+            ?.filter { isExpiredEpgCache(it.name, it.lastModified(), now, CACHE_TTL_MS) && it.delete() }
+            ?.size ?: 0
+    }.getOrDefault(0)
 
     companion object {
         // Keep up to ~7 days of just-aired programmes so the Guide can browse a long catch-up archive
@@ -567,6 +815,19 @@ class EpgRepository(
         private const val WINDOW_BACK_MS = 7L * 24 * 60 * 60 * 1000
         private const val WINDOW_AHEAD_MS = 48L * 60 * 60 * 1000 // and 48h ahead
         private const val QUERY_CHUNK = 500
+        /** Channels per removal statement: each one takes all of its programmes with it. */
+        internal const val REMOVED_CHANNEL_CHUNK = 20
+        /** Rows per expiry-prune transaction (STORAGE-001). */
+        internal const val PRUNE_BATCH = 5_000
+
+        /** Phase 10O: at most 300,000 rows or two minutes per run; the next import or maintenance run continues. */
+        internal val PRUNE_BUDGET = GuidePrune.Budget(maxBatches = 60, maxMs = 120_000L)
+
+        /** Before a download: short, so the new guide arrives sooner; the prune after the import continues the work. */
+        internal val PRE_IMPORT_PRUNE_BUDGET = GuidePrune.Budget(maxBatches = 12, maxMs = 30_000L)
+
+        /** Programmes the feed no longer carries: at most 300,000 rows or two minutes per import; the next import finds the rest. */
+        internal val STALE_SWEEP_BUDGET = GuidePrune.Budget(maxBatches = 60, maxMs = 120_000L)
         private const val CACHE_TTL_MS = 24L * 60 * 60 * 1000 // reuse a cached XMLTV for incremental matches up to 24h
         private const val PROGRESS_PROGRAMME_STEP = 500
         private const val EPG_DOWNLOAD_ATTEMPTS = 3
@@ -575,7 +836,12 @@ class EpgRepository(
         // ~100k entries is roughly 15–20 MB of Java heap — safe on low-RAM TV boxes. Channels beyond
         // the cap fall back to write-through (correct via the natural-key unique index + REPLACE),
         // they just lose the skip-unchanged and precise-prune optimizations for this run.
-        private const val MAX_TRACKED_PROGRAMMES = 100_000
+        internal const val MAX_TRACKED_PROGRAMMES = 100_000
+
+        /** Phase 10O: Guide deletions wait at most 10 minutes per run for catalogue writes, polling each second. */
+        internal const val MAX_DEFER_MS = 10L * 60 * 1000
+        internal const val DEFER_POLL_MS = 1_000L
+        internal const val URGENT_FREE_BYTES = 1L shl 30
     }
 }
 
@@ -588,10 +854,16 @@ private sealed interface ProgrammeDecision {
 }
 
 /**
- * Memory-bounded replacement for the old whole-source programme hash map. Hashes are loaded lazily
- * per EPG channel (an indexed point query on the natural key) and only while the total entry count
- * stays under [maxEntries]; channels first seen after that are handled write-through. For a fresh
- * source nothing is loaded — the per-channel maps only dedupe repeats inside the feed itself.
+ * Memory-bounded change tracker for one import. Phase 10O, from the onn: the old tracker kept every channel it had
+ * read in memory and stopped at [maxEntries] (100,000) programmes, so on a 670,000-programme guide 85% of the feed
+ * was rewritten on every sync and then swept channel by channel. A feed lists programmes channel by channel, so now
+ * the stored rows are compared one channel at a time: a channel's stored hashes are loaded when the feed reaches it,
+ * and when the feed moves on, its stored rows the feed did not carry become stale candidates and its hashes are
+ * dropped; only the start times seen are kept (8 bytes each). Every channel is compared, whatever the guide's size,
+ * and unchanged programmes are skipped instead of rewritten. A channel the feed comes back to is reloaded and kept
+ * whole until the end. Only when those kept channels would pass [maxEntries] does a channel fall back to
+ * write-through, and the stale sweep compares it after the import. For a fresh source nothing is loaded and nothing
+ * is stale; the maps only dedupe repeats inside the feed itself.
  */
 private class ProgrammeHashTracker(
     private val dao: tv.own.owntv.core.database.dao.EpgDao,
@@ -599,36 +871,31 @@ private class ProgrammeHashTracker(
     private val freshSource: Boolean,
     private val maxEntries: Int,
 ) {
-    // channel -> startMs -> (rowId, contentHash); rowId 0 = row inserted during this run
-    private val byChannel = HashMap<String, MutableMap<Long, Pair<Long, Int>>>()
-    private val seenByChannel = HashMap<String, MutableSet<Long>>()
+    /** startMs -> (rowId, contentHash); rowId 0 = a row inserted during this run. */
+    private class Open(val map: MutableMap<Long, Pair<Long, Int>>, val seen: SortedLongSet)
+
+    private var current: String? = null
+    private var currentOpen: Open? = null
+    /** Channels the feed has left: the start times it carried for each. */
+    private val finishedSeen = HashMap<String, SortedLongSet>()
+    /** Their stored rows the feed did not carry (row ids). */
+    private val staleByChannel = HashMap<String, LongArray>()
+    /** Channels the feed came back to: kept whole and compared at the end. */
+    private val revisited = HashMap<String, Open>()
     private val untrackedChannels = HashSet<String>()
+    /** STORAGE-002: start times the feed carried for untracked channels (only for a source that had rows). */
+    private val untrackedSeenByChannel = HashMap<String, SortedLongSet>()
     private var entries = 0
     var overflowed = false
         private set
 
     suspend fun observe(channel: String, startMs: Long, hash: Int): ProgrammeDecision {
-        if (channel in untrackedChannels) return ProgrammeDecision.WriteThrough
-        val map = byChannel[channel] ?: run {
-            if (entries >= maxEntries) {
-                untrackedChannels.add(channel)
-                if (!overflowed) {
-                    overflowed = true
-                    Log.w("EpgRepository", "EPG hash tracker cap ($maxEntries) reached for sourceId=$sourceId — further channels sync write-through")
-                }
-                return ProgrammeDecision.WriteThrough
-            }
-            val loaded: MutableMap<Long, Pair<Long, Int>> = if (freshSource) {
-                HashMap()
-            } else {
-                dao.epgHashesForChannel(sourceId, channel)
-                    .associateTo(HashMap()) { it.startMs to (it.id to it.contentHash) }
-            }
-            entries += loaded.size
-            byChannel[channel] = loaded
-            loaded
-        }
-        if (!freshSource) seenByChannel.getOrPut(channel) { HashSet() }.add(startMs)
+        if (channel in untrackedChannels) return writeThrough(channel, startMs)
+        val open = (if (channel == current) currentOpen else revisited[channel])
+            ?: open(channel)
+            ?: return writeThrough(channel, startMs)
+        open.seen.add(startMs)
+        val map = open.map
         val existing = map[startMs]
         return when {
             existing == null -> {
@@ -644,16 +911,103 @@ private class ProgrammeHashTracker(
         }
     }
 
-    /** Row ids of tracked programmes that existed before this run but never appeared in the feed. */
-    fun staleTrackedIds(): List<Long> {
-        if (freshSource) return emptyList()
-        val stale = ArrayList<Long>()
-        for ((channel, map) in byChannel) {
-            val seen = seenByChannel[channel] ?: emptySet()
-            for ((startMs, value) in map) {
-                if (value.first != 0L && startMs !in seen) stale.add(value.first)
-            }
+    /** The feed reached [channel]: closes the channel it was reading and opens this one; null when over the cap. */
+    private suspend fun open(channel: String): Open? {
+        closeCurrent()
+        val returning = finishedSeen.remove(channel)
+        if (returning != null) staleByChannel.remove(channel) // compared again at the end, with everything it carries
+        // A returning channel is read back even for a fresh source: its rows from earlier in this feed are stored now.
+        val loaded: MutableMap<Long, Pair<Long, Int>> = if (freshSource && returning == null) {
+            HashMap()
+        } else {
+            dao.epgHashesForChannel(sourceId, channel).associateTo(HashMap()) { it.startMs to (it.id to it.contentHash) }
         }
-        return stale
+        if (entries + loaded.size > maxEntries) {
+            untrackedChannels.add(channel)
+            if (returning != null && !freshSource) untrackedSeenByChannel[channel] = returning
+            if (!overflowed) {
+                overflowed = true
+                Log.w("EpgRepository", "EPG hash tracker cap ($maxEntries) reached for sourceId=$sourceId — further channels sync write-through")
+            }
+            return null
+        }
+        entries += loaded.size
+        val o = Open(loaded, returning ?: SortedLongSet())
+        if (returning != null) {
+            revisited[channel] = o
+        } else {
+            current = channel
+            currentOpen = o
+        }
+        return o
     }
+
+    private fun closeCurrent() {
+        val channel = current ?: return
+        val o = currentOpen ?: return
+        if (!freshSource) {
+            val stale = o.map.entries.filter { it.value.first != 0L && !o.seen.contains(it.key) }.map { it.value.first }
+            if (stale.isNotEmpty()) staleByChannel[channel] = stale.toLongArray()
+        }
+        finishedSeen[channel] = o.seen
+        entries -= o.map.size
+        current = null
+        currentOpen = null
+    }
+
+    /** The parse ended: closes the channel it was reading. */
+    fun finish() = closeCurrent()
+
+    private fun writeThrough(channel: String, startMs: Long): ProgrammeDecision {
+        if (!freshSource) untrackedSeenByChannel.getOrPut(channel) { SortedLongSet() }.add(startMs)
+        return ProgrammeDecision.WriteThrough
+    }
+
+    /** Untracked channels and the start times the feed carried for them (empty for a fresh source). */
+    fun untrackedSeen(): Map<String, SortedLongSet> = untrackedSeenByChannel
+
+    /** Row ids of compared programmes that existed before this run but never appeared in the feed (call after [finish]). */
+    fun staleIds(): LongArray {
+        if (freshSource) return LongArray(0)
+        val out = ArrayList<Long>()
+        for (ids in staleByChannel.values) ids.forEach(out::add)
+        for (o in revisited.values) {
+            for ((startMs, value) in o.map) if (value.first != 0L && !o.seen.contains(startMs)) out.add(value.first)
+        }
+        return out.toLongArray()
+    }
+}
+
+/** A growable primitive set of longs: 8 bytes per value, sorted once on first lookup. */
+internal class SortedLongSet {
+    private var values = LongArray(16)
+    private var size = 0
+    private var sorted = true
+
+    fun add(v: Long) {
+        if (size == values.size) values = values.copyOf(size * 2)
+        if (size > 0 && values[size - 1] > v) sorted = false
+        values[size++] = v
+    }
+
+    fun contains(v: Long): Boolean {
+        if (!sorted) {
+            java.util.Arrays.sort(values, 0, size)
+            sorted = true
+        }
+        return java.util.Arrays.binarySearch(values, 0, size, v) >= 0
+    }
+}
+
+/**
+ * STORAGE-002: when the stale-row sweeps may run. A completed parse covering under half the guide channels the
+ * source had (with at least [MIN_CHANNELS] before) looks like a short provider answer, not a line-up change, so
+ * that run keeps the stored guide. Channel counts, not rows, because stale duplicates inflate the row count.
+ */
+internal object GuideSweepGuard {
+    const val MIN_CHANNELS = 20
+    const val MIN_RATIO = 0.5
+
+    fun allows(channelsBefore: Int, channelsNow: Int): Boolean =
+        channelsBefore < MIN_CHANNELS || channelsNow >= channelsBefore * MIN_RATIO
 }

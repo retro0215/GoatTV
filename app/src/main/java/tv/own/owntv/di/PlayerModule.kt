@@ -10,19 +10,49 @@ import tv.own.owntv.player.OwnTVPlayer
 val playerModule = module {
     // Tails own-process logcat for MediaCodec/AudioTrack errors the engines can't expose.
     single { tv.own.owntv.player.PlayerDiagnostics() }
+    // Playback reliability: the one owner of "keep the screen on while something plays" (MainActivity writes the
+    // window flag from it; engines attach below). A profile change cancels any handoff grace; its history mirrors into the live ring.
+    single {
+        tv.own.owntv.player.PlaybackSessionLog.mirror = { line -> tv.own.owntv.player.LiveDiagnosticsLog.event(line) }
+        tv.own.owntv.player.PlaybackKeepAwake().also { keepAwake ->
+            get<tv.own.owntv.core.profiles.ProfileTransitions>().onChange(null, clear = keepAwake::profileTransition)
+        }
+    }
     // Per-item VOD engine pins made with the player's gear toggle (VOD counterpart of ForceMpvStore).
     single { tv.own.owntv.core.player.VodEngineStore(androidContext()) }
     // context, settings, connectivity, streamingHttp (ExoPlayer image-sub handoff), diagnostics,
     // proxyHolder, vodEngineStore, localeStore, playbackPrefs (per-item zoom/volume)
-    single { OwnTVPlayer(androidContext(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    // Each app-wide engine attaches to the keep-awake policy when it is created, not from a screen.
+    // ANR-001: and records that it exists, so the Activity's lifecycle hooks reach it without creating it.
+    single {
+        OwnTVPlayer(androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), seriesAudio = get()).also { p ->
+            get<tv.own.owntv.player.PlaybackKeepAwake>().attach("player", p.isPlaying, p.buffering, p.error, p.hasMedia, p.pausedByUser, p.position)
+            tv.own.owntv.player.PlaybackEngineInstances.created(p)
+        }
+    }
     // ExoPlayer engine for the fast Live preview pane (mpv stays the full/fullscreen player).
     // context, streamingHttp, diagnostics, settings, connectivity (auto-resume when the network
     // returns), playbackPrefs (per-channel zoom/volume)
-    single { LivePreviewEngine(androidContext(), get(), get(), get(), get(), get()) }
+    single {
+        LivePreviewEngine(androidContext(), get(), get(), get(), get(), get()).also { e ->
+            get<tv.own.owntv.player.PlaybackKeepAwake>().attach("live", e.isPlaying, e.buffering, e.error, e.hasMedia, e.pausedByUser)
+            tv.own.owntv.player.PlaybackEngineInstances.created(e)
+        }
+    }
     // Muted ExoPlayer engine for the Home hero preview. The last argument lets it ask whether mpv is
     // already streaming, so a one-session provider isn't locked out by the hero preview (F19d).
     // Resolved lazily inside the lambda to keep this free of a construction-order dependency.
-    single { HeroPreviewEngine(androidContext(), get(), get(), streamInUse = { get<OwnTVPlayer>().hasActiveStream }) }
+    // BUG-009: the live preview engine counts too — it can hold the account's one stream as well.
+    single {
+        HeroPreviewEngine(androidContext(), get(), get(), streamInUse = { get<OwnTVPlayer>().hasActiveStream || get<LivePreviewEngine>().currentUrl != null })
+            .also { tv.own.owntv.player.PlaybackEngineInstances.created(it) }
+    }
     // Audio focus (duck-don't-pause) + the system MediaSession, driven by whichever engine is playing.
-    single { tv.own.owntv.player.PlaybackSession(androidContext()) }
+    // Phase 10N: a profile change takes the player out of it at once, with its title and the remote's media keys,
+    // whether or not the shell is on screen. The shell attaches the next player as usual.
+    single {
+        tv.own.owntv.player.PlaybackSession(androidContext()).also { session ->
+            get<tv.own.owntv.core.profiles.ProfileTransitions>().onChange(scope = null) { session.attach(null) }
+        }
+    }
 }

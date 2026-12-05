@@ -959,9 +959,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> conjuntos</item>
     </plurals>
     <string name="settings_surround_stereo">Somente estéreo</string>
-    <string name="settings_surround_auto_description">Automático — tenta o surround Dolby/DTS e volta para o estéreo automaticamente se a TV ou a soundbar não reproduzir. Recomendado.</string>
     <string name="settings_surround_stereo_description">Somente estéreo — sempre decodifica no app e envia som 2.0 simples. Use esta opção nas caixas de som da TV ou em uma soundbar estéreo, ou se o áudio estiver atrasado em relação à imagem.</string>
-    <string name="settings_surround_forced_description">Surround — envia Dolby/DTS para um receptor 5.1/7.1 real. Se ele ficar sem som ou engasgar, o <xliff:g id="app_name">%1$s</xliff:g> ainda assim volta para o estéreo e avisa você.</string>
     <string name="settings_panel_width">Ajuste de largura dos painéis</string>
     <string name="settings_panel_width_description">Redimensiona os painéis de categoria, lista e pré-visualização na TV ao vivo, em Filmes e Séries.</string>
     <string name="settings_search_keywords_epg_offset">epg guia de programação horário deslocamento mudar fuso horário leste oeste horas</string>
@@ -1048,4 +1046,18 @@
     <string name="settings_glass_full_transparency_description">Desativa o limite automático de legibilidade para obter o vidro mais transparente.</string>
     <string name="settings_glass_depth_title">Profundidade e sombras</string>
     <string name="settings_glass_depth_description">Ativa a luz que acompanha o foco, a paralaxe subtil e o movimento de profundidade.</string>
+    <string name="settings_audio_auto_description">Automático — envia o som Dolby/DTS para a TV ou o receiver quando eles informam compatibilidade; caso contrário, reproduz o som decodificado. Se não houver som, escolha Somente estéreo. Recomendado.</string>
+    <string name="settings_audio_surround_description">Som surround — no momento funciona da mesma forma que Automático: o som Dolby/DTS vai para a TV ou o receiver quando eles informam compatibilidade. Não há mudança automática para estéreo; se o som parar, escolha Somente estéreo.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nOs links de listas de reprodução e de guia que contêm o login do seu provedor também ficam de fora, então essas listas precisarão ser adicionadas novamente após a restauração.</string>
+    <string name="settings_backup_login_links_omitted">Os links de listas de reprodução e de guia que contêm um login foram deixados de fora.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> lista de reprodução não foi restaurada porque o link dela contém um login que não está nesta cópia de segurança. Adicione-a novamente em Configurações → Fontes.</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> listas de reprodução não foram restauradas porque os links delas contêm um login que não está nesta cópia de segurança. Adicione-as novamente em Configurações → Fontes.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> listas de reprodução não foram restauradas porque os links delas contêm um login que não está nesta cópia de segurança. Adicione-as novamente em Configurações → Fontes.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">As cópias de segurança só podem ser restauradas no perfil de um adulto.</string>
+    <string name="settings_reset_series_audio">Áudio lembrado das séries</string>
+    <string name="settings_reset_series_audio_description">Escolher uma faixa de áudio em uma série lembra o idioma dela para essa série, neste perfil e nesta playlist. Redefina para que todas as séries voltem a seguir seu idioma de áudio preferido.</string>
+    <string name="settings_reset_series_audio_confirm">Esquecer o áudio lembrado das séries?</string>
+    <string name="settings_reset_series_audio_confirm_description">Todas as séries em todos os perfis voltam ao seu idioma de áudio preferido. A configuração do idioma de áudio preferido não muda.</string>
 </resources>

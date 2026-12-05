@@ -161,4 +161,53 @@
         <item quantity="one">अभी लोकप्रिय सूची छिपी हुई है · केवल <xliff:g id="count">%1$d</xliff:g> मिलान</item>
         <item quantity="other">अभी लोकप्रिय सूची छिपी हुई है · केवल <xliff:g id="count">%1$d</xliff:g> मिलान</item>
     </plurals>
+    <string name="room_channel_restricted_desc">इस रूम का चैनल इस प्रोफ़ाइल पर उपलब्ध नहीं है।</string>
+    <string name="room_unavailable">यह रूम अब उपलब्ध नहीं है।</string>
+    <string name="sports_watch_choose_playlist">इस इवेंट के चैनल देखने के लिए एक सक्रिय प्लेलिस्ट चुनें (सेटिंग)।</string>
+    <string name="room_screen_title">सोशल रूम</string>
+    <string name="room_screen_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> सोशल रूम</string>
+    <string name="room_list_title">उपलब्ध रूम</string>
+    <string name="room_list_loading">रूम लोड हो रहे हैं…</string>
+    <string name="room_list_error">सोशल रूम लोड नहीं हो सके</string>
+    <string name="room_list_empty">कोई सोशल रूम उपलब्ध नहीं</string>
+    <string name="room_status_upcoming">आगामी</string>
+    <string name="room_status_upcoming_at">आगामी • शुरू: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">समाप्त</string>
+    <string name="room_opens_at">रूम खुलने का समय: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">रूम खुलने का समय: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">रूम खुला नहीं है</string>
+    <string name="room_select">चुनें →</string>
+    <string name="room_locked">लॉक है 🔒</string>
+    <string name="room_upcoming">रूम अभी शुरू नहीं हुआ है</string>
+    <string name="room_closed">यह रूम समाप्त या बंद हो चुका है</string>
+    <string name="room_viewer">दर्शक</string>
+    <string name="room_connect_phone">फ़ोन कनेक्ट करें</string>
+    <string name="room_phone_connected">फ़ोन कनेक्टेड</string>
+    <string name="room_chat_title">चैट</string>
+    <string name="pairing_title">अपना फ़ोन कनेक्ट करें</string>
+    <string name="pairing_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> सोशल रूम नियंत्रित करने के लिए अपना मोबाइल डिवाइस लिंक करें</string>
+    <string name="pairing_loading">सुरक्षित पेयरिंग सत्र शुरू हो रहा है…</string>
+    <string name="pairing_scan_qr">QR कोड स्कैन करें</string>
+    <string name="pairing_qr_description">पेयरिंग का QR कोड</string>
+    <string name="pairing_enter_code">या कोड दर्ज करें</string>
+    <string name="pairing_code_expires">कोड की समय-सीमा में बाकी: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">स्कैन नहीं करना चाहते?\nअपने फ़ोन पर <xliff:g id="address">%1$s</xliff:g> खोलें\nऔर ऊपर दिया गया 6 अंकों का कोड दर्ज करें।</string>
+    <string name="pairing_instructions">निर्देश:</string>
+    <string name="pairing_step_open">1. अपने फ़ोन पर <xliff:g id="address">%1$s</xliff:g> खोलें।</string>
+    <string name="pairing_step_scan">2. कनेक्ट करने के लिए QR कोड स्कैन करें या 6 अंकों का कोड दर्ज करें।</string>
+    <string name="pairing_connected_title">फ़ोन कनेक्टेड</string>
+    <string name="pairing_connected_room">सोशल रूम से कनेक्ट हो गया।</string>
+    <string name="pairing_connected_phone">आपका फ़ोन कनेक्ट हो गया है।</string>
+    <string name="pairing_expired">पेयरिंग कोड की समय-सीमा समाप्त हो गई</string>
+    <string name="pairing_new_code">नया कोड बनाएँ</string>
+    <string name="pairing_cancelled">पेयरिंग रद्द की गई</string>
+    <string name="pairing_failed">पेयरिंग कोड नहीं बनाया जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="common_nav_social_rooms">सोशल रूम</string>
+    <string name="room_channel_unavailable">● चैनल उपलब्ध नहीं है</string>
+    <string name="room_chat_input_indicator">चैट कनेक्टेड फ़ोन से भेजी जाती है</string>
+    <string name="room_loading_channel">चैनल लोड हो रहा है…</string>
+    <string name="room_loading_feed">लाइव प्रसारण लोड हो रहा है…</string>
+    <string name="room_no_messages">अभी कोई मैसेज नहीं है।\nकनेक्टेड फ़ोन से भेजें।</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> ने <xliff:g id="emoji">%2$s</xliff:g> से प्रतिक्रिया दी</string>
+    <string name="room_channel_unresolved_desc">लिंक किया गया लाइव चैनल इस डिवाइस पर नहीं मिला।</string>
 </resources>

@@ -80,6 +80,7 @@ class SetupFirstLoginSyncTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { connectivity.isOnlineNow() } returns true
+        every { connectivity.canAttemptNow() } returns true // Phase 10E: the pre-import gate (NET-001 review)
         coEvery { profileDao.insert(any()) } returns 1L
         every { settings.activeProfileId } returns activeProfile
         coEvery { settings.setActiveProfile(any()) } answers { activeProfile.value = firstArg() }
@@ -101,6 +102,8 @@ class SetupFirstLoginSyncTest {
             profileDao, sourceDao, sourceRepository, mockk(relaxed = true), settings, connectivity, finalizer,
             epgRepository, epgStore, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
             mockk(relaxed = true),
+            // Onboarding without a parental lock (the guard has its own tests).
+            mockk<tv.own.owntv.core.content.ProfileManagementGuard> { coEvery { mayAddFromGate() } returns true },
         )
     }
 

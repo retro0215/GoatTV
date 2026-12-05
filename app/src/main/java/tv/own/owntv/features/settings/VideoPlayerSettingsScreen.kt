@@ -75,7 +75,7 @@ private val LANGUAGE_CODES = listOf("", "eng", "spa", "fra", "deu", "ita", "por"
 private val SUB_SIZES = listOf(0.8f to R.string.settings_subtitle_small, 1.0f to R.string.settings_subtitle_normal, 1.3f to R.string.settings_subtitle_large, 1.6f to R.string.settings_subtitle_extra_large)
 
 @Composable
-private fun langName(code: String): String = stringResource(
+internal fun langName(code: String): String = stringResource(
     when (code) {
         "" -> R.string.settings_none_auto
         "eng" -> R.string.settings_language_english
@@ -131,6 +131,7 @@ fun VideoPlayerSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
     val defaultVolume by vm.defaultVolume.collectAsStateWithLifecycle()
     val savedZoom by vm.savedZoomCount.collectAsStateWithLifecycle()
     val savedVolume by vm.savedVolumeCount.collectAsStateWithLifecycle()
+    val savedSeriesAudio by vm.savedSeriesAudioCount.collectAsStateWithLifecycle()
     val seekStep by vm.seekStepSec.collectAsStateWithLifecycle()
     val liveRewindStep by vm.liveRewindStepSec.collectAsStateWithLifecycle()
     val deinterlace by vm.deinterlace.collectAsStateWithLifecycle()
@@ -375,6 +376,16 @@ fun VideoPlayerSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
             chip = langName(audioLang), chevron = true,
             modifier = Modifier.focusRequester(dialogRowFocus.getValue(Dialog.AUDIO_LANG)),
             onClick = { savedScroll = scrollState.value; dialog = Dialog.AUDIO_LANG },
+        )
+        // Series audio memory: how many series remember a language (every profile), and the reset.
+        Row2(
+            icon = OwnTVIcon.AUDIO, title = stringResource(R.string.settings_reset_series_audio),
+            desc = stringResource(R.string.settings_reset_series_audio_description),
+            chip = if (savedSeriesAudio == 0) stringResource(R.string.settings_reset_player_choices_none)
+            else pluralStringResource(R.plurals.settings_reset_player_choices_count, savedSeriesAudio, savedSeriesAudio),
+            primaryChip = savedSeriesAudio > 0,
+            modifier = Modifier.focusRequester(dialogRowFocus.getValue(Dialog.RESET_SERIES_AUDIO)),
+            onClick = { savedScroll = scrollState.value; dialog = Dialog.RESET_SERIES_AUDIO },
         )
         Row2(
             icon = OwnTVIcon.AUDIO, title = stringResource(R.string.settings_audio_sync),
@@ -649,6 +660,12 @@ fun VideoPlayerSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
             onConfirm = { vm.clearSavedZoom(); dialog = Dialog.NONE },
             onCancel = { dialog = Dialog.NONE },
         )
+        Dialog.RESET_SERIES_AUDIO -> ConfirmResetDialog(
+            title = stringResource(R.string.settings_reset_series_audio_confirm),
+            description = stringResource(R.string.settings_reset_series_audio_confirm_description),
+            onConfirm = { vm.clearSavedSeriesAudio(); dialog = Dialog.NONE },
+            onCancel = { dialog = Dialog.NONE },
+        )
         Dialog.RESET_SAVED_VOLUME -> ConfirmResetDialog(
             title = stringResource(R.string.settings_reset_saved_volume_confirm),
             description = stringResource(R.string.settings_reset_saved_volume_confirm_description),
@@ -724,7 +741,7 @@ private fun ConfirmResetDialog(title: String, description: String, onConfirm: ()
     }
 }
 
-private enum class Dialog { NONE, LIVE_ENGINE, VOD_ENGINE, ZOOM, VOLUME, RESET_SAVED_ZOOM, RESET_SAVED_VOLUME, SEEK_STEP, LIVE_REWIND_STEP, SUB_STYLE, SUB_LANG, AUDIO_LANG, AUDIO_SYNC, RESUME, LIVE_LATENCY, LIVE_CUSTOM, LIVE_PREROLL, LIVE_PREROLL_SOURCES, LIVE_PREROLL_SOURCE, EXTERNAL_PLAYER, RESET_PINS }
+private enum class Dialog { NONE, LIVE_ENGINE, VOD_ENGINE, ZOOM, VOLUME, RESET_SAVED_ZOOM, RESET_SAVED_VOLUME, RESET_SERIES_AUDIO, SEEK_STEP, LIVE_REWIND_STEP, SUB_STYLE, SUB_LANG, AUDIO_LANG, AUDIO_SYNC, RESUME, LIVE_LATENCY, LIVE_CUSTOM, LIVE_PREROLL, LIVE_PREROLL_SOURCES, LIVE_PREROLL_SOURCE, EXTERNAL_PLAYER, RESET_PINS }
 
 /**
  * Label for one engine preference — "ExoPlayer, then mpv", "mpv only", and so on.

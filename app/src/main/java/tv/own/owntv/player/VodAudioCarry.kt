@@ -134,6 +134,13 @@ class VodAudioSelectionSession(
     private val enabled: Boolean,
     /** Brand flag for the 5C main-audio guard. */
     private val guardEnabled: Boolean = false,
+    /**
+     * Phase 3C: Live TV on mpv (brand flag LIVE_MAIN_AUDIO_GUARD). A live channel then gets the same per-item
+     * rules: its `aid` starts from auto (a HUD pick on the previous channel no longer selects "the same number"
+     * on this one), the customer's pick is kept across retries of that channel, and the main-audio guard looks
+     * at mpv's first selection once. Off: live behaves exactly as before.
+     */
+    private val liveEnabled: Boolean = false,
 ) {
 
     private var choice: AudioChoice? = null
@@ -145,7 +152,7 @@ class VodAudioSelectionSession(
     /** A new movie/episode/version from the UI (NOT a retry/reload/handoff of the same item). */
     @Synchronized fun newItem(isLive: Boolean) {
         choice = null
-        aidResetPending = enabled && !isLive
+        aidResetPending = if (isLive) liveEnabled else enabled
         isVodItem = !isLive
         guarded.clear()
     }
@@ -155,7 +162,10 @@ class VodAudioSelectionSession(
      * has picked a track (that pick, or its carry, wins), never twice on one engine, never on Live TV.
      */
     @Synchronized fun mayGuard(engine: String): Boolean =
-        guardEnabled && isVodItem && choice == null && engine !in guarded
+        (if (isVodItem) guardEnabled else liveEnabled) && choice == null && engine !in guarded
+
+    /** The current item is a live channel (Phase 3C rules apply to it only with [liveEnabled]). */
+    @Synchronized fun isLiveItem(): Boolean = !isVodItem
 
     /** The guard has decided for [engine] on this item (whatever it decided): it will not act there again. */
     @Synchronized fun markGuarded(engine: String) { guarded += engine }
@@ -175,12 +185,14 @@ class VodAudioSelectionSession(
 
     /** The customer picked a track on [engine]. */
     @Synchronized fun userSelected(engine: String, picked: AudioCandidate, all: List<AudioCandidate>) {
-        if (!enabled) return
+        if (!carries()) return
         choice = AudioTrackMatcher.choiceOf(engine, picked, all)
     }
 
     /** The pick to carry into another engine's start, or null (none, or the flag is off). */
-    @Synchronized fun currentChoice(): AudioChoice? = if (enabled) choice else null
+    @Synchronized fun currentChoice(): AudioChoice? = if (carries()) choice else null
+
+    private fun carries(): Boolean = if (isVodItem) enabled else liveEnabled
 
     /** Whether ExoPlayer must drop audio overrides left from an earlier item when it starts one. */
     val resetsExoOverrides: Boolean get() = enabled
@@ -197,6 +209,8 @@ enum class GuardReason(val wire: String) {
     NO_SUITABLE_ALTERNATIVE("no_suitable_alternative"),
     /** No track is selected yet; the guard waits for the next report. */
     NO_SELECTION("no_selection"),
+    /** Live (AUDIO-010): an audio-description pick kept because the system asks for audio description. */
+    KEPT_FOR_ACCESSIBILITY("kept_for_accessibility"),
 }
 
 /** [to] is set only when the guard switches (an ordinal index, never an engine id). */

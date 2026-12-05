@@ -97,6 +97,7 @@ fun CustomizeItemsScreen(
                     contextKey = row.key,
                     mediaType = ctx.mediaType,
                     sourceIds = ctx.sourceIds,
+                    profileId = ctx.profileId,
                 )
             )
         } else {

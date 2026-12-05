@@ -120,6 +120,9 @@ class LiveLadder {
     /** False once a newer tune owns the ladder, so a late failure from the old one cannot advance it. */
     fun owns(streamUrl: String): Boolean = url == streamUrl
 
+    /** BUG-008: whether [advance] would find another rung — asked before a handoff replaces an engine's own retry. */
+    fun hasNext(nowMs: Long = 0L): Boolean = !expired(nowMs) && order.any { it !in spent }
+
     /** True once this tune has spent its whole budget; [advance] then refuses to climb any further. */
     fun expired(nowMs: Long): Boolean = deadlineAtMs?.let { nowMs >= it } == true
 

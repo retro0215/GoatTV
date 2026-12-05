@@ -191,4 +191,53 @@
         <item quantity="many">Sekce Právě populární je skryta · pouze <xliff:g id="count">%1$d</xliff:g> shody</item>
         <item quantity="other">Sekce Právě populární je skryta · pouze <xliff:g id="count">%1$d</xliff:g> shod</item>
     </plurals>
+    <string name="room_channel_restricted_desc">Kanál této místnosti není v tomto profilu dostupný.</string>
+    <string name="room_unavailable">Tato místnost už není dostupná.</string>
+    <string name="sports_watch_choose_playlist">Zvolte aktivní playlist (Nastavení), abyste viděli kanály této události.</string>
+    <string name="room_screen_title">SPOLEČENSKÉ MÍSTNOSTI</string>
+    <string name="room_screen_subtitle">Společenské místnosti <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="room_list_title">DOSTUPNÉ MÍSTNOSTI</string>
+    <string name="room_list_loading">Načítání místností…</string>
+    <string name="room_list_error">Společenské místnosti se nepodařilo načíst</string>
+    <string name="room_list_empty">Žádné společenské místnosti nejsou k dispozici</string>
+    <string name="room_status_upcoming">NADCHÁZEJÍCÍ</string>
+    <string name="room_status_upcoming_at">NADCHÁZEJÍCÍ • Začátek: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">UKONČENO</string>
+    <string name="room_opens_at">Otevření místnosti: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">Otevření místnosti: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">Místnost není otevřená</string>
+    <string name="room_select">Vybrat →</string>
+    <string name="room_locked">Uzamčeno 🔒</string>
+    <string name="room_upcoming">Místnost se ještě neotevřela</string>
+    <string name="room_closed">Tato místnost už skončila nebo je zavřená</string>
+    <string name="room_viewer">Divák</string>
+    <string name="room_connect_phone">Připojit telefon</string>
+    <string name="room_phone_connected">Telefon připojen</string>
+    <string name="room_chat_title">CHAT</string>
+    <string name="pairing_title">PŘIPOJTE SVŮJ TELEFON</string>
+    <string name="pairing_subtitle">Propojte mobilní zařízení a ovládejte společenské místnosti <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="pairing_loading">Příprava zabezpečeného párování…</string>
+    <string name="pairing_scan_qr">Naskenujte QR kód</string>
+    <string name="pairing_qr_description">QR kód pro spárování</string>
+    <string name="pairing_enter_code">Nebo zadejte kód</string>
+    <string name="pairing_code_expires">Platnost kódu vyprší za: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">Nechcete skenovat?\nOtevřete v telefonu <xliff:g id="address">%1$s</xliff:g>\na zadejte šestimístný kód uvedený výše.</string>
+    <string name="pairing_instructions">Pokyny:</string>
+    <string name="pairing_step_open">1. Otevřete v telefonu <xliff:g id="address">%1$s</xliff:g>.</string>
+    <string name="pairing_step_scan">2. Připojte se naskenováním QR kódu nebo zadáním šestimístného kódu.</string>
+    <string name="pairing_connected_title">TELEFON PŘIPOJEN</string>
+    <string name="pairing_connected_room">Připojení ke společenské místnosti proběhlo úspěšně.</string>
+    <string name="pairing_connected_phone">Váš telefon je připojen.</string>
+    <string name="pairing_expired">Platnost párovacího kódu vypršela</string>
+    <string name="pairing_new_code">Vygenerovat nový kód</string>
+    <string name="pairing_cancelled">Párování zrušeno</string>
+    <string name="pairing_failed">Párovací kód se nepodařilo vytvořit. Zkontrolujte připojení k internetu a zkuste to znovu.</string>
+    <string name="common_nav_social_rooms">Společenské místnosti</string>
+    <string name="room_channel_unavailable">● Kanál není dostupný</string>
+    <string name="room_chat_input_indicator">Zprávy se posílají z připojeného telefonu</string>
+    <string name="room_loading_channel">Načítání kanálu…</string>
+    <string name="room_loading_feed">Načítání živého vysílání…</string>
+    <string name="room_no_messages">Zatím žádné zprávy.\nPošlete je z připojeného telefonu.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> reaguje: <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">Propojený živý kanál se na tomto zařízení nepodařilo najít.</string>
 </resources>

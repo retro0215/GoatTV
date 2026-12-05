@@ -105,6 +105,19 @@ class LivePreviewEngine(
     private val stereoRecovery = StereoRecoverySession()
     /** Whether the live [player] was built with the stereo recovery override. */
     private var builtStereoOverride = false
+
+    /** AUDIO-001: what the current [player] was built with; null when there is none. */
+    @Volatile private var builtConfig: LivePlayerBuild? = null
+
+    /** What a player for the next tune must be built with, from the settings as they are now. */
+    private fun wantedBuild(
+        loadControl: LiveBuffer.LoadControlMs = LiveBuffer.loadControlFor(liveBufferSecs, effectivePrerollSecs()),
+    ) = LivePlayerBuild(
+        loadControl = loadControl,
+        forceStereo = stereoRecovery.forceStereo(surroundMode),
+        softwareFirst = !hwDecodingEnabled,
+        stereoRecovery = stereoRecovery.active,
+    )
     /** The current player's audio diagnostics identity (tag), for the recovery lines. */
     private var audioDiag: AudioOutputDiagnostics? = null
     // Volume-0 is NOT a reliable mute. When the TV/AVR declares AC3/E-AC3/DTS support, MediaCodecAudioRenderer
@@ -145,6 +158,12 @@ class LivePreviewEngine(
     override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
     private val _buffering = MutableStateFlow(false)
     override val buffering: StateFlow<Boolean> = _buffering.asStateFlow()
+    private val _hasMedia = MutableStateFlow(false)
+    /** Keep-awake: a channel is tuned (playing, paused, buffering or failed), as opposed to stopped. */
+    val hasMedia: StateFlow<Boolean> = _hasMedia.asStateFlow()
+    private val _pausedByUser = MutableStateFlow(false)
+    /** Keep-awake: the current pause is the customer's own (play/pause on the remote or HUD). */
+    val pausedByUser: StateFlow<Boolean> = _pausedByUser.asStateFlow()
     private val _error = MutableStateFlow<PlaybackFailure?>(null)
     override val error: StateFlow<PlaybackFailure?> = _error.asStateFlow()
     private val _errorInfo = MutableStateFlow<ErrorInfo?>(null)
@@ -274,6 +293,12 @@ class LivePreviewEngine(
     @Volatile private var prefAudioLang: String = ""
     @Volatile private var prefSubLang: String = ""
 
+    /** AUDIO-010: when the main-audio guard may act on this engine's track reports (see [LiveMainAudio]). */
+    private val audioGuard = LiveAudioGuardSession(tv.own.owntv.BuildConfig.LIVE_MAIN_AUDIO_GUARD)
+
+    /** AUDIO-002: undo Media3's PCM-only capability reset after a dead-object write (see [AudioOutputRecovery]). */
+    private val audioRecovery = AudioOutputRecovery(tv.own.owntv.BuildConfig.AUDIO_OUTPUT_RECOVERY)
+
     /** Settings → Video player → Default zoom, applied to every new tune. */
     @Volatile private var defaultZoom: ZoomMode = ZoomMode.FIT
 
@@ -330,6 +355,9 @@ class LivePreviewEngine(
         override fun onAudioSinkError(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioSinkError: Exception) {
             lastCodecError = "audio: ${audioSinkError.message ?: audioSinkError.javaClass.simpleName}"
             logAudioDiag("audio_sink_error")
+            if (audioRecovery.onSinkError(audioSinkError, stereoSink = builtConfig?.forceStereo == true)) {
+                LiveDiagnosticsLog.event("audio output dead-object error: Media3 dropped to PCM-only capabilities; rebuilding at the next tune")
+            }
         }
         override fun onVideoDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
             lastVideoDecoder = decoderName
@@ -637,7 +665,11 @@ class LivePreviewEngine(
 
     /** URL the preview is currently on (null when stopped) — lets the VM skip a redundant reload. */
     var currentUrl: String? = null
-        private set
+        private set(value) {
+            if (value != field) _pausedByUser.value = false
+            field = value
+            _hasMedia.value = value != null
+        }
 
     /**
      * Reconnect URL provider — set ONLY when the current item's URL is short-lived and must be
@@ -1348,6 +1380,7 @@ class LivePreviewEngine(
         /** Widevine/ClearKey licence details for this channel (#115); null for an unprotected stream. */
         drmConfig: String? = null,
     ) {
+        tuneGeneration++ // BUG-007: any replay scheduled for an earlier tune is now stale
         LiveDiagnosticsLog.event("play() url=${HttpClient.redactUrl(url)} muted=$muted")
         // Read BEFORE the player is (re)built below — the load control is fixed at construction.
         prerollOverrideSecs = prerollSecsOverride
@@ -1402,6 +1435,8 @@ class LivePreviewEngine(
         // boost there made a quiet channel go quiet again every time the stream hiccuped.
         val sameChannelReopen = url == lastTunedUrl
         lastTunedUrl = url
+        audioGuard.onTune(meta.contentKey ?: url)
+        audioRecovery.onTune(meta.contentKey ?: url)
         val tuneLevel = VolumeLevels.liveTuneLevel(defaultVolume)
         _volume.value = when {
             muted -> 0
@@ -1412,21 +1447,15 @@ class LivePreviewEngine(
         _state.value = State.LOADING
         _buffering.value = true
         runCatching {
-            // A LoadControl is fixed when the player is constructed, and this engine keeps ONE player alive
-            // across tunes — so a setting changed while nothing was playing, or a per-playlist override that
-            // differs from the last channel's, would otherwise never take effect (the "Pre-buffer
-            // does nothing" report). Drop the player whenever the numbers it was built with no longer match.
-            val wanted = LiveBuffer.loadControlFor(liveBufferSecs, effectivePrerollSecs())
-            if (player != null && builtLoadControl != wanted) {
-                LiveDiagnosticsLog.event("load_control stale (was=$builtLoadControl want=$wanted) — rebuilding player")
-                player?.run { removeListener(listener); release() }
-                player = null
-                videoRenderer = null
-            }
-            // The sink is fixed at construction too, so a player built with (or without) the one-tap stereo
-            // recovery that no longer matches the session is replaced. Only ever true around a recovery.
-            if (player != null && builtStereoOverride != stereoRecovery.active) {
-                LiveDiagnosticsLog.event("stereo recovery changed (built=$builtStereoOverride now=${stereoRecovery.active}) — rebuilding player")
+            // The LoadControl, the audio sink ("Stereo only" / stereo recovery) and the decoder order ("Hardware
+            // decoding") are fixed when the player is constructed, and this engine keeps ONE player alive across
+            // tunes — so a setting changed while nothing was playing, or a per-playlist override that differs
+            // from the last channel's, would otherwise never take effect ("Pre-buffer does nothing"; AUDIO-001:
+            // "Stereo only" / Hardware decoding ignored until the next accidental rebuild). Replace the player
+            // whenever what it was built with no longer matches what this tune needs; otherwise reuse it.
+            val stale = wantedBuild().staleReasons(builtConfig) + listOfNotNull(audioRecovery.staleReason())
+            if (player != null && stale.isNotEmpty()) {
+                LiveDiagnosticsLog.event("player stale (${stale.joinToString()}) built=$builtConfig — rebuilding player")
                 player?.run { removeListener(listener); release() }
                 player = null
                 videoRenderer = null
@@ -1460,9 +1489,14 @@ class LivePreviewEngine(
      * constructed, so re-preparing the same player would keep the sink that just failed. Live has no
      * position to preserve, so this is just "open the same channel again".
      */
+    /**
+     * BUG-007: counts every tune and stop. A replay scheduled across a delay (the settle wait below, a Stalker
+     * retry's link lookup) only runs if nothing was tuned or stopped meanwhile — before, a settings rebuild replayed
+     * the old URL unconditionally after 500 ms, bringing back a channel the customer had left or a stream with no UI.
+     */
+    @Volatile private var tuneGeneration = 0
+
     private fun rebuildForSettingChange(
-        /** Skip the replay when the customer has tuned elsewhere (or stopped) during the settle delay. */
-        abandonIfRetuned: Boolean = false,
         /** Called once the replay was attempted: true when a player built for the current session stands. */
         after: ((Boolean) -> Unit)? = null,
     ) {
@@ -1472,6 +1506,7 @@ class LivePreviewEngine(
         val wasMuted = muted
         val preroll = prerollOverrideSecs
         val headers = StreamHeaders.encode(currentHeaders)
+        val generation = tuneGeneration
         audioWatchdog.reset()
         mainHandler.removeCallbacks(stallWatchdog)
         mainHandler.removeCallbacks(progressWatchdog)
@@ -1484,8 +1519,8 @@ class LivePreviewEngine(
         // before the next one starts. Crucial for NVIDIA Shield audio HAL stability.
         scope.launch {
             delay(OwnTVPlayer.CORE_RESET_SETTLE_MS)
-            if (abandonIfRetuned && currentUrl != url) {
-                // A zap during the delay already built the next channel's player for this session.
+            if (tuneGeneration != generation || currentUrl != url) {
+                // A zap or a stop during the delay: the next channel's player (or none) is what this session wants.
                 after?.invoke(player != null && builtStereoOverride == stereoRecovery.active)
                 return@launch
             }
@@ -1532,7 +1567,7 @@ class LivePreviewEngine(
         val keepVolume = _volume.value
         val keepLanguage = player?.audioFormat?.language
         // The same rebuild a Surround change uses: same channel, User-Agent, headers, pre-buffer and DRM.
-        rebuildForSettingChange(abandonIfRetuned = true) { ok ->
+        rebuildForSettingChange() { ok ->
             stereoRecovery.finish(ok)
             if (!ok) {
                 recoveryLog("AUDIO_RECOVERY_FAILED content=$content reason=rebuild_failed")
@@ -1562,7 +1597,7 @@ class LivePreviewEngine(
         // Promoting a preview whose player was built for a recovery that has since ended: rebuild once on
         // the customer's own setting. Never true unless a recovery ran this session.
         if (!m && player != null && currentUrl != null && builtStereoOverride != stereoRecovery.active) {
-            rebuildForSettingChange(abandonIfRetuned = true)
+            rebuildForSettingChange()
         }
     }
 
@@ -1643,15 +1678,54 @@ class LivePreviewEngine(
         val r = backgroundRestore ?: return
         backgroundRestore = null
         if (currentUrl != null) return
-        play(r.url, muted = r.muted, meta = r.meta, userAgent = r.userAgent, prerollSecsOverride = r.prerollSecs, httpHeaders = r.httpHeaders, drmConfig = r.drmConfig)
+        val provider = reconnectUrlProvider
+        if (provider == null) {
+            play(r.url, muted = r.muted, meta = r.meta, userAgent = r.userAgent, prerollSecsOverride = r.prerollSecs, httpHeaders = r.httpHeaders, drmConfig = r.drmConfig)
+            return
+        }
+        // BUG-034: a Stalker link minted before the screensaver has very likely expired. Mint a fresh one first;
+        // LOADING meanwhile, so the re-armed outcome watcher waits for it instead of reading IDLE as "abandoned".
+        // A tune or stop in the meantime (tune generation, Phase 8A) wins and this restore is dropped. If the portal
+        // cannot mint one, the stored link is tried — the same last resort as retry() and the reconnect path.
+        val generation = tuneGeneration
+        _state.value = State.LOADING
+        restoreJob?.cancel()
+        restoreJob = scope.launch {
+            val fresh = withContext(Dispatchers.IO) {
+                runCatching { provider.freshUrl() }
+                    .onFailure { LiveDiagnosticsLog.event("restore fresh-url failed: ${it.message}") }
+                    .getOrNull()
+            }
+            if (tuneGeneration != generation || currentUrl != null) return@launch
+            play(fresh ?: r.url, muted = r.muted, meta = r.meta, userAgent = r.userAgent, prerollSecsOverride = r.prerollSecs, httpHeaders = r.httpHeaders, drmConfig = r.drmConfig)
+        }
     }
+
+    /** BUG-034: the background restore's fresh-link request, while it runs. */
+    private var restoreJob: kotlinx.coroutines.Job? = null
+
+    /** A stream is playing, or the background restore is still minting the link for one. */
+    val isRestoringOrPlaying: Boolean get() = currentUrl != null || restoreJob?.isActive == true
 
     /** Drop any pending restore (e.g. on profile switch — don't bring back the previous user's channel). */
     fun discardBackgroundRestore() { backgroundRestore = null }
 
+    /**
+     * Phase 10N: the active profile is changing. Stops, and forgets the stream remembered for the return from Home,
+     * its link lookup and its title.
+     */
+    fun endForProfileChange() {
+        restoreJob?.cancel()
+        stop()
+        discardBackgroundRestore()
+        reconnectUrlProvider = null
+        _currentMeta.value = MediaMeta()
+    }
+
     /** Stop playback and free the decoder/connection (e.g. before mpv takes over for fullscreen). Keeps the
      *  ExoPlayer instance alive for the next preview. */
     fun stop() {
+        tuneGeneration++ // BUG-007: a stop supersedes every pending replay too
         LiveDiagnosticsLog.event("stop() — intentional")
         stoppingIntentionally = true
         currentUrl = null
@@ -1718,6 +1792,7 @@ class LivePreviewEngine(
         videoRenderer = null
         surface = null
         currentUrl = null
+        audioRecovery.clear()
         sawUhd = false
         _state.value = State.IDLE
     }
@@ -2230,6 +2305,7 @@ class LivePreviewEngine(
     // --- PlaybackEngine controls (full-screen HUD) ---
     override fun togglePlayPause() {
         val p = player ?: return
+        _pausedByUser.value = p.isPlaying // keep-awake: a pause the customer asked for releases the screen
         if (p.isPlaying) p.pause() else p.play()
     }
 
@@ -2300,18 +2376,37 @@ class LivePreviewEngine(
         val provider = reconnectUrlProvider
         if (provider == null) { play(url, muted, _currentMeta.value, ua, preroll, headers, drm); return }
         // Expiring-URL source (Stalker): re-resolve before retrying, then reload on the main thread.
+        val generation = tuneGeneration
         scope.launch {
             val fresh = withContext(Dispatchers.IO) {
                 runCatching { provider.freshUrl() }
                     .onFailure { LiveDiagnosticsLog.event("retry fresh-url failed: ${it.message}") }
                     .getOrNull()
             }
+            // BUG-007: the customer zapped or stopped while the link was being fetched — do not bring this back.
+            if (tuneGeneration != generation) return@launch
             play(fresh ?: url, muted, _currentMeta.value, ua, preroll, headers, drm)
         }
     }
     override fun selectAudio(id: Int) {
+        if (audioSelections.none { it.id == id }) return
+        // The customer's choice for this channel: the guard never overrides it, and a rebuilt player restores it.
+        val tracks = player?.currentTracks
+        val choice = tracks?.let { t ->
+            val all = LiveMainAudio.candidates(t)
+            all.firstOrNull { it.engineId == id }?.let { AudioTrackMatcher.choiceOf("live", it, all) }
+        }
+        audioGuard.onManualPick(choice)
+        applyAudioSelection(id)
+    }
+
+    /** Select audio track [id] (an ordinal HUD id). Shared by the customer's pick and the main-audio guard. */
+    private fun applyAudioSelection(id: Int) {
         val p = player ?: return
         val sel = audioSelections.firstOrNull { it.id == id } ?: return
+        val alreadySelected = runCatching {
+            p.currentTracks.groups.any { it.mediaTrackGroup == sel.group && it.isTrackSelected(sel.trackIndex) }
+        }.getOrDefault(false)
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(sel.group, listOf(sel.trackIndex)))
             .build()
@@ -2320,13 +2415,35 @@ class LivePreviewEngine(
         // leaves the TV's decoder producing broken sound, with nothing in the sink reporting a fault.
         // Re-priming from the current position rebuilds the output once, the way tuning in does.
         //
-        // Guarded on seekability, which VOD does not need: plenty of channels are unseekable streams
-        // where a seek is not a cheap in-buffer re-prime but a full reconnect — the very thing the
-        // reconnect watchdog exists to avoid. On those the plain override stands, exactly as before,
-        // so this can only ever improve a channel and never destabilise one.
-        if (audioWatchdog.passthrough && p.isCurrentMediaItemSeekable) {
-            LiveDiagnosticsLog.event("passthrough audio: re-priming the output after the track change")
-            runCatching { p.seekTo(p.currentPosition) }
+        // AUDIO-009: decided on the AudioTrack actually open (E-AC-3 JOC and DTS-HD included), and on an
+        // unseekable stream (most raw-TS channels), where a seek would be a full reconnect, the audio output alone
+        // is re-opened by switching the audio renderer off and on: a fresh AudioTrack, no reconnect.
+        when (LiveAudioRePrime.decide(
+            alreadySelected = alreadySelected,
+            legacyPassthrough = audioWatchdog.passthrough,
+            outputPassthrough = audioWatchdog.outputPassthrough,
+            seekable = p.isCurrentMediaItemSeekable,
+            audioEnabled = !audioTrackDisabled,
+        )) {
+            LiveAudioRePrime.Action.SELECT -> Unit
+            LiveAudioRePrime.Action.SELECT_AND_SEEK -> {
+                LiveDiagnosticsLog.event("passthrough audio: re-priming the output after the track change")
+                runCatching { p.seekTo(p.currentPosition) }
+            }
+            LiveAudioRePrime.Action.SELECT_AND_REOPEN_AUDIO -> {
+                LiveDiagnosticsLog.event("passthrough audio on an unseekable stream: re-opening the audio output after the track change")
+                // Phase 10I review: the audio type is put back to the engine's own state whatever happens in between,
+                // so an exception can never leave the channel without sound (the mute rule stays applyMute's).
+                runCatching {
+                    try {
+                        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build()
+                    } finally {
+                        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, audioTrackDisabled).build()
+                    }
+                }
+            }
         }
     }
 
@@ -2424,6 +2541,45 @@ class LivePreviewEngine(
             g.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && (0 until g.length).any { g.isTrackSupported(it) }
         }
         _audioUnsupported.value = audio.isNotEmpty() && !anySupportedAudio
+        guardMainAudio(tracks)
+        restoreManualAudio(tracks)
+        recoverLostAudio(tracks)
+    }
+
+    /**
+     * AUDIO-002: after a dead-object error dropped the output to PCM-only, the playing channel is rebuilt once
+     * only if the player itself now has audio tracks and can select none (a muted preview or a suspended
+     * output disables audio on purpose and never counts). Otherwise the next tune replaces the player.
+     */
+    /** A rebuilt player of the same channel starts from Media3's default: put the customer's pick back. */
+    private fun restoreManualAudio(tracks: androidx.media3.common.Tracks) {
+        val target = audioGuard.restoreTarget(LiveMainAudio.candidates(tracks)) ?: return
+        LiveDiagnosticsLog.event("audio: restoring the customer's track ${target.index} on this channel")
+        applyAudioSelection(target.engineId)
+    }
+
+    private fun recoverLostAudio(tracks: androidx.media3.common.Tracks) {
+        val audioLost = hasAudioTrack && !audioTrackDisabled && tracks.groups.none { g ->
+            g.type == C.TRACK_TYPE_AUDIO && g.isSelected
+        }
+        if (!audioRecovery.shouldRebuildNow(audioLost)) return
+        LiveDiagnosticsLog.event("audio lost after the output reset to PCM-only: rebuilding this channel once")
+        mainHandler.post { rebuildForSettingChange() }
+    }
+
+    /**
+     * AUDIO-010: once per tune, and never after the customer picked a track on this channel, move a start on an
+     * identified commentary / audio-description track to the main audio ([LiveMainAudio]). A muted preview has
+     * its audio disabled, so nothing is selected and the decision waits until the channel is heard.
+     */
+    private fun guardMainAudio(tracks: androidx.media3.common.Tracks) {
+        if (!audioGuard.mayGuard) return
+        val infos = LiveMainAudio.infos(tracks)
+        val decision = LiveMainAudio.decide(infos, prefAudioLang, LiveMainAudio.audioDescriptionRequested(context))
+        if (decision.reason == GuardReason.NO_SELECTION) return
+        audioGuard.markDecided()
+        LiveDiagnosticsLog.event("audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"} " + infos.joinToString("") { it.describe() })
+        decision.to?.let { applyAudioSelection(it) }
     }
 
     /**
@@ -2784,14 +2940,17 @@ class LivePreviewEngine(
         // session latch has tripped. This is the half of the surround setting that never existed:
         // the old boolean only reached mpv, while Live TV's default engine is this one, so a TV that
         // mis-plays Dolby got exactly the same treatment however the switch was set.
+        val config = wantedBuild(lc)
         val renderers = ownTVRenderers(
             context,
             // The customer's one-tap stereo recovery (session-only) pins the sink exactly like "Stereo only".
-            forceStereo = stereoRecovery.forceStereo(surroundMode),
-            softwareFirst = !hwDecodingEnabled,
+            forceStereo = config.forceStereo,
+            softwareFirst = config.softwareFirst,
             engine = "live",
         )
-        builtStereoOverride = stereoRecovery.active
+        builtStereoOverride = config.stereoRecovery
+        builtConfig = config // AUDIO-001: what play() compares the next tune against
+        audioRecovery.onPlayerBuilt() // a new player reads the real output capabilities again (AUDIO-002)
         audioDiag = renderers.audioDiagnostics
         audioWatchdog.bind(renderers.audioDiagnostics) // diagnostics follow THIS player, not a shared static
         return ExoPlayer.Builder(context)

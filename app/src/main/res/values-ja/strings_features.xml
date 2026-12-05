@@ -172,4 +172,44 @@
     <string name="home_trending_resume">再開</string>
     <string name="home_trending_next">次へ</string>
     <string name="home_trending_unavailable">このバージョンは利用できなくなりました</string>
+    <string name="profiles_add_from_gate_blocked">プロフィールを追加するには、保護者のプロフィールから「設定」→「プロフィール」を開いてください。</string>
+    <string name="profiles_manage_kids_blocked">プロフィールは保護者のプロフィールからのみ変更できます。</string>
+    <string name="profiles_manage_pin_again">この変更を行うには、プロフィールのPINをもう一度入力してください。</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="other">PINの入力ミスが多すぎます — <xliff:g id="count">%1$d</xliff:g>分後にもう一度お試しください</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="other">PINの入力ミスが多すぎます — <xliff:g id="count">%1$d</xliff:g>秒後にもう一度お試しください</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">自動修復を何度か試みましたが、成功しませんでした。データベースはこのデバイス上で変更されずに保持されています。</string>
+    <string name="recovery_busy">データベースが使用中か、ストレージが応答しませんでした。しばらくしてからもう一度お試しください。何も削除されていません。</string>
+    <string name="recovery_continue">続行</string>
+    <string name="recovery_damaged_body">データベースファイルの一部が破損しています。停電の後などに起こることがあります。何も削除されていません。\n\n修復を行うと、プロフィール、プレイリスト、お気に入り、履歴、設定が新しいデータベースにコピーされます。番組表と一部のキャッシュ情報は、必要に応じて再ダウンロードされます。数分かかることがあります。</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g>で破損したデータベースが見つかりました</string>
+    <string name="recovery_lost_downloads">ダウンロード</string>
+    <string name="recovery_lost_favorites">お気に入り</string>
+    <string name="recovery_lost_history">視聴履歴と再生位置</string>
+    <string name="recovery_lost_other">その他の設定</string>
+    <string name="recovery_lost_playlists">プレイリスト</string>
+    <string name="recovery_lost_profiles">プロフィール</string>
+    <string name="recovery_lost_reminders">リマインダー</string>
+    <string name="recovery_repair">修復</string>
+    <string name="recovery_repairing">修復中… デバイスの電源を切らないでください。</string>
+    <string name="recovery_result_all">修復が完了しました。すべてのデータが復旧しました。</string>
+    <string name="recovery_result_catalog">修復が完了しました。プロフィール、プレイリスト、お気に入り、履歴、設定は復旧しました。一部のチャンネルやタイトルは次回のプレイリスト更新時に戻ります。それらのタイトルのお気に入りは、追加し直す必要がある場合があります。</string>
+    <string name="recovery_result_customer">修復が完了しました。プロフィール、プレイリスト、お気に入り、履歴、設定は復旧しました。番組表とキャッシュ情報は再ダウンロードされます。</string>
+    <string name="recovery_result_failed">データベースを修復できませんでした。このデバイス上で変更されずに保持されています。</string>
+    <string name="recovery_result_low_storage">修復に必要な空き容量が不足しています。約<xliff:g id="size">%1$s</xliff:g>の空き容量を確保してから、もう一度お試しください。何も変更されていません。</string>
+    <string name="recovery_result_no_damage">破損は見つかりませんでした。何も変更されていません。</string>
+    <string name="recovery_result_partial">修復は終了しましたが、一部のデータを復旧できませんでした：<xliff:g id="lost">%1$s</xliff:g>。破損したデータベースのコピーはこのデバイスに保持されています。</string>
+    <string name="recovery_storage_full">デバイスのストレージがいっぱいのため、データベースを開けません。空き容量を確保してから、もう一度お試しください。何も削除されていません。</string>
+    <string name="update_damaged_download">更新が完全にダウンロードされなかったか破損していたため、インストールされませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="update_discovery_incomplete">更新の確認で、このアプリの最新リリースが見つかりませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g>にはまだ更新をインストールする権限がありません。「再試行」を押して設定を開き、「不明なアプリのインストール」を許可してから、もう一度更新してください。設定が開かない場合は、「設定」→「アプリ」→「特別なアプリアクセス」を確認してください。</string>
+    <string name="update_install_rejected">システムインストーラーが更新を拒否しました：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">更新に必要な空き容量が不足しています。約<xliff:g id="size">%1$s</xliff:g>の空き容量を確保してから、もう一度お試しください。</string>
+    <string name="update_not_newer">ダウンロードした更新はインストール済みのバージョンより新しくないため、インストールされませんでした。</string>
+    <string name="update_not_this_app">ダウンロードしたファイルはこのアプリの有効な更新ではないため、インストールされませんでした。</string>
+    <string name="update_rate_limited">更新サーバーが混み合っています。しばらくしてからもう一度お試しください。</string>
+    <string name="update_untrusted_source">更新が公式リリースサーバーから安全な接続で提供されなかったため、ダウンロードされませんでした。</string>
 </resources>

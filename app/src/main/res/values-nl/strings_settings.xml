@@ -941,9 +941,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> sets</item>
     </plurals>
     <string name="settings_surround_stereo">Alleen stereo</string>
-    <string name="settings_surround_auto_description">Auto — probeer Dolby/DTS-surround en schakel automatisch terug naar stereo als de tv of soundbar het niet afspeelt. Aanbevolen.</string>
     <string name="settings_surround_stereo_description">Alleen stereo — decodeer altijd in de app en stuur gewoon 2.0-geluid. Gebruik dit op tv-luidsprekers of een stereo-soundbar, of als audio achterloopt op het beeld.</string>
-    <string name="settings_surround_forced_description">Surround — stuur Dolby/DTS naar een echte 5.1/7.1-receiver. Als het stil wordt of hapert, valt <xliff:g id="app_name">%1$s</xliff:g> alsnog terug op stereo en meldt je dat.</string>
     <string name="settings_panel_width">Paneelbreedte aanpassen</string>
     <string name="settings_panel_width_description">Pas de categorie-, lijst- en voorbeeldpanelen aan in Live-tv, films en series.</string>
     <string name="settings_search_keywords_epg_offset">epg gids tijd offset verschuiving tijdzone oost west uren</string>
@@ -1030,4 +1028,17 @@
     <string name="settings_glass_full_transparency_description">Schakelt de automatische leesbaarheidsgrens uit voor het helderst mogelijke glas.</string>
     <string name="settings_glass_depth_title">Diepte en schaduwen</string>
     <string name="settings_glass_depth_description">Schakelt focuslicht, subtiele parallax en dieptebeweging in.</string>
+    <string name="settings_audio_auto_description">Automatisch — stuurt Dolby/DTS-geluid naar de tv of ontvanger als die dit ondersteunt, en speelt het anders gedecodeerd af. Hoor je geen geluid, kies dan Alleen stereo. Aanbevolen.</string>
+    <string name="settings_audio_surround_description">Surroundsound — werkt momenteel hetzelfde als Automatisch: Dolby/DTS-geluid gaat naar de tv of ontvanger als die dit ondersteunt. Er wordt niet automatisch naar stereo overgeschakeld; valt het geluid weg, kies dan Alleen stereo.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nAfspeellijst- en EPG-links met je inloggegevens van de provider worden ook weggelaten, dus die afspeellijsten moet je na het herstellen opnieuw toevoegen.</string>
+    <string name="settings_backup_login_links_omitted">Afspeellijst- en EPG-links met inloggegevens zijn weggelaten.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> afspeellijst is niet hersteld omdat de link inloggegevens bevat die niet in deze back-up staan. Voeg hem opnieuw toe via Instellingen → Bronnen.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> afspeellijsten zijn niet hersteld omdat de links inloggegevens bevatten die niet in deze back-up staan. Voeg ze opnieuw toe via Instellingen → Bronnen.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Back-ups kunnen alleen vanuit een ouderprofiel worden hersteld.</string>
+    <string name="settings_reset_series_audio">Onthouden audio voor series</string>
+    <string name="settings_reset_series_audio_description">Als je in een serie een audiospoor kiest, wordt de taal ervan onthouden voor die serie, op dit profiel en deze afspeellijst. Stel opnieuw in om alle series weer je voorkeurstaal voor audio te laten volgen.</string>
+    <string name="settings_reset_series_audio_confirm">Onthouden audio voor series vergeten?</string>
+    <string name="settings_reset_series_audio_confirm_description">Alle series op alle profielen gaan terug naar je voorkeurstaal voor audio. De instelling voor de voorkeurstaal voor audio zelf verandert niet.</string>
 </resources>

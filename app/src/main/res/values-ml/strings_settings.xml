@@ -941,9 +941,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> സെറ്റ്</item>
     </plurals>
     <string name="settings_surround_stereo">സ്റ്റീരിയോ മാത്രം</string>
-    <string name="settings_surround_auto_description">ഓട്ടോ — ഡോൾബി/DTS സറൗണ്ട് പരീക്ഷിക്കുക, ടിവിയോ സൗണ്ട്ബാറോ അത് പ്ലേ ചെയ്യുന്നില്ലെങ്കിൽ ഓട്ടോമാറ്റിക്കായി സ്റ്റീരിയോയിലേക്ക് തിരികെ മാറുക. ശുപാർശ ചെയ്യുന്നു.</string>
     <string name="settings_surround_stereo_description">സ്റ്റീരിയോ മാത്രം — എപ്പോഴും ആപ്പിനുള്ളിൽ ഡീകോഡ് ചെയ്ത് സാധാരണ 2.0 ശബ്ദം അയയ്ക്കുക. ടിവി സ്പീക്കറുകളിലോ സ്റ്റീരിയോ സൗണ്ട്ബാറിലോ, അല്ലെങ്കിൽ ഓഡിയോ ചിത്രത്തിന് പിന്നിൽ വൈകുന്നുവെങ്കിൽ ഇത് ഉപയോഗിക്കുക.</string>
-    <string name="settings_surround_forced_description">സറൗണ്ട് — ഡോൾബി/DTS ഒരു യഥാർത്ഥ 5.1/7.1 റിസീവറിലേക്ക് അയയ്ക്കുക. അത് നിശ്ശബ്ദമാകുകയോ സ്റ്റട്ടർ ചെയ്യുകയോ ചെയ്താൽ, <xliff:g id="app_name">%1$s</xliff:g> ഇപ്പോഴും സ്റ്റീരിയോയിലേക്ക് മടങ്ങുകയും നിങ്ങളെ അറിയിക്കുകയും ചെയ്യും.</string>
     <string name="settings_panel_width">പാനൽ വീതി ക്രമീകരണം</string>
     <string name="settings_panel_width_description">ലൈവ് ടിവി, സിനിമകൾ &amp; സീരീസുകൾ എന്നിവയിലെ വിഭാഗം, പട്ടിക, പ്രിവ്യൂ പാനലുകളുടെ വലിപ്പം മാറ്റുക.</string>
     <string name="settings_search_keywords_epg_offset">ഇപിജി ഗൈഡ് സമയം ഓഫ്സെറ്റ് മാറ്റുക ടൈംസോൺ കിഴക്ക് പടിഞ്ഞാറ് മണിക്കൂറുകൾ</string>
@@ -1030,4 +1028,17 @@
     <string name="settings_glass_full_transparency_description">ഏറ്റവും സുതാര്യമായ ഗ്ലാസിനായി സ്വയമേവയുള്ള വായനാക്ഷമത പരിധി ഓഫാക്കുന്നു.</string>
     <string name="settings_glass_depth_title">ആഴവും നിഴലുകളും</string>
     <string name="settings_glass_depth_description">ഫോക്കസ് സഞ്ചാര വെളിച്ചം, സൂക്ഷ്മ പാരലാക്സ്, ആഴ ചലനം എന്നിവ പ്രവർത്തനക്ഷമമാക്കുന്നു.</string>
+    <string name="settings_audio_auto_description">സ്വയം — ടിവിയോ റിസീവറോ പിന്തുണ അറിയിക്കുമ്പോൾ Dolby/DTS ശബ്ദം അതിലേക്ക് അയയ്ക്കുന്നു, അല്ലെങ്കിൽ ഡീകോഡ് ചെയ്ത് പ്ലേ ചെയ്യുന്നു. ശബ്ദം കേൾക്കുന്നില്ലെങ്കിൽ സ്റ്റീരിയോ മാത്രം തിരഞ്ഞെടുക്കുക. ശുപാർശ ചെയ്യുന്നു.</string>
+    <string name="settings_audio_surround_description">സറൗണ്ട് — നിലവിൽ സ്വയം പോലെ തന്നെ പ്രവർത്തിക്കുന്നു: ടിവിയോ റിസീവറോ പിന്തുണ അറിയിക്കുമ്പോൾ Dolby/DTS ശബ്ദം അതിലേക്ക് അയയ്ക്കും. സ്റ്റീരിയോയിലേക്ക് സ്വയമേവ മാറില്ല; ശബ്ദം നിലച്ചാൽ സ്റ്റീരിയോ മാത്രം തിരഞ്ഞെടുക്കുക.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nനിങ്ങളുടെ പ്രൊവൈഡർ ലോഗിൻ അടങ്ങിയ പ്ലേലിസ്റ്റ്, ഗൈഡ് ലിങ്കുകളും ഒഴിവാക്കും; അതിനാൽ പുനഃസ്ഥാപിച്ച ശേഷം ആ പ്ലേലിസ്റ്റുകൾ വീണ്ടും ചേർക്കേണ്ടി വരും.</string>
+    <string name="settings_backup_login_links_omitted">ലോഗിൻ അടങ്ങിയ പ്ലേലിസ്റ്റ്, ഗൈഡ് ലിങ്കുകൾ ഒഴിവാക്കി.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> പ്ലേലിസ്റ്റ് പുനഃസ്ഥാപിച്ചില്ല, കാരണം അതിന്റെ ലിങ്കിൽ ഈ ബാക്കപ്പിൽ ഇല്ലാത്ത ഒരു ലോഗിൻ ഉണ്ട്. ക്രമീകരണങ്ങൾ → ഉറവിടങ്ങൾ എന്നതിൽ അത് വീണ്ടും ചേർക്കുക.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> പ്ലേലിസ്റ്റുകൾ പുനഃസ്ഥാപിച്ചില്ല, കാരണം അവയുടെ ലിങ്കുകളിൽ ഈ ബാക്കപ്പിൽ ഇല്ലാത്ത ഒരു ലോഗിൻ ഉണ്ട്. ക്രമീകരണങ്ങൾ → ഉറവിടങ്ങൾ എന്നതിൽ അവ വീണ്ടും ചേർക്കുക.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">രക്ഷിതാവിന്റെ പ്രൊഫൈലിൽ നിന്ന് മാത്രമേ ബാക്കപ്പുകൾ പുനഃസ്ഥാപിക്കാനാകൂ.</string>
+    <string name="settings_reset_series_audio">സീരീസുകൾക്കായി ഓർമ്മിച്ച ഓഡിയോ</string>
+    <string name="settings_reset_series_audio_description">ഒരു സീരീസിൽ ഓഡിയോ ട്രാക്ക് തിരഞ്ഞെടുക്കുമ്പോൾ, ഈ പ്രൊഫൈലിലും പ്ലേലിസ്റ്റിലും ആ സീരീസിനായി അതിന്റെ ഭാഷ ഓർമ്മിക്കും. എല്ലാ സീരീസുകളും വീണ്ടും നിങ്ങളുടെ മുൻഗണനയുള്ള ഓഡിയോ ഭാഷ പിന്തുടരാൻ പുനഃസജ്ജമാക്കുക.</string>
+    <string name="settings_reset_series_audio_confirm">സീരീസുകൾക്കായി ഓർമ്മിച്ച ഓഡിയോ മറക്കണോ?</string>
+    <string name="settings_reset_series_audio_confirm_description">എല്ലാ പ്രൊഫൈലുകളിലെയും എല്ലാ സീരീസുകളും നിങ്ങളുടെ മുൻഗണനയുള്ള ഓഡിയോ ഭാഷയിലേക്ക് മടങ്ങും. മുൻഗണനയുള്ള ഓഡിയോ ഭാഷ ക്രമീകരണം മാറില്ല.</string>
 </resources>

@@ -365,7 +365,15 @@ class ShellViewModel(
             Triple(online, enabled, loc)
         }.flatMapLatest { (online, enabled, loc) ->
             if (!online || !enabled) flowOf(null as WeatherInfo?)
-            else flow { emit(weatherRepository.get(loc)) }
+            // BUG-039: re-read every 30 minutes while the chip is on screen (the flow is only collected then;
+            // after standby or Home it restarts and refreshes once). The repository serves its cache inside the
+            // window, so this is at most one request per half hour.
+            else flow {
+                while (true) {
+                    emit(weatherRepository.get(loc))
+                    kotlinx.coroutines.delay(tv.own.owntv.core.weather.WeatherRepository.CACHE_MS)
+                }
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null as WeatherInfo?)
 
     /** °F display for the weather chip (default °C). */

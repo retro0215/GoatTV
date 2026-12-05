@@ -229,6 +229,12 @@
     <string name="player_reason_one_session_provider">Le fournisseur autorise une seule session à la fois</string>
     <string name="player_reason_mpv_handoff">Chaîne transférée à mpv</string>
     <string name="player_reason_stream_report">Rapport du flux</string>
+    <string name="player_tune_still_connecting">Connexion toujours en cours\u2026</string>
+    <string name="player_tune_trying_another_way">Essai d’une autre méthode pour lire cette chaîne\u2026</string>
+    <string name="player_tune_reconnecting">Reconnexion\u2026</string>
+    <string name="player_tune_back_to_cancel">Appuyez sur Retour pour annuler</string>
+    <string name="player_reason_portal_auth">Le portail n’a pas accepté cet appareil. Vérifiez l’adresse MAC et l’abonnement.</string>
+    <string name="player_reason_portal_busy">Le portail est occupé ou momentanément indisponible. Réessayez dans un instant.</string>
     <string name="player_stream_audio_output">Sortie audio</string>
     <string name="player_stream_live_buffer">Mémoire tampon du direct</string>
     <string name="player_stream_audio_passthrough">passthrough (la TV/le récepteur décode)</string>
@@ -254,4 +260,7 @@
     <string name="player_reason_live_no_fallback">La lecture en direct a échoué — plus aucune solution de repli disponible</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g> : <xliff:g id="reason">%2$s</xliff:g> Nouvelle tentative dans <xliff:g id="seconds">%3$d</xliff:g> s.</string>
     <string name="player_provider_busy">Le fournisseur est occupé.</string>
+    <string name="player_audio_remembered">Mémorisé pour cette série</string>
+    <string name="player_audio_use_default">Utiliser la langue par défaut</string>
+    <string name="player_audio_use_default_detail">Réglages : <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

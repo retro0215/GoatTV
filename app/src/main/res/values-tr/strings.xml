@@ -161,4 +161,53 @@
         <item quantity="one">Şu Anda Trend Olanlar gizlendi · yalnızca <xliff:g id="count">%1$d</xliff:g> eşleşme</item>
         <item quantity="other">Şu Anda Trend Olanlar gizlendi · yalnızca <xliff:g id="count">%1$d</xliff:g> eşleşme</item>
     </plurals>
+    <string name="room_channel_restricted_desc">Bu odanın kanalı bu profilde kullanılamıyor.</string>
+    <string name="room_unavailable">Bu oda artık kullanılamıyor.</string>
+    <string name="sports_watch_choose_playlist">Bu etkinliğin kanallarını görmek için etkin bir oynatma listesi seçin (Ayarlar).</string>
+    <string name="room_screen_title">SOSYAL ODALAR</string>
+    <string name="room_screen_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> Sosyal Odaları</string>
+    <string name="room_list_title">KULLANILABİLİR ODALAR</string>
+    <string name="room_list_loading">Odalar yükleniyor…</string>
+    <string name="room_list_error">Sosyal Odalar yüklenemedi</string>
+    <string name="room_list_empty">Kullanılabilir Sosyal Oda yok</string>
+    <string name="room_status_upcoming">YAKINDA</string>
+    <string name="room_status_upcoming_at">YAKINDA • Başlangıç: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">SONA ERDİ</string>
+    <string name="room_opens_at">Oda açılışı: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">Oda açılışı: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">Oda açık değil</string>
+    <string name="room_select">Seç →</string>
+    <string name="room_locked">Kilitli 🔒</string>
+    <string name="room_upcoming">Oda henüz açılmadı</string>
+    <string name="room_closed">Bu oda sona erdi veya kapalı</string>
+    <string name="room_viewer">İzleyici</string>
+    <string name="room_connect_phone">Telefonu bağla</string>
+    <string name="room_phone_connected">Telefon bağlı</string>
+    <string name="room_chat_title">SOHBET</string>
+    <string name="pairing_title">TELEFONUNUZU BAĞLAYIN</string>
+    <string name="pairing_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> Sosyal Odalarını kontrol etmek için mobil cihazınızı bağlayın</string>
+    <string name="pairing_loading">Güvenli eşleştirme oturumu başlatılıyor…</string>
+    <string name="pairing_scan_qr">QR kodunu tarayın</string>
+    <string name="pairing_qr_description">Eşleştirme QR kodu</string>
+    <string name="pairing_enter_code">Veya kodu girin</string>
+    <string name="pairing_code_expires">Kodun kalan süresi: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">Taramak istemiyor musunuz?\nTelefonunuzda <xliff:g id="address">%1$s</xliff:g> adresini açın\nve yukarıdaki 6 haneli kodu girin.</string>
+    <string name="pairing_instructions">Talimatlar:</string>
+    <string name="pairing_step_open">1. Telefonunuzda <xliff:g id="address">%1$s</xliff:g> adresini açın.</string>
+    <string name="pairing_step_scan">2. Bağlanmak için QR kodunu tarayın veya 6 haneli kodu girin.</string>
+    <string name="pairing_connected_title">TELEFON BAĞLI</string>
+    <string name="pairing_connected_room">Sosyal Odaya başarıyla bağlanıldı.</string>
+    <string name="pairing_connected_phone">Telefonunuz bağlı.</string>
+    <string name="pairing_expired">Eşleştirme kodunun süresi doldu</string>
+    <string name="pairing_new_code">Yeni kod oluştur</string>
+    <string name="pairing_cancelled">Eşleştirme iptal edildi</string>
+    <string name="pairing_failed">Eşleştirme kodu oluşturulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="common_nav_social_rooms">Sosyal Odalar</string>
+    <string name="room_channel_unavailable">● Kanal kullanılamıyor</string>
+    <string name="room_chat_input_indicator">Sohbet, bağlı telefondan gönderilir</string>
+    <string name="room_loading_channel">Kanal yükleniyor…</string>
+    <string name="room_loading_feed">Canlı yayın yükleniyor…</string>
+    <string name="room_no_messages">Henüz mesaj yok.\nBağlı telefondan gönderin.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g>, <xliff:g id="emoji">%2$s</xliff:g> ile tepki verdi</string>
+    <string name="room_channel_unresolved_desc">Bağlantılı canlı kanal bu cihazda bulunamadı.</string>
 </resources>

@@ -77,6 +77,18 @@ internal fun ProfileScrim(
     }
 }
 
+/** BUG-043: the wait after too many wrong PINs, in whole seconds under a minute, otherwise whole minutes. */
+@Composable
+internal fun pinCooldownMessage(remainingMs: Long): String {
+    val seconds = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+    return if (seconds < 60) {
+        androidx.compose.ui.res.pluralStringResource(R.plurals.profiles_pin_cooldown_seconds, seconds, seconds)
+    } else {
+        val minutes = (seconds + 59) / 60
+        androidx.compose.ui.res.pluralStringResource(R.plurals.profiles_pin_cooldown_minutes, minutes, minutes)
+    }
+}
+
 /** Numeric PIN entry. Calls [onSubmit] with the entered digits. [compact] renders the small
  *  popup-menu treatment (narrow panel, Caladea font) used by the Customize screen. */
 @Composable

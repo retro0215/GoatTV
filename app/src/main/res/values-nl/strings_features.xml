@@ -180,4 +180,46 @@
     <string name="home_trending_resume">Hervatten</string>
     <string name="home_trending_next">Volgende</string>
     <string name="home_trending_unavailable">Deze versie is niet meer beschikbaar</string>
+    <string name="profiles_add_from_gate_blocked">Open Instellingen → Profielen vanuit een ouderprofiel om een profiel toe te voegen.</string>
+    <string name="profiles_manage_kids_blocked">Profielen kunnen alleen vanuit een ouderprofiel worden gewijzigd.</string>
+    <string name="profiles_manage_pin_again">Voer de PIN van het profiel opnieuw in om deze wijziging door te voeren.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Te vaak een onjuiste PIN — probeer het over <xliff:g id="count">%1$d</xliff:g> minuut opnieuw</item>
+        <item quantity="other">Te vaak een onjuiste PIN — probeer het over <xliff:g id="count">%1$d</xliff:g> minuten opnieuw</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Te vaak een onjuiste PIN — probeer het over <xliff:g id="count">%1$d</xliff:g> seconde opnieuw</item>
+        <item quantity="other">Te vaak een onjuiste PIN — probeer het over <xliff:g id="count">%1$d</xliff:g> seconden opnieuw</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">Automatisch repareren is na meerdere pogingen niet gelukt. De database blijft ongewijzigd op dit apparaat bewaard.</string>
+    <string name="recovery_busy">De database is bezet of de opslag reageerde niet. Probeer het zo meteen opnieuw. Er is niets verwijderd.</string>
+    <string name="recovery_continue">Doorgaan</string>
+    <string name="recovery_damaged_body">Een deel van het databasebestand is beschadigd. Dat kan gebeuren na een stroomstoring. Er is niets verwijderd.\n\nRepareren kopieert je profielen, afspeellijsten, favorieten, geschiedenis en instellingen naar een nieuwe database. De programmagids en sommige gecachete gegevens worden zo nodig opnieuw gedownload. Dit kan enkele minuten duren.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> heeft een beschadigde database gevonden</string>
+    <string name="recovery_lost_downloads">downloads</string>
+    <string name="recovery_lost_favorites">favorieten</string>
+    <string name="recovery_lost_history">kijkgeschiedenis en voortgang</string>
+    <string name="recovery_lost_other">overige voorkeuren</string>
+    <string name="recovery_lost_playlists">afspeellijsten</string>
+    <string name="recovery_lost_profiles">profielen</string>
+    <string name="recovery_lost_reminders">herinneringen</string>
+    <string name="recovery_repair">Repareren</string>
+    <string name="recovery_repairing">Bezig met repareren… Zet het apparaat niet uit.</string>
+    <string name="recovery_result_all">Reparatie voltooid. Al je gegevens zijn hersteld.</string>
+    <string name="recovery_result_catalog">Reparatie voltooid. Je profielen, afspeellijsten, favorieten, geschiedenis en instellingen zijn hersteld. Sommige kanalen of titels komen terug bij de volgende vernieuwing van de afspeellijst; favorieten van die titels moet je mogelijk opnieuw toevoegen.</string>
+    <string name="recovery_result_customer">Reparatie voltooid. Je profielen, afspeellijsten, favorieten, geschiedenis en instellingen zijn hersteld. De programmagids en gecachete gegevens worden opnieuw gedownload.</string>
+    <string name="recovery_result_failed">De database kon niet worden gerepareerd. Hij blijft ongewijzigd op dit apparaat bewaard.</string>
+    <string name="recovery_result_low_storage">Onvoldoende vrije opslag om te repareren. Maak ongeveer <xliff:g id="size">%1$s</xliff:g> vrij en probeer het opnieuw. Er is niets gewijzigd.</string>
+    <string name="recovery_result_no_damage">Er is geen schade gevonden. Er is niets gewijzigd.</string>
+    <string name="recovery_result_partial">Reparatie voltooid, maar sommige gegevens konden niet worden hersteld (<xliff:g id="lost">%1$s</xliff:g>). Een kopie van de beschadigde database blijft op dit apparaat bewaard.</string>
+    <string name="recovery_storage_full">De opslag van het apparaat is vol, dus de database kan niet worden geopend. Maak wat ruimte vrij en probeer het opnieuw. Er is niets verwijderd.</string>
+    <string name="update_damaged_download">De update is niet volledig gedownload of is beschadigd aangekomen en is daarom niet geïnstalleerd. Controleer je verbinding en probeer het opnieuw.</string>
+    <string name="update_discovery_incomplete">De updatecontrole kon de nieuwste versie van deze app niet vinden. Probeer het later opnieuw.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> mag nog geen updates installeren. Druk op Opnieuw proberen om de instelling te openen, sta “Onbekende apps installeren” toe en update daarna opnieuw. Als er geen instelling opent, kijk dan onder Instellingen, Apps, Speciale app-toegang.</string>
+    <string name="update_install_rejected">Het installatieprogramma van het systeem heeft de update geweigerd: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Onvoldoende vrije opslag voor de update. Maak ongeveer <xliff:g id="size">%1$s</xliff:g> vrij en probeer het opnieuw.</string>
+    <string name="update_not_newer">De gedownloade update is niet nieuwer dan de geïnstalleerde versie en is daarom niet geïnstalleerd.</string>
+    <string name="update_not_this_app">Het gedownloade bestand is geen geldige update voor deze app en is daarom niet geïnstalleerd.</string>
+    <string name="update_rate_limited">De updateserver is momenteel bezet. Probeer het later opnieuw.</string>
+    <string name="update_untrusted_source">De update kwam niet via een beveiligde verbinding van de officiële releaseserver en is daarom niet gedownload.</string>
 </resources>

@@ -70,6 +70,7 @@ class SeriesVersionsViewModelTest {
     private val player = mockk<OwnTVPlayer>(relaxed = true)
     private val versionRepository = mockk<VersionRepository>()
     private val deviceVideo = mockk<DeviceVideoCapabilities>()
+    private val customize = mockk<tv.own.owntv.core.customize.CustomizationStore>(relaxed = true)
 
     // One show in two playlists: 1080p (source 1, id 10) and 4K (source 2, id 20).
     private val hd = SeriesEntity(id = 10, sourceId = 1, categoryId = 100, name = "Severance", remoteId = "s1", titleSignature = "severance", parsedYear = 2022)
@@ -108,6 +109,15 @@ class SeriesVersionsViewModelTest {
         coEvery { profileDao.getById(1) } answers { ProfileEntity(id = 1, name = "P", avatarColor = 0, isKids = kids) }
         coEvery { categoryDao.getById(100) } returns CategoryEntity(id = 100, sourceId = 1, mediaType = MediaType.SERIES, name = "Drama")
         coEvery { categoryDao.getById(200) } returns CategoryEntity(id = 200, sourceId = 2, mediaType = MediaType.SERIES, name = "XXX Adults")
+        // BUG-047: playback reads the profile's own rules and playlists, as the app does.
+        coEvery { sourceDao.sourceIdsForProfile(any()) } returns listOf(1L, 2L)
+        every { categoryDao.observe(any(), any()) } returns flowOf(
+            listOf(
+                CategoryEntity(id = 100, sourceId = 1, mediaType = MediaType.SERIES, name = "Drama"),
+                CategoryEntity(id = 200, sourceId = 2, mediaType = MediaType.SERIES, name = "XXX Adults"),
+            ),
+        )
+        every { customize.observe(any(), any()) } returns flowOf(tv.own.owntv.core.customize.SectionCustomizations())
         every { player.isPlaying } returns MutableStateFlow(false)
         every { player.queueEnded } returns MutableSharedFlow()
         every { player.queueItemChanged } returns MutableSharedFlow()
@@ -129,7 +139,7 @@ class SeriesVersionsViewModelTest {
 
     private fun vm() = SeriesViewModel(
         seriesDao, categoryDao, mockk(relaxed = true), mockk(relaxed = true), progressDao, profileDao, sourceDao,
-        seriesRepository, settings, mockk(relaxed = true), player, mockk(relaxed = true), mockk(relaxed = true),
+        seriesRepository, settings, customize, player, mockk(relaxed = true), mockk(relaxed = true),
         mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
         mockk(relaxed = true), mockk(relaxed = true), versionRepository, deviceVideo,
     ).also { scope.runCurrent() } // the active profile is known before anything opens, as in the app
@@ -350,6 +360,7 @@ class SeriesVersionsViewModelTest {
         coEvery { seriesRepository.cachedInfo(hd) } returns hdInfo
         val vm = vm()
         vm.playEpisodeQueue(hd, hdEpisodes, hdEpisodes[0]) // a launcher "continue" row
+        settle() // the page opens once the show is allowed (Phase 10N); the screen asks for its details then
         vm.ensureSeriesDetails(hd)
         vm.ensureSeriesDetails(hd) // recomposed: still one of each
         settle()
@@ -368,6 +379,8 @@ class SeriesVersionsViewModelTest {
         settle()
         assertEquals("xyz", vm.openedSeriesMeta.value?.trailer)
         vm.playEpisodeQueue(uhd, uhdEpisodes, uhdEpisodes[0])
+        settle() // the page opens once the show is allowed (Phase 10N), and the old plot goes in the same step
+        assertEquals(uhd, vm.openedSeries.value)
         assertNull(vm.openedSeriesMeta.value)
         vm.ensureSeriesDetails(uhd)
         settle()

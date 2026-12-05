@@ -64,10 +64,18 @@ sealed interface LauncherDeepLink {
             .build()
     }
 
+    /** BUG-042: a reminder notification's tap; the reminder's own ownership and channel checks decide the tune. */
+    data class Reminder(val reminderId: Long) : LauncherDeepLink {
+        override fun toUri(): Uri = Uri.parse("owntv://reminder").buildUpon()
+            .appendQueryParameter("id", reminderId.toString())
+            .build()
+    }
+
     companion object {
         fun parse(uri: Uri?): LauncherDeepLink? {
             if (uri == null || uri.scheme != "owntv") return null
             return when (uri.host) {
+                "reminder" -> uri.queryLong("id")?.takeIf { it > 0 }?.let(::Reminder)
                 "open" -> when (uri.pathSegments.firstOrNull()) {
                     "live" -> OpenLiveSection
                     else -> null

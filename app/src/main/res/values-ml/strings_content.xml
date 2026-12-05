@@ -327,4 +327,10 @@
     <string name="content_epg_offset_channel_only">ഈ ചാനൽ മാത്രം · ആഗോള ഓഫ്സെറ്റ് <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">ആഗോള ഓഫ്സെറ്റ് ഉപയോഗിക്കുക</string>
     <string name="content_preview_single_stream">പ്രിവ്യൂ ഓഫ് — നിങ്ങളുടെ പ്രൊവൈഡർ ഒരു സമയം ഒരു സ്ട്രീം മാത്രമേ അനുവദിക്കൂ</string>
+    <string name="content_downloads_no_storage_message">മതിയായ സ്റ്റോറേജ് ഇല്ല — ഇടം ഒഴിവാക്കിയ ശേഷം തുടരാൻ വീണ്ടും ശ്രമിക്കുക ടാപ്പ് ചെയ്യുക.</string>
+    <string name="content_multiscreen_connection_limit">ഈ പ്ലേലിസ്റ്റിന്റെ അക്കൗണ്ട് ഇതിനകം അതിന്റെ എല്ലാ കണക്ഷനുകളും ഉപയോഗിക്കുന്നു. ആദ്യം അതിന്റെ ഒരു സ്ക്രീൻ നീക്കം ചെയ്യുക.</string>
+    <string name="content_multiscreen_not_allowed">ഈ ചാനൽ ഈ പ്രൊഫൈലിൽ ലഭ്യമല്ല</string>
+    <string name="content_multiscreen_press_ok_retry">വീണ്ടും ശ്രമിക്കാൻ ശരി അമർത്തുക</string>
+    <string name="content_multiscreen_tile_connection_limit">ഈ അക്കൗണ്ടിന്റെ കണക്ഷൻ പരിധി എത്തി</string>
+    <string name="content_reminder_notifications_off">ഈ ആപ്പിന്റെ അറിയിപ്പുകൾ ഓഫാണ്, അതിനാൽ ആപ്പ് തുറന്നിരിക്കുമ്പോൾ മാത്രമേ ഓർമ്മപ്പെടുത്തലുകൾ ദൃശ്യമാകൂ. Android ക്രമീകരണങ്ങളിൽ അവ ഓണാക്കാം.</string>
 </resources>

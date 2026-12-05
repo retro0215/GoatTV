@@ -42,6 +42,8 @@ object XmltvParser {
         val normalizedFilter = channelFilter?.mapTo(HashSet(channelFilter.size)) { it.trim().lowercase() }
         val seenChannelIds = HashSet<String>()
         val metrics = ParseMetrics()
+        // EPG-001: programmes without a stop time are ended by the next programme on the same channel (XmltvStopTimes).
+        val stopTimes = XmltvStopTimes()
         val ctx = currentCoroutineContext()
         val stream = maybeGunzip(input)
         val parser = Xml.newPullParser()
@@ -60,7 +62,7 @@ object XmltvParser {
                 when (parser.name) {
                     // A single bad <channel>/<programme> is skipped, not fatal — keep parsing the rest.
                     "channel" -> if (readChannel(parser, onChannel, metrics, normalizedFilter, seenChannelIds)) channels++
-                    "programme" -> if (readProgramme(parser, onProgramme, metrics, normalizedFilter)) programmes++
+                    "programme" -> programmes += readProgramme(parser, onProgramme, metrics, normalizedFilter, stopTimes)
                 }
                 val items = channels + programmes + metrics.skippedProgrammes + metrics.duplicateChannelsSkipped
                 if (items > 0 && items % STREAM_LOG_ITEM_STEP == 0) {
@@ -96,9 +98,22 @@ object XmltvParser {
                 break // malformed past recovery → stop, keep what we have
             }
         }
+        // EPG-001: the open-ended programmes still held end at the nearest later start read; a channel's last one has
+        // none, so no reliable end: dropped, as before.
+        val callbackStart = SystemClock.elapsedRealtime()
+        try {
+            for (p in stopTimes.finish()) {
+                ctx.ensureActive()
+                onProgramme(p.channelId, p.startMs, p.stopMs, p.title, p.description)
+                programmes++
+            }
+        } finally {
+            metrics.callbackMs += SystemClock.elapsedRealtime() - callbackStart
+        }
         Log.d(
             TAG,
             "parse end channels=$channels programmes=$programmes skipped=${metrics.skippedProgrammes} " +
+                "stopInferred=${stopTimes.inferred} openEndedDropped=${stopTimes.dropped} " +
                 "duplicateChannelsSkipped=${metrics.duplicateChannelsSkipped} " +
                 "channelFilterHit=${metrics.channelFilterHit} channelFilterMiss=${metrics.channelFilterMiss} " +
                 "programmeFilterHit=${metrics.programmeFilterHit} programmeFilterMiss=${metrics.programmeFilterMiss} " +
@@ -204,7 +219,8 @@ object XmltvParser {
         onProgramme: suspend (String, Long, Long, String, String?) -> Unit,
         metrics: ParseMetrics,
         channelFilter: Set<String>?,
-    ): Boolean {
+        stopTimes: XmltvStopTimes,
+    ): Int {
         val parseStart = SystemClock.elapsedRealtime()
         val ctx = currentCoroutineContext()
         val startDepth = parser.depth
@@ -216,7 +232,7 @@ object XmltvParser {
                 metrics.parseOrReadMs += SystemClock.elapsedRealtime() - parseStart
                 metrics.skippedProgrammes++
                 metrics.programmeFilterMiss++
-                return false
+                return 0
             }
             metrics.programmeFilterHit++
         }
@@ -244,19 +260,19 @@ object XmltvParser {
             recoverElement(parser, startDepth)
             Log.w(TAG, "Skipping malformed <programme> element", e)
             metrics.parseOrReadMs += SystemClock.elapsedRealtime() - parseStart
-            return false
+            return 0
         }
         metrics.parseOrReadMs += SystemClock.elapsedRealtime() - parseStart
-        if (channelId.isNotBlank() && startMs > 0 && stopMs > startMs) {
-            val callbackStart = SystemClock.elapsedRealtime()
-            try {
-                onProgramme(channelId, startMs, stopMs, title.ifBlank { "—" }, desc)
-            } finally {
-                metrics.callbackMs += SystemClock.elapsedRealtime() - callbackStart
-            }
-            return true
+        // EPG-001: a valid stop passes straight through; a missing or reversed one waits for the channel's next start.
+        val ready = stopTimes.accept(channelId, startMs, stopMs, title.ifBlank { "—" }, desc)
+        if (ready.isEmpty()) return 0
+        val callbackStart = SystemClock.elapsedRealtime()
+        try {
+            for (p in ready) onProgramme(p.channelId, p.startMs, p.stopMs, p.title, p.description)
+        } finally {
+            metrics.callbackMs += SystemClock.elapsedRealtime() - callbackStart
         }
-        return false
+        return ready.size
     }
 
     private suspend fun skipElement(parser: XmlPullParser, startDepth: Int) {

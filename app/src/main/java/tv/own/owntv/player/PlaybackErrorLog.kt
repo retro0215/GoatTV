@@ -305,6 +305,14 @@ object PlaybackErrorLog {
                 e.raw?.let { appendLine("  raw   : $it") }
                 appendLine()
             }
+            // Playback reliability: keep-awake on/off (and which surface held it), backgrounding during playback,
+            // sessions ending, VOD reconnect attempts and budget use. Bounded; no URLs or titles.
+            val session = PlaybackSessionLog.snapshot()
+            if (session.isNotBlank()) {
+                appendLine("--- playback session: keep-awake and reconnects (most recent) ---")
+                appendLine(session)
+                appendLine()
+            }
             val live = LiveDiagnosticsLog.snapshot()
             if (live.isNotBlank()) {
                 appendLine("--- live diagnostics (most recent) ---")

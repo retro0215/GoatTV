@@ -66,6 +66,50 @@ fun ManageProfilesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var confirmDelete by remember { mutableStateOf<ProfileEntity?>(null) }
     val addFocus = remember { FocusRequester() }
 
+    // BUG-046: whether this profile may manage profiles (null while checked, again on every profile switch).
+    // The ViewModel checks again before each change, so this only decides what the screen offers.
+    var mayManage by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(activeProfileId) {
+        mayManage = vm.mayManage() == tv.own.owntv.core.content.ProfileManagementGuard.Decision.Allowed
+    }
+    val scope = rememberCoroutineScope()
+    val toast = tv.own.owntv.ui.components.rememberInAppToast()
+    val kidsBlockedMessage = stringResource(R.string.profiles_manage_kids_blocked)
+    val pinAgainMessage = stringResource(R.string.profiles_manage_pin_again)
+    LaunchedEffect(vm) {
+        vm.denials.collect { reason ->
+            toast.show(if (reason == tv.own.owntv.core.content.ProfileManagementGuard.Denial.PIN_REQUIRED) pinAgainMessage else kidsBlockedMessage)
+        }
+    }
+    // A protected profile's PIN prompt before Edit or Delete: (profile, operation).
+    var unlockFor by remember { mutableStateOf<Pair<ProfileEntity, tv.own.owntv.core.content.ProfileManagementGuard.Operation>?>(null) }
+    var unlockError by remember { mutableStateOf(false) }
+    var unlockCooldownMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    fun openProtected(p: ProfileEntity, operation: tv.own.owntv.core.content.ProfileManagementGuard.Operation, open: () -> Unit) {
+        scope.launch {
+            if (vm.needsPin(p, operation)) {
+                unlockError = false
+                unlockCooldownMs = vm.pinCooldownMs(p)
+                unlockFor = p to operation
+            } else {
+                open()
+            }
+        }
+    }
+
+    if (mayManage != true) {
+        // Kids profile (or not yet known): no profile management at all, whatever path opened this screen.
+        BackHandler { onBack() }
+        Column(modifier.fillMaxSize().roundedPanel().padding(horizontal = 40.dp, vertical = 28.dp)) {
+            Text(stringResource(R.string.profiles_title), style = MaterialTheme.typography.headlineLarge, color = colors.onSurface)
+            if (mayManage == false) {
+                Spacer(Modifier.height(12.dp))
+                Text(kidsBlockedMessage, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        return
+    }
+
     // Per-row focus restore (mirrors ManageSourcesScreen / MoviesScreen): after create/edit/delete
     // closes, focus lands back INSIDE the list — on the acted-on row if it survived, else the nearest
     // neighbour, else the first row, else "Add Profile" (empty list). The previous version always
@@ -144,8 +188,14 @@ fun ManageProfilesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         index == 0 -> Modifier.focusRequester(firstRowFocus)
                         else -> Modifier
                     },
-                    onEdit = { contextId = p.id; contextIndex = index; editing = p },
-                    onDelete = { contextId = p.id; contextIndex = index; confirmDelete = p },
+                    onEdit = {
+                        contextId = p.id; contextIndex = index
+                        openProtected(p, tv.own.owntv.core.content.ProfileManagementGuard.Operation.EDIT) { editing = p }
+                    },
+                    onDelete = {
+                        contextId = p.id; contextIndex = index
+                        openProtected(p, tv.own.owntv.core.content.ProfileManagementGuard.Operation.DELETE) { confirmDelete = p }
+                    },
                 )
             }
         }
@@ -183,6 +233,33 @@ fun ManageProfilesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onDismiss = { confirmDelete = null },
         )
     }
+    unlockFor?.let { (p, operation) ->
+        tv.own.owntv.features.profiles.PinDialog(
+            title = when {
+                unlockCooldownMs > 0 -> tv.own.owntv.features.profiles.pinCooldownMessage(unlockCooldownMs)
+                unlockError -> stringResource(R.string.profiles_wrong_pin)
+                else -> stringResource(R.string.profiles_enter_pin, p.name)
+            },
+            onSubmit = { pin ->
+                scope.launch {
+                    when (val result = vm.unlock(p, operation, pin)) {
+                        tv.own.owntv.core.content.ProfileManagementGuard.UnlockResult.Unlocked -> {
+                            unlockFor = null
+                            if (operation == tv.own.owntv.core.content.ProfileManagementGuard.Operation.EDIT) editing = p else confirmDelete = p
+                        }
+                        is tv.own.owntv.core.content.ProfileManagementGuard.UnlockResult.Refused -> when (val r = result.pin) {
+                            is tv.own.owntv.core.util.PinAttemptLimiter.Result.Rejected -> { unlockError = true; unlockCooldownMs = r.cooldownMs }
+                            is tv.own.owntv.core.util.PinAttemptLimiter.Result.CoolingDown -> unlockCooldownMs = r.remainingMs
+                            tv.own.owntv.core.util.PinAttemptLimiter.Result.Accepted -> Unit
+                        }
+                        is tv.own.owntv.core.content.ProfileManagementGuard.UnlockResult.NotAllowed -> { unlockFor = null; toast.show(kidsBlockedMessage) }
+                    }
+                }
+            },
+            onDismiss = { unlockFor = null },
+        )
+    }
+    tv.own.owntv.ui.components.InAppToast(toast)
 }
 
 @Composable

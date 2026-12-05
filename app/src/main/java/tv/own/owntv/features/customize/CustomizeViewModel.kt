@@ -12,6 +12,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.take
+import tv.own.owntv.core.catalog.VodDatedContent
+import tv.own.owntv.core.catalog.VodSortDefaults
+import tv.own.owntv.core.profiles.sectionRules
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -23,8 +28,12 @@ import tv.own.owntv.core.database.dao.ContentOrderDao
 import tv.own.owntv.core.database.dao.CustomCategoryDao
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.profiles.ProfileTransitions
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.orNone
+import tv.own.owntv.core.profiles.whileProfileShown
 import tv.own.owntv.core.repository.ActiveProfileSources
-import tv.own.owntv.core.repository.activeProfileSources
+import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
 
 /** One category row in the Customize screen (hidden rows stay visible here, marked, for unhiding).
@@ -38,6 +47,8 @@ data class CustomizeCatRow(
     val hidden: Boolean,
     val renamed: Boolean,
     val providerName: String? = null,
+    /** Phase 10O: whose row this is. Profiles share playlists, so the same [key] exists in several of them. */
+    val profileId: Long = -1L,
 )
 
 /**
@@ -53,6 +64,10 @@ class CustomizeViewModel(
     private val customCategoryDao: CustomCategoryDao,
     private val contentOrderDao: ContentOrderDao,
     private val customize: CustomizationStore,
+    private val pinLimiter: tv.own.owntv.core.util.PinAttemptLimiter,
+    private val transitions: ProfileTransitions,
+    /** Default sort: the dated-title reads behind the Movies/Series sort pill (null = assume a dated catalogue). */
+    private val datedContent: VodDatedContent? = null,
 ) : ViewModel() {
 
     private data class Ctx(val profileId: Long, val sources: List<tv.own.owntv.core.database.entity.SourceEntity>) {
@@ -60,30 +75,59 @@ class CustomizeViewModel(
     }
 
     // Observe the active profile's sources reactively so adding/removing a playlist refreshes the
-    // customize lists immediately. Goes through activeProfileSources (like the Browse screens) so the
+    // customize lists immediately. Goes through currentProfileSources (like the Browse screens) so the
     // chosen "active playlist" filter also applies HERE: with playlist A selected you only see A's
     // categories, not B's. "All playlists" (default -1) still shows the merged set. Per-section Off
     // flags also hide that source's categories for the selected section.
-    private val ctx: StateFlow<Ctx> = activeProfileSources(settings, sourceDao)
+    private val ctx: StateFlow<Ctx> = currentProfileSources(settings, sourceDao)
         .map { aps -> Ctx(aps.profileId, aps.sources) }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, Ctx(-1L, emptyList()))
 
+    /** The profile in use. Nothing is loaded behind this value, so it changes as soon as the profile does. */
+    private val activeProfileId: StateFlow<Long?> = settings.activeProfileId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** For values that belong to a profile: kept between visits, but never into the next profile. */
+    private val whileShown = whileProfileShown(settings.activeProfileId)
+
+    /** Phase 10O: the profile a change may be saved for: the one in use, once its playlists are known. */
+    private fun editableProfile(): Long? = ctx.value.profileId.takeIf { it >= 0 && it == activeProfileId.value }
+
+    /** The same, only when [row] is that profile's own. */
+    private fun editableProfile(row: CustomizeCatRow): Long? = editableProfile()?.takeIf { it == row.profileId }
+
     /** Optional PIN lock on this screen (per profile). [loaded]=false while DataStore is still read,
      *  so the screen never flashes unlocked content before the lock state is known. */
-    data class PinLock(val loaded: Boolean = false, val pin: String? = null)
+    data class PinLock(val loaded: Boolean = false, val pin: String? = null, val profileId: Long = -1L)
 
-    val pinLock: StateFlow<PinLock> = ctx
-        .flatMapLatest { c ->
-            if (c.profileId < 0) flowOf(PinLock(loaded = true))
-            else settings.customizePin(c.profileId).map { PinLock(loaded = true, pin = it) }
+    // Phase 10O: follows the profile itself. It used to follow its playlists: unlocked until they had loaded, then
+    // with the previous profile's answer until the next profile's had.
+    val pinLock: StateFlow<PinLock> = settings.activeProfileId.distinctUntilChanged()
+        .currentOnly(owner = { it }, none = PinLock()) { pid ->
+            if (pid < 0) flowOf(PinLock(loaded = true))
+            else settings.customizePin(pid).map { PinLock(loaded = true, pin = it, profileId = pid) }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PinLock())
+        .stateIn(viewModelScope, whileShown, PinLock())
+
+    /**
+     * BUG-043: the Customize lock's PIN check, rate-limited per profile. Accepts the stored hash and, as
+     * before, a lock saved by an older version in plain digits.
+     */
+    fun verifyPinLock(entered: String): tv.own.owntv.core.util.PinAttemptLimiter.Result {
+        val lock = pinLock.value
+        val stored = lock.pin
+        return pinLimiter.verify(tv.own.owntv.core.util.PinAttemptLimiter.customizeKey(lock.profileId), entered) {
+            it == stored || tv.own.owntv.core.util.Pin.verify(it, stored)
+        }
+    }
+
+    /** How long the Customize lock still refuses guesses (0 = a PIN may be entered now). */
+    fun pinLockCooldownMs(): Long =
+        pinLimiter.remainingCooldownMs(tv.own.owntv.core.util.PinAttemptLimiter.customizeKey(pinLock.value.profileId))
 
     /** Set (or with null: remove) the PIN lock for this profile. */
     fun setPin(pin: String?) {
-        val pid = ctx.value.profileId
-        if (pid < 0) return
+        val pid = editableProfile() ?: return
         viewModelScope.launch { settings.setCustomizePin(pid, pin) }
     }
 
@@ -107,9 +151,12 @@ class CustomizeViewModel(
         span.cancel()
     }
 
-    /** Categories of the selected section, in their customized order, including hidden ones. */
+    /**
+     * Categories of the selected section, in their customized order, including hidden ones. None until the profile's
+     * own have loaded, and none for a profile that no longer exists: a deleted Kids profile was not treated as Kids.
+     */
     val rows: StateFlow<List<CustomizeCatRow>> = combine(_section, ctx) { s, c -> s to c }
-        .flatMapLatest { (type, c) ->
+        .currentOnly(owner = { it.second.profileId }, none = emptyList()) { (type, c) ->
             if (c.profileId < 0) flowOf(emptyList())
             else {
                 val sourceIds = c.sourceIdsFor(type)
@@ -119,15 +166,16 @@ class CustomizeViewModel(
                     sourceDao.observeForProfile(c.profileId),
                     profileDao.observeById(c.profileId),
                 ) { cats, cust, sources, profile ->
+                    if (profile == null) return@combine emptyList()
                     val providerNames = sources.associate { it.id to it.name }.takeIf { sourceIds.size > 1 }
                     val orderIndex = cust.categoryOrder.withIndex().associate { (i, k) -> k to i }
                     // Provider folders + the user's custom combined categories (#87) in ONE list, so
                     // hide/rename/reorder apply uniformly (their keys share the CustomizeKeys
                     // namespace). Custom rows carry categoryId = null and no provider name.
-                    val visibleCustomCategories = if (profile?.isKids == true) {
+                    val visibleCustomCategories = if (profile.isKids) {
                         cust.customCategories.filterNot { tv.own.owntv.core.content.AdultCategoryClassifier.isAdult(it.name) }
                     } else cust.customCategories
-                    val visibleProviderCategories = if (profile?.isKids == true) {
+                    val visibleProviderCategories = if (profile.isKids) {
                         cats.filterNot { tv.own.owntv.core.content.AdultCategoryClassifier.isAdult(it.name) }
                     } else cats
                     val entries = visibleCustomCategories.map { cc ->
@@ -139,6 +187,7 @@ class CustomizeViewModel(
                             hidden = cc.id in cust.hiddenCategories,
                             renamed = cc.id in cust.categoryNames,
                             providerName = "Custom",
+                            profileId = c.profileId,
                         )
                     } + visibleProviderCategories.map { cat ->
                         val key = CustomizeKeys.category(cat)
@@ -150,32 +199,32 @@ class CustomizeViewModel(
                             hidden = key in cust.hiddenCategories,
                             renamed = key in cust.categoryNames,
                             providerName = providerNames?.get(cat.sourceId),
+                            profileId = c.profileId,
                         )
                     }
                     val (pinned, rest) = entries.partition { it.key in orderIndex }
                     pinned.sortedBy { orderIndex.getValue(it.key) } + rest
-                }
+                }.orNone(emptyList())
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, whileShown, emptyList())
 
     /** Hidden items of the selected section (key → label) so they can be unhidden from here. */
     val hiddenChannels: StateFlow<Map<String, String>> = combine(ctx, _section) { c, s -> c to s }
-        .flatMapLatest { (c, s) ->
+        .currentOnly(owner = { it.first.profileId }, none = emptyMap()) { (c, s) ->
             if (c.profileId < 0) flowOf(emptyMap())
-            else customize.observe(c.profileId, s).map { it.hiddenItems }
+            else customize.observe(c.profileId, s).map { it.hiddenItems }.orNone(emptyMap())
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        .stateIn(viewModelScope, whileShown, emptyMap())
 
     /** Whether a category this provider adds on a future resync should be hidden automatically, for
      *  this profile — same across Live/Movies/Series, so it doesn't follow [_section]. */
     val hideNewCategories: StateFlow<Boolean> = ctx
-        .flatMapLatest { c -> if (c.profileId < 0) flowOf(false) else settings.hideNewCategoriesDefault(c.profileId) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        .currentOnly(owner = { it.profileId }, none = false) { c -> if (c.profileId < 0) flowOf(false) else settings.hideNewCategoriesDefault(c.profileId) }
+        .stateIn(viewModelScope, whileShown, false)
 
     fun setHideNewCategories(hidden: Boolean) {
-        val pid = ctx.value.profileId
-        if (pid < 0) return
+        val pid = editableProfile() ?: return
         viewModelScope.launch { settings.setHideNewCategoriesDefault(pid, hidden) }
     }
 
@@ -187,12 +236,41 @@ class CustomizeViewModel(
             if (c.profileId < 0) flowOf(SettingsRepository.SortMode.PLAYLIST)
             else when (s) {
                 MediaType.LIVE -> settings.sortLive
-                MediaType.MOVIE -> settings.sortMovies
-                MediaType.SERIES -> settings.sortSeries
+                // Default sort: the same choice-or-automatic order the Movies / Series screens list in.
+                MediaType.MOVIE -> vodSort(c, MediaType.MOVIE, settings.savedSortMovies)
+                MediaType.SERIES -> vodSort(c, MediaType.SERIES, settings.savedSortSeries)
                 MediaType.EPISODE -> flowOf(SettingsRepository.SortMode.PLAYLIST)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsRepository.SortMode.PLAYLIST)
+
+    /**
+     * A section's saved sort, else its automatic default for this profile's playlists and rules — decided from the
+     * first rules read, like the browse screens (see [VodSortDefaults]). Nothing is looked up with a saved choice.
+     */
+    private fun vodSort(c: Ctx, type: MediaType, saved: kotlinx.coroutines.flow.Flow<SettingsRepository.SortMode?>) =
+        saved.flatMapLatest { choice ->
+            if (choice != null) flowOf(choice)
+            else sectionRules(flowOf(c.profileId to c.sourceIdsFor(type)), type, customize, categoryDao, profileDao)
+                .filterNotNull()
+                .take(1)
+                .map { r ->
+                    val reads = datedContent ?: return@map VodSortDefaults.WHEN_DATED
+                    try {
+                        VodSortDefaults.automatic(
+                            VodSortDefaults.hasVisibleDatedTitle(
+                                hiddenItemCount = r.customizations.hiddenItems.size,
+                                rows = { limit -> reads.datedTitles(type, r.sourceIds, r.hiddenCategoryIds, limit) },
+                                visible = r::shows,
+                            ),
+                        )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        VodSortDefaults.WHEN_UNDATED
+                    }
+                }
+        }
 
     fun setSort(mode: SettingsRepository.SortMode) {
         viewModelScope.launch {
@@ -215,7 +293,7 @@ class CustomizeViewModel(
 
     /** Data the items ViewModel needs to page the selected category. [categoryId] is null for a
      *  custom combined category (issue #87) — the items screen then pages the membership join. */
-    data class ItemsCtx(val categoryId: Long?, val mediaType: MediaType, val sourceIds: List<Long>)
+    data class ItemsCtx(val categoryId: Long?, val mediaType: MediaType, val sourceIds: List<Long>, val profileId: Long)
 
     fun ctxForItems(): ItemsCtx? {
         val c = ctx.value
@@ -224,6 +302,7 @@ class CustomizeViewModel(
             categoryId = _selectedCategory.value?.categoryId,
             mediaType = _section.value,
             sourceIds = c.sourceIdsFor(_section.value),
+            profileId = c.profileId,
         )
     }
 
@@ -231,8 +310,7 @@ class CustomizeViewModel(
 
     /** Creates a custom category for the selected section — the "＋ New category" pill. */
     fun createCustomCategory(name: String) {
-        val pid = ctx.value.profileId
-        if (pid < 0) return
+        val pid = editableProfile() ?: return
         viewModelScope.launch {
             customize.createCustomCategory(pid, _section.value, name)
         }
@@ -244,8 +322,8 @@ class CustomizeViewModel(
      * category. The provider items themselves are never touched.
      */
     fun deleteCustomCategory(row: CustomizeCatRow) {
-        val pid = ctx.value.profileId
-        if (pid < 0 || !CustomizeKeys.isCustom(row.key)) return
+        val pid = editableProfile(row) ?: return
+        if (!CustomizeKeys.isCustom(row.key)) return
         viewModelScope.launch {
             val type = _section.value
             // Capture stable member keys first so deleting a destination restores any provider
@@ -261,15 +339,17 @@ class CustomizeViewModel(
     }
 
     fun setCategoryHidden(row: CustomizeCatRow, hidden: Boolean) {
+        val pid = editableProfile(row) ?: return
         viewModelScope.launch {
-            customize.setCategoryHidden(ctx.value.profileId, _section.value, row.key, hidden)
+            customize.setCategoryHidden(pid, _section.value, row.key, hidden)
         }
     }
 
     /** Blank name restores the provider's original. */
     fun renameCategory(row: CustomizeCatRow, name: String?) {
+        val pid = editableProfile(row) ?: return
         viewModelScope.launch {
-            customize.renameCategory(ctx.value.profileId, _section.value, row.key, name)
+            customize.renameCategory(pid, _section.value, row.key, name)
         }
     }
 
@@ -282,6 +362,7 @@ class CustomizeViewModel(
         moveSingle(row, if (top) MoveKind.TOP else MoveKind.BOTTOM)
 
     private fun moveSingle(row: CustomizeCatRow, kind: MoveKind) {
+        editableProfile(row) ?: return
         val index = rows.value.indexOfFirst { it.key == row.key }
         if (index < 0) return
         moveBlock(index, index, kind)
@@ -292,15 +373,18 @@ class CustomizeViewModel(
      * The block keeps its internal order; a move that would run off either end is a no-op.
      */
     private fun moveBlock(lo: Int, hi: Int, kind: MoveKind) {
+        val pid = editableProfile() ?: return
         val reordered = moveBlock(rows.value, lo, hi, kind) ?: return
         viewModelScope.launch {
-            customize.setCategoryOrder(ctx.value.profileId, _section.value, reordered.map { it.key })
+            customize.setCategoryOrder(pid, _section.value, reordered.map { it.key })
         }
     }
 
     fun unhideChannel(key: String) {
+        val pid = editableProfile() ?: return
+        if (key !in hiddenChannels.value) return // not this profile's
         viewModelScope.launch {
-            customize.setItemHidden(ctx.value.profileId, _section.value, key, "", false)
+            customize.setItemHidden(pid, _section.value, key, "", false)
         }
     }
 
@@ -312,14 +396,16 @@ class CustomizeViewModel(
     fun keysInRange(endRow: CustomizeCatRow): List<String>? = span.keysInRange(endRow)
 
     fun applyRange(endRow: CustomizeCatRow, hidden: Boolean) {
+        val pid = editableProfile(endRow) ?: return
         val keys = span.keysInRange(endRow) ?: return
         viewModelScope.launch {
-            customize.setCategoriesHidden(ctx.value.profileId, _section.value, keys, hidden)
+            customize.setCategoriesHidden(pid, _section.value, keys, hidden)
         }
         span.cancel()
     }
 
     fun moveRange(endRow: CustomizeCatRow, kind: MoveKind) {
+        editableProfile(endRow) ?: return
         val anchorKey = span.anchorKey.value ?: return
         val endKey = span.endKey.value ?: endRow.key
         val current = rows.value
@@ -340,13 +426,11 @@ class CustomizeViewModel(
      */
     val bulk = BulkRenameSession(
         scope = viewModelScope,
-        persist = { renames ->
-            val pid = ctx.value.profileId
-            if (pid >= 0) customize.applyBulkRenames(pid, _section.value, renames)
+        persist = { pid, renames ->
+            if (pid == editableProfile()) customize.applyBulkRenames(pid, _section.value, renames)
         },
-        restore = { keys ->
-            val pid = ctx.value.profileId
-            if (pid >= 0) customize.clearCategoryNames(pid, _section.value, keys)
+        restore = { pid, keys ->
+            if (pid == editableProfile()) customize.clearCategoryNames(pid, _section.value, keys)
         },
         existingNames = { selectedKeys ->
             val pid = ctx.value.profileId
@@ -364,9 +448,23 @@ class CustomizeViewModel(
      * names. Returns null when no span is active — the caller then opens the single-row rename.
      */
     fun finishRenameRange(endRow: CustomizeCatRow): List<String>? {
+        val pid = editableProfile(endRow) ?: return null
         val keys = span.finishRenameRange(endRow.key) ?: return null
         val byKey = rows.value.associateBy { it.key }
-        bulk.start(keys.mapNotNull { byKey[it]?.let { row -> row.key to row.originalName } })
+        bulk.start(pid, keys.mapNotNull { byKey[it]?.let { row -> row.key to row.originalName } })
         return keys
+    }
+
+    /** Phase 10O: goes up on every profile change; the screen starts over, closing its dialogs and locking again. */
+    private val _profileStops = MutableStateFlow(0)
+    val profileStops: StateFlow<Int> = _profileStops.asStateFlow()
+
+    init {
+        transitions.onChange(viewModelScope) {
+            span.cancel()
+            bulk.endForProfileChange()
+            _selectedCategory.value = null
+            _profileStops.value++
+        }
     }
 }

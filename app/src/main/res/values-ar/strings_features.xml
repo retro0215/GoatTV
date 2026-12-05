@@ -212,4 +212,54 @@
     <string name="home_trending_resume">متابعة</string>
     <string name="home_trending_next">التالي</string>
     <string name="home_trending_unavailable">لم يعد هذا الإصدار متاحًا</string>
+    <string name="profiles_add_from_gate_blocked">لإضافة ملف شخصي، افتح الإعدادات ← الملفات الشخصية من الملف الشخصي لأحد الوالدين.</string>
+    <string name="profiles_manage_kids_blocked">لا يمكن تغيير الملفات الشخصية إلا من الملف الشخصي لأحد الوالدين.</string>
+    <string name="profiles_manage_pin_again">أدخل رمز PIN للملف الشخصي مرة أخرى لإجراء هذا التغيير.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="zero">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> دقيقة</item>
+        <item quantity="one">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> دقيقة</item>
+        <item quantity="two">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> دقيقتين</item>
+        <item quantity="few">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> دقائق</item>
+        <item quantity="many">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> دقيقة</item>
+        <item quantity="other">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> دقيقة</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="zero">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> ثانية</item>
+        <item quantity="one">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> ثانية</item>
+        <item quantity="two">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> ثانيتين</item>
+        <item quantity="few">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> ثوانٍ</item>
+        <item quantity="many">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> ثانية</item>
+        <item quantity="other">محاولات PIN خاطئة كثيرة — حاول مجددًا بعد <xliff:g id="count">%1$d</xliff:g> ثانية</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">لم ينجح الإصلاح التلقائي بعد عدة محاولات. قاعدة البيانات محفوظة على هذا الجهاز دون تغيير.</string>
+    <string name="recovery_busy">قاعدة البيانات مشغولة أو أن وحدة التخزين لم تستجب. حاول مجددًا بعد قليل. لم يُحذف أي شيء.</string>
+    <string name="recovery_continue">متابعة</string>
+    <string name="recovery_damaged_body">جزء من ملف قاعدة البيانات تالف، وقد يحدث ذلك بعد انقطاع التيار الكهربائي. لم يُحذف أي شيء.\n\nينسخ الإصلاح ملفاتك الشخصية وقوائم التشغيل والمفضّلة والسجل والإعدادات إلى قاعدة بيانات جديدة. ويُعاد تنزيل دليل البرامج وبعض المعلومات المخزّنة مؤقتًا عند الحاجة. قد يستغرق ذلك بضع دقائق.</string>
+    <string name="recovery_damaged_title">عثر <xliff:g id="app_name">%1$s</xliff:g> على قاعدة بيانات تالفة</string>
+    <string name="recovery_lost_downloads">التنزيلات</string>
+    <string name="recovery_lost_favorites">المفضّلة</string>
+    <string name="recovery_lost_history">سجل المشاهدة والتقدّم</string>
+    <string name="recovery_lost_other">تفضيلات أخرى</string>
+    <string name="recovery_lost_playlists">قوائم التشغيل</string>
+    <string name="recovery_lost_profiles">الملفات الشخصية</string>
+    <string name="recovery_lost_reminders">التذكيرات</string>
+    <string name="recovery_repair">إصلاح</string>
+    <string name="recovery_repairing">جارٍ الإصلاح… لا تُطفئ الجهاز.</string>
+    <string name="recovery_result_all">اكتمل الإصلاح. تمت استعادة جميع بياناتك.</string>
+    <string name="recovery_result_catalog">اكتمل الإصلاح. تمت استعادة ملفاتك الشخصية وقوائم التشغيل والمفضّلة والسجل والإعدادات. ستعود بعض القنوات أو العناوين عند التحديث التالي لقائمة التشغيل، وقد تحتاج إلى إضافة تلك العناوين إلى المفضّلة مجددًا.</string>
+    <string name="recovery_result_customer">اكتمل الإصلاح. تمت استعادة ملفاتك الشخصية وقوائم التشغيل والمفضّلة والسجل والإعدادات. سيُعاد تنزيل دليل البرامج والمعلومات المخزّنة مؤقتًا.</string>
+    <string name="recovery_result_failed">تعذّر إصلاح قاعدة البيانات. وهي محفوظة على هذا الجهاز دون تغيير.</string>
+    <string name="recovery_result_low_storage">لا توجد مساحة تخزين كافية للإصلاح. أفرغ نحو <xliff:g id="size">%1$s</xliff:g> ثم حاول مجددًا. لم يتغيّر أي شيء.</string>
+    <string name="recovery_result_no_damage">لم يُعثر على أي تلف. لم يتغيّر أي شيء.</string>
+    <string name="recovery_result_partial">انتهى الإصلاح، لكن تعذّرت استعادة بعض بياناتك: <xliff:g id="lost">%1$s</xliff:g>. نسخة من قاعدة البيانات التالفة محفوظة على هذا الجهاز.</string>
+    <string name="recovery_storage_full">مساحة تخزين الجهاز ممتلئة، لذا يتعذّر فتح قاعدة البيانات. أفرغ بعض المساحة ثم حاول مجددًا. لم يُحذف أي شيء.</string>
+    <string name="update_damaged_download">لم يكتمل تنزيل التحديث أو وصل تالفًا، لذا لم يُثبَّت. تحقّق من اتصالك ثم حاول مجددًا.</string>
+    <string name="update_discovery_incomplete">تعذّر على التحقق من التحديثات العثور على أحدث إصدار من هذا التطبيق. حاول مجددًا لاحقًا.</string>
+    <string name="update_install_permission">لا يُسمح لـ <xliff:g id="app_name">%1$s</xliff:g> بتثبيت التحديثات بعد. اضغط على «إعادة المحاولة» لفتح الإعداد، واسمح بـ «تثبيت التطبيقات غير المعروفة»، ثم حدّث مجددًا. إذا لم يُفتح أي إعداد، فابحث في الإعدادات ← التطبيقات ← الوصول الخاص للتطبيقات.</string>
+    <string name="update_install_rejected">رفض مثبّت النظام التحديث: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">لا توجد مساحة تخزين كافية للتحديث. أفرغ نحو <xliff:g id="size">%1$s</xliff:g> ثم حاول مجددًا.</string>
+    <string name="update_not_newer">التحديث الذي تم تنزيله ليس أحدث من الإصدار المثبّت، لذا لم يُثبَّت.</string>
+    <string name="update_not_this_app">الملف الذي تم تنزيله ليس تحديثًا صالحًا لهذا التطبيق، لذا لم يُثبَّت.</string>
+    <string name="update_rate_limited">خادم التحديثات مشغول حاليًا. حاول مجددًا لاحقًا.</string>
+    <string name="update_untrusted_source">لم يأتِ التحديث من خادم الإصدارات الرسمي عبر اتصال آمن، لذا لم يُنزَّل.</string>
 </resources>

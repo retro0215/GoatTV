@@ -109,10 +109,17 @@ class EpgSyncWorker(
             // Record the failure WITHOUT updating lastSyncAt — staleness-based auto-refresh treats
             // lastSyncAt as the last *successful* sync, so a failed attempt must leave it untouched
             // (otherwise a flaky network would falsely reset the threshold and stop retries).
-            store.markError(source.id, rawMessage)
+            // NET-002: a refused login or another 4xx is not network trouble (HttpStatusException is an IOException,
+            // which made every status retryable, forever). The failure and its back-off are stored with the source.
+            val kind = tv.own.owntv.core.epg.EpgFailurePolicy.kind(e, transient = isTransientSyncError(e.message, online))
+            val retryAfter = (e as? tv.own.owntv.core.network.HttpClient.HttpStatusException)?.retryAfterMs
+            val failures = store.markFailure(source.id, rawMessage) { count ->
+                tv.own.owntv.core.epg.EpgFailurePolicy.nextAttemptAt(kind, count, System.currentTimeMillis(), retryAfter)
+            }
+            Log.i(TAG, "EPG sync failure sourceId=${source.id} kind=$kind failures=$failures")
             // Transient network trouble → WorkManager retry with backoff instead of staying stale
-            // until the next scheduled window. Permanent errors (bad URL, malformed XML) stay terminal.
-            return if (EpgAutoRefreshPolicy.shouldRetry(e is java.io.IOException || isTransientSyncError(e.message, online), runAttemptCount)) {
+            // until the next scheduled window. Permanent errors (refused login, bad URL, malformed XML) stay terminal.
+            return if (tv.own.owntv.core.epg.EpgFailurePolicy.workRetry(kind, runAttemptCount)) {
                 Log.w(TAG, "EPG sync failed transiently sourceId=${source.id} reason=$reason attempt=$runAttemptCount — will retry", e)
                 Result.retry()
             } else {

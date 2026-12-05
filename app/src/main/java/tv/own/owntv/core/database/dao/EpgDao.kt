@@ -36,6 +36,31 @@ interface EpgDao {
     @Query("DELETE FROM epg_programmes WHERE stopMs < :before")
     suspend fun prune(before: Long)
 
+    /**
+     * STORAGE-001: one bounded slice of [prune] (an index range on `stopMs`), so a big backlog is removed in
+     * short transactions that a cancellation can stop between. Returns the rows deleted.
+     */
+    @Query(EpgMaintenanceSql.PRUNE_BATCH)
+    suspend fun pruneBatch(before: Long, limit: Int): Int
+
+    /**
+     * STORAGE-002: how many guide channels this source has programmes for in [from, to) — the base for the
+     * incomplete-guide guard. Channels, not rows: stale duplicates inflate the row count, never this one.
+     */
+    @Query(EpgMaintenanceSql.CHANNELS_IN_WINDOW)
+    suspend fun channelsInWindow(sourceId: Long, from: Long, to: Long): Int
+
+    /**
+     * STORAGE-005: one bounded slice of [clearSource], so removing a deleted playlist's guide (hundreds of
+     * thousands of rows) runs as short transactions. Returns the rows deleted.
+     */
+    @Query(EpgMaintenanceSql.CLEAR_SOURCE_BATCH)
+    suspend fun clearSourceBatch(sourceId: Long, limit: Int): Int
+
+    /** STORAGE-005: every guide id that still has stored programmes or channels (for the orphan sweep). */
+    @Query(EpgMaintenanceSql.STORED_SOURCE_IDS)
+    suspend fun storedGuideSourceIds(): List<Long>
+
     /** Drop all programmes for one EPG channel id (used to re-fill it from cache after a smart-match). */
     @Query("DELETE FROM epg_programmes WHERE epgChannelId = :epgChannelId")
     suspend fun clearChannel(epgChannelId: String)
@@ -172,4 +197,16 @@ interface EpgDao {
 
     @Query("DELETE FROM epg_channels WHERE sourceId = :sourceId")
     suspend fun clearChannelsForSource(sourceId: Long)
+}
+
+/** Maintenance SQL, shared with the JVM tests that run it on a real SQLite. */
+object EpgMaintenanceSql {
+    const val PRUNE_BATCH =
+        "DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes WHERE stopMs < :before LIMIT :limit)"
+    const val CHANNELS_IN_WINDOW =
+        "SELECT COUNT(DISTINCT epgChannelId) FROM epg_programmes WHERE sourceId = :sourceId AND stopMs > :from AND startMs < :to"
+    const val CLEAR_SOURCE_BATCH =
+        "DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes WHERE sourceId = :sourceId LIMIT :limit)"
+    const val STORED_SOURCE_IDS =
+        "SELECT DISTINCT sourceId FROM epg_programmes UNION SELECT DISTINCT sourceId FROM epg_channels"
 }

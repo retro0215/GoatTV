@@ -205,6 +205,12 @@ class VodAudioDiagnostics(private val sink: (String) -> Unit = { LiveDiagnostics
         writeSelection(engine, idx, lastTracks[engine]?.firstOrNull { it.index == idx }, AudioSelectionReason.MAIN_AUDIO_GUARD)
     }
 
+    /** Series audio memory: whether this engine's track was chosen from the remembered language (no language logged). */
+    fun onSeriesMemory(engine: String, applied: Boolean) {
+        val key = itemKey ?: return
+        sink("VOD_AUDIO_SERIES_MEMORY engine=$engine content=$key result=${if (applied) "applied" else "not_applied"}")
+    }
+
     private fun observeSelection(engine: String, track: VodAudioTrackInfo) {
         // Same engine still on the same track: nothing to say (re-reports, in-place reloads, echoes).
         if (lastEngineWithSelection == engine && lastSelected[engine] == track.index) return

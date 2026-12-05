@@ -186,6 +186,11 @@ fun PlayerHud(
     // The archive's own wall-clock instant while catch-up/rewind is playing; null means the picture is
     // the present, and only the real clock shows. Drives the second, framed clock at top centre.
     watchingWallMs: Long? = null,
+    // PERF-007 / BUG-010 (live only): connecting/recovering words under the spinner, and a stream-link failure Live TV
+    // hit before any engine had a URL to report it. Null = not a live tune (no change for VOD).
+    tuneStatus: LiveTuneStatus? = null,
+    // Retry for [tuneStatus]'s failure: a fresh tune (a new link lookup), since the engine has nothing to retry.
+    onRetryTune: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -193,8 +198,12 @@ fun PlayerHud(
     val position by player.position.collectAsStateWithLifecycle()
     val duration by player.duration.collectAsStateWithLifecycle()
     val buffering by player.buffering.collectAsStateWithLifecycle()
-    val error by player.error.collectAsStateWithLifecycle()
-    val errorInfo by player.errorInfo.collectAsStateWithLifecycle()
+    val engineError by player.error.collectAsStateWithLifecycle()
+    val engineErrorInfo by player.errorInfo.collectAsStateWithLifecycle()
+    // BUG-010: a link failure shows in the same overlay as an engine error, with the same Retry; an engine error wins.
+    val tuneFailure = tuneStatus?.failure?.takeIf { engineError == null }
+    val error: PlaybackFailure? = engineError ?: tuneFailure?.failure
+    val errorInfo: ErrorInfo? = if (tuneFailure != null) ErrorInfo(tuneFailure.reason, null, null) else engineErrorInfo
     val providerBackOff by player.providerBackOff.collectAsStateWithLifecycle()
     val nav by player.nav.collectAsStateWithLifecycle()
     val volume by player.volume.collectAsStateWithLifecycle()
@@ -646,13 +655,34 @@ fun PlayerHud(
                     }
                 }
                 Spacer(Modifier.height(18.dp))
-                OwnTVButton(stringResource(R.string.common_retry), onClick = { player.retry() }, icon = OwnTVIcon.PLAY, modifier = Modifier.focusRequester(retryFocus))
+                OwnTVButton(
+                    stringResource(R.string.common_retry),
+                    onClick = { if (tuneFailure != null && onRetryTune != null) onRetryTune() else player.retry() },
+                    icon = OwnTVIcon.PLAY,
+                    modifier = Modifier.focusRequester(retryFocus),
+                )
             }
             // A provider wait looks like loading, because that is what it is: the channel is queued behind
             // the panel's own countdown and the engine re-asks by itself. The line under the spinner says
             // why nothing is happening yet, so nobody reaches for Retry (or thinks the channel is dead).
-            buffering -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            // PERF-007: a live tune that is still connecting, trying another engine or reconnecting says so (after a
+            // short delay, so a quick channel never flashes it). Words only: nothing here changes any timeout.
+            buffering || tuneStatus?.showsSpinner == true -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 OwnTVSpinner(sizeDp = 56)
+                val stageText = when (tuneStatus?.stage) {
+                    LiveTuneStatus.Stage.STILL_CONNECTING -> stringResource(R.string.player_tune_still_connecting)
+                    LiveTuneStatus.Stage.TRYING_ANOTHER_WAY -> stringResource(R.string.player_tune_trying_another_way)
+                    LiveTuneStatus.Stage.RECONNECTING -> stringResource(R.string.player_tune_reconnecting)
+                    LiveTuneStatus.Stage.CONNECTING, LiveTuneStatus.Stage.NONE, null -> null
+                }
+                if (providerBackOff == null && stageText != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(stageText, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(0.7f))
+                }
+                if (tuneStatus?.cancelHint == true) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.player_tune_back_to_cancel), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center)
+                }
                 providerBackOff?.let { wait ->
                     Spacer(Modifier.height(14.dp))
                     Text(
@@ -681,10 +711,15 @@ fun PlayerHud(
         HudDialog.AUDIO -> {
             var audioTracks by remember { mutableStateOf(player.audioTracks()) }
             LaunchedEffect(Unit) { while (audioTracks.isEmpty()) { delay(300); audioTracks = player.audioTracks() } }
+            // Series audio memory: read once as the dialog opens, like the track list.
+            val seriesAudio = remember { player.seriesAudioUi() }
             TrackDialog(
                 stringResource(R.string.player_audio_track), audioTracks,
                 onSelect = { player.selectAudio(it.mpvId); dialog = HudDialog.NONE }, onOff = null,
                 onDismiss = { dialog = HudDialog.NONE },
+                rememberedTrackId = seriesAudio.rememberedTrackId,
+                onUseDefaultLanguage = if (seriesAudio.hasPreference) ({ player.useDefaultAudioLanguage(); dialog = HudDialog.NONE }) else null,
+                defaultLanguageName = tv.own.owntv.features.settings.langName(player.globalAudioLanguage()),
                 // A/V-sync nudge wherever the engine can actually shift audio: mpv, VOD *and* live (a live
                 // stream can arrive with the provider's own drift baked in). Hidden on ExoPlayer (F19e).
                 audioDelayMs = if (player.audioDelayAvailable()) audioDelayMs else null,

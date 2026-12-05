@@ -738,9 +738,10 @@ fun SettingsScreen(
             tone = TileTone.SECONDARY, icon = OwnTVIcon.AUDIO,
             title = stringResource(R.string.settings_surround_sound),
             desc = when (surroundMode) {
-                SurroundMode.AUTO -> stringResource(R.string.settings_surround_auto_description)
+                // AUDIO-007 / AUDIO-012: no automatic stereo fallback exists, and Auto and Surround behave the same.
+                SurroundMode.AUTO -> stringResource(R.string.settings_audio_auto_description)
                 SurroundMode.STEREO -> stringResource(R.string.settings_surround_stereo_description)
-                SurroundMode.SURROUND -> stringResource(R.string.settings_surround_forced_description, stringResource(R.string.app_name))
+                SurroundMode.SURROUND -> stringResource(R.string.settings_audio_surround_description)
             },
             chip = when (surroundMode) {
                 SurroundMode.AUTO -> stringResource(R.string.settings_auto)

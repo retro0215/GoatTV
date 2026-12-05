@@ -93,6 +93,8 @@ fun SearchScreen(
     /** Required: a film found here plays through the Movies path (MovieViewModel) — its saved position,
      *  progress saving, history and Stalker reconnect — like one started from Movies. */
     playMovie: (MovieEntity) -> Unit,
+    /** BUG-014 follow-up: whether a movie start plays in the app (external player off, or a DRM title). */
+    movieOpensInApp: (MovieEntity) -> Boolean,
     vm: SearchViewModel = koinViewModel(),
     returnToHomeOnBack: Boolean = false,
     onReturnToHome: () -> Unit = {},
@@ -183,7 +185,7 @@ fun SearchScreen(
                     onPlayChannel(ch)
                 },
                 onToggleFavorite = { vm.toggleFavoriteChannel(it) },
-                onPlayMovie = { playMovie(it); vm.rememberCurrentQuery(); if (!vm.externalPlayerOn.value) onFullscreen() },
+                onPlayMovie = { playMovie(it); vm.rememberCurrentQuery(); if (movieOpensInApp(it)) onFullscreen() },
                 onOpenSeries = { vm.rememberCurrentQuery(); onOpenSeries(it) },
             )
         }

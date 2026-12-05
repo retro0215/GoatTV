@@ -236,6 +236,12 @@
     <string name="player_reason_one_session_provider">Poskytovatel umožňuje pouze jedno připojení najednou</string>
     <string name="player_reason_mpv_handoff">Tento kanál byl předán mpv</string>
     <string name="player_reason_stream_report">Diagnostika streamu</string>
+    <string name="player_tune_still_connecting">Stále se připojuje\u2026</string>
+    <string name="player_tune_trying_another_way">Zkouší se jiný způsob přehrání tohoto kanálu\u2026</string>
+    <string name="player_tune_reconnecting">Znovu se připojuje\u2026</string>
+    <string name="player_tune_back_to_cancel">Stisknutím Zpět zrušíte</string>
+    <string name="player_reason_portal_auth">Portál toto zařízení nepřijal. Zkontrolujte adresu MAC a předplatné.</string>
+    <string name="player_reason_portal_busy">Portál je zaneprázdněný nebo dočasně nedostupný. Zkuste to za chvíli znovu.</string>
     <string name="player_stream_audio_output">Zvukový výstup</string>
     <string name="player_stream_live_buffer">Buffer živého vysílání</string>
     <string name="player_stream_audio_passthrough">passthrough (dekóduje TV/přijímač)</string>
@@ -261,4 +267,7 @@
     <string name="player_reason_live_no_fallback">Přehrávání živého vysílání selhalo — nezbývá žádná záložní možnost</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> Opakování za <xliff:g id="seconds">%3$d</xliff:g> s.</string>
     <string name="player_provider_busy">Poskytovatel je zaneprázdněn.</string>
+    <string name="player_audio_remembered">Zapamatováno pro tento seriál</string>
+    <string name="player_audio_use_default">Použít výchozí jazyk</string>
+    <string name="player_audio_use_default_detail">Nastavení: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

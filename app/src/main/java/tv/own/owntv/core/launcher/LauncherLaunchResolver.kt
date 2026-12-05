@@ -22,7 +22,11 @@ class LauncherLaunchResolver(
     private val progressDao: ProgressDao,
     private val categoryDao: CategoryDao,
     private val profileDao: ProfileDao,
+    customize: tv.own.owntv.core.customize.CustomizationStore,
 ) {
+    /** The profile's own hidden titles and categories, as every playback start checks them. */
+    private val rules = tv.own.owntv.features.home.HomeContentRulesReader(customize, profileDao, categoryDao, sourceDao)
+
     suspend fun resolveLaunch(profileId: Long, deepLink: LauncherDeepLink): LauncherLaunch? = withContext(Dispatchers.IO) {
         val sources = sourceDao.observeForProfile(profileId).first()
         if (sources.isEmpty()) return@withContext null
@@ -34,6 +38,7 @@ class LauncherLaunchResolver(
             is LauncherDeepLink.Movie -> resolveMovie(profileId, deepLink, movieIds)
             is LauncherDeepLink.Live -> resolveLiveChannel(profileId, deepLink, liveIds)
             LauncherDeepLink.OpenLiveSection -> null
+            is LauncherDeepLink.Reminder -> null // handled by the shell through ProgramReminders (BUG-042)
             is LauncherDeepLink.Episode -> resolveEpisode(profileId, deepLink, seriesIds)
         }
     }
@@ -77,6 +82,8 @@ class LauncherLaunchResolver(
     ): LauncherLaunch? {
         val show = resolveSeries(deepLink, sourceIds) ?: return null
         if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(profileId, show.categoryId, profileDao, categoryDao)) return null
+        // Phase 10N: a link can open the show's page without playing anything, so no playback check follows it.
+        if (rules.forProfile(profileId)?.allowsSeries(show) != true) return null
         val episodes = orderedEpisodes(show.id)
         if (episodes.isEmpty()) return LauncherLaunch.Series(show)
 

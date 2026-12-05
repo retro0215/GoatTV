@@ -44,6 +44,8 @@ internal class SyncSupport(
     val sourceDao: SourceDao,
     private val customize: CustomizationStore,
     private val settings: SettingsRepository,
+    /** Phase 10O: the storage guard for the position pass (null in tests that do not cover it). */
+    private val walGuard: tv.own.owntv.core.database.WalGuard? = null,
 ) {
     val channelAdapter = ContentAdapter<ChannelEntity>(
         remoteIdOf = { it.remoteId },
@@ -56,6 +58,8 @@ internal class SyncSupport(
         remoteIdsForSource = { channelDao.remoteIdsForSource(it) },
         deleteByRemoteIds = { src, ids -> channelDao.deleteByRemoteIds(src, ids) },
         loadHashes = { channelDao.contentHashesForSource(it) },
+        withSortOrder = { row, order -> row.copy(sortOrder = order) },
+        storedForRemoteIds = { src, ids -> channelDao.storedForRemoteIds(src, ids) },
         remoteIdsInCategories = { src, cats -> channelDao.remoteIdsInCategories(src, cats) },
     )
 
@@ -70,6 +74,8 @@ internal class SyncSupport(
         remoteIdsForSource = { movieDao.remoteIdsForSource(it) },
         deleteByRemoteIds = { src, ids -> movieDao.deleteByRemoteIds(src, ids) },
         loadHashes = { movieDao.contentHashesForSource(it) },
+        withSortOrder = { row, order -> row.copy(sortOrder = order) },
+        storedForRemoteIds = { src, ids -> movieDao.storedForRemoteIds(src, ids) },
         countsByCategory = { src -> movieDao.countsByCategoryOnce(src).associate { it.categoryId to it.itemCount } },
         remoteIdsForCategory = { src, cat -> movieDao.remoteIdsForCategory(src, cat) },
         remoteIdsInCategories = { src, cats -> movieDao.remoteIdsInCategories(src, cats) },
@@ -86,6 +92,8 @@ internal class SyncSupport(
         remoteIdsForSource = { seriesDao.remoteIdsForSource(it) },
         deleteByRemoteIds = { src, ids -> seriesDao.deleteByRemoteIds(src, ids) },
         loadHashes = { seriesDao.contentHashesForSource(it) },
+        withSortOrder = { row, order -> row.copy(sortOrder = order) },
+        storedForRemoteIds = { src, ids -> seriesDao.storedForRemoteIds(src, ids) },
         countsByCategory = { src -> seriesDao.countsByCategoryOnce(src).associate { it.categoryId to it.itemCount } },
         remoteIdsForCategory = { src, cat -> seriesDao.remoteIdsForCategory(src, cat) },
         remoteIdsInCategories = { src, cats -> seriesDao.remoteIdsInCategories(src, cats) },
@@ -106,7 +114,24 @@ internal class SyncSupport(
         rows: List<T>,
         hashDeferred: Deferred<Map<String, StoredRow>>,
         adapter: ContentAdapter<T>,
-    ): UpsertStats = upsertStable(rows, hashDeferred.await(), adapter)
+        planner: PositionPlanner? = null,
+    ): UpsertStats = upsertStable(rows, hashDeferred.await(), adapter, planner)
+
+    /**
+     * Phase 10O: a position planner for one re-sync phase of [adapter]'s table, or null when the adapter cannot
+     * take one (then positions are written per chunk as before). Use it only for a pass that lists the provider's
+     * rows in its own order: [PositionPlanner.apply] keeps every stored position that still fits that order.
+     */
+    fun <T> positionPlanner(label: String, adapter: ContentAdapter<T>): PositionPlanner? =
+        if (adapter.withSortOrder != null && adapter.storedForRemoteIds != null && adapter.updateSortOrders != null) PositionPlanner(label) else null
+
+    /** Writes [planner]'s positions for [sourceId] (call inside the phase's bulk-write span, after its content). */
+    suspend fun <T> applyPositions(planner: PositionPlanner, sourceId: Long, adapter: ContentAdapter<T>): PositionPlanner.Result =
+        planner.apply(
+            idsFor = { remoteIds -> adapter.storedForRemoteIds!!(sourceId, remoteIds).associate { it.remoteId to it.id } },
+            write = { moves -> adapter.updateSortOrders!!(moves) },
+            guard = walGuard,
+        )
 
     /** First-ever import: no diffing, just hash + insert. */
     suspend fun <T> insertFresh(rows: List<T>, adapter: ContentAdapter<T>): UpsertStats {
@@ -424,7 +449,9 @@ internal class SyncSupport(
             rows: List<T>,
             stored: Map<String, StoredRow>,
             adapter: ContentAdapter<T>,
+            planner: PositionPlanner? = null,
         ): UpsertStats {
+            if (planner != null) return upsertPlanned(rows, stored, adapter, planner)
             val inserts = ArrayList<T>()
             val updates = ArrayList<T>()
             // Moved-only rows: same content, new position. Written as a position-only update when the
@@ -454,6 +481,42 @@ internal class SyncSupport(
             if (moves.isNotEmpty()) adapter.updateSortOrders?.invoke(moves)
             if (inserts.isNotEmpty()) adapter.insertAll(inserts)
             return UpsertStats(inserted = inserts.size, updated = updates.size + moves.size, skippedUnchanged = skipped, moved = moved)
+        }
+
+        /**
+         * Phase 10O: content only; positions are left to [planner]. An unchanged row is never written, whatever its
+         * provider position; a changed row keeps its stored position; a new row starts at the position of the
+         * existing row before it. A row without a remote id cannot be planned and is written as before.
+         */
+        private suspend fun <T> upsertPlanned(
+            rows: List<T>,
+            stored: Map<String, StoredRow>,
+            adapter: ContentAdapter<T>,
+            planner: PositionPlanner,
+        ): UpsertStats {
+            val withSortOrder = adapter.withSortOrder!!
+            val inserts = ArrayList<T>()
+            val updates = ArrayList<T>()
+            var skipped = 0
+            rows.forEach { row ->
+                val remoteId = adapter.remoteIdOf(row)
+                val existing = remoteId?.let { stored[it] }
+                val hash = adapter.hashOf(row)
+                when {
+                    remoteId == null -> inserts.add(adapter.copyWith(row, null, hash))
+                    existing == null -> {
+                        planner.added(adapter.sortOrderOf(row), remoteId)
+                        inserts.add(withSortOrder(adapter.copyWith(row, null, hash), planner.provisional))
+                    }
+                    else -> {
+                        planner.existing(adapter.sortOrderOf(row), existing.id, existing.sortOrder)
+                        if (hash != existing.contentHash) updates.add(withSortOrder(adapter.copyWith(row, existing.id, hash), existing.sortOrder)) else skipped++
+                    }
+                }
+            }
+            if (updates.isNotEmpty()) adapter.updateAll(updates)
+            if (inserts.isNotEmpty()) adapter.insertAll(inserts)
+            return UpsertStats(inserted = inserts.size, updated = updates.size, skippedUnchanged = skipped, moved = 0)
         }
 
         fun shouldPrune(stored: Int, stale: Int, force: Boolean): Boolean =
@@ -497,6 +560,10 @@ internal class ContentAdapter<T>(
      * Null = such rows go through [updateAll] like any other update.
      */
     val updateSortOrders: (suspend (List<tv.own.owntv.core.database.dao.SortOrderMove>) -> Unit)? = null,
+    /** Phase 10O: a copy at another position (the position planner sets positions itself). */
+    val withSortOrder: ((T, Int) -> T)? = null,
+    /** Phase 10O: stored rows by remote id, to find the local ids of rows a sync just inserted. */
+    val storedForRemoteIds: (suspend (sourceId: Long, remoteIds: List<String>) -> List<ContentHashProjection>)? = null,
 )
 
 /** What the DB already holds for one remote id: local row id, content hash, and provider position. */

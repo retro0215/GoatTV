@@ -121,6 +121,8 @@ fun LiveScreen(
     val msVm: MultiscreenViewModel = koinViewModel()
     val toast = tv.own.owntv.ui.components.rememberInAppToast()
     val multiscreenFullMessage = stringResource(R.string.content_multiscreen_full)
+    val multiscreenConnectionLimitMessage = stringResource(R.string.content_multiscreen_connection_limit)
+    val multiscreenNotAllowedMessage = stringResource(R.string.content_multiscreen_not_allowed)
     val railItems by vm.railItems.collectAsStateWithLifecycle()
     val selectedKey by vm.selectedKey.collectAsStateWithLifecycle()
     val count by vm.count.collectAsStateWithLifecycle()
@@ -166,7 +168,9 @@ fun LiveScreen(
 
     // In-pane preview: play the focused channel after the focus settles (700ms). Disabled while the
     // fullscreen/mini player owns the surface (previewEnabled=false) to avoid two surfaces fighting.
-    LaunchedEffect(previewChannel?.id, effectivePreview, previewArmed) {
+    // Phase 10N: until the profile's rules are known every preview is refused; it is asked for again when they are.
+    val previewReady by vm.previewReady.collectAsStateWithLifecycle()
+    LaunchedEffect(previewChannel?.id, effectivePreview, previewArmed, previewReady) {
         // previewArmed gates the case where the last channel was restored on startup — we don't auto-preview
         // it until the user actually focuses a channel (then it plays normally).
         if (!effectivePreview || !previewArmed) return@LaunchedEffect
@@ -670,8 +674,11 @@ fun LiveScreen(
             },
             onRemoveFromHistory = { vm.removeFromHistory(ch.id); contextChannel = null },
             onAddToMultiscreen = {
-                if (!msVm.addChannel(ch)) {
-                    toast.show(multiscreenFullMessage)
+                when (msVm.addChannel(ch)) {
+                    tv.own.owntv.features.multiscreen.MultiscreenAddResult.FULL -> toast.show(multiscreenFullMessage)
+                    tv.own.owntv.features.multiscreen.MultiscreenAddResult.NOT_ALLOWED -> toast.show(multiscreenNotAllowedMessage)
+                    tv.own.owntv.features.multiscreen.MultiscreenAddResult.ADDED -> Unit
+                    tv.own.owntv.features.multiscreen.MultiscreenAddResult.CONNECTION_LIMIT -> toast.show(multiscreenConnectionLimitMessage)
                 }
                 contextChannel = null
             },

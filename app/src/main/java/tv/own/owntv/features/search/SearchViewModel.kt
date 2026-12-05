@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -36,7 +37,7 @@ import tv.own.owntv.core.database.dao.MovieDao
 import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.SeriesDao
 import tv.own.owntv.core.database.dao.SourceDao
-import tv.own.owntv.core.database.dao.resolveExistingProfileId
+import tv.own.owntv.core.database.dao.existingProfileIdOrNull
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.FavoriteEntity
 import tv.own.owntv.core.database.entity.MovieEntity
@@ -44,7 +45,11 @@ import tv.own.owntv.core.database.entity.SeriesEntity
 import tv.own.owntv.core.database.entity.WatchHistoryEntity
 import tv.own.owntv.core.database.entity.playStreamUrl
 import tv.own.owntv.core.model.MediaType
-import tv.own.owntv.core.repository.activeProfileSources
+import tv.own.owntv.core.profiles.SectionRules
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.sectionRules
+import tv.own.owntv.core.profiles.whileProfileShown
+import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.player.OwnTVPlayer
 
@@ -201,15 +206,20 @@ class SearchViewModel(
     // Observe the active profile's sources reactively so adding/removing a playlist refreshes Search
     // immediately (was read once at startup, so a new playlist showed nothing until app restart).
     // Per-section Off flags split the id sets so an Off section never surfaces in results.
-    private val ctx: StateFlow<Ctx> = activeProfileSources(settings, sourceDao)
+    private val ctx: StateFlow<Ctx> = currentProfileSources(settings, sourceDao)
         .map { aps -> Ctx(aps.profileId, aps.liveSourceIds, aps.movieSourceIds, aps.seriesSourceIds) }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, Ctx(-1L, emptyList(), emptyList(), emptyList()))
 
+    /** For values that belong to a profile: kept between screens, but never into the next profile (Phase 10N). */
+    private val whileShown = whileProfileShown(settings.activeProfileId)
+
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
-    val results: StateFlow<SearchResults> = searchResultsFlow(_query, scope = ctx) { q -> search(q) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
+    // Phase 10N: a profile change clears the results at once and drops a search still running for the previous one.
+    val results: StateFlow<SearchResults> = ctx.map { it.profileId }.distinctUntilChanged()
+        .currentOnly(owner = { it }, none = SearchResults()) { searchResultsFlow(_query, scope = ctx) { q -> search(q) } }
+        .stateIn(viewModelScope, whileShown, SearchResults())
 
     /**
      * Tabbed Search: the selected category. Live when Search opens (the shell clears the query on entry) and
@@ -258,35 +268,47 @@ class SearchViewModel(
 
     /** Curated results for the active empty-state intent (bounded; reuses favourites/history queries). */
     val curatedResults: StateFlow<SearchResults> = combine(_intent, ctx) { i, c -> i to c }
-        .flatMapLatest { (i, c) ->
+        .currentOnly(owner = { (_, c) -> c.profileId }, none = SearchResults()) { (i, c) ->
             if (i == null || c.profileId < 0 || !c.hasAny) flowOf(SearchResults())
-            else flowOf(loadIntent(i, c))
+            else flow { emit(kotlinx.coroutines.withContext(workDispatcher) { loadIntent(i, c) }) } // checking the rules stays off the main thread
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
+        .stateIn(viewModelScope, whileShown, SearchResults())
 
-    private suspend fun loadIntent(intent: SearchIntent, c: Ctx): SearchResults = when (intent) {
-        SearchIntent.CONTINUE -> SearchResults(
-            channels = channelDao.recentlyWatched(c.profileId, LIMIT).first()
-                .filter { it.sourceId in c.liveSourceIds }
-                .map { ChannelSearchResult(it, null) },
-            movies = if (c.movieSourceIds.isEmpty()) emptyList()
-            else movieDao.recentlyWatchedSnapshot(c.profileId, c.movieSourceIds, LIMIT),
-            series = if (c.seriesSourceIds.isEmpty()) emptyList()
-            else seriesDao.recentlyWatchedSnapshot(c.profileId, c.seriesSourceIds, LIMIT),
-        )
-        SearchIntent.UNWATCHED -> SearchResults(
-            movies = if (c.movieSourceIds.isEmpty()) emptyList()
-            else movieDao.unwatchedFavorites(c.profileId, c.movieSourceIds, LIMIT),
-            series = if (c.seriesSourceIds.isEmpty()) emptyList()
-            else seriesDao.unwatchedFavorites(c.profileId, c.seriesSourceIds, LIMIT),
-        )
-        SearchIntent.CHANNELS -> SearchResults(
-            channels = channelDao.favoritesListAlpha(c.profileId).first()
-                .filter { it.sourceId in c.liveSourceIds }
-                .take(LIMIT)
-                .map { ChannelSearchResult(it, null) },
-        )
+    // Phase 10N: these lists had no Kids, hidden-item or hidden-category rules at all; typed searches did.
+    private suspend fun loadIntent(intent: SearchIntent, c: Ctx): SearchResults {
+        fun List<ChannelEntity>.shownBy(r: SectionRules?) = filter { r != null && r.shows(CustomizeKeys.channel(it), it.categoryId) }
+        fun List<MovieEntity>.moviesShownBy(r: SectionRules?) = filter { r != null && r.shows(CustomizeKeys.movie(it), it.categoryId) }
+        fun List<SeriesEntity>.seriesShownBy(r: SectionRules?) = filter { r != null && r.shows(CustomizeKeys.series(it), it.categoryId) }
+        return when (intent) {
+            SearchIntent.CONTINUE -> SearchResults(
+                channels = channelDao.recentlyWatched(c.profileId, LIMIT).first()
+                    .filter { it.sourceId in c.liveSourceIds }
+                    .shownBy(rulesOf(c, c.liveSourceIds, MediaType.LIVE))
+                    .map { ChannelSearchResult(it, null) },
+                movies = if (c.movieSourceIds.isEmpty()) emptyList()
+                else movieDao.recentlyWatchedSnapshot(c.profileId, c.movieSourceIds, LIMIT).moviesShownBy(rulesOf(c, c.movieSourceIds, MediaType.MOVIE)),
+                series = if (c.seriesSourceIds.isEmpty()) emptyList()
+                else seriesDao.recentlyWatchedSnapshot(c.profileId, c.seriesSourceIds, LIMIT).seriesShownBy(rulesOf(c, c.seriesSourceIds, MediaType.SERIES)),
+            )
+            SearchIntent.UNWATCHED -> SearchResults(
+                movies = if (c.movieSourceIds.isEmpty()) emptyList()
+                else movieDao.unwatchedFavorites(c.profileId, c.movieSourceIds, LIMIT).moviesShownBy(rulesOf(c, c.movieSourceIds, MediaType.MOVIE)),
+                series = if (c.seriesSourceIds.isEmpty()) emptyList()
+                else seriesDao.unwatchedFavorites(c.profileId, c.seriesSourceIds, LIMIT).seriesShownBy(rulesOf(c, c.seriesSourceIds, MediaType.SERIES)),
+            )
+            SearchIntent.CHANNELS -> SearchResults(
+                channels = channelDao.favoritesListAlpha(c.profileId).first()
+                    .filter { it.sourceId in c.liveSourceIds }
+                    .shownBy(rulesOf(c, c.liveSourceIds, MediaType.LIVE))
+                    .take(LIMIT)
+                    .map { ChannelSearchResult(it, null) },
+            )
+        }
     }
+
+    /** One section's rules for [c]'s profile, or null when they cannot be read (then nothing is listed). */
+    private suspend fun rulesOf(c: Ctx, sourceIds: List<Long>, section: MediaType): SectionRules? =
+        sectionRules(flowOf(c.profileId to sourceIds), section, customize, categoryDao, profileDao).firstOrNull { it != null }
 
     /**
      * Builds a sanitized FTS4 MATCH expression from user text: each whitespace-separated token is
@@ -318,7 +340,7 @@ class SearchViewModel(
     private suspend fun searchNow(q: String): SearchResults {
         val pid = currentProfileId() ?: return SearchResults(query = q)
         val c = ctx.value
-        if (!c.hasAny) return SearchResults(query = q)
+        if (!c.hasAny || c.profileId != pid) return SearchResults(query = q)
         val fts = ftsQueryFor(q)
         // Respect this profile's customizations: hidden items and hidden categories never surface,
         // renames are shown (channels, and bulk-renamed movies/series from Customize).
@@ -385,9 +407,9 @@ class SearchViewModel(
 
     /** Live channels this profile has favourited — so a search result can show a star and toggle it. */
     val favoriteChannelIds: StateFlow<Set<Long>> = ctx
-        .flatMapLatest { favoriteDao.observeFavoriteIds(it.profileId, MediaType.LIVE) }
+        .currentOnly(owner = { it.profileId }, none = emptyList()) { favoriteDao.observeFavoriteIds(it.profileId, MediaType.LIVE) }
         .map { it.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+        .stateIn(viewModelScope, whileShown, emptySet())
 
     /** Long-press a channel result to add/remove it from Favorites (no need to open Live TV first). */
     fun toggleFavoriteChannel(channel: ChannelEntity) {
@@ -431,8 +453,7 @@ class SearchViewModel(
     }
 
     private suspend fun currentProfileId(): Long? {
-        val preferred = settings.activeProfileId.first()
-        return if (preferred >= 0) profileDao.resolveExistingProfileId(preferred) else null
+        return profileDao.existingProfileIdOrNull(settings.activeProfileId.first())
     }
 
     private companion object {

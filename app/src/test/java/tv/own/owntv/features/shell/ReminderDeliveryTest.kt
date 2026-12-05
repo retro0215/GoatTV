@@ -128,8 +128,11 @@ class ReminderDeliveryTest {
         assertTrue("programReminders.tuneChannelId(reminder)" in watch)
         assertTrue("handledReminders.claim(reminder.channelId, reminder.programStartMs)" in watch)
         assertEquals(Start.Confirm(42), ReminderDelivery.onStart(Place.MULTISCREEN, channelId = 42, alreadyHandled = false))
-        val tune = shell.substringAfter("suspend fun tuneReminderChannel(channelId: Long): Boolean {").substringBefore("LaunchedEffect(Unit)")
+        val tune = shell.substringAfter("suspend fun tuneReminderChannel(reminder: tv.own.owntv.core.database.entity.ReminderEntity, channelId: Long): Boolean {").substringBefore("LaunchedEffect(Unit)")
         assertTrue(tune.indexOf("onSelectSection(MainSection.LIVE_TV)") < tune.indexOf("ensurePlayingByIdAsync"))
+        // BUG-045: the profile's rules are checked again after leaving Multiscreen, right before the tune.
+        val recheck = tune.indexOf("programReminders.tuneChannelId(reminder) != channelId")
+        assertTrue(recheck > tune.indexOf("onSelectSection(MainSection.LIVE_TV)") && recheck < tune.indexOf("ensurePlayingByIdAsync"))
     }
 
     // ---- 4.6.0: held OK when the warning opens -----------------------------------------------------------

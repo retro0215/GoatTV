@@ -70,7 +70,7 @@ class SupabaseSocialAuthRepository(
         }
         val existing = userProvider(client)
         if (existing != null) {
-            Log.d("SocialAuth", "ROOM_AUTH_REUSE: existing session valid userId=${existing.id}")
+            Log.d("SocialAuth", "ROOM_AUTH_REUSE: existing session valid") // SEC-004: no user id
             return Result.success(existing)
         }
 
@@ -84,7 +84,7 @@ class SupabaseSocialAuthRepository(
         return authMutex.withLock {
             val lockedExisting = userProvider(client)
             if (lockedExisting != null) {
-                Log.d("SocialAuth", "ROOM_AUTH_REUSE: acquired lock, session already established userId=${lockedExisting.id}")
+                Log.d("SocialAuth", "ROOM_AUTH_REUSE: acquired lock, session already established")
                 return@withLock Result.success(lockedExisting)
             }
 
@@ -98,16 +98,16 @@ class SupabaseSocialAuthRepository(
             try {
                 signInBlock(client)
                 val user = userProvider(client) ?: throw IllegalStateException("Failed to sign in anonymously")
-                Log.d("SocialAuth", "ROOM_AUTH_READY: anonymous sign-in successful userId=${user.id}")
+                Log.d("SocialAuth", "ROOM_AUTH_READY: anonymous sign-in successful")
                 Result.success(user)
             } catch (e: Exception) {
                 val msg = e.message ?: ""
                 val isRateLimit = msg.contains("429") || msg.contains("rate limit") || msg.contains("over_request_rate_limit") || msg.contains("over_email_send_rate_limit")
                 if (isRateLimit) {
                     cooldownUntilMs = System.currentTimeMillis() + 60_000L // 60s cooldown
-                    Log.e("SocialAuth", "ROOM_AUTH_RATE_LIMITED: hit rate limit (429), set cooldown 60s: $msg", e)
+                    tv.own.owntv.core.diagnostics.SafeLog.e("SocialAuth", "ROOM_AUTH_RATE_LIMITED: hit rate limit (429), set cooldown 60s: $msg", e)
                 } else {
-                    Log.e("SocialAuth", "ROOM_AUTH_ERROR: anonymous sign-in failed: $msg", e)
+                    tv.own.owntv.core.diagnostics.SafeLog.e("SocialAuth", "ROOM_AUTH_ERROR: anonymous sign-in failed: $msg", e)
                 }
                 Result.failure(e)
             }

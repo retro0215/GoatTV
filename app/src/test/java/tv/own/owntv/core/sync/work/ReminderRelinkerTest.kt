@@ -248,7 +248,8 @@ class ReminderRelinkerTest {
     @Test
     fun `re-linked reminder survives an app restart and is rescheduled on the new channel`() = runBlocking {
         remind(channel(1, "ESPN", "501"), id = 1)
-        remind(channel(1, "Old", "9"), id = 2, programStartMs = now - 1)
+        // An ENDED programme is removed at restart (BUG-041: one still airing is kept for its missed tune instead).
+        remind(channel(1, "Old", "9"), id = 2, programStartMs = now - 2 * 3_600_000)
         refresh(1, SourceType.XTREAM, "ESPN" to "501", "Old" to "9")
         val newEspn = channels.single { it.remoteId == "501" }
 

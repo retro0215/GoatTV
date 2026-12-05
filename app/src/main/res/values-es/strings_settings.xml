@@ -959,9 +959,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> conjuntos</item>
     </plurals>
     <string name="settings_surround_stereo">Solo estéreo</string>
-    <string name="settings_surround_auto_description">Auto: prueba el sonido envolvente Dolby/DTS y vuelve automáticamente al estéreo si el televisor o la barra de sonido no lo reproduce. Recomendado.</string>
     <string name="settings_surround_stereo_description">Solo estéreo: descodifica siempre en la app y envía sonido 2.0 normal. Úsalo en los altavoces del televisor o en una barra de sonido estéreo, o si el audio se retrasa respecto a la imagen.</string>
-    <string name="settings_surround_forced_description">Sonido envolvente: envía Dolby/DTS a un receptor 5.1/7.1 real. Si se queda en silencio o tartamudea, <xliff:g id="app_name">%1$s</xliff:g> vuelve al estéreo y te avisa.</string>
     <string name="settings_panel_width">Ajuste del ancho de los paneles</string>
     <string name="settings_panel_width_description">Redimensiona los paneles de categoría, lista y vista previa en TV en directo, Películas y Series.</string>
     <string name="settings_search_keywords_epg_offset">EPG guía tiempo desfase horario desplazar zona horaria este oeste horas</string>
@@ -1048,4 +1046,18 @@
     <string name="settings_glass_full_transparency_description">Desactiva el límite automático de legibilidad para obtener el cristal más claro.</string>
     <string name="settings_glass_depth_title">Profundidad y sombras</string>
     <string name="settings_glass_depth_description">Activa la luz de recorrido del foco, el paralaje sutil y el movimiento de profundidad.</string>
+    <string name="settings_audio_auto_description">Automático — envía el sonido Dolby/DTS al televisor o receptor si indica que lo admite; si no, lo reproduce descodificado. Si no oyes sonido, elige Solo estéreo. Recomendado.</string>
+    <string name="settings_audio_surround_description">Sonido envolvente — por ahora funciona igual que Automático: el sonido Dolby/DTS se envía al televisor o receptor si indica que lo admite. No hay cambio automático a estéreo; si el sonido se corta, elige Solo estéreo.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nTambién se excluyen los enlaces de listas de reproducción y de guía que contienen tus credenciales del proveedor, así que tendrás que volver a añadir esas listas de reproducción después de restaurar.</string>
+    <string name="settings_backup_login_links_omitted">Se han excluido los enlaces de listas de reproducción y de guía que contienen credenciales.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one">No se ha restaurado <xliff:g id="count">%1$d</xliff:g> lista de reproducción porque su enlace contiene credenciales que no están en esta copia de seguridad. Vuelve a añadirla en Ajustes → Fuentes.</item>
+        <item quantity="many">No se han restaurado <xliff:g id="count">%1$d</xliff:g> listas de reproducción porque sus enlaces contienen credenciales que no están en esta copia de seguridad. Vuelve a añadirlas en Ajustes → Fuentes.</item>
+        <item quantity="other">No se han restaurado <xliff:g id="count">%1$d</xliff:g> listas de reproducción porque sus enlaces contienen credenciales que no están en esta copia de seguridad. Vuelve a añadirlas en Ajustes → Fuentes.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Las copias de seguridad solo se pueden restaurar desde un perfil de padre o madre.</string>
+    <string name="settings_reset_series_audio">Audio recordado de series</string>
+    <string name="settings_reset_series_audio_description">Al elegir una pista de audio en una serie, se recuerda su idioma para esa serie en este perfil y esta lista de reproducción. Restablécelo para que todas las series vuelvan a seguir tu idioma de audio preferido.</string>
+    <string name="settings_reset_series_audio_confirm">¿Olvidar el audio recordado de las series?</string>
+    <string name="settings_reset_series_audio_confirm_description">Todas las series de todos los perfiles vuelven a tu idioma de audio preferido. El ajuste del idioma de audio preferido no cambia.</string>
 </resources>

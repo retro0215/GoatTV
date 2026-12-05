@@ -30,7 +30,7 @@ class EpgAutoRefreshCheck(
     /** [coldStart] = first check of an app launch (the only time STARTUP sources refresh). */
     suspend fun run(coldStart: Boolean, trigger: String) {
         val due = EpgAutoRefreshPolicy.dueSources(
-            sources = store.getAll().map { EpgAutoRefreshPolicy.SourceState(it.id, it.lastSyncAt) },
+            sources = store.getAll().map { EpgAutoRefreshPolicy.SourceState(it.id, it.lastSyncAt, it.nextAttemptAt) },
             stored = settings.epgAutoRefresh.first(),
             nowMs = System.currentTimeMillis(),
             coldStart = coldStart,

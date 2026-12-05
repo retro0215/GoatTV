@@ -47,6 +47,10 @@ class BackupManager(
     private val backgroundsDir: File,
     /** `filesDir/subtitles` — the shared subtitle file cache (see SubtitleRepository), carried too. */
     private val subtitlesDir: File,
+    /** BUG-046: who may restore (a restore creates and changes profiles). */
+    private val profileGuard: tv.own.owntv.core.content.ProfileManagementGuard,
+    /** Series audio memory: the remembered audio language per profile and series rides with the playback choices. */
+    private val seriesAudio: tv.own.owntv.core.player.SeriesAudioPrefsStore? = null,
 ) {
     /** What a backup can contain; the user multi-selects these for export and restore. Profiles are
      *  NOT a section: every backup is inherently profile-based — the export flow's first step picks
@@ -99,7 +103,7 @@ class BackupManager(
             val seal: ((String) -> JSONObject)? = key?.let { k -> { plain -> BackupCrypto.encrypt(k, plain) } }
 
             val root = JSONObject().apply {
-                put("version", 18) // v18: per-profile specific-channel startup targets. v17: startupModes/customizePins moved SOURCES→SETTINGS (readers accept both); PIN hashes and legacy URL-shaped player keys are encrypted-only; sources carry preferHls/livePrerollSecs/hlsSupported; source-keyed blocks scoped to the ticked profiles' sources. v16: optional Stalker serial/device IDs/signature. v15: custom category membership (issue #87) rides userData as kind "member"; customCategories blobs pass through unremapped. v14: .own container (wallpaper rides along). v13: sources.syncLive/Movies/Series. v12: per-profile OpenSubtitles login (encrypted-only). v11: profile-scoped export. v10: sources.mac. v9: custom TMDB names, encrypted TMDB key
+                put("version", 19) // v19: a backup WITHOUT a passphrase leaves out every playlist, guide and settings link that carries a provider login (SEC-001: "url" is "" with urlOmitted/urlHint, "epgUrl" null with epgUrlOmitted); restore matches those playlists without the link and never adds one it cannot match. v18: per-profile specific-channel startup targets. v17: startupModes/customizePins moved SOURCES→SETTINGS (readers accept both); PIN hashes and legacy URL-shaped player keys are encrypted-only; sources carry preferHls/livePrerollSecs/hlsSupported; source-keyed blocks scoped to the ticked profiles' sources. v16: optional Stalker serial/device IDs/signature. v15: custom category membership (issue #87) rides userData as kind "member"; customCategories blobs pass through unremapped. v14: .own container (wallpaper rides along). v13: sources.syncLive/Movies/Series. v12: per-profile OpenSubtitles login (encrypted-only). v11: profile-scoped export. v10: sources.mac. v9: custom TMDB names, encrypted TMDB key
                 put("sections", JSONArray().apply { sections.forEach { put(it.name) } })
                 if (salt != null) put("crypto", BackupCrypto.cryptoBlock(salt))
                 // Ticked profiles always ride (backup is profile-based); restore needs SOURCES to apply them.
@@ -112,7 +116,8 @@ class BackupManager(
                     // Only sources at least one ticked profile uses, and only ticked profiles' links.
                     put("sources", JSONArray().apply { sourceDao.getAllOnce().filter { it.id in linkedSourceIds }.forEach { put(sourceJson(it, seal)) } })
                     put("links", JSONArray().apply { allLinks.forEach { put(JSONObject().put("profileId", it.profileId).put("sourceId", it.sourceId)) } })
-                    put("epgSources", epgSources.exportJson()) // standalone EPG feeds ride with sources
+                    // Standalone EPG feeds ride with sources; without a passphrase, feeds whose link carries a login stay out (SEC-001).
+                    put("epgSources", if (seal == null) BackupSecrets.sanitizeEpgSources(epgSources.exportJson()) else epgSources.exportJson())
                     // Per-source auto-refresh selections + default source, keyed by the preserved ids.
                     // Scoped to the ticked profiles' sources: an id belonging to a source that is NOT in
                     // this file cannot be remapped on restore, and an unmapped numeric id silently
@@ -154,6 +159,9 @@ class BackupManager(
                 }
                 if (Section.SETTINGS in sections) {
                     val s = settings.exportSettings() // non-secret keys, incl. proxy host/port/user/enabled
+                    // SEC-001: without a passphrase, a link-shaped setting (e.g. a self-hosted server URL) that
+                    // carries a login stays out.
+                    if (seal == null) BackupSecrets.sanitizeSettings(s)
                     // Proxy password rides here as an encrypted object (key not in the settings whitelist,
                     // so importSettings ignores it); omitted entirely when there is no passphrase.
                     val proxyPass = settings.currentProxyPassword()
@@ -214,6 +222,10 @@ class BackupManager(
                                 )
                             }
                         })
+                        // Series audio memory: same scoping as the rows above (ticked profiles, their playlists).
+                        // Keys are [enginePinKey] ("<sourceId>:SERIES:<remoteId>"), so they are remapped on restore
+                        // the same way. No legacy URL shape exists for them. Optional block: older readers skip it.
+                        seriesAudio?.let { store -> put("seriesAudio", store.export(ticked, linkedSourceIds)) }
                     }
                     // Per-profile OpenSubtitles login (username + password/token). A secret: the whole
                     // session blob is encrypted with the backup passphrase, so it rides ONLY when one is
@@ -455,10 +467,15 @@ class BackupManager(
         val skippedSources: Int = 0,
         /** Optional locale field was present but not in the SupportedLocales catalogue. */
         val invalidLocale: Boolean = false,
+        /** SEC-001: playlists not restored because their login-bearing link was not in a passwordless backup. */
+        val playlistsNeedingLogin: Int = 0,
     )
 
     /** Thrown when a backup is encrypted and the supplied passphrase is wrong (or missing where required). */
     class WrongPasswordException : Exception()
+
+    /** BUG-046: a Kids profile (or, behind a parental lock, an unknown one) may not restore a backup. */
+    class RestoreNotAllowedException : Exception()
 
     /**
      * What a backup file contains + whether it carries encrypted secrets (older files have no
@@ -522,6 +539,8 @@ class BackupManager(
         backupPassword: String? = null,
     ): Result<ImportSummary> = withContext(Dispatchers.IO) {
         runCatching {
+            // BUG-046: checked before anything is read or written.
+            if (!profileGuard.mayRestore()) throw RestoreNotAllowedException()
             val (root, payload) = readBackup(file, backupPassword)
             val wallpaper = payload.wallpaper
             // Schema version of the FILE (not of this build). Only needed where a block moved between
@@ -551,6 +570,9 @@ class BackupManager(
             // Sources whose "type" this build can't parse: skipped rather than coerced (B4), and
             // reported back so the restore message can say what was left out.
             var skippedSources = 0
+            // SEC-001: playlists in a passwordless backup whose login-bearing link was left out and that are
+            // not on this device — not restored; the customer adds them again.
+            var playlistsNeedingLogin = 0
             // Locale is deliberately deferred until every other restore operation and the marker
             // clear have completed. Publishing it earlier can recreate the Activity while the
             // database/DataStore merge is still in flight.
@@ -599,16 +621,7 @@ class BackupManager(
                     when {
                         existing != null -> {
                             if (applySources) {
-                                profileDao.update(
-                                    existing.copy(
-                                        avatarColor = incoming.avatarColor, avatarId = incoming.avatarId,
-                                        isKids = incoming.isKids,
-                                        // A passwordless backup omits PIN hashes (v17), so `null` here
-                                        // means "not carried", not "this profile has no lock" — keep the
-                                        // device's own PIN rather than silently unlocking the profile.
-                                        pinHash = incoming.pinHash ?: existing.pinHash,
-                                    ),
-                                )
+                                profileDao.update(restoredProfile(existing, incoming))
                             }
                             profileIdMap[incoming.id] = existing.id
                         }
@@ -639,8 +652,14 @@ class BackupManager(
                         skippedSources++
                         continue
                     }
-                    val existing = matchSourceForRestore(unclaimedSources, incoming)
-                        ?.also { unclaimedSources.remove(it) }
+                    // SEC-001: a passwordless v19 backup leaves out a link that carries the provider login.
+                    // Such a playlist can only merge onto the same playlist already on this device (whose
+                    // own link and login are kept); it is never added without its link.
+                    val linkOmitted = srcJson.optBoolean(OmittedLinkKeys.URL_OMITTED, false) || incoming.url.isBlank()
+                    val existing = (
+                        if (linkOmitted) matchOmittedSourceForRestore(unclaimedSources, incoming, srcJson.optStringOrNull(OmittedLinkKeys.URL_HINT))
+                        else matchSourceForRestore(unclaimedSources, incoming)
+                        )?.also { unclaimedSources.remove(it) }
                     when {
                         existing != null -> {
                             if (applySources) {
@@ -675,6 +694,9 @@ class BackupManager(
                             }
                             sourceIdMap[incoming.id] = existing.id
                         }
+                        // Not on this device and its link is not in the file: the customer adds it again
+                        // (Settings → Sources) — the restore summary says how many.
+                        linkOmitted -> if (applySources) playlistsNeedingLogin++
                         applySources -> {
                             val keepId = incoming.id > 0 && incoming.id !in takenSourceIds
                             val toInsert = if (keepId) incoming else incoming.copy(id = 0)
@@ -878,6 +900,24 @@ class BackupManager(
                     }
                     if (rows.isNotEmpty()) runCatching { db.playbackPrefsDao().insertAll(rows) }
                 }
+                // Series audio memory: merged in, profile and playlist ids remapped like the rows above; a profile
+                // that is not on this device is skipped. A malformed entry is ignored, never a failed restore.
+                root.optJSONArray("seriesAudio")?.let { arr ->
+                    val store = seriesAudio ?: return@let
+                    val deviceProfileIds = profileDao.getAllOnce().map { it.id }.toSet()
+                    val rows = ArrayList<Pair<tv.own.owntv.core.player.SeriesAudioScope, tv.own.owntv.core.player.SeriesAudioPref>>()
+                    for (i in 0 until arr.length()) {
+                        val e = arr.optJSONObject(i) ?: continue
+                        val filePid = e.optLong("p", -1)
+                        val pid = profileIdMap[filePid] ?: filePid
+                        if (pid !in deviceProfileIds) continue
+                        val key = e.optString("k").takeIf { it.isNotBlank() }?.let { remapEnginePinKey(it, sourceIdMap) } ?: continue
+                        if (key.substringBefore(':').toLongOrNull() == null) continue
+                        val pref = tv.own.owntv.core.player.SeriesAudioPref.fromJson(e.optString("v")) ?: continue
+                        rows += tv.own.owntv.core.player.SeriesAudioScope(pid, key) to pref
+                    }
+                    store.import(rows)
+                }
                 // Per-profile OpenSubtitles login: decrypt each blob and store it under the remapped
                 // device profile id. Encrypted-only, so it's skipped when there's no key (no passphrase).
                 // Only profiles that exist on this device get one; an expired token later self-heals via
@@ -909,7 +949,7 @@ class BackupManager(
                 pendingLocaleTag?.let { tag -> settings.applyImportedLocale(tag) }
             }
             Log.i(TAG, "Restore done items=$count skippedSources=$skippedSources invalidLocale=$invalidLocale")
-            ImportSummary(items = count, skippedSources = skippedSources, invalidLocale = invalidLocale)
+            ImportSummary(items = count, skippedSources = skippedSources, invalidLocale = invalidLocale, playlistsNeedingLogin = playlistsNeedingLogin)
         }
     }
 
@@ -1145,8 +1185,11 @@ class BackupManager(
         createdAt = o.optLong("createdAt", System.currentTimeMillis()),
     )
 
-    private fun sourceJson(s: SourceEntity, seal: ((String) -> JSONObject)?) = JSONObject().apply {
-        put("id", s.id); put("name", s.name); put("type", s.type.name); put("url", s.url)
+    internal fun sourceJson(s: SourceEntity, seal: ((String) -> JSONObject)?) = JSONObject().apply {
+        put("id", s.id); put("name", s.name); put("type", s.type.name)
+        // SEC-001: the playlist and guide links as-is only inside an encrypted backup; without a passphrase,
+        // a link that carries the provider login is left out (BackupSecrets).
+        putSourceLinks(this, s, sealed = seal != null)
         put("username", s.username ?: JSONObject.NULL)
         // Password: encrypted object when a passphrase was given, otherwise omitted (never plaintext).
         val pw = s.password?.takeIf { it.isNotEmpty() }
@@ -1162,7 +1205,7 @@ class BackupManager(
         put("stalkerDeviceId2", if (deviceId2 != null && seal != null) seal(deviceId2) else JSONObject.NULL)
         val signature = s.stalkerSignature?.takeIf { it.isNotEmpty() }
         put("stalkerSignature", if (signature != null && seal != null) seal(signature) else JSONObject.NULL)
-        put("userAgent", s.userAgent ?: JSONObject.NULL); put("epgUrl", s.epgUrl ?: JSONObject.NULL)
+        put("userAgent", s.userAgent ?: JSONObject.NULL)
         put("syncLive", s.syncLive); put("syncMovies", s.syncMovies); put("syncSeries", s.syncSeries)
         // v17: the two per-playlist player settings. Both are deliberate user choices made in the
         // playlist editor and neither can be re-derived from the provider, so losing them on restore
@@ -1181,7 +1224,7 @@ class BackupManager(
      * restoring it, because the user has no way to tell it apart from a real playlist. Callers skip
      * and count these, and the restore summary says how many were left out.
      */
-    private fun sourceFrom(o: JSONObject, unseal: (Any?) -> String?): SourceEntity? {
+    internal fun sourceFrom(o: JSONObject, unseal: (Any?) -> String?): SourceEntity? {
         val type = parseSourceType(o.optString("type")) ?: run {
             Log.w(TAG, "Restore: skipping source '${o.optString("name")}' — unknown type '${o.optString("type")}'")
             return null
@@ -1215,6 +1258,19 @@ class BackupManager(
 
     companion object {
         internal const val TAG = "BackupManager"
+
+        /**
+         * A device profile updated from a backup profile with the same name. BUG-046: a restore never
+         * loosens a profile on this device — it can make a profile a Kids profile, never the reverse, and it
+         * keeps the device's own PIN (a backup's PIN only fills a profile that has none; a passwordless
+         * backup carries none). Loosening is done in Settings → Profiles, with that profile's PIN.
+         */
+        internal fun restoredProfile(existing: ProfileEntity, incoming: ProfileEntity): ProfileEntity = existing.copy(
+            avatarColor = incoming.avatarColor,
+            avatarId = incoming.avatarId,
+            isKids = existing.isKids || incoming.isKids,
+            pinHash = existing.pinHash ?: incoming.pinHash,
+        )
 
         /**
          * The `sources[].type` rule, kept pure so it's testable: a name this build's [SourceType]

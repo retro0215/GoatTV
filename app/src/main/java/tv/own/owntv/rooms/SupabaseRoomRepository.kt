@@ -1,11 +1,14 @@
 package tv.own.owntv.rooms
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.util.Log
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.realtime.postgresChangeFlow
@@ -41,22 +44,26 @@ class SupabaseRoomRepository(
     private val roomChannels = mutableMapOf<String, RealtimeChannel>()
     private val subscribedChannels = mutableSetOf<String>()
     private val activeRoomJobs = mutableMapOf<String, Job>()
-    private var isRealtimeConnected = false
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jsonLenient = Json { ignoreUnknownKeys = true }
 
+    /**
+     * ROOMS-005: asks the client's live status instead of a flag latched on the first success, which stayed "connected"
+     * after a drop and never connected again. `connect()` returns at once when already connected; reconnecting after a
+     * drop (with its own delay) and rejoining channels is the realtime client's job.
+     */
     private suspend fun ensureRealtimeConnected() {
-        if (!isRealtimeConnected) {
+        if (client.realtime.status.value != Realtime.Status.CONNECTED) {
             channelMutex.withLock {
-                if (!isRealtimeConnected) {
-                    runCatching {
-                        client.realtime.connect()
-                        isRealtimeConnected = true
-                    }
+                if (client.realtime.status.value != Realtime.Status.CONNECTED) {
+                    runCatching { client.realtime.connect() }
                 }
             }
         }
     }
+
+    override fun realtimeConnected(): Flow<Boolean> =
+        client.realtime.status.map { it == Realtime.Status.CONNECTED }.distinctUntilChanged()
 
     private fun getOrCreateRoomChannel(roomId: String): RealtimeChannel {
         synchronized(roomChannels) {
@@ -77,9 +84,9 @@ class SupabaseRoomRepository(
                         }
                         subscribedChannels.add(roomId)
                     } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
-                        Log.w("RoomRepo", "Room Realtime subscription timeout for room $roomId")
+                        Log.w("RoomRepo", "Room Realtime subscription timeout") // SEC-004: no room id
                     } catch (e: Exception) {
-                        Log.e("RoomRepo", "Room Realtime subscription error: ${e.message}", e)
+                        tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Room Realtime subscription error: ${e.message}", e)
                     }
                 }
             }
@@ -91,13 +98,14 @@ class SupabaseRoomRepository(
             val dtos = client.postgrest["messages"]
                 .select {
                     filter { eq("room_id", roomId) }
-                    order("created_at", Order.ASCENDING)
+                    // ROOMS-002: the NEWEST 50 (ascending + limit gave the oldest); the session sorts them back.
+                    order("created_at", Order.DESCENDING)
                     limit(50)
                 }
                 .decodeList<RoomMessageDto>()
             RoomResult.Success(dtos.map { it.toDomain() })
         }.getOrElse { e ->
-            Log.e("RoomRepo", "Failed to fetch message history: ${e.message}", e)
+            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Failed to fetch message history: ${e.message}", e)
             RoomResult.Error("Failed to fetch message history: ${e.message}", e)
         }
     }
@@ -107,13 +115,13 @@ class SupabaseRoomRepository(
             val dtos = client.postgrest["reactions"]
                 .select {
                     filter { eq("room_id", roomId) }
-                    order("created_at", Order.ASCENDING)
+                    order("created_at", Order.DESCENDING)
                     limit(100)
                 }
                 .decodeList<RoomReactionDto>()
             RoomResult.Success(dtos.map { it.toDomain() })
         }.getOrElse { e ->
-            Log.e("RoomRepo", "Failed to fetch reaction history: ${e.message}", e)
+            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Failed to fetch reaction history: ${e.message}", e)
             RoomResult.Error("Failed to fetch reaction history: ${e.message}", e)
         }
     }
@@ -123,17 +131,15 @@ class SupabaseRoomRepository(
             subscribedChannels.remove(roomId)
             val job = synchronized(activeRoomJobs) { activeRoomJobs.remove(roomId) }
             job?.cancel()
-
-            val channel = roomChannels.remove(roomId)
+            val channel = synchronized(roomChannels) { roomChannels.remove(roomId) }
             if (channel != null) {
                 runCatching {
                     channel.unsubscribe()
                     client.realtime.removeChannel(channel)
                 }
             }
-            runCatching {
-                client.realtime.removeAllChannels()
-            }
+            // ROOMS-005: only this room's channel. removeAllChannels() also tore down the phone-pairing channels
+            // (TvPairingService) that share this realtime client.
         }
     }
 
@@ -196,7 +202,7 @@ class SupabaseRoomRepository(
         val authResult = runCatching { socialAuthRepository.ensureTvAuthenticated().getOrThrow() }
         if (authResult.isFailure) {
             val e = authResult.exceptionOrNull()
-            Log.e("RoomRepo", "ROOM_AUTH_ERROR: brand=$brandId message=${e?.message}", e)
+            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "ROOM_AUTH_ERROR: brand=$brandId message=${e?.message}", e)
             return RoomResult.Error("Authentication failure: ${e?.message}", e)
         }
         Log.d("RoomRepo", "ROOM_AUTH_READY: brand=$brandId")
@@ -211,7 +217,7 @@ class SupabaseRoomRepository(
 
             RoomResult.Success(dtos.map { it.toDomain() })
         }.getOrElse { e ->
-            Log.e("RoomRepo", "ROOM_DISCOVERY_ERROR: brand=$brandId exceptionClass=${e.javaClass.simpleName} message=${e.message}", e)
+            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "ROOM_DISCOVERY_ERROR: brand=$brandId exceptionClass=${e.javaClass.simpleName} message=${e.message}", e)
             RoomResult.Error("Failed to fetch rooms for brand $brandId: ${e.message}", e)
         }
     }
@@ -262,7 +268,7 @@ class SupabaseRoomRepository(
 
             RoomResult.Success(inserted.toDomain())
         }.getOrElse { e ->
-            Log.e("RoomRepo", "Failed to send message: ${e.message}", e)
+            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Failed to send message: ${e.message}", e)
             RoomResult.Error("Failed to send message: ${e.message}", e)
         }
     }
@@ -301,7 +307,7 @@ class SupabaseRoomRepository(
 
             RoomResult.Success(inserted.toDomain())
         }.getOrElse { e ->
-            Log.e("RoomRepo", "Failed to send reaction: ${e.message}", e)
+            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Failed to send reaction: ${e.message}", e)
             RoomResult.Error("Failed to send reaction: ${e.message}", e)
         }
     }
@@ -359,7 +365,7 @@ class SupabaseRoomRepository(
                         updatePresence(activePhones.isNotEmpty())
                     }
                 } catch (e: Exception) {
-                    Log.e("RoomRepo", "Presence flow error: ${e.message}", e)
+                    tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Presence flow error: ${e.message}", e)
                 }
             }
 
@@ -373,11 +379,11 @@ class SupabaseRoomRepository(
                                 messageSharedFlow.tryEmit(dto.toDomain())
                             }
                         }.onFailure { e ->
-                            Log.e("RoomRepo", "Error processing chat event: ${e.message}", e)
+                            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Error processing chat event: ${e.message}", e)
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e("RoomRepo", "Message collector fatal error: ${e.message}", e)
+                    tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Message collector fatal error: ${e.message}", e)
                 }
             }
 
@@ -390,17 +396,17 @@ class SupabaseRoomRepository(
                                 reactionSharedFlow.tryEmit(dto.toDomain())
                             }
                         }.onFailure { e ->
-                            Log.e("RoomRepo", "Error processing reaction event: ${e.message}", e)
+                            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Error processing reaction event: ${e.message}", e)
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e("RoomRepo", "Reaction collector fatal error: ${e.message}", e)
+                    tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "Reaction collector fatal error: ${e.message}", e)
                 }
             }
 
             // 3. ONE canonical subscribe/join call
             ensureAndSubscribeChannel(roomId, channel)
-            Log.d("RoomRepo", "TV_SOCIAL_REALTIME: roomId=$roomId, topic=social-room-$roomId, subscribed=true")
+            Log.d("RoomRepo", "TV_SOCIAL_REALTIME: subscribed=true")
         }
 
         synchronized(activeRoomJobs) {

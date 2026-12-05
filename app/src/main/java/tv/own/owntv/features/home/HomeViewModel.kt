@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -22,7 +23,6 @@ import kotlinx.coroutines.withContext
 import tv.own.owntv.core.content.AdultContentPolicy
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
-import tv.own.owntv.core.customize.SectionCustomizations
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ChannelWithWatchedAt
@@ -32,7 +32,10 @@ import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.SeriesDao
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.database.dao.TrendingDao
-import tv.own.owntv.core.database.dao.resolveExistingProfileId
+import tv.own.owntv.core.database.dao.existingProfileIdOrNull
+import tv.own.owntv.core.profiles.ProfileTransitions
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.whileProfileShown
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpisodeEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
@@ -201,6 +204,8 @@ data class HomeUiState(
     val recentGuide: GuideSliceState = GuideSliceState(),
     val favoriteGuide: GuideSliceState = GuideSliceState(),
     val subscriptionWarning: SubscriptionWarningState? = null,
+    /** BUG-018: the profile these rails were built for; -1 before the first load (and after a profile switch). */
+    val profileId: Long = -1L,
     /**
      * True until the first [HomeViewModel.loadHomeData] completes. Home's queries are profile-scoped and
      * already indexed, but on a cold boot their first reads come off slow eMMC (pages not yet in the OS
@@ -268,19 +273,31 @@ class HomeViewModel(
     private val providerMetadataDao: tv.own.owntv.core.database.dao.ProviderMetadataDao,
     private val movieRepository: MovieRepository,
     private val seriesRepository: SeriesRepository,
+    private val catalogChanges: tv.own.owntv.core.database.CatalogChangeSignal,
+    private val transitions: ProfileTransitions = ProfileTransitions(),
 ) : ViewModel() {
-    private var cachedTop10ProfileId: Long? = null
-    private var lastTop10ComputeTimeMs: Long = 0L
-    private var cachedTopMovies: List<MovieEntity> = emptyList()
-    private var cachedTopSeries: List<SeriesEntity> = emptyList()
+    /** PERF-008: the Top-10 rails, reused until an input changes (see [HomeTop10Cache]). */
+    private val top10Cache = HomeTop10Cache<Pair<List<MovieEntity>, List<SeriesEntity>>>()
 
-    private suspend fun getDynamicTopMovies(profileId: Long, sourceIds: List<Long>, adultCats: Set<Long>): List<MovieEntity> {
+    /** BUG-018: the one place Home's hidden, Kids and adult rules come from (see [HomeContentRules]). */
+    private val contentRules = HomeContentRulesReader(customize, profileDao, categoryDao, sourceDao)
+
+    /** PERF-009: titles whose provider info Home has already asked for in this session (see [HomeProviderLookups]). */
+    private val providerLookups = HomeProviderLookups()
+
+    /**
+     * Trailer Stage 1: resolved trailers this session (per profile, playlist and title), cleared on any profile or rule
+     * change. Declared before the init blocks below, which clear it.
+     */
+    private val trailerResolver = HomeTrailerResolver(lookups = providerLookups)
+
+    private suspend fun getDynamicTopMovies(profileId: Long, sourceIds: List<Long>, rules: HomeContentRules): List<MovieEntity> {
         if (sourceIds.isEmpty()) return emptyList()
-        val adult = { m: MovieEntity -> AdultContentPolicy.isAdultContent(m.categoryId, adultCats) }
-        val topRated = AdultContentPolicy.fillRail(TOP_CANDIDATES, adult) { offset, n -> movieDao.topRated(sourceIds, n, offset) }
-        val recentlyAdded = AdultContentPolicy.fillRail(TOP_CANDIDATES, adult) { offset, n -> movieDao.recentlyAdded(sourceIds, n, offset) }
-        // Watched titles stay in the history; an adult one is only kept out of this discovery rail.
-        val watched = movieDao.recentlyWatchedSnapshot(profileId, sourceIds, TOP_CANDIDATES).filterNot(adult)
+        val excluded = { m: MovieEntity -> !rules.allowsMovieInDiscovery(m) }
+        val topRated = AdultContentPolicy.fillRail(TOP_CANDIDATES, excluded) { offset, n -> movieDao.topRated(sourceIds, n, offset) }
+        val recentlyAdded = AdultContentPolicy.fillRail(TOP_CANDIDATES, excluded) { offset, n -> movieDao.recentlyAdded(sourceIds, n, offset) }
+        // Watched titles stay in the history; a hidden, restricted or adult one is only kept out of this rail.
+        val watched = movieDao.recentlyWatchedSnapshot(profileId, sourceIds, TOP_CANDIDATES).filterNot(excluded)
         val watchedIds = watched.map { it.id }.toSet()
         val candidates = (topRated + recentlyAdded + watched).distinctBy { it.id }
 
@@ -301,16 +318,18 @@ class HomeViewModel(
         .sortedWith(compareByDescending<Triple<MovieEntity, Double, Long>> { it.second }
             .thenByDescending { it.third }
             .thenByDescending { it.first.id })
-        .take(10)
         .map { it.first }
+        // BUG-038: one card per film; the best-ranked version stays.
+        .let { ranked -> HomeRailVersions.firstOfEachTitle(ranked, { it.titleSignature }, { it.parsedYear }) }
+        .take(10)
     }
 
-    private suspend fun getDynamicTopSeries(profileId: Long, sourceIds: List<Long>, adultCats: Set<Long>): List<SeriesEntity> {
+    private suspend fun getDynamicTopSeries(profileId: Long, sourceIds: List<Long>, rules: HomeContentRules): List<SeriesEntity> {
         if (sourceIds.isEmpty()) return emptyList()
-        val adult = { s: SeriesEntity -> AdultContentPolicy.isAdultContent(s.categoryId, adultCats) }
-        val topRated = AdultContentPolicy.fillRail(TOP_CANDIDATES, adult) { offset, n -> seriesDao.topRated(sourceIds, n, offset) }
-        val recentlyAdded = AdultContentPolicy.fillRail(TOP_CANDIDATES, adult) { offset, n -> seriesDao.recentlyAdded(sourceIds, n, offset) }
-        val watched = seriesDao.recentlyWatchedSnapshot(profileId, sourceIds, TOP_CANDIDATES).filterNot(adult)
+        val excluded = { s: SeriesEntity -> !rules.allowsSeriesInDiscovery(s) }
+        val topRated = AdultContentPolicy.fillRail(TOP_CANDIDATES, excluded) { offset, n -> seriesDao.topRated(sourceIds, n, offset) }
+        val recentlyAdded = AdultContentPolicy.fillRail(TOP_CANDIDATES, excluded) { offset, n -> seriesDao.recentlyAdded(sourceIds, n, offset) }
+        val watched = seriesDao.recentlyWatchedSnapshot(profileId, sourceIds, TOP_CANDIDATES).filterNot(excluded)
         val watchedIds = watched.map { it.id }.toSet()
         val candidates = (topRated + recentlyAdded + watched).distinctBy { it.id }
 
@@ -331,8 +350,10 @@ class HomeViewModel(
         .sortedWith(compareByDescending<Triple<SeriesEntity, Double, Long>> { it.second }
             .thenByDescending { it.third }
             .thenByDescending { it.first.id })
-        .take(10)
         .map { it.first }
+        // BUG-038: one card per series; the best-ranked version stays.
+        .let { ranked -> HomeRailVersions.firstOfEachTitle(ranked, { it.titleSignature }, { it.parsedYear }) }
+        .take(10)
     }
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -346,8 +367,42 @@ class HomeViewModel(
         // when the user stays on the screen throughout a background post-sync refresh.
         viewModelScope.launch {
             trendingDao.observeAllItems().collect {
-                currentProfileId()?.let { profileId -> loadHomeData(profileId) }
+                currentProfileId()?.let { profileId -> launchLoad(profileId) }
             }
+        }
+        // Phase 10N: the reset below waits for the new profile's rules, so the previous profile's rails stayed until
+        // those had loaded. This one waits for nothing. The preview stops even before the new profile is stored.
+        viewModelScope.launch {
+            settings.activeProfileId.collect { pid ->
+                val shown = _uiState.value.profileId
+                if (shown != -1L && shown != pid) {
+                    loadJob?.cancel()
+                    _uiState.value = HomeUiState()
+                }
+                // Trailer Stage 1: no trailer resolved for the previous profile is offered to this one.
+                trailerResolver.clear()
+            }
+        }
+        transitions.onChange(viewModelScope, clear = ::stopPreview)
+        // BUG-018: a profile switch drops the previous profile's rails at once (they are never shown under the
+        // new profile while its load runs), and a change to the active profile's hidden or Kids rules reloads
+        // Home even while it stays on screen. Every click is checked against the rules again regardless.
+        viewModelScope.launch {
+            var lastProfile: Long? = null
+            settings.activeProfileId
+                .flatMapLatest { pid -> if (pid < 0) flowOf(pid to null) else restrictionInputs(pid).map { pid to it } }
+                .distinctUntilChanged()
+                .collect { (pid, _) ->
+                    // Trailer Stage 1: a hidden title, a Kids change or a playlist change drops every resolved trailer.
+                    trailerResolver.clear()
+                    val shown = _uiState.value.profileId
+                    if (shown != -1L && shown != pid) {
+                        loadJob?.cancel()
+                        _uiState.value = HomeUiState()
+                    }
+                    if (lastProfile == pid) currentProfileId()?.let { launchLoad(it) }
+                    lastProfile = pid
+                }
         }
         viewModelScope.launch(Dispatchers.IO) {
             val list = promotionRepository.fetchEligiblePromotions()
@@ -358,12 +413,12 @@ class HomeViewModel(
 
     // --- Batch 7: the single most-recent resumable item, for the shared top-bar Continue chip. ---
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val continueTarget: StateFlow<ContinueTarget?> = settings.activeProfileId
-        .flatMapLatest { pid ->
+    val continueTarget: StateFlow<ContinueTarget?> = settings.activeProfileId.distinctUntilChanged()
+        .currentOnly(owner = { it }, none = null as ContinueTarget?) { pid ->
             if (pid < 0) flowOf(null)
             else historyDao.observeMostRecent(pid).map { h -> h?.let { resolveContinue(pid, it) } }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, whileProfileShown(settings.activeProfileId), null)
 
     private suspend fun resolveContinue(
         pid: Long,
@@ -371,18 +426,21 @@ class HomeViewModel(
     ): ContinueTarget? = when (h.mediaType) {
         MediaType.MOVIE -> movieDao.getById(h.itemId)?.let { m ->
             if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, m.categoryId, profileDao, categoryDao)) return@let null
+            if (contentRules.forProfile(pid)?.allowsMovie(m) != true) return@let null
             val pos = progressDao.get(pid, MediaType.MOVIE, m.id)?.positionMs ?: 0L
             ContinueTarget(ContinueKind.MOVIE, m.name, if (pos > 0) ContinueAction.RESUME else ContinueAction.PLAY, movieId = m.id, positionMs = pos)
         }
         MediaType.EPISODE -> seriesDao.getEpisodeById(h.itemId)?.let { ep ->
             seriesDao.getSeriesById(ep.seriesId)?.let { s ->
                 if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, s.categoryId, profileDao, categoryDao)) return@let null
+                if (contentRules.forProfile(pid)?.allowsSeries(s) != true) return@let null
                 val pos = progressDao.get(pid, MediaType.EPISODE, ep.id)?.positionMs ?: 0L
                 ContinueTarget(ContinueKind.EPISODE, s.name, if (pos > 0) ContinueAction.RESUME else ContinueAction.NEXT_UP, seriesId = ep.seriesId, episodeId = ep.id, positionMs = pos)
             }
         }
         MediaType.LIVE -> channelDao.getById(h.itemId)?.let { c ->
             if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, c.categoryId, profileDao, categoryDao)) return@let null
+            if (contentRules.forProfile(pid)?.allowsChannel(c) != true) return@let null
             ContinueTarget(ContinueKind.LIVE, c.name, ContinueAction.LAST_CHANNEL, channelId = c.id)
         }
         else -> null
@@ -392,12 +450,17 @@ class HomeViewModel(
     private val _previewEnabled = MutableStateFlow(true)
     private val _lastHeroInteractionMs = MutableStateFlow(0L)
     private val resolvingHeroKeys = mutableSetOf<String>()
+
+
+    /** PERF-008: the Home load in flight; a newer one replaces it, so an older result never lands last. */
+    private var loadJob: kotlinx.coroutines.Job? = null
     private val resolvingContinuationArtworkKeys = mutableSetOf<String>()
 
     val lastHeroInteractionMs: StateFlow<Long> = _lastHeroInteractionMs.asStateFlow()
 
-    val isPreviewActive: StateFlow<Boolean> = combine(_heroFocused, _previewEnabled, _uiState) { focused, enabled, state ->
-        focused && enabled && state.heroItems.isNotEmpty()
+    /** D2 (Trailer Stage 1): see [HomeAutoPreview.previewActive] — no longer tied to Keep Watching having items. */
+    val isPreviewActive: StateFlow<Boolean> = combine(_heroFocused, _previewEnabled) { focused, enabled ->
+        HomeAutoPreview.previewActive(focused, enabled)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setPreviewEnabled(enabled: Boolean) {
@@ -422,14 +485,77 @@ class HomeViewModel(
 
     /** Re-resolve the exact saved provider row immediately before an action in case a sync replaced it. */
     suspend fun revalidateTrendingItem(item: TrendingHomeItem): TrendingHomeItem? = withContext(Dispatchers.IO) {
+        // BUG-018: and against the active profile's rules as they are now (a stale card never opens).
+        val rules = activeRules() ?: return@withContext null
         when (item) {
             is TrendingHomeItem.Movie -> movieDao.getById(item.movie.id)
-                ?.takeIf { it.sourceId == item.snapshot.sourceId }
+                ?.takeIf { it.sourceId == item.snapshot.sourceId && rules.allowsMovieInDiscovery(it) }
                 ?.let { item.copy(movie = it) }
             is TrendingHomeItem.Series -> seriesDao.getSeriesById(item.series.id)
-                ?.takeIf { it.sourceId == item.snapshot.sourceId }
+                ?.takeIf { it.sourceId == item.snapshot.sourceId && rules.allowsSeriesInDiscovery(it) }
                 ?.let { item.copy(series = it) }
         }
+    }
+
+    /**
+     * BUG-018: the action-time checks behind every Home card. Each re-reads the title and the ACTIVE profile's
+     * rules from the database, so a card left on screen after a profile switch, a hide, a Kids change or a
+     * sync that moved the title cannot open or play it. Null (or false) means refused; unknown rules refuse.
+     */
+    suspend fun allowedMovie(movieId: Long): MovieEntity? = withContext(Dispatchers.IO) {
+        val rules = activeRules() ?: return@withContext null
+        movieDao.getById(movieId)?.takeIf { rules.allowsMovie(it) && it.sourceId in activeIds(rules.profileId, MediaType.MOVIE) }
+    }
+
+    suspend fun allowedSeries(seriesId: Long): SeriesEntity? = withContext(Dispatchers.IO) {
+        val rules = activeRules() ?: return@withContext null
+        seriesDao.getSeriesById(seriesId)?.takeIf { rules.allowsSeries(it) && it.sourceId in activeIds(rules.profileId, MediaType.SERIES) }
+    }
+
+    suspend fun allowsEpisode(episodeId: Long): Boolean = withContext(Dispatchers.IO) {
+        val rules = activeRules() ?: return@withContext false
+        val show = seriesDao.getEpisodeById(episodeId)?.let { seriesDao.getSeriesById(it.seriesId) } ?: return@withContext false
+        rules.allowsSeries(show) && show.sourceId in activeIds(rules.profileId, MediaType.SERIES)
+    }
+
+    suspend fun allowedChannel(channelId: Long): ChannelEntity? = withContext(Dispatchers.IO) {
+        val rules = activeRules() ?: return@withContext null
+        channelDao.getById(channelId)?.takeIf { rules.allowsChannel(it) && it.sourceId in activeIds(rules.profileId, MediaType.LIVE) }
+    }
+
+    /** The zap list handed to Live TV with a Home channel: only channels the active profile may play. */
+    suspend fun allowedChannels(channels: List<ChannelEntity>): List<ChannelEntity> = withContext(Dispatchers.IO) {
+        val rules = activeRules() ?: return@withContext emptyList()
+        val ids = activeIds(rules.profileId, MediaType.LIVE)
+        channels.filter { rules.allowsChannel(it) && it.sourceId in ids }
+    }
+
+    private suspend fun activeRules(): HomeContentRules? = currentProfileId()?.let { contentRules.forProfile(it) }
+
+    private suspend fun activeIds(profileId: Long, type: MediaType): Set<Long> =
+        activeSourceIds(settings, sourceDao, profileId, type).toSet()
+
+    /** Whether [hero]'s title may still be previewed by the active profile (re-read, as for a click). */
+    private suspend fun heroAllowed(hero: HeroItem): Boolean = when (hero) {
+        is HeroItem.MovieHero -> allowedMovie(hero.movie.id) != null
+        is HeroItem.SeriesHero -> allowedSeries(hero.series.id) != null
+        is HeroItem.LiveHero -> allowedChannel(hero.channel.id) != null
+        is HeroItem.TrailerHero -> if (hero.type == MediaType.MOVIE) allowedMovie(hero.itemId) != null else allowedSeries(hero.itemId) != null
+    }
+
+    /** The active profile's hidden and Kids settings: a change to any of them reloads Home. */
+    private fun restrictionInputs(profileId: Long) = combine(
+        customize.observe(profileId, MediaType.LIVE),
+        customize.observe(profileId, MediaType.MOVIE),
+        customize.observe(profileId, MediaType.SERIES),
+        profileDao.observeById(profileId),
+    ) { live, movie, series, profile ->
+        listOf(
+            live.hiddenItems.keys, live.hiddenCategories,
+            movie.hiddenItems.keys, movie.hiddenCategories,
+            series.hiddenItems.keys, series.hiddenCategories,
+            profile?.isKids,
+        )
     }
 
     /** Load the same full cached TMDB payload used by Movies/Series details, using Trending's exact id. */
@@ -479,6 +605,8 @@ class HomeViewModel(
         if (hero is HeroItem.TrailerHero) {
             if (!hero.youtubeVideoId.isNullOrBlank() || hero.streamUrl.isBlank()) return
         }
+        // BUG-018: never preview a title the active profile may no longer see.
+        if (!heroAllowed(hero)) return
         val ua = withContext(Dispatchers.IO) {
             runCatching { sourceDao.getById(hero.sourceId)?.userAgent }.getOrNull()
         }
@@ -499,6 +627,14 @@ class HomeViewModel(
         val year: Int?
         val sourceId: Long
         val remoteId: String?
+
+        // BUG-018: a dwell on a card left over from before a rule change resolves no trailer or artwork.
+        val allowed = when (item) {
+            is MovieEntity -> allowedMovie(item.id) != null
+            is SeriesEntity -> allowedSeries(item.id) != null
+            else -> false
+        }
+        if (!allowed) return@withContext null
 
         when (item) {
             is MovieEntity -> {
@@ -530,88 +666,105 @@ class HomeViewModel(
 
         val typeKey = if (type == MediaType.MOVIE) "movie" else "series"
         val lookupKey = if (!remoteId.isNullOrBlank()) "$typeKey:$sourceId:$remoteId" else "$typeKey:$sourceId:$id"
+        val profileId = currentProfileId() ?: return@withContext null
+        val title = HomeTrailerResolver.Title(
+            key = HomeTrailerCache.Key(profileId, type, sourceId, remoteId?.takeIf { it.isNotBlank() } ?: "id:$id"),
+            lookupKey = lookupKey,
+        )
 
-        var providerMeta = providerMetadataDao.getMetadata(lookupKey)
-        val initialCacheHit = providerMeta != null
-        
-        // Safe sustained focus fetch: if missing or stale, fetch from provider.
-        if (providerMeta?.trailer.isNullOrBlank()) {
-            if (BuildConfig.DEBUG) Log.d("HomePreview", "cache miss or no trailer for $name ($lookupKey), fetching...")
-            providerMeta = when (item) {
-                is MovieEntity -> movieRepository.getProviderMetadata(item)
-                is SeriesEntity -> {
-                    seriesRepository.loadEpisodesWithInfo(item)
-                    providerMetadataDao.getMetadata(lookupKey)
+        // Trailer Stage 1: this session's cache, then the stored provider info, then stored TMDB data, and only when
+        // none has a trailer the provider (PERF-009: once per title per session; Phase 9B: only an answer ends the
+        // lookups for a title). A series whose trailer is already stored no longer downloads its whole episode list.
+        val source = trailerResolver.resolve(
+            title,
+            object : HomeTrailerResolver.Reads {
+                override suspend fun allowed(): Boolean = when (item) {
+                    is MovieEntity -> allowedMovie(item.id) != null
+                    is SeriesEntity -> allowedSeries(item.id) != null
+                    else -> false
                 }
-                else -> null
-            }
-        }
 
-        var trailerUrl = providerMeta?.trailer?.takeIf { it.isNotBlank() }
-        
-        // Fallback to TMDB cache if provider trailer is missing.
-        if (trailerUrl.isNullOrBlank()) {
-            val tmdbCache = when (item) {
-                is MovieEntity -> runCatching { metadata.resolveMovie(item, allowNetwork = false) }.getOrNull()
-                is SeriesEntity -> runCatching { metadata.resolveSeries(item, allowNetwork = false) }.getOrNull()
-                else -> null
-            }
-            trailerUrl = tmdbCache?.trailerKey?.takeIf { it.isNotBlank() }
-            if (trailerUrl != null && BuildConfig.DEBUG) Log.d("HomePreview", "using TMDB fallback trailer for $name")
-        }
+                override suspend fun cachedProvider(): HomeTrailerResolver.Provider? =
+                    providerMetadataDao.getMetadata(lookupKey)?.let { HomeTrailerResolver.Provider(it.trailer, it.durationSecs) }
 
-        val youtubeId = trailerUrl?.let { extractYoutubeId(it) }
+                override suspend fun cachedTmdbTrailer(): String? = try {
+                    when (item) {
+                        is MovieEntity -> metadata.resolveMovie(item, allowNetwork = false)?.trailerKey
+                        is SeriesEntity -> metadata.resolveSeries(item, allowNetwork = false)?.trailerKey
+                        else -> null
+                    }
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    throw c
+                } catch (t: Throwable) {
+                    null
+                }
 
-        if (BuildConfig.DEBUG) {
-            Log.d("HomePreview", "trace: title=$name initialCacheHit=$initialCacheHit trailerPresent=${!trailerUrl.isNullOrBlank()} source=${youtubeId ?: tv.own.owntv.core.network.HttpClient.redactUrl(trailerUrl ?: "")}")
-        }
+                override suspend fun fetchProvider(): HomeTrailerResolver.Fetch = when (item) {
+                    is MovieEntity -> movieRepository.getProviderMetadata(item).let {
+                        HomeTrailerResolver.Fetch(
+                            it?.let { m -> HomeTrailerResolver.Provider(m.trailer, m.durationSecs) },
+                            answered = it != null && !movieRepository.isStale(it),
+                        )
+                    }
+                    is SeriesEntity -> {
+                        val answered = seriesRepository.loadEpisodesWithInfo(item) != null
+                        HomeTrailerResolver.Fetch(
+                            providerMetadataDao.getMetadata(lookupKey)?.let { HomeTrailerResolver.Provider(it.trailer, it.durationSecs) },
+                            answered = answered,
+                        )
+                    }
+                    else -> HomeTrailerResolver.Fetch(null, answered = false)
+                }
+
+                override fun epoch(): Int = transitions.epoch
+            },
+            trace = HomeTrailerTrace::event,
+        ) ?: return@withContext null
 
         // Always return a TrailerHero so the card can expand and show artwork even without a trailer.
         return@withContext HeroItem.TrailerHero(
             itemId = id,
             type = type,
             title = name,
-            youtubeVideoId = youtubeId,
+            youtubeVideoId = source.youtubeId,
             posterUrl = poster,
             backdropUrl = backdrop,
             plot = plot,
             rating = rating,
             year = year,
-            durationSecs = providerMeta?.durationSecs,
+            durationSecs = source.durationSecs,
             sourceId = sourceId,
-            streamUrl = if (youtubeId == null) (trailerUrl ?: "") else "",
+            streamUrl = source.streamUrl.orEmpty(),
         )
     }
 
-    private fun extractYoutubeId(url: String): String? {
-        if (url.length == 11 && !url.contains("/") && !url.contains(".")) return url
-        val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return null
-        
-        // Handle common formats including embed and shorts.
-        val path = uri.path.orEmpty()
-        return when {
-            uri.host?.contains("youtube.com") == true -> {
-                uri.getQueryParameter("v") 
-                    ?: if (path.startsWith("/embed/")) path.substringAfter("/embed/")
-                    else if (path.startsWith("/shorts/")) path.substringAfter("/shorts/")
-                    else uri.pathSegments.lastOrNull()
-            }
-            uri.host?.contains("youtu.be") == true -> uri.pathSegments.firstOrNull()
-            else -> url.takeIf { it.length == 11 && !it.contains("/") }
+    /**
+     * Reload Home. PERF-008: returning to Home ([force] false) reuses the Top-10 rails while nothing they are
+     * built from has changed; a manual refresh ([force] true) recomputes them as before.
+     */
+    fun refresh(force: Boolean = false) {
+        if (force) top10Cache.invalidate()
+        viewModelScope.launch {
+            val pid = currentProfileId() ?: return@launch
+            launchLoad(pid)
         }
     }
 
-    fun refresh() {
-        viewModelScope.launch {
-            val pid = currentProfileId() ?: return@launch
-            lastTop10ComputeTimeMs = 0L
-            loadHomeData(pid)
-        }
+    /**
+     * PERF-008: one Home load at a time. Returning to Home and a post-sync snapshot change each started a full
+     * load, both ran at once, and whichever finished last overwrote the other — possibly the older data.
+     * A new load now cancels the one in flight (its result is dropped at the hand-back to Main).
+     */
+    private fun launchLoad(profileId: Long) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { loadHomeData(profileId) }
     }
 
     private suspend fun loadHomeData(profileId: Long) {
         val previous = _uiState.value
         val state = withContext(Dispatchers.IO) {
+            // PERF-008: read before any input, so a write landing after this point can never be cached as current.
+            val catalogVersion = catalogChanges.version()
             val config = settings.homeConfig(profileId).first()
             val metadataConfig = settings.metadataConfig()
             val preferredLanguage = metadataConfig.resolvedLanguage.substringBefore('-').ifBlank { "en" }.uppercase()
@@ -619,19 +772,15 @@ class HomeViewModel(
             val liveIds = activeSourceIds(settings, sourceDao, profileId, MediaType.LIVE).toSet()
             val movieIds = activeSourceIds(settings, sourceDao, profileId, MediaType.MOVIE).toSet()
             val seriesIds = activeSourceIds(settings, sourceDao, profileId, MediaType.SERIES).toSet()
-            val allIds = sourceDao.sourceIdsForProfile(profileId).toSet()
-
-            // Hidden items / hidden categories (per profile) never surface on Home either.
-            val hidden = hiddenState(profileId, allIds.toList())
-            // Adult (X-rated) provider categories never surface on the Home discovery rails, for any profile.
-            val adultMovieCats = adultCategoryIds(movieIds, MediaType.MOVIE)
-            val adultSeriesCats = adultCategoryIds(seriesIds, MediaType.SERIES)
+            // BUG-018: hidden titles, hidden categories and Kids restrictions apply to EVERY rail, and adult
+            // (X-rated) provider categories never surface on the discovery rails, for any profile. Read fresh
+            // for this load; when they cannot be read, Home shows nothing (fail closed).
+            val rules = contentRules.forProfile(profileId)
+                ?: return@withContext HomeUiState(config = config, profileId = profileId, isLoading = false)
             val trending = buildTrendingItems(
                 movieSourceIds = movieIds,
                 seriesSourceIds = seriesIds,
-                hidden = hidden,
-                adultMovieCats = adultMovieCats,
-                adultSeriesCats = adultSeriesCats,
+                rules = rules,
                 sourceOrder = (movieIds + seriesIds).distinct().toList(),
                 metadataEnabled = metadataConfig.enabled,
                 preferredLanguage = preferredLanguage,
@@ -641,28 +790,37 @@ class HomeViewModel(
                 seriesDao.storedSeasonCounts(trendingSeriesIds).associate { it.seriesId to it.seasonCount }
             }
 
-            val now = System.currentTimeMillis()
-            val cacheValid = cachedTop10ProfileId == profileId &&
-                (now - lastTop10ComputeTimeMs < 24 * 3600 * 1000L) &&
-                cachedTopMovies.isNotEmpty() && cachedTopSeries.isNotEmpty()
-
-            val (topMovies, topSeries) = if (cacheValid) {
-                Pair(cachedTopMovies, cachedTopSeries)
-            } else {
-                val computedMovies = getDynamicTopMovies(profileId, movieIds.toList(), adultMovieCats)
-                val computedSeries = getDynamicTopSeries(profileId, seriesIds.toList(), adultSeriesCats)
-                cachedTop10ProfileId = profileId
-                lastTop10ComputeTimeMs = now
-                cachedTopMovies = computedMovies
-                cachedTopSeries = computedSeries
-                Pair(computedMovies, computedSeries)
+            // PERF-008: keyed by the profile and everything the ranking reads (hidden and Kids-restricted
+            // categories included), plus the catalogue version.
+            val top10Key = HomeTop10Cache.Key(
+                profileId = profileId,
+                inputs = listOf(movieIds, seriesIds, rules),
+                catalogVersion = catalogVersion,
+            )
+            val (cachedTopMovies, cachedTopSeries) = top10Cache.getOrCompute(top10Key) {
+                Pair(
+                    getDynamicTopMovies(profileId, movieIds.toList(), rules),
+                    getDynamicTopSeries(profileId, seriesIds.toList(), rules),
+                )
             }
-            // Filled past adult items, so the rail still holds RECENT_ROW_LIMIT titles when enough exist.
+            // BUG-018: a cached ranking is re-read and re-checked on every load (two small queries), so it can
+            // never show a title this load's rules refuse — even inside Room's change-notice window.
+            val topMovies = HomeTop10Cache.revalidate(cachedTopMovies, { it.id }, { ids -> movieDao.getByIds(ids) }) {
+                it.sourceId in movieIds && rules.allowsMovieInDiscovery(it)
+            }
+            val topSeries = HomeTop10Cache.revalidate(cachedTopSeries, { it.id }, { ids -> seriesDao.getSeriesByIds(ids) }) {
+                it.sourceId in seriesIds && rules.allowsSeriesInDiscovery(it)
+            }
+            // Filled past refused items, so the rail still holds RECENT_ROW_LIMIT titles when enough exist.
+            // BUG-038: and past later versions of a title already shown (the newest version stays); the rules are
+            // checked first, so a refused version never takes an allowed one's place.
+            val recentMovieTitles = HomeRailVersions.Seen<MovieEntity>({ it.titleSignature }, { it.parsedYear })
             val recentMovies = if (movieIds.isEmpty()) emptyList() else AdultContentPolicy.fillRail(
-                RECENT_ROW_LIMIT, { m: MovieEntity -> AdultContentPolicy.isAdultContent(m.categoryId, adultMovieCats) },
+                RECENT_ROW_LIMIT, { m: MovieEntity -> !rules.allowsMovieInDiscovery(m) || recentMovieTitles.repeats(m) },
             ) { offset, n -> movieDao.recentlyAdded(movieIds.toList(), n, offset) }
+            val recentSeriesTitles = HomeRailVersions.Seen<SeriesEntity>({ it.titleSignature }, { it.parsedYear })
             val recentSeries = if (seriesIds.isEmpty()) emptyList() else AdultContentPolicy.fillRail(
-                RECENT_ROW_LIMIT, { s: SeriesEntity -> AdultContentPolicy.isAdultContent(s.categoryId, adultSeriesCats) },
+                RECENT_ROW_LIMIT, { s: SeriesEntity -> !rules.allowsSeriesInDiscovery(s) || recentSeriesTitles.repeats(s) },
             ) { offset, n -> seriesDao.recentlyAdded(seriesIds.toList(), n, offset) }
 
             val allItems = planner.buildContinuationItems(profileId)
@@ -675,7 +833,7 @@ class HomeViewModel(
                         LauncherContinuationKind.LIVE -> sid in liveIds
                     }
                 }
-                .filterNot { isContinuationHidden(it, hidden) }
+                .filter { isContinuationAllowed(it, rules) }
             // One card per film in EVERY row built from this list (Keep Watching and Continue Watching
             // Movies): when two versions of a title (1080p and 4K, say) are both part-way, only the one
             // watched last stays. Folded only when certainly the same title (same signature and year).
@@ -697,11 +855,11 @@ class HomeViewModel(
             val movies = items.filter { it.kind == LauncherContinuationKind.MOVIE }
             val series = items.filter { it.kind == LauncherContinuationKind.EPISODE }
             val liveWithTs = recentlyWatchedLive(profileId, liveIds, filtering = true, RECENT_LIVE_ROW_LIMIT)
-                .filterNot { isChannelHidden(it.channel, hidden) }
+                .filter { rules.allowsChannel(it.channel) }
             val live = liveWithTs.map { it.channel }
             val favLive = channelDao.favoritesListAlpha(profileId).first()
                 .filter { c -> c.sourceId in liveIds }
-                .filterNot { isChannelHidden(it, hidden) }
+                .filter { rules.allowsChannel(it) }
             val heroItems = buildHeroItems(items, liveWithTs, config)
             val recentGuide = if (HomeRow.RECENT_CHANNELS in config.visibleOrder && config.recentLiveMode == HomeLiveRowMode.ON_NOW) {
                 buildLiveGuide(profileId, liveIds, live)
@@ -726,7 +884,8 @@ class HomeViewModel(
                 trendingPreferredLanguage = preferredLanguage,
                 trendingSeasonCounts = trendingSeasonCounts,
                 heroItems = heroItems,
-                activeHeroIndex = 0,
+                // PERF-008: a reload keeps the hero on the card it showed, when that card is still there.
+                activeHeroIndex = HomeHeroIndex.keep(previous.heroItems.getOrNull(previous.activeHeroIndex)?.let(::homeHeroKey), heroItems.map(::homeHeroKey)),
                 topRatedMovies = topMovies,
                 topRatedSeries = topSeries,
                 recentMovies = recentMovies,
@@ -741,9 +900,12 @@ class HomeViewModel(
                 recentGuide = recentGuide,
                 favoriteGuide = favoriteGuide,
                 subscriptionWarning = subscriptionWarning,
+                profileId = profileId,
                 isLoading = false,
             )
         }
+        // BUG-018: a load for a profile that is no longer active is dropped, never shown.
+        if (currentProfileId() != profileId) return
         _uiState.value = state
         tv.own.owntv.Perf.stamp("home-data")
     }
@@ -811,54 +973,10 @@ class HomeViewModel(
             ?: series.posterUrl?.takeIf { it.isNotBlank() }
     }
 
-    /** This profile's hide customizations across all three sections, with category keys resolved to ids. */
-    private data class HiddenState(
-        val live: SectionCustomizations,
-        val movie: SectionCustomizations,
-        val series: SectionCustomizations,
-        val liveCats: Set<Long>,
-        val movieCats: Set<Long>,
-        val seriesCats: Set<Long>,
-    ) {
-        val isEmpty: Boolean
-            get() = live.hiddenItems.isEmpty() && movie.hiddenItems.isEmpty() && series.hiddenItems.isEmpty() &&
-                liveCats.isEmpty() && movieCats.isEmpty() && seriesCats.isEmpty()
-    }
-
-    private suspend fun hiddenState(profileId: Long, sourceIds: List<Long>): HiddenState {
-        val live = customize.observe(profileId, MediaType.LIVE).first()
-        val movie = customize.observe(profileId, MediaType.MOVIE).first()
-        val series = customize.observe(profileId, MediaType.SERIES).first()
-        val isKidsProfile = profileDao.getById(profileId)?.isKids == true
-        suspend fun catIds(type: MediaType, hiddenKeys: Set<String>): Set<Long> {
-            if ((hiddenKeys.isEmpty() && !isKidsProfile) || sourceIds.isEmpty()) return emptySet()
-            return tv.own.owntv.core.content.AdultCategoryClassifier.hiddenCategoryIds(
-                categoryDao.observe(sourceIds, type).first(),
-                hiddenKeys,
-                isKidsProfile,
-            )
-        }
-        return HiddenState(
-            live = live, movie = movie, series = series,
-            liveCats = catIds(MediaType.LIVE, live.hiddenCategories),
-            movieCats = catIds(MediaType.MOVIE, movie.hiddenCategories),
-            seriesCats = catIds(MediaType.SERIES, series.hiddenCategories),
-        )
-    }
-
-    private suspend fun adultCategoryIds(sourceIds: Set<Long>, type: MediaType): Set<Long> =
-        if (sourceIds.isEmpty()) emptySet()
-        else AdultContentPolicy.adultCategoryIds(categoryDao.observe(sourceIds.toList(), type).first())
-
-    private fun isChannelHidden(ch: ChannelEntity, h: HiddenState): Boolean =
-        CustomizeKeys.channel(ch) in h.live.hiddenItems || (ch.categoryId != null && ch.categoryId in h.liveCats)
-
     private suspend fun buildTrendingItems(
         movieSourceIds: Set<Long>,
         seriesSourceIds: Set<Long>,
-        hidden: HiddenState,
-        adultMovieCats: Set<Long>,
-        adultSeriesCats: Set<Long>,
+        rules: HomeContentRules,
         sourceOrder: List<Long>,
         metadataEnabled: Boolean,
         preferredLanguage: String,
@@ -876,14 +994,10 @@ class HomeViewModel(
         val resolved = snapshots.mapNotNull { snapshot ->
             when (snapshot.mediaType) {
                 MediaType.MOVIE -> movieRows[snapshot.providerItemId]
-                    ?.takeIf { it.sourceId in movieSourceIds }
-                    ?.takeUnless { CustomizeKeys.movie(it) in hidden.movie.hiddenItems || (it.categoryId != null && it.categoryId in hidden.movieCats) }
-                    ?.takeUnless { AdultContentPolicy.isAdultContent(it.categoryId, adultMovieCats) }
+                    ?.takeIf { it.sourceId in movieSourceIds && rules.allowsMovieInDiscovery(it) }
                     ?.let { TrendingHomeItem.Movie(snapshot, it) }
                 MediaType.SERIES -> seriesRows[snapshot.providerItemId]
-                    ?.takeIf { it.sourceId in seriesSourceIds }
-                    ?.takeUnless { CustomizeKeys.series(it) in hidden.series.hiddenItems || (it.categoryId != null && it.categoryId in hidden.seriesCats) }
-                    ?.takeUnless { AdultContentPolicy.isAdultContent(it.categoryId, adultSeriesCats) }
+                    ?.takeIf { it.sourceId in seriesSourceIds && rules.allowsSeriesInDiscovery(it) }
                     ?.let { TrendingHomeItem.Series(snapshot, it) }
                 else -> null
             }
@@ -934,20 +1048,14 @@ class HomeViewModel(
         else -> 0
     }
 
-    private suspend fun isContinuationHidden(item: LauncherContinuationItem, h: HiddenState): Boolean {
-        if (h.isEmpty) return false
-        return when (item.kind) {
-            LauncherContinuationKind.MOVIE -> movieDao.getById(item.sourceItemId)?.let {
-                CustomizeKeys.movie(it) in h.movie.hiddenItems || (it.categoryId != null && it.categoryId in h.movieCats)
-            } ?: false
-            LauncherContinuationKind.EPISODE -> seriesDao.getEpisodeById(item.targetItemId)?.let { ep ->
-                seriesDao.getSeriesById(ep.seriesId)?.let { s ->
-                    CustomizeKeys.series(s) in h.series.hiddenItems || (s.categoryId != null && s.categoryId in h.seriesCats)
-                }
-            } ?: false
-            LauncherContinuationKind.LIVE -> channelDao.getById(item.sourceItemId)?.let { isChannelHidden(it, h) } ?: false
+    /** BUG-018: hidden and Kids rules for the history rails (a title that is gone is not shown). */
+    private suspend fun isContinuationAllowed(item: LauncherContinuationItem, rules: HomeContentRules): Boolean =
+        when (item.kind) {
+            LauncherContinuationKind.MOVIE -> movieDao.getById(item.sourceItemId)?.let(rules::allowsMovie) ?: false
+            LauncherContinuationKind.EPISODE -> seriesDao.getEpisodeById(item.targetItemId)
+                ?.let { ep -> seriesDao.getSeriesById(ep.seriesId) }?.let(rules::allowsSeries) ?: false
+            LauncherContinuationKind.LIVE -> channelDao.getById(item.sourceItemId)?.let(rules::allowsChannel) ?: false
         }
-    }
 
     /** The playlist a continuation item belongs to, for the active-playlist filter (null if it's gone). */
     private suspend fun continuationSourceId(item: LauncherContinuationItem): Long? = when (item.kind) {
@@ -1077,8 +1185,44 @@ class HomeViewModel(
     }
 
     private suspend fun currentProfileId(): Long? {
-        val preferred = settings.activeProfileId.first()
-        return if (preferred >= 0) profileDao.resolveExistingProfileId(preferred) else null
+        return profileDao.existingProfileIdOrNull(settings.activeProfileId.first())
     }
 
+}
+
+/**
+ * PERF-009: Home asks the provider for a title's info until it gets an answer, then not again this session.
+ *
+ * Dwelling on a Home card looked the title's trailer up, and when the stored provider info had no trailer —
+ * a thin answer the repository deliberately does not cache, or a title whose provider simply has none — it
+ * went to the provider again, on every dwell, for as long as the user browsed. The first dwell still asks
+ * (that is how a trailer preview appears at all); once the provider has answered, later dwells use what is
+ * stored. A lookup that failed or was cancelled is not an answer (Phase 9B): the next dwell asks again.
+ * Two dwells never ask at the same time.
+ */
+internal class HomeProviderLookups {
+    private val answered = HashSet<String>()
+    private val inFlight = HashSet<String>()
+
+    /** True when [key] may be looked up now: not answered yet this session and not already being looked up. */
+    @Synchronized
+    fun begin(key: String): Boolean = key !in answered && inFlight.add(key)
+
+    /** The lookup [begin] allowed has ended; with [gotAnswer] false (failed or cancelled) a later dwell may retry. */
+    @Synchronized
+    fun finish(key: String, gotAnswer: Boolean) {
+        inFlight.remove(key)
+        if (gotAnswer) answered.add(key)
+    }
+
+    /** Trailer Stage 1: whether the provider has already answered for [key] this session. */
+    @Synchronized
+    fun isAnswered(key: String): Boolean = key in answered
+}
+
+/** PERF-008: where the hero stands after a reload. */
+internal object HomeHeroIndex {
+    /** The index of the card that was showing ([previousKey]) in [keys], or 0 when it is gone. */
+    fun keep(previousKey: String?, keys: List<String>): Int =
+        previousKey?.let { keys.indexOf(it) }?.takeIf { it >= 0 } ?: 0
 }

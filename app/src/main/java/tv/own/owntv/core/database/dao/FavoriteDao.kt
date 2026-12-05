@@ -4,13 +4,28 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import tv.own.owntv.core.database.entity.FavoriteEntity
 import tv.own.owntv.core.model.MediaType
 
 /** Write side of favorites; per-type favorite content lists live in the content DAOs (joins). */
 @Dao
-interface FavoriteDao {
+interface FavoriteDao : KeyedRows {
+    @Query(UserDataRelinkSql.F_FIND)
+    override suspend fun findKeyed(profileId: Long, type: MediaType, itemId: Long): KeyedRow?
+
+    @Query(UserDataRelinkSql.F_REPOINT)
+    override suspend fun repointRow(rowId: Long, newItemId: Long): Int
+
+    @Query(UserDataRelinkSql.F_DELETE_ROW)
+    override suspend fun deleteRow(rowId: Long): Int
+
+    /** Phase 10O re-sync: moves the favourite to the item's new id; one removed during the sync stays removed. */
+    @Transaction
+    suspend fun relinkItem(profileId: Long, type: MediaType, oldItemId: Long, newItemId: Long): RelinkOutcome =
+        relinkByKey(profileId, type, oldItemId, newItemId)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(favorite: FavoriteEntity)
 

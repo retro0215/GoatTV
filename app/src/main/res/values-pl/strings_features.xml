@@ -196,4 +196,50 @@
     <string name="home_trending_resume">Wznów</string>
     <string name="home_trending_next">Następny</string>
     <string name="home_trending_unavailable">Ta wersja nie jest już dostępna</string>
+    <string name="profiles_add_from_gate_blocked">Aby dodać profil, otwórz Ustawienia → Zarządzanie profilami z profilu rodzica.</string>
+    <string name="profiles_manage_kids_blocked">Profile można zmieniać tylko z profilu rodzica.</string>
+    <string name="profiles_manage_pin_again">Aby wprowadzić tę zmianę, ponownie wpisz kod PIN profilu.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> minutę</item>
+        <item quantity="few">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> minuty</item>
+        <item quantity="many">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> minut</item>
+        <item quantity="other">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> minuty</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> sekundę</item>
+        <item quantity="few">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> sekundy</item>
+        <item quantity="many">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> sekund</item>
+        <item quantity="other">Zbyt wiele błędnych kodów PIN — spróbuj ponownie za <xliff:g id="count">%1$d</xliff:g> sekundy</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">Automatyczna naprawa nie powiodła się mimo kilku prób. Baza danych pozostaje bez zmian na tym urządzeniu.</string>
+    <string name="recovery_busy">Baza danych jest zajęta lub pamięć nie odpowiedziała. Spróbuj ponownie za chwilę. Niczego nie usunięto.</string>
+    <string name="recovery_continue">Kontynuuj</string>
+    <string name="recovery_damaged_body">Część pliku bazy danych jest uszkodzona, co może się zdarzyć po zaniku zasilania. Niczego nie usunięto.\n\nNaprawa skopiuje Twoje profile, listy odtwarzania, ulubione, historię i ustawienia do nowej bazy danych. Przewodnik po programach i część danych z pamięci podręcznej zostaną w razie potrzeby pobrane ponownie. Może to potrwać kilka minut.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g>: wykryto uszkodzoną bazę danych</string>
+    <string name="recovery_lost_downloads">pobrane</string>
+    <string name="recovery_lost_favorites">ulubione</string>
+    <string name="recovery_lost_history">historia oglądania i postęp</string>
+    <string name="recovery_lost_other">inne preferencje</string>
+    <string name="recovery_lost_playlists">listy odtwarzania</string>
+    <string name="recovery_lost_profiles">profile</string>
+    <string name="recovery_lost_reminders">przypomnienia</string>
+    <string name="recovery_repair">Napraw</string>
+    <string name="recovery_repairing">Trwa naprawa… Nie wyłączaj urządzenia.</string>
+    <string name="recovery_result_all">Naprawa zakończona. Odzyskano wszystkie Twoje dane.</string>
+    <string name="recovery_result_catalog">Naprawa zakończona. Odzyskano Twoje profile, listy odtwarzania, ulubione, historię i ustawienia. Niektóre kanały lub tytuły wrócą przy następnym odświeżeniu listy odtwarzania i może być konieczne ponowne dodanie ich do ulubionych.</string>
+    <string name="recovery_result_customer">Naprawa zakończona. Odzyskano Twoje profile, listy odtwarzania, ulubione, historię i ustawienia. Przewodnik po programach i dane z pamięci podręcznej zostaną pobrane ponownie.</string>
+    <string name="recovery_result_failed">Nie udało się naprawić bazy danych. Pozostaje ona bez zmian na tym urządzeniu.</string>
+    <string name="recovery_result_low_storage">Za mało wolnego miejsca na naprawę. Zwolnij około <xliff:g id="size">%1$s</xliff:g> i spróbuj ponownie. Niczego nie zmieniono.</string>
+    <string name="recovery_result_no_damage">Nie wykryto uszkodzeń. Niczego nie zmieniono.</string>
+    <string name="recovery_result_partial">Naprawa zakończona, ale części Twoich danych nie udało się odzyskać (<xliff:g id="lost">%1$s</xliff:g>). Kopia uszkodzonej bazy danych pozostaje na tym urządzeniu.</string>
+    <string name="recovery_storage_full">Pamięć urządzenia jest pełna, więc nie można otworzyć bazy danych. Zwolnij trochę miejsca i spróbuj ponownie. Niczego nie usunięto.</string>
+    <string name="update_damaged_download">Aktualizacja nie została pobrana w całości lub jest uszkodzona, więc jej nie zainstalowano. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="update_discovery_incomplete">Podczas sprawdzania aktualizacji nie udało się znaleźć najnowszej wersji tej aplikacji. Spróbuj ponownie później.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> nie ma jeszcze uprawnień do instalowania aktualizacji. Naciśnij Spróbuj ponownie, aby otworzyć ustawienie, zezwól na „Instalowanie nieznanych aplikacji”, a następnie zaktualizuj ponownie. Jeśli ustawienie się nie otworzy, poszukaj go w sekcji Ustawienia, Aplikacje, Specjalny dostęp aplikacji.</string>
+    <string name="update_install_rejected">Instalator systemowy odrzucił aktualizację: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Za mało wolnego miejsca na aktualizację. Zwolnij około <xliff:g id="size">%1$s</xliff:g> i spróbuj ponownie.</string>
+    <string name="update_not_newer">Pobrana aktualizacja nie jest nowsza od zainstalowanej wersji, więc jej nie zainstalowano.</string>
+    <string name="update_not_this_app">Pobrany plik nie jest prawidłową aktualizacją tej aplikacji, więc go nie zainstalowano.</string>
+    <string name="update_rate_limited">Serwer aktualizacji jest teraz zajęty. Spróbuj ponownie później.</string>
+    <string name="update_untrusted_source">Aktualizacja nie pochodziła z oficjalnego serwera wydań przez bezpieczne połączenie, więc jej nie pobrano.</string>
 </resources>

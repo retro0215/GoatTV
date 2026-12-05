@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -21,6 +24,8 @@ import kotlinx.coroutines.launch
 class SportsEventsViewModel(
     private val store: SportsLiveStore,
     gameCenter: SportsGameCenterConfig,
+    private val connectivity: tv.own.owntv.core.network.ConnectivityObserver,
+    settings: tv.own.owntv.features.settings.data.SettingsRepository,
 ) : ViewModel() {
 
     /** The store's slate; in debug fixture mode, with the Game Center fixtures at the front of Popular. */
@@ -65,6 +70,29 @@ class SportsEventsViewModel(
     val whereToWatch: StateFlow<SportsWhereToWatchState?> = _whereToWatch.asStateFlow()
     private var whereToWatchJob: kotlinx.coroutines.Job? = null
 
+    /** Counts profile changes: channels matched before the last one are never shown. */
+    private var profileEpoch = 0
+
+    init {
+        // BUG-025 (Phase 10M): this view model outlives a profile switch, and what it holds names channels. Where to
+        // Watch stayed open with the previous profile's list, and the pane kept its event video and feed.
+        viewModelScope.launch {
+            var last: Long? = null
+            settings.activeProfileId.collect { id ->
+                if (last != null && id != last) onProfileChanged()
+                last = id
+            }
+        }
+    }
+
+    private fun onProfileChanged() {
+        profileEpoch++
+        closeWhereToWatch()
+        preview.onProfileChanged(::latestEvent)
+    }
+
+    private fun latestEvent(id: String): SportsEvent? = (state.value as? SportsLiveState.Content)?.slate?.eventsById?.get(id)
+
     /**
      * The event's channels that pass LOCAL verification right now (active Xtream source, sourceId +
      * remoteId, EPG / name agreement), in backend rank order. Empty whenever event channels are off.
@@ -87,6 +115,15 @@ class SportsEventsViewModel(
         const val TAG = "SportsChannels"
     }
 
+    /** BUG-026: why an event has no channel to offer, when the customer can do something about it. */
+    suspend fun needsActivePlaylist(event: SportsEvent): Boolean {
+        if (!eventChannelsEnabled) return false
+        val r = resolver ?: return false
+        val refs = channelSource.refs(event)
+        if (refs.isEmpty()) return false
+        return r.resolve(refs).rejected.any { it.reason == RejectReason.NO_ACTIVE_PLAYLIST }
+    }
+
     /** Re-verify one channel at action time; null if it no longer passes (never play an unverified feed). */
     suspend fun reverify(event: SportsEvent, channelId: Long): ResolvedSportsChannel? =
         verifiedChannels(event).firstOrNull { it.channel.id == channelId }
@@ -96,10 +133,12 @@ class SportsEventsViewModel(
         whereToWatchJob?.cancel()
         _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, channels = null)
         syncEventModal()
+        val epoch = profileEpoch
         whereToWatchJob = viewModelScope.launch {
             val list = verifiedChannels(event)
-            if (_whereToWatch.value?.eventId == event.id) {
-                _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, list, preview.selectedFeedFor(event.id))
+            val choose = list.isEmpty() && needsActivePlaylist(event)
+            if (epoch == profileEpoch && _whereToWatch.value?.eventId == event.id) {
+                _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, list, preview.selectedFeedFor(event.id), needsActivePlaylist = choose)
             }
         }
     }
@@ -138,7 +177,7 @@ class SportsEventsViewModel(
         get() = _whereToWatch.value != null || _selectedEventId.value != null || eventMenuOpen
 
     private fun syncEventModal() {
-        preview.setModalOpen(isEventModalOpen) { id -> (state.value as? SportsLiveState.Content)?.slate?.eventsById?.get(id) }
+        preview.setModalOpen(isEventModalOpen, ::latestEvent)
     }
 
     /** An event card gained focus: Game Center immediately; a LIVE event with a verified channel may
@@ -154,11 +193,42 @@ class SportsEventsViewModel(
      * the background. Respects the store's schedule, so returning to Sports doesn't refetch early.
      */
     suspend fun runWhileVisible() {
-        while (true) {
-            val wait = store.millisUntilDue()
-            if (wait > 0) delay(wait)
-            store.refresh()
+        // BUG-022: the Game Center loop now follows the same window as the slate loop (Sports composed AND the app
+        // started): it stops when this is cancelled and resumes when it runs again.
+        preview.onVisible()
+        try {
+            kotlinx.coroutines.coroutineScope {
+                // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
+                store.refreshNowIfFailing()
+                // ...and the moment the network returns while it is failing (a change only; not the current value).
+                launch {
+                    connectivity.isOnline
+                        .distinctUntilChanged()
+                        .drop(1)
+                        .filter { it }
+                        .collect { if (store.refreshNowIfFailing()) wake.trySend(Unit) }
+                }
+                while (true) {
+                    val wait = store.millisUntilDue()
+                    if (wait > 0) {
+                        // A refresh made in between (Retry, network back) moves the schedule: wake and re-read it.
+                        kotlinx.coroutines.withTimeoutOrNull(wait) { wake.receive() }
+                        continue
+                    }
+                    store.refresh()
+                }
+            }
+        } finally {
+            preview.onHidden()
         }
+    }
+
+    /** Wakes the refresh loop after a refresh made outside it (Retry, network back), so it never repeats one. */
+    private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    /** BUG-024: the Retry button on "temporarily unavailable". */
+    fun retryNow() {
+        viewModelScope.launch { if (store.refreshNowIfFailing()) wake.trySend(Unit) }
     }
 }
 
@@ -177,4 +247,6 @@ data class SportsWhereToWatchState(
     val channels: List<ResolvedSportsChannel>?,
     /** The feed already chosen for this event in this session, if any (marked in the list). */
     val selectedChannelId: Long? = null,
+    /** BUG-026: nothing to offer because several Xtream playlists exist and none is the active one. */
+    val needsActivePlaylist: Boolean = false,
 )

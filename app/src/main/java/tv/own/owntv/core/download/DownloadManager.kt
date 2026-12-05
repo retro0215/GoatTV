@@ -82,14 +82,35 @@ class DownloadManager(
             // streaming into the unlinked file and "completes" a download that no longer exists.
             engine.suspendTransfer(download.id)
             try {
-                download.filePath?.let { runCatching { File(it).delete() } } // start fresh
-                downloadDao.updateProgress(download.id, DownloadStatus.QUEUED, 0, download.totalBytes, System.currentTimeMillis())
+                val path = download.filePath
+                val file = path?.let(::File)
+                val others = if (path != null) downloadDao.othersAtPath(path, download.id) else emptyList()
+                val now = System.currentTimeMillis()
+                when {
+                    // STORAGE-009: another profile's completed download of the same title is this file: adopt it.
+                    file != null && DownloadFileCleanup.completedSibling(others, file) != null ->
+                        downloadDao.updateProgress(download.id, DownloadStatus.COMPLETED, file.length(), file.length(), now)
+                    // BUG-044: stopped for lack of storage: the customer freed some; resume, the bytes are good.
+                    engine.failures.isStorage(download.id) ->
+                        downloadDao.updateProgress(download.id, DownloadStatus.QUEUED, DownloadResume.bytesOnDisk(file, 0), download.totalBytes, now)
+                    // Shared with another profile's unfinished download: keep the bytes and resume instead.
+                    others.isNotEmpty() ->
+                        downloadDao.updateProgress(download.id, DownloadStatus.QUEUED, DownloadResume.bytesOnDisk(file, 0), download.totalBytes, now)
+                    else -> {
+                        file?.let { runCatching { it.delete() } } // start fresh
+                        downloadDao.updateProgress(download.id, DownloadStatus.QUEUED, 0, download.totalBytes, now)
+                    }
+                }
             } finally {
+                engine.failures.clear(download.id)
                 engine.release(download.id)
             }
             kick()
         }
     }
+
+    /** BUG-044: the downloads that stopped for lack of storage (the screen says so instead of "couldn't reach"). */
+    val storageFailures: kotlinx.coroutines.flow.StateFlow<Set<Long>> get() = engine.failures.storageFailures
 
     /** Stop the running download but keep the partial file so it can resume. */
     fun pause(download: DownloadEntity) {
@@ -121,9 +142,14 @@ class DownloadManager(
         scope.launch {
             engine.suspendTransfer(download.id)
             try {
-                download.filePath?.let { runCatching { File(it).delete() } }
+                // STORAGE-004: two profiles that download the same title share one file. Deleting one profile's
+                // download keeps the file while another row still uses it.
+                download.filePath?.let { path ->
+                    if (!DownloadFileCleanup.isShared(downloadDao.ownedFilePaths(), path)) runCatching { File(path).delete() }
+                }
                 downloadDao.delete(download)
             } finally {
+                engine.failures.clear(download.id)
                 engine.release(download.id)
             }
             kick()

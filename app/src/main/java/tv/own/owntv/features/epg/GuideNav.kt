@@ -48,7 +48,7 @@ internal object GuideNav {
     /**
      * How a category change is applied. Re-filtering the last full list is enough unless there is none
      * yet, a full load is already running (it applies the newest category itself), or the category is a
-     * custom one (its members bypass the hidden-category filter the last list already applied).
+     * custom one (its members are read from the database again).
      */
     fun categoryChange(hasLastList: Boolean, fullLoadRunning: Boolean, customCategory: Boolean): CategoryChange =
         if (!hasLastList || fullLoadRunning || customCategory) CategoryChange.FULL_LOAD else CategoryChange.FILTER_LAST_LIST
@@ -489,8 +489,15 @@ internal object GuideNav {
     fun visibleChannels(
         channels: List<ChannelEntity>,
         showAll: Boolean,
+        noGuideLoadedYet: Boolean = false,
         hasProgrammes: (ChannelEntity) -> Boolean?,
-    ): List<ChannelEntity> = if (showAll) channels else channels.filter { hasProgrammes(it) != false }
+    ): List<ChannelEntity> = when {
+        showAll -> channels
+        // Phase 10O (B4): with nothing loaded, [hasProgrammes] is false exactly for a channel without a guide key and
+        // null for the rest: the same rows, without a call per channel on the main thread.
+        noGuideLoadedYet -> channels.filter { !it.epgChannelId.isNullOrBlank() }
+        else -> channels.filter { hasProgrammes(it) != false }
+    }
 
     /**
      * Category filter: a custom category keeps its member channels; a provider category keeps its

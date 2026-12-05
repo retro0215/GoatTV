@@ -25,6 +25,8 @@ class SportsChannelResolverTest {
         val byKey = channels.associateBy { it.sourceId to it.remoteId!! }
         val lookups = mutableListOf<Pair<Long, String>>()
         override suspend fun activeSource() = active
+        override suspend fun channelAccess(): tv.own.owntv.core.content.LiveChannelAccess? = tv.own.owntv.core.content.LiveChannelAccess(profileId = 1, isKids = false, hiddenItemKeys = emptySet(), hiddenCategoryIds = emptySet(), knownCategoryIds = emptySet())
+        override suspend fun isActiveProfile(profileId: Long) = true
         override suspend fun findByRemote(sourceId: Long, remoteId: String): ChannelEntity? {
             lookups += sourceId to remoteId
             return byKey[sourceId to remoteId]
@@ -83,6 +85,8 @@ class SportsChannelResolverTest {
     fun `a row from another source is rejected even if the lookup returned it`() = runBlocking {
         val leaky = object : SportsChannelLookup {
             override suspend fun activeSource() = xtream
+            override suspend fun channelAccess(): tv.own.owntv.core.content.LiveChannelAccess? = tv.own.owntv.core.content.LiveChannelAccess(profileId = 1, isKids = false, hiddenItemKeys = emptySet(), hiddenCategoryIds = emptySet(), knownCategoryIds = emptySet())
+            override suspend fun isActiveProfile(profileId: Long) = true
             override suspend fun findByRemote(sourceId: Long, remoteId: String) = locals.last() // sourceId 9
         }
         val r = SportsChannelResolver(leaky).resolve(listOf(ref("52001", "US: ESPN", "ESPN.us")))

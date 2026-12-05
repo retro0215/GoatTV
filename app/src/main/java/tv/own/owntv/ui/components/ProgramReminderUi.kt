@@ -30,7 +30,8 @@ class ReminderMessages internal constructor(
         ProgramReminders.SetResult.ALREADY_SET -> alreadySet
         ProgramReminders.SetResult.OTHER_PROFILE -> otherProfile
         ProgramReminders.SetResult.NOT_IN_PROFILE,
-        ProgramReminders.SetResult.CHANNEL_MISSING -> unavailable
+        ProgramReminders.SetResult.CHANNEL_MISSING,
+        ProgramReminders.SetResult.RESTRICTED -> unavailable
         ProgramReminders.SetResult.ENDED -> ended
     }
 

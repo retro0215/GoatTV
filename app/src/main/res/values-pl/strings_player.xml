@@ -236,6 +236,12 @@
     <string name="player_reason_one_session_provider">Dostawca pozwala na jedną sesję naraz</string>
     <string name="player_reason_mpv_handoff">Przekazano ten kanał do mpv</string>
     <string name="player_reason_stream_report">Raport strumienia</string>
+    <string name="player_tune_still_connecting">Nadal trwa łączenie\u2026</string>
+    <string name="player_tune_trying_another_way">Próba innego sposobu odtworzenia tego kanału\u2026</string>
+    <string name="player_tune_reconnecting">Ponowne łączenie\u2026</string>
+    <string name="player_tune_back_to_cancel">Naciśnij Wstecz, aby anulować</string>
+    <string name="player_reason_portal_auth">Portal nie zaakceptował tego urządzenia. Sprawdź adres MAC i subskrypcję.</string>
+    <string name="player_reason_portal_busy">Portal jest zajęty lub chwilowo niedostępny. Spróbuj ponownie za chwilę.</string>
     <string name="player_stream_audio_output">Wyjście audio</string>
     <string name="player_stream_live_buffer">Bufor na żywo</string>
     <string name="player_stream_audio_passthrough">passthrough (telewizor/amplituner dekoduje)</string>
@@ -261,4 +267,7 @@
     <string name="player_reason_live_no_fallback">Odtwarzanie na żywo nie powiodło się – nie pozostał żaden wariant zapasowy</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> Ponowna próba za <xliff:g id="seconds">%3$d</xliff:g> s.</string>
     <string name="player_provider_busy">Dostawca jest zajęty.</string>
+    <string name="player_audio_remembered">Zapamiętane dla tego serialu</string>
+    <string name="player_audio_use_default">Użyj języka domyślnego</string>
+    <string name="player_audio_use_default_detail">Ustawienia: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

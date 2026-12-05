@@ -21,6 +21,18 @@ internal object SportsTimeLabels {
         return offset
     }
 
+    /** BUG-031: milliseconds until the next local midnight (the next moment "Today" / "Tomorrow" can change). */
+    fun millisUntilNextDay(nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Long {
+        val next = Calendar.getInstance(zone).apply { timeInMillis = nowMs; truncateToDay(); add(Calendar.DAY_OF_YEAR, 1) }
+        return (next.timeInMillis - nowMs).coerceAtLeast(1L)
+    }
+
+    /** BUG-031: the local calendar day of [nowMs], as a key that changes exactly at midnight. */
+    fun dayKey(nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Int {
+        val c = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
+        return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
+    }
+
     private fun Calendar.truncateToDay() {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }

@@ -31,7 +31,8 @@ internal object MultiscreenPickerPaging {
     ): () -> PagingSource<Int, ChannelEntity> = {
         when {
             query.isNotBlank() -> dao.searchAll(query, sourceIds)
-            key is LiveKey.Favorites -> dao.pagingFavorites(profileId)
+            // BUG-029: scoped to the active playlists like History (it listed every playlist's favorites).
+            key is LiveKey.Favorites -> dao.pagingFavoritesForSources(profileId, sourceIds)
             key is LiveKey.History -> dao.pagingHistory(profileId, sourceIds)
             key is LiveKey.Folder -> dao.pagingByCategory(key.id)
             else -> dao.pagingAllOriginal(sourceIds)

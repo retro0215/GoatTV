@@ -180,4 +180,46 @@
     <string name="home_trending_resume">Fortsæt</string>
     <string name="home_trending_next">Næste</string>
     <string name="home_trending_unavailable">Denne version er ikke længere tilgængelig</string>
+    <string name="profiles_add_from_gate_blocked">Hvis du vil tilføje en profil, skal du åbne Indstillinger → Profiler fra en forælders profil.</string>
+    <string name="profiles_manage_kids_blocked">Profiler kan kun ændres fra en forælders profil.</string>
+    <string name="profiles_manage_pin_again">Indtast profilens PIN igen for at foretage denne ændring.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">For mange forkerte PIN-koder — prøv igen om <xliff:g id="count">%1$d</xliff:g> minut</item>
+        <item quantity="other">For mange forkerte PIN-koder — prøv igen om <xliff:g id="count">%1$d</xliff:g> minutter</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">For mange forkerte PIN-koder — prøv igen om <xliff:g id="count">%1$d</xliff:g> sekund</item>
+        <item quantity="other">For mange forkerte PIN-koder — prøv igen om <xliff:g id="count">%1$d</xliff:g> sekunder</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">Automatisk reparation lykkedes ikke efter flere forsøg. Databasen forbliver uændret på denne enhed.</string>
+    <string name="recovery_busy">Databasen er optaget, eller lageret svarede ikke. Prøv igen om lidt. Intet blev slettet.</string>
+    <string name="recovery_continue">Fortsæt</string>
+    <string name="recovery_damaged_body">En del af databasefilen er beskadiget, hvilket kan ske efter en strømafbrydelse. Intet er blevet slettet.\n\nReparationen kopierer dine profiler, afspilningslister, favoritter, historik og indstillinger over i en ny database. Programguiden og nogle cachelagrede oplysninger downloades igen efter behov. Det kan tage et par minutter.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> fandt en beskadiget database</string>
+    <string name="recovery_lost_downloads">downloads</string>
+    <string name="recovery_lost_favorites">favoritter</string>
+    <string name="recovery_lost_history">afspilningshistorik og fremskridt</string>
+    <string name="recovery_lost_other">andre præferencer</string>
+    <string name="recovery_lost_playlists">afspilningslister</string>
+    <string name="recovery_lost_profiles">profiler</string>
+    <string name="recovery_lost_reminders">påmindelser</string>
+    <string name="recovery_repair">Reparér</string>
+    <string name="recovery_repairing">Reparerer… Sluk ikke enheden.</string>
+    <string name="recovery_result_all">Reparationen er fuldført. Alle dine data blev gendannet.</string>
+    <string name="recovery_result_catalog">Reparationen er fuldført. Dine profiler, afspilningslister, favoritter, historik og indstillinger blev gendannet. Nogle kanaler eller titler kommer tilbage ved næste opdatering af afspilningslisten, og de pågældende titler skal muligvis føjes til favoritter igen.</string>
+    <string name="recovery_result_customer">Reparationen er fuldført. Dine profiler, afspilningslister, favoritter, historik og indstillinger blev gendannet. Programguiden og cachelagrede oplysninger downloades igen.</string>
+    <string name="recovery_result_failed">Databasen kunne ikke repareres. Den forbliver uændret på denne enhed.</string>
+    <string name="recovery_result_low_storage">Ikke nok ledig lagerplads til reparationen. Frigør ca. <xliff:g id="size">%1$s</xliff:g>, og prøv igen. Intet blev ændret.</string>
+    <string name="recovery_result_no_damage">Der blev ikke fundet nogen skade. Intet blev ændret.</string>
+    <string name="recovery_result_partial">Reparationen er afsluttet, men nogle af dine data kunne ikke gendannes (<xliff:g id="lost">%1$s</xliff:g>). En kopi af den beskadigede database gemmes på denne enhed.</string>
+    <string name="recovery_storage_full">Enhedens lager er fuldt, så databasen kan ikke åbnes. Frigør noget plads, og prøv igen. Intet blev slettet.</string>
+    <string name="update_damaged_download">Opdateringen blev ikke downloadet helt eller ankom beskadiget, så den blev ikke installeret. Tjek din forbindelse, og prøv igen.</string>
+    <string name="update_discovery_incomplete">Opdateringstjekket kunne ikke finde den nyeste udgivelse af denne app. Prøv igen senere.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> har endnu ikke tilladelse til at installere opdateringer. Tryk på Prøv igen for at åbne indstillingen, tillad “Installer ukendte apps”, og opdater derefter igen. Hvis indstillingen ikke åbner, kan du finde den under Indstillinger, Apps, Særlig appadgang.</string>
+    <string name="update_install_rejected">Systemets installationsprogram afviste opdateringen: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Ikke nok ledig lagerplads til opdateringen. Frigør ca. <xliff:g id="size">%1$s</xliff:g>, og prøv igen.</string>
+    <string name="update_not_newer">Den downloadede opdatering er ikke nyere end den installerede version, så den blev ikke installeret.</string>
+    <string name="update_not_this_app">Den downloadede fil er ikke en gyldig opdatering til denne app, så den blev ikke installeret.</string>
+    <string name="update_rate_limited">Opdateringsserveren er optaget lige nu. Prøv igen senere.</string>
+    <string name="update_untrusted_source">Opdateringen kom ikke fra den officielle udgivelsesserver via en sikker forbindelse, så den blev ikke downloadet.</string>
 </resources>

@@ -69,6 +69,16 @@ fun UpcomingRemindersScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Header(stringResource(R.string.content_reminder_upcoming), onBack)
         Spacer(Modifier.height(12.dp))
+        // BUG-027: when Android does not let the app post notifications, say so: reminders then only appear while
+        // the app is open. Read each time the screen opens (the customer may have changed it in Android settings).
+        val notificationsOff = remember { !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() }
+        if (notificationsOff) {
+            Text(
+                stringResource(R.string.content_reminder_notifications_off),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
         if (upcoming.isEmpty()) {
             Text(
                 stringResource(R.string.content_reminder_upcoming_empty),

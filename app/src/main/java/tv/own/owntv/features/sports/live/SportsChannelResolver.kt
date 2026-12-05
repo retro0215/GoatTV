@@ -26,9 +26,15 @@ class SportsChannelResolver(private val lookup: SportsChannelLookup) {
 
     suspend fun resolve(refs: List<SportsChannelRef>): SportsChannelResolution {
         if (refs.isEmpty()) return SportsChannelResolution(emptyList(), emptyList())
+        // BUG-025: the active profile's Live TV rules (Kids adult filter, hidden groups and channels) gate
+        // every event channel — Watch, Select Channel, preview, event video and Multiscreen all resolve here.
+        // No rules (still loading, unreadable) means nothing is offered: fail closed, before any lookup.
+        val access = lookup.channelAccess()
+            ?: return SportsChannelResolution(emptyList(), refs.map { RejectedSportsChannel(it, RejectReason.RESTRICTED) })
         val source = lookup.activeSource()
         if (source == null || source.type != SourceType.XTREAM) {
-            return SportsChannelResolution(emptyList(), refs.map { RejectedSportsChannel(it, RejectReason.NO_ELIGIBLE_SOURCE) })
+            val reason = if (source == null && lookup.needsActivePlaylist()) RejectReason.NO_ACTIVE_PLAYLIST else RejectReason.NO_ELIGIBLE_SOURCE
+            return SportsChannelResolution(emptyList(), refs.map { RejectedSportsChannel(it, reason) })
         }
         val accepted = ArrayList<ResolvedSportsChannel>()
         val rejected = ArrayList<RejectedSportsChannel>()
@@ -41,9 +47,15 @@ class SportsChannelResolver(private val lookup: SportsChannelLookup) {
                 local == null -> rejected += RejectedSportsChannel(ref, RejectReason.NOT_FOUND)
                 local.sourceId != source.id -> rejected += RejectedSportsChannel(ref, RejectReason.WRONG_SOURCE)
                 !identityAgrees(ref, local) -> rejected += RejectedSportsChannel(ref, RejectReason.IDENTITY_MISMATCH)
+                !access.allows(local) -> rejected += RejectedSportsChannel(ref, RejectReason.RESTRICTED)
                 !seenLocal.add(local.id) -> Unit // the same local channel twice: keep the higher-ranked one
                 else -> accepted += ResolvedSportsChannel(ref, local)
             }
+        }
+        // BUG-025 (Phase 10M): the profile may have changed while the channels were read. This match used the previous
+        // profile's rules, so nothing in it is offered to the new one.
+        if (!lookup.isActiveProfile(access.profileId)) {
+            return SportsChannelResolution(emptyList(), refs.map { RejectedSportsChannel(it, RejectReason.RESTRICTED) })
         }
         return SportsChannelResolution(accepted, rejected)
     }
@@ -88,6 +100,18 @@ interface SportsChannelLookup {
     suspend fun activeSource(): SourceEntity?
 
     suspend fun findByRemote(sourceId: Long, remoteId: String): ChannelEntity?
+
+    /** The active profile's live-channel rules, or null when they cannot be established (nothing resolves). */
+    suspend fun channelAccess(): tv.own.owntv.core.content.LiveChannelAccess?
+
+    /** Whether [profileId] is still the profile in use. Checked after the lookups, which can outlast a profile switch. */
+    suspend fun isActiveProfile(profileId: Long): Boolean
+
+    /**
+     * BUG-026: no active source only because the profile has several Xtream playlists and none is chosen as the
+     * active one: Where to Watch then says to choose one (instead of silently offering nothing).
+     */
+    suspend fun needsActivePlaylist(): Boolean = false
 }
 
 /**
@@ -98,24 +122,51 @@ class RoomSportsChannelLookup(
     private val sourceRepository: SourceRepository,
     private val settings: SettingsRepository,
     private val channelDao: ChannelDao,
+    private val accessReader: tv.own.owntv.core.content.LiveChannelAccessReader,
 ) : SportsChannelLookup {
+    override suspend fun channelAccess(): tv.own.owntv.core.content.LiveChannelAccess? = accessReader.current()
+
+    override suspend fun isActiveProfile(profileId: Long): Boolean = settings.activeProfileId.first() == profileId
+
     override suspend fun activeSource(): SourceEntity? {
         val profileId = settings.activeProfileId.first()
         val sources = sourceRepository.observeSources(profileId).first()
-        val defaultId = settings.defaultSourceId.first()
-        if (defaultId > 0) return sources.firstOrNull { it.id == defaultId }
-        return sources.filter { it.type == SourceType.XTREAM }.singleOrNull()
+        return SportsActiveSource.pick(sources, settings.defaultSourceId.first())
+    }
+
+    override suspend fun needsActivePlaylist(): Boolean {
+        val profileId = settings.activeProfileId.first()
+        val sources = sourceRepository.observeSources(profileId).first()
+        return SportsActiveSource.needsChoice(sources, settings.defaultSourceId.first())
     }
 
     override suspend fun findByRemote(sourceId: Long, remoteId: String): ChannelEntity? =
         channelDao.findByRemote(sourceId, remoteId)
 }
 
+/**
+ * Which of the profile's playlists Sports resolves event channels on. BUG-023: the active-playlist key is one global
+ * setting; a default that is not one of THIS profile's playlists is ignored (as everywhere else), instead of leaving
+ * the profile with no source at all. BUG-026: with several Xtream playlists and no active one there is still no
+ * guess (the backend matched one provider's stream ids; another provider's ids could name other channels) — the
+ * customer is told to choose one.
+ */
+internal object SportsActiveSource {
+    fun pick(sources: List<SourceEntity>, defaultId: Long): SourceEntity? {
+        if (defaultId > 0) sources.firstOrNull { it.id == defaultId }?.let { return it }
+        return sources.filter { it.type == SourceType.XTREAM }.singleOrNull()
+    }
+
+    fun needsChoice(sources: List<SourceEntity>, defaultId: Long): Boolean =
+        pick(sources, defaultId) == null && sources.count { it.type == SourceType.XTREAM } > 1
+}
+
 data class ResolvedSportsChannel(val ref: SportsChannelRef, val channel: ChannelEntity)
 
 data class RejectedSportsChannel(val ref: SportsChannelRef, val reason: RejectReason)
 
-enum class RejectReason { NO_ELIGIBLE_SOURCE, NOT_FOUND, WRONG_SOURCE, IDENTITY_MISMATCH }
+/** [RESTRICTED]: the active profile may not watch it (Kids adult filter, hidden), or its rules are unknown. */
+enum class RejectReason { NO_ELIGIBLE_SOURCE, NO_ACTIVE_PLAYLIST, NOT_FOUND, WRONG_SOURCE, IDENTITY_MISMATCH, RESTRICTED }
 
 data class SportsChannelResolution(
     val accepted: List<ResolvedSportsChannel>,

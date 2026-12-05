@@ -383,4 +383,10 @@
     <string name="content_epg_offset_channel_only">هذه القناة فقط · الإزاحة العامة هي <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">استخدم الإزاحة العامة</string>
     <string name="content_preview_single_stream">المعاينة متوقفة — مزود الخدمة لديك يسمح ببث واحد فقط في كل مرة</string>
+    <string name="content_downloads_no_storage_message">لا توجد مساحة تخزين كافية — أفرغ بعض المساحة، ثم اضغط على «إعادة المحاولة» للمتابعة.</string>
+    <string name="content_multiscreen_connection_limit">حساب قائمة التشغيل هذه يستخدم كل اتصالاته المتاحة بالفعل. أزل إحدى شاشاته أولًا.</string>
+    <string name="content_multiscreen_not_allowed">هذه القناة غير متاحة في هذا الملف الشخصي</string>
+    <string name="content_multiscreen_press_ok_retry">اضغط على «موافق» لإعادة المحاولة</string>
+    <string name="content_multiscreen_tile_connection_limit">تم بلوغ حد الاتصالات لهذا الحساب</string>
+    <string name="content_reminder_notifications_off">الإشعارات متوقفة لهذا التطبيق، لذا لا تظهر التذكيرات إلا أثناء فتحه. يمكنك تفعيلها من إعدادات Android.</string>
 </resources>

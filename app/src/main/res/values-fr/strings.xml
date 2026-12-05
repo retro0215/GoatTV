@@ -176,4 +176,53 @@
         <item quantity="many">Tendances actuelles masquées · seulement <xliff:g id="count">%1$d</xliff:g> correspondances</item>
         <item quantity="other">Tendances actuelles masquées · seulement <xliff:g id="count">%1$d</xliff:g> correspondances</item>
     </plurals>
+    <string name="room_channel_restricted_desc">La chaîne de ce salon n’est pas disponible sur ce profil.</string>
+    <string name="room_unavailable">Ce salon n’est plus disponible.</string>
+    <string name="sports_watch_choose_playlist">Choisissez une liste de lecture active (Paramètres) pour voir les chaînes de cet événement.</string>
+    <string name="room_screen_title">SALONS SOCIAUX</string>
+    <string name="room_screen_subtitle">Salons sociaux <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="room_list_title">SALONS DISPONIBLES</string>
+    <string name="room_list_loading">Chargement des salons…</string>
+    <string name="room_list_error">Impossible de charger les salons sociaux</string>
+    <string name="room_list_empty">Aucun salon social disponible</string>
+    <string name="room_status_upcoming">À VENIR</string>
+    <string name="room_status_upcoming_at">À VENIR • Début : <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">TERMINÉ</string>
+    <string name="room_opens_at">Ouverture du salon : <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">Ouverture du salon : <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">Le salon n’est pas ouvert</string>
+    <string name="room_select">Sélectionner →</string>
+    <string name="room_locked">Verrouillé 🔒</string>
+    <string name="room_upcoming">Le salon n’a pas encore ouvert</string>
+    <string name="room_closed">Ce salon est terminé ou fermé</string>
+    <string name="room_viewer">Membre</string>
+    <string name="room_connect_phone">Connecter un téléphone</string>
+    <string name="room_phone_connected">Téléphone connecté</string>
+    <string name="room_chat_title">DISCUSSION</string>
+    <string name="pairing_title">CONNECTEZ VOTRE TÉLÉPHONE</string>
+    <string name="pairing_subtitle">Associez votre appareil mobile pour contrôler les salons sociaux <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="pairing_loading">Initialisation de l’association sécurisée…</string>
+    <string name="pairing_scan_qr">Scannez le code QR</string>
+    <string name="pairing_qr_description">Code QR d’association</string>
+    <string name="pairing_enter_code">Ou saisissez le code</string>
+    <string name="pairing_code_expires">Le code expire dans : <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">Vous ne voulez pas scanner ?\nOuvrez <xliff:g id="address">%1$s</xliff:g> sur votre téléphone\net saisissez le code à 6 chiffres ci-dessus.</string>
+    <string name="pairing_instructions">Instructions :</string>
+    <string name="pairing_step_open">1. Ouvrez <xliff:g id="address">%1$s</xliff:g> sur votre téléphone.</string>
+    <string name="pairing_step_scan">2. Scannez le code QR ou saisissez le code à 6 chiffres pour vous connecter.</string>
+    <string name="pairing_connected_title">TÉLÉPHONE CONNECTÉ</string>
+    <string name="pairing_connected_room">Connexion au salon social réussie.</string>
+    <string name="pairing_connected_phone">Votre téléphone est connecté.</string>
+    <string name="pairing_expired">Le code d’association a expiré</string>
+    <string name="pairing_new_code">Générer un nouveau code</string>
+    <string name="pairing_cancelled">Association annulée</string>
+    <string name="pairing_failed">Impossible de créer un code d’association. Vérifiez votre connexion Internet et réessayez.</string>
+    <string name="common_nav_social_rooms">Salons sociaux</string>
+    <string name="room_channel_unavailable">● Chaîne indisponible</string>
+    <string name="room_chat_input_indicator">Messages envoyés depuis le téléphone connecté</string>
+    <string name="room_loading_channel">Chargement de la chaîne…</string>
+    <string name="room_loading_feed">Chargement du direct…</string>
+    <string name="room_no_messages">Aucun message pour le moment.\nEnvoyez-en depuis le téléphone connecté.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> a réagi avec <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">La chaîne en direct associée est introuvable sur cet appareil.</string>
 </resources>

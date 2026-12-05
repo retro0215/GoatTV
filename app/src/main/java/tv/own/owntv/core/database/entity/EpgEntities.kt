@@ -38,11 +38,9 @@ data class EpgChannelEntity(
     tableName = "epg_programmes",
     indices = [
         Index(value = ["epgChannelId", "startMs"]),
-        Index("sourceId"),
         Index("stopMs"),
-        // Guide read-index (v4.0.0 EPG-perf): also created at runtime by EpgRepository.ensureEpgIndexes()
-        // and in MIGRATION_3_4 — declared here so Room's schema validation expects it.
-        Index(value = ["sourceId", "epgChannelId"]),
+        // v39 (PERF-005): `sourceId` and `(sourceId, epgChannelId)` were dropped. Both are leading prefixes of the
+        // unique natural key below, which serves the same seeks (covering), so they only cost writes and storage.
         Index(value = ["sourceId", "epgChannelId", "startMs"], unique = true, name = "index_epg_programmes_natural_key"),
     ],
 )

@@ -26,6 +26,15 @@ class GuideLoadTest {
         assertFalse("window moved", GuideLoad.reuse(key(), key(windowStart = 2_000L), 1, 1, hasList = true, importRunning = false))
     }
 
+    @Test fun `changed rules load again, also when only the half hour moved`() {
+        val kids = key().copy(rules = "kids")
+        assertFalse(GuideLoad.reuse(key(), kids, 1, 1, hasList = true, importRunning = false))
+        assertTrue(GuideLoad.reuse(kids, kids.copy(), 1, 1, hasList = true, importRunning = false))
+        val later = key(windowStart = 2_000L)
+        assertTrue(GuideLoad.reuseList(key(), later, 1, 1, hasList = true, importRunning = false))
+        assertFalse(GuideLoad.reuseList(key(), later.copy(rules = "kids"), 1, 1, hasList = true, importRunning = false))
+    }
+
     // ---- Cold opening ------------------------------------------------------------------------------------
 
     @Test fun `a cold open always loads`() {

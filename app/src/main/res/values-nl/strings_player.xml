@@ -222,6 +222,12 @@
     <string name="player_reason_one_session_provider">Provider staat slechts één sessie tegelijk toe</string>
     <string name="player_reason_mpv_handoff">Deze zender overgedragen aan mpv</string>
     <string name="player_reason_stream_report">Streamrapport</string>
+    <string name="player_tune_still_connecting">Nog steeds bezig met verbinden\u2026</string>
+    <string name="player_tune_trying_another_way">Een andere manier proberen om dit kanaal af te spelen\u2026</string>
+    <string name="player_tune_reconnecting">Opnieuw verbinden\u2026</string>
+    <string name="player_tune_back_to_cancel">Druk op Terug om te annuleren</string>
+    <string name="player_reason_portal_auth">Het portaal heeft dit apparaat niet geaccepteerd. Controleer het MAC-adres en het abonnement.</string>
+    <string name="player_reason_portal_busy">Het portaal is bezet of tijdelijk niet beschikbaar. Probeer het zo opnieuw.</string>
     <string name="player_stream_audio_output">Audio-uit</string>
     <string name="player_stream_live_buffer">Live-buffer</string>
     <string name="player_stream_audio_passthrough">passthrough (tv/receiver decodeert)</string>
@@ -247,4 +253,7 @@
     <string name="player_reason_live_no_fallback">Live-weergave mislukt — er is geen fallback meer over</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> Over <xliff:g id="seconds">%3$d</xliff:g> s opnieuw proberen.</string>
     <string name="player_provider_busy">De aanbieder is bezet.</string>
+    <string name="player_audio_remembered">Onthouden voor deze serie</string>
+    <string name="player_audio_use_default">Standaardtaal gebruiken</string>
+    <string name="player_audio_use_default_detail">Instellingen: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

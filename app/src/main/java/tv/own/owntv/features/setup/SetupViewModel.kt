@@ -53,6 +53,7 @@ class SetupViewModel(
     private val catalogSyncScheduler: CatalogSyncScheduler,
     private val stalkerAuth: tv.own.owntv.core.stalker.StalkerAuthManager,
     private val companion: tv.own.owntv.core.companion.CompanionController,
+    private val profileGuard: tv.own.owntv.core.content.ProfileManagementGuard,
 ) : ViewModel() {
 
     // ---- Remote (companion) add-source: a LAN web form fills the Add Source screen from another device. ----
@@ -126,6 +127,8 @@ class SetupViewModel(
         data object InvalidMac : SetupFailure
         data object BackupRead : SetupFailure
         data object Restore : SetupFailure
+        /** BUG-046: restore refused — a Kids profile, or an unknown profile behind a parental lock. */
+        data object RestoreNotAllowed : SetupFailure
         data class Sync(val failure: FriendlySyncFailure) : SetupFailure
     }
 
@@ -139,6 +142,8 @@ class SetupViewModel(
             val restoredItems: Int? = null,
             val passwordsOmitted: Boolean = false,
             val skippedSources: Int = 0,
+            /** SEC-001: playlists left out because their login-bearing link was not in the backup. */
+            val playlistsNeedingLogin: Int = 0,
             val invalidLocale: Boolean = false,
         ) : ImportState
         data class Failed(val failure: SetupFailure) : ImportState
@@ -165,6 +170,9 @@ class SetupViewModel(
     /** Creates the profile (not active yet); the rest of onboarding attaches content to it. */
     fun createProfile(name: String, avatarId: Int, isKids: Boolean, pin: String?, onCreated: (Long) -> Unit = {}) {
         viewModelScope.launch {
+            // BUG-046: onboarding runs without a session (first run, or "add a profile" from the gate). Once an
+            // adult profile has a PIN, profiles are added from that profile's Settings → Profiles instead.
+            if (!profileGuard.mayAddFromGate()) return@launch
             createdProfileName = name
             createdProfileId = profileDao.insert(
                 ProfileEntity(
@@ -291,7 +299,7 @@ class SetupViewModel(
             _progress.value = null
             var source: SourceEntity? = null
             try {
-                if (requiresNetwork && !connectivity.isOnlineNow()) {
+                if (requiresNetwork && !connectivity.canAttemptNow()) { // NET-001 review
                     _state.value = ImportState.Failed(SetupFailure.Sync(classifySyncFailure(null, online = false)))
                     return@launch
                 }
@@ -448,6 +456,7 @@ class SetupViewModel(
                     restoredItems = summary.items,
                     passwordsOmitted = password.isNullOrBlank(),
                     skippedSources = summary.skippedSources,
+                    playlistsNeedingLogin = summary.playlistsNeedingLogin,
                     invalidLocale = summary.invalidLocale,
                 )
                 // A backup may restore several profiles or a PIN-locked active profile. Restoring
@@ -459,6 +468,7 @@ class SetupViewModel(
                 if (it is BackupManager.WrongPasswordException) {
                     _state.value = ImportState.NeedPassword(file, retry = true, sealed = backup.isSealed(file))
                 }
+                else if (it is BackupManager.RestoreNotAllowedException) _state.value = ImportState.Failed(SetupFailure.RestoreNotAllowed)
                 else _state.value = ImportState.Failed(SetupFailure.Restore)
             },
         )
@@ -466,6 +476,8 @@ class SetupViewModel(
 
     private suspend fun ensureFallbackProfile(): Long {
         if (createdProfileId > 0) return createdProfileId
+        // BUG-046: the same rule as createProfile — never a fallback (unrestricted) profile behind a parental lock.
+        check(profileGuard.mayAddFromGate()) { "profile creation not allowed here" }
         createdProfileId = profileDao.insert(ProfileEntity(name = createdProfileName, avatarColor = 0, avatarId = 0))
         return createdProfileId
     }

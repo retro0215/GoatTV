@@ -58,7 +58,12 @@ object EpgAutoRefreshPolicy {
     }
 
     /** One guide source as the check sees it. */
-    data class SourceState(val id: Long, val lastSyncAt: Long?)
+    data class SourceState(
+        val id: Long,
+        val lastSyncAt: Long?,
+        /** NET-002: no automatic attempt before this (persisted back-off after failures); null = none. */
+        val nextAttemptAt: Long? = null,
+    )
 
     /**
      * The sources an automatic check should enqueue now, in order. Each one returned has been recorded in
@@ -72,7 +77,9 @@ object EpgAutoRefreshPolicy {
         spacing: AttemptSpacing,
         elapsedMs: Long,
     ): List<Long> = sources.filter { src ->
-        isDue(effective(stored, src.id), src.lastSyncAt, nowMs, coldStart) && spacing.tryAcquire(src.id, elapsedMs)
+        isDue(effective(stored, src.id), src.lastSyncAt, nowMs, coldStart) &&
+            nowMs >= (src.nextAttemptAt ?: Long.MIN_VALUE) && // NET-002
+            spacing.tryAcquire(src.id, elapsedMs)
     }.map { it.id }
 
     /**

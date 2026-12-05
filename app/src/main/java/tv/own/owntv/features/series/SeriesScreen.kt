@@ -106,7 +106,7 @@ import tv.own.owntv.ui.components.FocusableSurface
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.components.PosterCard
 import tv.own.owntv.ui.components.SetTmdbNameDialog
-import tv.own.owntv.ui.components.TrailerPlayerScreen
+import tv.own.owntv.ui.components.Trailer
 import tv.own.owntv.ui.components.chNavPaging
 import tv.own.owntv.ui.components.longPressMenuGuard
 import tv.own.owntv.ui.components.dialogPanel
@@ -693,12 +693,11 @@ private fun SeriesDetailsPage(
                                 label = stringResource(R.string.content_action_play_next, nextUp.seasonNumber, nextUp.episodeNumber),
                                 onClick = { 
                                     scope.launch {
-                                        val pos = vm.savedPositionMs(nextUp)
-                                        if (pos > 0 && vm.resumeMode.value == SettingsRepository.ResumeMode.ASK) {
-                                            resumePrompt = nextUp to pos
-                                        } else {
-                                            vm.playEpisode(nextUp)
-                                            onFullscreen()
+                                        // BUG-012: Settings -> Resume decides (Always resumes, Ask asks, a watched episode starts over);
+                                        // BUG-014: the full-screen player opens only when the episode plays in the app.
+                                        when (val plan = vm.startPlan(nextUp)) {
+                                            is tv.own.owntv.core.player.ResumeStart.Plan.Ask -> resumePrompt = nextUp to plan.positionMs
+                                            is tv.own.owntv.core.player.ResumeStart.Plan.Play -> { vm.playEpisode(nextUp, plan.startMs); if (vm.opensInApp(nextUp)) onFullscreen() }
                                         }
                                     }
                                 },
@@ -805,12 +804,11 @@ private fun SeriesDetailsPage(
                                 seriesName = series.name,
                                 onClick = { 
                                     scope.launch {
-                                        val pos = vm.savedPositionMs(ep)
-                                        if (pos > 0 && vm.resumeMode.value == SettingsRepository.ResumeMode.ASK) {
-                                            resumePrompt = ep to pos
-                                        } else {
-                                            vm.playEpisode(ep)
-                                            onFullscreen()
+                                        // BUG-012: Settings -> Resume decides (Always resumes, Ask asks, a watched episode starts over);
+                                        // BUG-014: the full-screen player opens only when the episode plays in the app.
+                                        when (val plan = vm.startPlan(ep)) {
+                                            is tv.own.owntv.core.player.ResumeStart.Plan.Ask -> resumePrompt = ep to plan.positionMs
+                                            is tv.own.owntv.core.player.ResumeStart.Plan.Play -> { vm.playEpisode(ep, plan.startMs); if (vm.opensInApp(ep)) onFullscreen() }
                                         }
                                     }
                                 },
@@ -828,12 +826,11 @@ private fun SeriesDetailsPage(
                                 seriesName = series.name,
                                 onClick = { 
                                     scope.launch {
-                                        val pos = vm.savedPositionMs(ep)
-                                        if (pos > 0 && vm.resumeMode.value == SettingsRepository.ResumeMode.ASK) {
-                                            resumePrompt = ep to pos
-                                        } else {
-                                            vm.playEpisode(ep)
-                                            onFullscreen()
+                                        // BUG-012: Settings -> Resume decides (Always resumes, Ask asks, a watched episode starts over);
+                                        // BUG-014: the full-screen player opens only when the episode plays in the app.
+                                        when (val plan = vm.startPlan(ep)) {
+                                            is tv.own.owntv.core.player.ResumeStart.Plan.Ask -> resumePrompt = ep to plan.positionMs
+                                            is tv.own.owntv.core.player.ResumeStart.Plan.Play -> { vm.playEpisode(ep, plan.startMs); if (vm.opensInApp(ep)) onFullscreen() }
                                         }
                                     }
                                 },
@@ -846,7 +843,7 @@ private fun SeriesDetailsPage(
         }
     }
 
-    trailerKey?.let { key -> TrailerPlayerScreen(videoKey = key, onExit = { trailerKey = null }) }
+    trailerKey?.let { key -> Trailer(videoKey = key, onExit = { trailerKey = null }) }
 
     if (showSortDialog) {
         var localOrder by remember { mutableStateOf(seriesOrder) }
@@ -867,15 +864,15 @@ private fun SeriesDetailsPage(
         EpisodeContextMenu(
             title = ep.name.ifBlank { stringResource(R.string.content_episode_n, ep.episodeNumber) },
             watched = watched,
-            onPlay = { 
+            onPlay = {
                 scope.launch {
-                    val pos = vm.savedPositionMs(ep)
-                    vm.playEpisode(ep, pos)
-                    onFullscreen()
+                    // BUG-012: resume where it was left, but a watched episode starts over (not in the credits).
+                    vm.playEpisode(ep, vm.resumePositionMs(ep))
+                    if (vm.opensInApp(ep)) onFullscreen() // BUG-014
                 }
                 contextEpisode = null
             },
-            onRestart = { vm.playEpisode(ep, 0); onFullscreen(); contextEpisode = null },
+            onRestart = { vm.playEpisode(ep, 0); if (vm.opensInApp(ep)) onFullscreen(); contextEpisode = null },
             onToggleWatched = { if (watched) vm.markEpisodeUnwatched(ep) else vm.markEpisodeWatched(ep); contextEpisode = null },
             onDownload = { vm.downloadEpisode(ep); contextEpisode = null },
             onDeleteSubtitles = if (contextEpisodeSubs.isNotEmpty()) ({ showDeleteSubs = true }) else null,
@@ -928,13 +925,15 @@ private fun SeriesDetailsPage(
                 onChoose = { option ->
                     vm.chooseEpisodeVersion(ui, option) { show, ep, plan ->
                         val offer = plan.offerResumeFromMs
-                        val mode = vm.resumeMode.value
-                        when {
-                            offer != null -> versionResume = Triple(show, ep, offer)
-                            plan.startPositionMs > 0 && mode == SettingsRepository.ResumeMode.ASK -> versionResume = Triple(show, ep, plan.startPositionMs)
-                            else -> {
-                                vm.playEpisodeOf(show, ep, if (mode == SettingsRepository.ResumeMode.NEVER) 0 else plan.startPositionMs)
-                                onFullscreen()
+                        if (offer != null) {
+                            versionResume = Triple(show, ep, offer)
+                        } else {
+                            // BUG-012: the same Resume rule as every other episode start (BUG-014: route-aware).
+                            scope.launch {
+                                when (val p = vm.startPlanAt(plan.startPositionMs)) {
+                                    is tv.own.owntv.core.player.ResumeStart.Plan.Ask -> versionResume = Triple(show, ep, p.positionMs)
+                                    is tv.own.owntv.core.player.ResumeStart.Plan.Play -> { vm.playEpisodeOf(show, ep, p.startMs); if (vm.opensInApp(ep)) onFullscreen() }
+                                }
                             }
                         }
                     }
@@ -953,8 +952,8 @@ private fun SeriesDetailsPage(
     versionResume?.let { (show, ep, pos) ->
         ResumeDialog(
             positionMs = pos,
-            onResume = { versionResume = null; vm.playEpisodeOf(show, ep, pos); onFullscreen() },
-            onStartOver = { versionResume = null; vm.playEpisodeOf(show, ep, 0); onFullscreen() },
+            onResume = { versionResume = null; vm.playEpisodeOf(show, ep, pos); if (vm.opensInApp(ep)) onFullscreen() },
+            onStartOver = { versionResume = null; vm.playEpisodeOf(show, ep, 0); if (vm.opensInApp(ep)) onFullscreen() },
             onDismiss = { versionResume = null },
         )
     }
@@ -962,8 +961,8 @@ private fun SeriesDetailsPage(
     resumePrompt?.let { (ep, pos) ->
         ResumeDialog(
             positionMs = pos,
-            onResume = { resumePrompt = null; vm.playEpisode(ep, pos); onFullscreen() },
-            onStartOver = { resumePrompt = null; vm.playEpisode(ep, 0); onFullscreen() },
+            onResume = { resumePrompt = null; vm.playEpisode(ep, pos); if (vm.opensInApp(ep)) onFullscreen() },
+            onStartOver = { resumePrompt = null; vm.playEpisode(ep, 0); if (vm.opensInApp(ep)) onFullscreen() },
             onDismiss = { resumePrompt = null },
         )
     }

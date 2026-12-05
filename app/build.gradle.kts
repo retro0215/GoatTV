@@ -108,6 +108,10 @@ android {
         // LOCAL builds (i.e. debug), so we pin it to 99.99.99 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â that way a dev build is always "newer"
         // than any published release and the in-app updater never offers an "update" while developing.
         versionName = System.getenv("VERSION_NAME") ?: "99.99.99"
+        // UPD-005: every CI build (tag, release candidate or branch) is held to the versionCode scheme
+        // MAJOR*10000 + MINOR*100 + PATCH, unique only while MINOR and PATCH stay within 0..99. Before, only the
+        // release-candidate path checked it: a tag like v4.100.0 built 50000, colliding with 5.0.0.
+        checkReleaseVersionScheme(System.getenv("VERSION_NAME"), System.getenv("VERSION_CODE"))
 
         // Opt-in local diagnostic APKs keep the rolling playback trace enabled even when they are
         // release-signed (so they can update an installed production build without changing its data).
@@ -216,6 +220,15 @@ android {
         // Movies & Series: if the engine starts on a track identified as commentary/audio description, move
         // to the normal soundtrack once. Off by default; enabled per brand below (GoatTV first).
         buildConfigField("boolean", "VOD_MAIN_AUDIO_GUARD", "false")
+        // Live TV & Multiscreen (AUDIO-010): the same guard for live playback. Off by default; GoatTV first.
+        buildConfigField("boolean", "LIVE_MAIN_AUDIO_GUARD", "false")
+        // Live TV (AUDIO-002): rebuild after a dead-object audio error drops the output to PCM-only. Off by default.
+        buildConfigField("boolean", "AUDIO_OUTPUT_RECOVERY", "false")
+        // AUDIO-005: "Hardware decoding" reorders video decoders only, not audio ones. Off by default.
+        buildConfigField("boolean", "VIDEO_ONLY_DECODER_ORDER", "false")
+        // Series: remember the audio language a customer picks in a series (per profile, playlist and series) and
+        // prefer it on every later episode. Off by default; enabled per brand below (all four, approved together).
+        buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "false")
         // Navigation: Favorites first in the rail, the football Sports icon, and (later phases) the tabbed
         // Favorites and Search screens. Off by default; enabled per brand below (GoatTV first).
         buildConfigField("boolean", "NAV_FAVORITES_SEARCH_TABS", "false")
@@ -301,11 +314,15 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"GoatTV\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"goat\"")
+            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"GoatTV\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
             buildConfigField("boolean", "AUDIO_STEREO_RECOVERY", "true")
             buildConfigField("boolean", "VOD_AUDIO_SELECTION_CARRY", "true")
             buildConfigField("boolean", "VOD_MAIN_AUDIO_GUARD", "true")
+            buildConfigField("boolean", "LIVE_MAIN_AUDIO_GUARD", "true")
+            buildConfigField("boolean", "AUDIO_OUTPUT_RECOVERY", "true")
+            buildConfigField("boolean", "VIDEO_ONLY_DECODER_ORDER", "true")
             buildConfigField("boolean", "NAV_FAVORITES_SEARCH_TABS", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"63340-520FF\"")
             buildConfigField("String", "FCM_SENDER_ID", "\"17825531376\"")
@@ -320,6 +337,7 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"5Star Ultra\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"fivestar\"")
+            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"5Star-Ultra\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"60105-2EE07\"")
@@ -335,6 +353,7 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"Supreme TV\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"supreme\"")
+            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"Supreme-TV\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"C0AC0-30F51\"")
@@ -351,6 +370,7 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"AllAccess\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"allaccess\"")
+            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"AllAccess\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"2E521-83F80\"")
@@ -857,4 +877,19 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.room.testing)
+}
+
+/**
+ * UPD-005: the same rule as the workflow's release-candidate check and the app's VersionScheme
+ * (core/update/ReleaseDiscovery.kt). Local builds (no CI version variables) are not checked.
+ */
+fun checkReleaseVersionScheme(name: String?, code: String?) {
+    if (name == null || code == null) return
+    val match = Regex("""(0|[1-9][0-9]*)\.([0-9]|[1-9][0-9])\.([0-9]|[1-9][0-9])""").matchEntire(name)
+        ?: throw GradleException("VERSION_NAME '$name' must be X.Y.Z with Y and Z in 0..99 (UPD-005).")
+    val (major, minor, patch) = match.destructured
+    val expected = major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt()
+    if (code.toIntOrNull() != expected) {
+        throw GradleException("VERSION_CODE '$code' does not match VERSION_NAME $name (expected $expected) (UPD-005).")
+    }
 }

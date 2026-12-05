@@ -297,7 +297,7 @@ fun EpgScreen(
     // Rows on screen: channels whose loaded window is empty are hidden unless "Show all channels".
     val rows = remember(state.channels, showAllChannels, cacheRevision) {
         screenCache.visibleRows(state.channels, showAllChannels, cacheRevision) {
-            GuideNav.visibleChannels(state.channels, showAllChannels) { vm.hasGuideInWindow(it) }
+            GuideNav.visibleChannels(state.channels, showAllChannels, vm.guideFilterInert()) { vm.hasGuideInWindow(it) }
         }
     }
     val hiddenEmpty = !showAllChannels && rows.size < state.channels.size

@@ -188,4 +188,48 @@
     <string name="home_trending_resume">Retomar</string>
     <string name="home_trending_next">Próximo</string>
     <string name="home_trending_unavailable">Esta versão não está mais disponível</string>
+    <string name="profiles_add_from_gate_blocked">Para adicionar um perfil, abra Configurações → Perfis no perfil de um adulto.</string>
+    <string name="profiles_manage_kids_blocked">Os perfis só podem ser alterados no perfil de um adulto.</string>
+    <string name="profiles_manage_pin_again">Digite o PIN do perfil novamente para fazer esta alteração.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Muitos PINs incorretos — tente novamente em <xliff:g id="count">%1$d</xliff:g> minuto</item>
+        <item quantity="many">Muitos PINs incorretos — tente novamente em <xliff:g id="count">%1$d</xliff:g> minutos</item>
+        <item quantity="other">Muitos PINs incorretos — tente novamente em <xliff:g id="count">%1$d</xliff:g> minutos</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Muitos PINs incorretos — tente novamente em <xliff:g id="count">%1$d</xliff:g> segundo</item>
+        <item quantity="many">Muitos PINs incorretos — tente novamente em <xliff:g id="count">%1$d</xliff:g> segundos</item>
+        <item quantity="other">Muitos PINs incorretos — tente novamente em <xliff:g id="count">%1$d</xliff:g> segundos</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">O reparo automático não funcionou após várias tentativas. O banco de dados foi mantido inalterado neste dispositivo.</string>
+    <string name="recovery_busy">O banco de dados está ocupado ou o armazenamento não respondeu. Tente novamente em instantes. Nada foi excluído.</string>
+    <string name="recovery_continue">Continuar</string>
+    <string name="recovery_damaged_body">Parte do arquivo do banco de dados está danificada, o que pode acontecer após uma queda de energia. Nada foi excluído.\n\nA opção Reparar copia seus perfis, listas de reprodução, favoritos, histórico e configurações para um novo banco de dados. O guia de TV e algumas informações em cache serão baixados novamente, se necessário. Isso pode levar alguns minutos.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> encontrou um banco de dados danificado</string>
+    <string name="recovery_lost_downloads">downloads</string>
+    <string name="recovery_lost_favorites">favoritos</string>
+    <string name="recovery_lost_history">histórico de exibição e progresso</string>
+    <string name="recovery_lost_other">outras preferências</string>
+    <string name="recovery_lost_playlists">listas de reprodução</string>
+    <string name="recovery_lost_profiles">perfis</string>
+    <string name="recovery_lost_reminders">lembretes</string>
+    <string name="recovery_repair">Reparar</string>
+    <string name="recovery_repairing">Reparando… Não desligue o dispositivo.</string>
+    <string name="recovery_result_all">Reparo concluído. Todos os seus dados foram recuperados.</string>
+    <string name="recovery_result_catalog">Reparo concluído. Seus perfis, listas de reprodução, favoritos, histórico e configurações foram recuperados. Alguns canais ou títulos voltarão na próxima atualização da lista de reprodução, e talvez seja necessário adicionar esses títulos aos favoritos novamente.</string>
+    <string name="recovery_result_customer">Reparo concluído. Seus perfis, listas de reprodução, favoritos, histórico e configurações foram recuperados. O guia de TV e as informações em cache serão baixados novamente.</string>
+    <string name="recovery_result_failed">Não foi possível reparar o banco de dados. Ele foi mantido inalterado neste dispositivo.</string>
+    <string name="recovery_result_low_storage">Não há armazenamento livre suficiente para o reparo. Libere cerca de <xliff:g id="size">%1$s</xliff:g> e tente novamente. Nada foi alterado.</string>
+    <string name="recovery_result_no_damage">Nenhum dano foi encontrado. Nada foi alterado.</string>
+    <string name="recovery_result_partial">Reparo concluído, mas alguns dos seus dados não puderam ser recuperados (<xliff:g id="lost">%1$s</xliff:g>). Uma cópia do banco de dados danificado foi mantida neste dispositivo.</string>
+    <string name="recovery_storage_full">O armazenamento do dispositivo está cheio, então o banco de dados não pode ser aberto. Libere espaço e tente novamente. Nada foi excluído.</string>
+    <string name="update_damaged_download">A atualização não foi baixada por completo ou chegou danificada, então não foi instalada. Verifique sua conexão e tente novamente.</string>
+    <string name="update_discovery_incomplete">A verificação de atualizações não encontrou a versão mais recente deste aplicativo. Tente novamente mais tarde.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> ainda não tem permissão para instalar atualizações. Pressione Tentar novamente para abrir a configuração, permita “Instalar apps desconhecidos” e atualize novamente. Se nenhuma configuração abrir, procure em Configurações, Apps, Acesso especial a apps.</string>
+    <string name="update_install_rejected">O instalador do sistema recusou a atualização: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Não há armazenamento livre suficiente para a atualização. Libere cerca de <xliff:g id="size">%1$s</xliff:g> e tente novamente.</string>
+    <string name="update_not_newer">A atualização baixada não é mais recente que a versão instalada, então não foi instalada.</string>
+    <string name="update_not_this_app">O arquivo baixado não é uma atualização válida para este aplicativo, então não foi instalado.</string>
+    <string name="update_rate_limited">O servidor de atualização está ocupado no momento. Tente novamente mais tarde.</string>
+    <string name="update_untrusted_source">A atualização não veio do servidor oficial de versões por uma conexão segura, então não foi baixada.</string>
 </resources>

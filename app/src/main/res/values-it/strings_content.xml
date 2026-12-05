@@ -341,4 +341,10 @@
     <string name="content_epg_offset_channel_only">Solo questo canale · l’offset globale è <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Usa offset globale</string>
     <string name="content_preview_single_stream">Anteprima disattivata — il tuo provider consente un solo stream alla volta.</string>
+    <string name="content_downloads_no_storage_message">Spazio di archiviazione insufficiente — libera spazio, poi tocca Riprova per continuare.</string>
+    <string name="content_multiscreen_connection_limit">L\'account di questa playlist sta già usando tutte le sue connessioni. Rimuovi prima una delle sue schermate.</string>
+    <string name="content_multiscreen_not_allowed">Questo canale non è disponibile su questo profilo</string>
+    <string name="content_multiscreen_press_ok_retry">Premi OK per riprovare</string>
+    <string name="content_multiscreen_tile_connection_limit">Limite di connessioni raggiunto per questo account</string>
+    <string name="content_reminder_notifications_off">Le notifiche sono disattivate per questa app, quindi i promemoria compaiono solo mentre è aperta. Puoi attivarle nelle impostazioni di Android.</string>
 </resources>

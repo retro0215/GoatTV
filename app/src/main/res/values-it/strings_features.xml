@@ -188,4 +188,48 @@
     <string name="home_trending_resume">Riprendi</string>
     <string name="home_trending_next">Successivo</string>
     <string name="home_trending_unavailable">Questa versione non è più disponibile</string>
+    <string name="profiles_add_from_gate_blocked">Per aggiungere un profilo, apri Impostazioni → Profili da un profilo genitore.</string>
+    <string name="profiles_manage_kids_blocked">I profili possono essere modificati solo da un profilo genitore.</string>
+    <string name="profiles_manage_pin_again">Inserisci di nuovo il PIN del profilo per applicare questa modifica.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Troppi PIN errati — riprova tra <xliff:g id="count">%1$d</xliff:g> minuto</item>
+        <item quantity="many">Troppi PIN errati — riprova tra <xliff:g id="count">%1$d</xliff:g> minuti</item>
+        <item quantity="other">Troppi PIN errati — riprova tra <xliff:g id="count">%1$d</xliff:g> minuti</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Troppi PIN errati — riprova tra <xliff:g id="count">%1$d</xliff:g> secondo</item>
+        <item quantity="many">Troppi PIN errati — riprova tra <xliff:g id="count">%1$d</xliff:g> secondi</item>
+        <item quantity="other">Troppi PIN errati — riprova tra <xliff:g id="count">%1$d</xliff:g> secondi</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">La riparazione automatica non è riuscita dopo diversi tentativi. Il database viene conservato invariato su questo dispositivo.</string>
+    <string name="recovery_busy">Il database è occupato o la memoria non ha risposto. Riprova tra un momento. Non è stato eliminato nulla.</string>
+    <string name="recovery_continue">Continua</string>
+    <string name="recovery_damaged_body">Una parte del file del database è danneggiata, cosa che può succedere dopo un\'interruzione di corrente. Non è stato eliminato nulla.\n\nLa riparazione copia i tuoi profili, le playlist, i preferiti, la cronologia e le impostazioni in un nuovo database. La guida TV e alcune informazioni nella cache vengono scaricate di nuovo, se necessario. L\'operazione può richiedere alcuni minuti.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> ha trovato un database danneggiato</string>
+    <string name="recovery_lost_downloads">download</string>
+    <string name="recovery_lost_favorites">preferiti</string>
+    <string name="recovery_lost_history">cronologia di visione e avanzamento</string>
+    <string name="recovery_lost_other">altre preferenze</string>
+    <string name="recovery_lost_playlists">playlist</string>
+    <string name="recovery_lost_profiles">profili</string>
+    <string name="recovery_lost_reminders">promemoria</string>
+    <string name="recovery_repair">Ripara</string>
+    <string name="recovery_repairing">Riparazione in corso… Non spegnere il dispositivo.</string>
+    <string name="recovery_result_all">Riparazione completata. Tutti i tuoi dati sono stati recuperati.</string>
+    <string name="recovery_result_catalog">Riparazione completata. I tuoi profili, le playlist, i preferiti, la cronologia e le impostazioni sono stati recuperati. Alcuni canali o titoli torneranno al prossimo aggiornamento della playlist e potrebbe essere necessario aggiungere di nuovo questi titoli ai preferiti.</string>
+    <string name="recovery_result_customer">Riparazione completata. I tuoi profili, le playlist, i preferiti, la cronologia e le impostazioni sono stati recuperati. La guida TV e le informazioni nella cache verranno scaricate di nuovo.</string>
+    <string name="recovery_result_failed">Non è stato possibile riparare il database. Viene conservato invariato su questo dispositivo.</string>
+    <string name="recovery_result_low_storage">Spazio libero insufficiente per la riparazione. Libera circa <xliff:g id="size">%1$s</xliff:g> e riprova. Non è stato modificato nulla.</string>
+    <string name="recovery_result_no_damage">Non è stato trovato alcun danno. Non è stato modificato nulla.</string>
+    <string name="recovery_result_partial">Riparazione terminata, ma non è stato possibile recuperare alcuni dati (<xliff:g id="lost">%1$s</xliff:g>). Una copia del database danneggiato viene conservata su questo dispositivo.</string>
+    <string name="recovery_storage_full">La memoria del dispositivo è piena, quindi il database non può essere aperto. Libera un po\' di spazio e riprova. Non è stato eliminato nulla.</string>
+    <string name="update_damaged_download">L\'aggiornamento non è stato scaricato completamente o è arrivato danneggiato, quindi non è stato installato. Controlla la connessione e riprova.</string>
+    <string name="update_discovery_incomplete">Il controllo degli aggiornamenti non ha trovato l\'ultima versione di questa app. Riprova più tardi.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> non è ancora autorizzata a installare aggiornamenti. Premi Riprova per aprire l\'impostazione, consenti “Installa app sconosciute”, quindi aggiorna di nuovo. Se non si apre alcuna impostazione, cerca in Impostazioni, App, Accesso speciale per le app.</string>
+    <string name="update_install_rejected">Il programma di installazione del sistema ha rifiutato l\'aggiornamento: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Spazio libero insufficiente per l\'aggiornamento. Libera circa <xliff:g id="size">%1$s</xliff:g> e riprova.</string>
+    <string name="update_not_newer">L\'aggiornamento scaricato non è più recente della versione installata, quindi non è stato installato.</string>
+    <string name="update_not_this_app">Il file scaricato non è un aggiornamento valido per questa app, quindi non è stato installato.</string>
+    <string name="update_rate_limited">Il server degli aggiornamenti è occupato in questo momento. Riprova più tardi.</string>
+    <string name="update_untrusted_source">L\'aggiornamento non proveniva dal server di rilascio ufficiale tramite una connessione sicura, quindi non è stato scaricato.</string>
 </resources>

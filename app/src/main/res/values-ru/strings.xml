@@ -191,4 +191,53 @@
         <item quantity="many">Раздел «Сейчас в тренде» скрыт · только <xliff:g id="count">%1$d</xliff:g> совпадений</item>
         <item quantity="other">Раздел «Сейчас в тренде» скрыт · только <xliff:g id="count">%1$d</xliff:g> совпадения</item>
     </plurals>
+    <string name="room_channel_restricted_desc">Канал этой комнаты недоступен в этом профиле.</string>
+    <string name="room_unavailable">Эта комната больше недоступна.</string>
+    <string name="sports_watch_choose_playlist">Выберите активный плейлист (Настройки), чтобы увидеть каналы этого события.</string>
+    <string name="room_screen_title">КОМНАТЫ ДЛЯ ОБЩЕНИЯ</string>
+    <string name="room_screen_subtitle">Комнаты для общения <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="room_list_title">ДОСТУПНЫЕ КОМНАТЫ</string>
+    <string name="room_list_loading">Загрузка комнат…</string>
+    <string name="room_list_error">Не удалось загрузить комнаты для общения</string>
+    <string name="room_list_empty">Нет доступных комнат для общения</string>
+    <string name="room_status_upcoming">ОЖИДАЕТСЯ</string>
+    <string name="room_status_upcoming_at">ОЖИДАЕТСЯ • Начало: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">ЗАВЕРШЕНО</string>
+    <string name="room_opens_at">Открытие комнаты: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">Открытие комнаты: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">Комната не открыта</string>
+    <string name="room_select">Выбрать →</string>
+    <string name="room_locked">Закрыто 🔒</string>
+    <string name="room_upcoming">Комната ещё не открылась</string>
+    <string name="room_closed">Эта комната завершила работу или закрыта</string>
+    <string name="room_viewer">Зритель</string>
+    <string name="room_connect_phone">Подключить телефон</string>
+    <string name="room_phone_connected">Телефон подключён</string>
+    <string name="room_chat_title">ЧАТ</string>
+    <string name="pairing_title">ПОДКЛЮЧИТЕ ТЕЛЕФОН</string>
+    <string name="pairing_subtitle">Подключите мобильное устройство, чтобы управлять комнатами для общения <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="pairing_loading">Подготовка безопасного сопряжения…</string>
+    <string name="pairing_scan_qr">Отсканируйте QR-код</string>
+    <string name="pairing_qr_description">QR-код для сопряжения</string>
+    <string name="pairing_enter_code">Или введите код</string>
+    <string name="pairing_code_expires">Код истечёт через: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">Не хотите сканировать?\nОткройте <xliff:g id="address">%1$s</xliff:g> на телефоне\nи введите 6-значный код, указанный выше.</string>
+    <string name="pairing_instructions">Инструкция:</string>
+    <string name="pairing_step_open">1. Откройте <xliff:g id="address">%1$s</xliff:g> на телефоне.</string>
+    <string name="pairing_step_scan">2. Отсканируйте QR-код или введите 6-значный код, чтобы подключиться.</string>
+    <string name="pairing_connected_title">ТЕЛЕФОН ПОДКЛЮЧЁН</string>
+    <string name="pairing_connected_room">Подключение к комнате для общения выполнено.</string>
+    <string name="pairing_connected_phone">Ваш телефон подключён.</string>
+    <string name="pairing_expired">Срок действия кода сопряжения истёк</string>
+    <string name="pairing_new_code">Создать новый код</string>
+    <string name="pairing_cancelled">Сопряжение отменено</string>
+    <string name="pairing_failed">Не удалось создать код сопряжения. Проверьте подключение к интернету и повторите попытку.</string>
+    <string name="common_nav_social_rooms">Комнаты для общения</string>
+    <string name="room_channel_unavailable">● Канал недоступен</string>
+    <string name="room_chat_input_indicator">Сообщения отправляются с подключённого телефона</string>
+    <string name="room_loading_channel">Загрузка канала…</string>
+    <string name="room_loading_feed">Загрузка прямого эфира…</string>
+    <string name="room_no_messages">Сообщений пока нет.\nОтправьте с подключённого телефона.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g>: реакция <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">Связанный канал прямого эфира не найден на этом устройстве.</string>
 </resources>

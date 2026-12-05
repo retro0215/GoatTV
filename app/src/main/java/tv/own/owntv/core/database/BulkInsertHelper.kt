@@ -10,6 +10,8 @@ import kotlinx.coroutines.withContext
 
 class BulkInsertHelper(
     private val db: OwnTVDatabase,
+    /** PERF-014: catalogue grids refresh once when the bulk write ends, not on every chunk commit. */
+    private val catalogWrites: CatalogWriteGate = CatalogWriteGate.shared,
 ) {
     /** Writers currently inside [withOptimizedBulkInsert] for one table, plus its active bulk mode. */
     private class TableBulkState {
@@ -42,9 +44,11 @@ class BulkInsertHelper(
             }
             state.writers++
         }
+        val countedWrite = catalogWrites.begin(table)
         try {
             return block()
         } finally {
+            if (countedWrite) catalogWrites.end()
             // NonCancellable: a cancelled sync must still deregister and (as the last writer)
             // restore — otherwise the table stays index-less until the next app open heals it.
             withContext(NonCancellable) {

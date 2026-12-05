@@ -28,4 +28,6 @@
     <string name="content_version_picture_hdr10_plus" translatable="false">HDR10+</string>
     <string name="content_version_picture_hdr10" translatable="false">HDR10</string>
     <string name="content_version_picture_hdr" translatable="false">HDR</string>
+    <!-- The web page customers open to pair a phone (the page the pairing QR code points to). -->
+    <string name="pairing_address" translatable="false">connect.goattv.net/pair</string>
 </resources>

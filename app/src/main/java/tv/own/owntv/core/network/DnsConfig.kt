@@ -96,6 +96,10 @@ class DnsConfigHolder(
 
     fun snapshot(): DnsConfig = current
 
+    /** NET-004: answers from the custom resolver, briefly, so every new connection does not cost another
+     *  round of DNS questions. Only custom answers are kept — never a system-DNS fallback. */
+    private val answers = DnsAnswerCache()
+
     /**
      * The [Dns] implementation fed to OkHttpClient.Builder. On every lookup it reads
      * the live [current] snapshot and routes to the appropriate backend, falling back
@@ -105,8 +109,8 @@ class DnsConfigHolder(
         override fun lookup(hostname: String): List<InetAddress> {
             val cfg = current
             return when {
-                cfg.dohUsable -> resolveViaDoH(hostname, cfg.dohUrl)
-                cfg.plainUsable -> resolveViaUdp(hostname, cfg.host, cfg.port)
+                cfg.dohUsable -> answers.get("doh|${cfg.dohUrl}|$hostname") ?: resolveViaDoH(hostname, cfg.dohUrl)
+                cfg.plainUsable -> answers.get("udp|${cfg.host}:${cfg.port}|$hostname") ?: resolveViaUdp(hostname, cfg.host, cfg.port)
                 else -> Dns.SYSTEM.lookup(hostname)
             }
         }
@@ -116,12 +120,18 @@ class DnsConfigHolder(
 
     private fun resolveViaDoH(hostname: String, dohUrl: String): List<InetAddress> {
         return try {
-            val results = mutableListOf<InetAddress>()
-            // Query both A and AAAA, merge results
-            results.addAll(dohLookup(hostname, dohUrl, "A"))
-            results.addAll(dohLookup(hostname, dohUrl, "AAAA"))
+            // NET-004: A and AAAA are separate questions with separate outcomes. They shared one try block,
+            // so a server that refuses AAAA (or times out on it) threw away the A answers it had already
+            // given and the lookup went to the system DNS — silently defeating custom DNS. Only when both
+            // questions fail is the lookup a failure.
+            val a = runCatching { dohLookup(hostname, dohUrl, "A") }
+            val aaaa = runCatching { dohLookup(hostname, dohUrl, "AAAA") }
+            if (a.isFailure && aaaa.isFailure) throw a.exceptionOrNull()!!
+            val answer = DnsAnswer.merge(a.getOrNull(), aaaa.getOrNull())
+            val results = answer.addresses
             if (results.isNotEmpty()) {
                 Log.d(TAG, "DoH lookup $hostname → ${results.map { it.hostAddress }} (server=$dohUrl)")
+                answers.put("doh|$dohUrl|$hostname", results, answer.minTtlSecs)
                 results
             } else {
                 if (!fallbackToSystem) return emptyList()
@@ -140,14 +150,14 @@ class DnsConfigHolder(
      * message gets the JSON form. The JSON form alone worked on Cloudflare only: Google and Quad9 answer
      * it with HTTP 400 on `/dns-query` (upstream OwnTV_Core e6282f29).
      */
-    private fun dohLookup(hostname: String, dohUrl: String, type: String): List<InetAddress> {
+    private fun dohLookup(hostname: String, dohUrl: String, type: String): DnsAnswer {
         val qtype = if (type == "AAAA") DNS_TYPE_AAAA else DNS_TYPE_A
         val wire = Request.Builder().url(dohWireUrl(dohUrl, hostname, qtype))
             .header("Accept", DNS_MESSAGE)
             .build()
         bootstrapClient.newCall(wire).execute().use { resp ->
             if (resp.isSuccessful && resp.body.contentType()?.toString()?.startsWith(DNS_MESSAGE) == true) {
-                return parseDnsResponse(resp.body.bytes(), expectedId = 0)
+                return parseDnsAnswer(resp.body.bytes(), expectedId = 0)
             }
         }
         val request = Request.Builder().url("${dohUrl.trimEnd('/')}?name=$hostname&type=$type")
@@ -155,7 +165,7 @@ class DnsConfigHolder(
             .build()
         return bootstrapClient.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) throw java.io.IOException("DoH HTTP ${resp.code}")
-            parseDohJson(resp.body.string())
+            parseDohJsonAnswer(resp.body.string())
         }
     }
 
@@ -165,9 +175,13 @@ class DnsConfigHolder(
         try {
             // Both families, like the DoH path: asking only for A left an AAAA-only host unresolvable
             // whenever custom plain DNS was in use. A failure of the AAAA half never costs the A answers.
-            val result = askUdp(hostname, DNS_TYPE_A, server, port) +
-                runCatching { askUdp(hostname, DNS_TYPE_AAAA, server, port) }.getOrDefault(emptyList())
+            val answer = DnsAnswer.merge(
+                askUdp(hostname, DNS_TYPE_A, server, port),
+                runCatching { askUdp(hostname, DNS_TYPE_AAAA, server, port) }.getOrNull(),
+            )
+            val result = answer.addresses
             Log.d(TAG, "UDP DNS lookup $hostname → ${result.map { it.hostAddress }} (server=$server:$port)")
+            answers.put("udp|$server:$port|$hostname", result, answer.minTtlSecs)
             return if (result.isNotEmpty() || !fallbackToSystem) result else Dns.SYSTEM.lookup(hostname)
         } catch (e: SocketTimeoutException) {
             if (!fallbackToSystem) throw e
@@ -182,10 +196,10 @@ class DnsConfigHolder(
 
     /** One question of [qtype], with its own random ID checked against the answer. */
     @Throws(Exception::class)
-    private fun askUdp(hostname: String, qtype: Int, server: String, port: Int): List<InetAddress> {
+    private fun askUdp(hostname: String, qtype: Int, server: String, port: Int): DnsAnswer {
         val id = randomQueryId()
         val response = sendUdpQuery(buildDnsQuery(hostname, qtype, id), server, port)
-        return parseDnsResponse(response, id)
+        return parseDnsAnswer(response, id)
     }
 
     @Throws(Exception::class)
@@ -236,9 +250,13 @@ class DnsConfigHolder(
          * CNAME's `data` is a host name, and handing that to [InetAddress.getByName] resolved it through
          * the *system* DNS — the very thing custom DNS is there to avoid.
          */
-        fun parseDohJson(json: String): List<InetAddress> {
-            val answers = JSONObject(json).optJSONArray("Answer") ?: return emptyList()
+        fun parseDohJson(json: String): List<InetAddress> = parseDohJsonAnswer(json).addresses
+
+        /** [parseDohJson] with the smallest TTL of the address records kept (Phase 9B: the cache honours it). */
+        fun parseDohJsonAnswer(json: String): DnsAnswer {
+            val answers = JSONObject(json).optJSONArray("Answer") ?: return DnsAnswer(emptyList(), null)
             val results = mutableListOf<InetAddress>()
+            var minTtl: Long? = null
             for (i in 0 until answers.length()) {
                 val a = answers.optJSONObject(i) ?: continue
                 val data = a.optString("data", "")
@@ -248,9 +266,13 @@ class DnsConfigHolder(
                         data.all { it == ':' || it == '.' || it.isDigit() || it.lowercaseChar() in 'a'..'f' }
                     else -> false
                 }
-                if (literal) runCatching { InetAddress.getByName(data) }.getOrNull()?.let(results::add)
+                if (literal) runCatching { InetAddress.getByName(data) }.getOrNull()?.let {
+                    results.add(it)
+                    val ttl = a.optLong("TTL", -1L)
+                    if (ttl >= 0) minTtl = minOf(minTtl ?: ttl, ttl)
+                }
             }
-            return results
+            return DnsAnswer(results, minTtl)
         }
 
         /**
@@ -289,17 +311,22 @@ class DnsConfigHolder(
         /** A query ID in 1..65535 from a cryptographically strong source. */
         fun randomQueryId(): Int = java.security.SecureRandom().nextInt(0xFFFF) + 1
 
-        fun parseDnsResponse(data: ByteArray, expectedId: Int? = null): List<InetAddress> {
-            if (data.size < DNS_HEADER_LEN) return emptyList()
+        fun parseDnsResponse(data: ByteArray, expectedId: Int? = null): List<InetAddress> =
+            parseDnsAnswer(data, expectedId).addresses
+
+        /** [parseDnsResponse] with the smallest TTL of the address records kept (Phase 9B: the cache honours it). */
+        fun parseDnsAnswer(data: ByteArray, expectedId: Int? = null): DnsAnswer {
+            val none = DnsAnswer(emptyList(), null)
+            if (data.size < DNS_HEADER_LEN) return none
             val buf = ByteBuffer.wrap(data).order(ByteOrder.BIG_ENDIAN)
             val id = buf.getShort()
             val flags = buf.getShort()
-            if (expectedId != null && id != expectedId.toShort()) return emptyList()
+            if (expectedId != null && id != expectedId.toShort()) return none
             // Check QR (response), no error, standard query
             val qr = (flags.toInt() and DNS_FLAG_QR_MASK) != 0
             val rcode = flags.toInt() and DNS_FLAG_RCODE_MASK
             val opcode = (flags.toInt() and DNS_FLAG_OPCODE_MASK) ushr 11
-            if (!qr || rcode != 0 || opcode != 0) return emptyList()
+            if (!qr || rcode != 0 || opcode != 0) return none
             val qdCount = buf.getShort().toInt() and 0xFFFF
             val anCount = buf.getShort().toInt() and 0xFFFF
 
@@ -309,17 +336,20 @@ class DnsConfigHolder(
             var pos = DNS_HEADER_LEN
             for (q in 0 until qdCount) {
                 pos = skipDnsName(data, pos)
-                if (pos < 0) return emptyList()
+                if (pos < 0) return none
                 pos += 4 // QTYPE + QCLASS
             }
 
             // Parse answer records
             val results = mutableListOf<InetAddress>()
+            var minTtl: Long? = null
             for (a in 0 until anCount) {
                 pos = skipDnsName(data, pos)
                 if (pos < 0) break
                 if (pos + 10 > data.size) break
                 val atype = ((data[pos].toInt() and 0xFF) shl 8) or (data[pos + 1].toInt() and 0xFF)
+                val ttl = ((data[pos + 4].toLong() and 0xFF) shl 24) or ((data[pos + 5].toLong() and 0xFF) shl 16) or
+                    ((data[pos + 6].toLong() and 0xFF) shl 8) or (data[pos + 7].toLong() and 0xFF)
                 val rdLen = ((data[pos + 8].toInt() and 0xFF) shl 8) or (data[pos + 9].toInt() and 0xFF)
                 val rdPos = pos + 10
                 if (rdPos + rdLen > data.size) break
@@ -327,17 +357,19 @@ class DnsConfigHolder(
                     DNS_TYPE_A -> {
                         if (rdLen == 4 && rdPos + 4 <= data.size) {
                             results.add(Inet4Address.getByAddress(data.copyOfRange(rdPos, rdPos + 4)))
+                            minTtl = minOf(minTtl ?: ttl, ttl)
                         }
                     }
                     DNS_TYPE_AAAA -> {
                         if (rdLen == 16 && rdPos + 16 <= data.size) {
                             results.add(Inet6Address.getByAddress(null, data.copyOfRange(rdPos, rdPos + 16)))
+                            minTtl = minOf(minTtl ?: ttl, ttl)
                         }
                     }
                 }
                 pos = rdPos + rdLen
             }
-            return results
+            return DnsAnswer(results, minTtl)
         }
 
         private fun skipDnsName(data: ByteArray, start: Int): Int {
@@ -350,6 +382,68 @@ class DnsConfigHolder(
                 pos += 1 + len
             }
             return -1
+        }
+    }
+}
+
+/**
+ * NET-004: a small positive cache of custom-DNS answers.
+ *
+ * Without it every new connection — each poster host, each channel change to a new edge — asked the custom
+ * server again (two questions, and with DoH up to four HTTPS requests) before a single byte of content.
+ * Answers are kept for [ttlMs], the same 30 s the JVM's own resolver cache uses by default, so an address
+ * change still reaches the app within half a minute. Empty answers and failures are never cached, the key
+ * includes the server, so changing the DNS setting starts afresh, and the cache is bounded.
+ */
+internal class DnsAnswerCache(
+    private val ttlMs: Long = TTL_MS,
+    private val maxEntries: Int = MAX_ENTRIES,
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
+    private val entries = object : LinkedHashMap<String, Pair<Long, List<InetAddress>>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<InetAddress>>>?) =
+            size > maxEntries
+    }
+
+    @Synchronized
+    fun get(key: String): List<InetAddress>? {
+        val (expiresAt, value) = entries[key] ?: return null
+        if (nowMs() >= expiresAt) {
+            entries.remove(key)
+            return null
+        }
+        return value
+    }
+
+    /**
+     * Keeps [value] for [ttlMs], or for the answer's own record TTL when that is shorter (Phase 9B: a record
+     * published with a 5 s TTL was kept for 30 s). A TTL of 0 means "do not cache", and nothing is kept.
+     */
+    @Synchronized
+    fun put(key: String, value: List<InetAddress>, recordTtlSecs: Long? = null) {
+        if (value.isEmpty()) return
+        val lifetime = recordTtlSecs?.let { minOf(ttlMs, it * 1_000) } ?: ttlMs
+        if (lifetime <= 0) {
+            entries.remove(key)
+            return
+        }
+        entries[key] = (nowMs() + lifetime) to value
+    }
+
+    companion object {
+        const val TTL_MS = 30_000L
+        const val MAX_ENTRIES = 256
+    }
+}
+
+/** One DNS question's address records and the smallest TTL among them (null when the answer carried none). */
+data class DnsAnswer(val addresses: List<InetAddress>, val minTtlSecs: Long?) {
+    companion object {
+        /** The A and AAAA halves together: every address, and the shortest TTL of either half. */
+        fun merge(a: DnsAnswer?, b: DnsAnswer?): DnsAnswer {
+            val parts = listOfNotNull(a, b)
+            val ttls = parts.filter { it.addresses.isNotEmpty() }.mapNotNull { it.minTtlSecs }
+            return DnsAnswer(parts.flatMap { it.addresses }, ttls.minOrNull())
         }
     }
 }

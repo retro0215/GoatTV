@@ -40,8 +40,25 @@ fun ownTVRenderers(
             // Hardware stays in the list as a backstop — Media3 walks the decoder list in order
             // and falls through on failure, so this can only add a route.
             setMediaCodecSelector { mime, secure, tunneling ->
-                MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
-                    .sortedBy { it.hardwareAccelerated } // false (software) sorts before true
+                DecoderOrder.order(mime, MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling))
             }
         }
     }
+
+/**
+ * AUDIO-005: "Hardware decoding" is a VIDEO setting (the picture problems it works around are VPU faults), but
+ * the selector above is shared by every MediaCodec renderer, so turning it off also put software AUDIO decoders
+ * first (AAC, MP2, decoded Dolby). Nothing in the history asked for that: the selector came from the video
+ * blank-picture rescue. With [videoOnly] (GoatTV first) audio keeps Media3's normal order; video is unchanged.
+ * Either way hardware stays in the list behind software, and decoder fallback still walks it on failure.
+ */
+@UnstableApi
+object DecoderOrder {
+    fun order(
+        mime: String,
+        decoders: List<androidx.media3.exoplayer.mediacodec.MediaCodecInfo>,
+        videoOnly: Boolean = tv.own.owntv.BuildConfig.VIDEO_ONLY_DECODER_ORDER,
+    ): List<androidx.media3.exoplayer.mediacodec.MediaCodecInfo> =
+        if (videoOnly && !androidx.media3.common.MimeTypes.isVideo(mime)) decoders
+        else decoders.sortedBy { it.hardwareAccelerated } // false (software) sorts before true
+}

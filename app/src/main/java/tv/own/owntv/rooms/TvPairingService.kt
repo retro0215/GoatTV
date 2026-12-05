@@ -72,7 +72,7 @@ class SupabaseTvPairingService(
                 }
             ).decodeSingle<CreatePairingResponseDto>()
 
-            Log.d("TvPairing", "PAIRING_RT session-created sessionId=${response.id} status=${response.status}")
+            Log.d("TvPairing", "PAIRING_RT session-created status=${response.status}") // SEC-004: no session id
 
             val expiresAtMs = parseTimestampToMillis(response.expires_at)
             val info = TvPairingInfo(
@@ -147,7 +147,7 @@ class SupabaseTvPairingService(
         realtimeJob = scope.launch {
             try {
                 Log.d("TvPairing", "PAIRING_RT collector-started")
-                Log.d("TvPairing", "PAIRING_RT filter=id=eq.$sessionId")
+                Log.d("TvPairing", "PAIRING_RT filter=id")
 
                 val channel = client.realtime.channel("pairing-$sessionId")
                 activeChannel = channel
@@ -170,7 +170,7 @@ class SupabaseTvPairingService(
                             }
                             if (rowResult.isFailure) {
                                 val e = rowResult.exceptionOrNull()!!
-                                Log.e("TvPairing", "PAIRING_RT decode-error class=${e.javaClass.name} message=${e.message}")
+                                tv.own.owntv.core.diagnostics.SafeLog.e("TvPairing", "PAIRING_RT decode-error class=${e.javaClass.name} message=${e.message}")
                                 return@collect
                             }
                             val row = rowResult.getOrThrow()
@@ -246,7 +246,7 @@ class SupabaseTvPairingService(
 
                 collectJob.join()
             } catch (e: Exception) {
-                Log.e("TvPairing", "PAIRING_RT subscribe-error class=${e.javaClass.name} message=${e.message}", e)
+                tv.own.owntv.core.diagnostics.SafeLog.e("TvPairing", "PAIRING_RT subscribe-error class=${e.javaClass.name} message=${e.message}", e)
             }
         }
     }

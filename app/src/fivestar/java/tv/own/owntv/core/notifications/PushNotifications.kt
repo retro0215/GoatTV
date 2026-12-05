@@ -83,7 +83,7 @@ object PushNotifications {
         // 1. Firebase Installations ID (Diagnostic Only)
         FirebaseInstallations.getInstance().id.addOnCompleteListener { task ->
             if (task.isSuccessful) {
-                Log.d(TAG, "FirebaseInstallations: ID obtained: ${task.result}")
+                Log.d(TAG, "FirebaseInstallations: ID obtained") // SEC-004: never the installation id itself
             } else {
                 Log.w(TAG, "FirebaseInstallations: Could not obtain ID: ${task.exception?.message}")
             }

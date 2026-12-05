@@ -341,4 +341,10 @@
     <string name="content_epg_offset_channel_only">Solo este canal · el desfase global es <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Usar el desfase global</string>
     <string name="content_preview_single_stream">Vista previa desactivada: tu proveedor solo permite una transmisión a la vez.</string>
+    <string name="content_downloads_no_storage_message">No hay suficiente almacenamiento — libera espacio y presiona Reintentar para continuar.</string>
+    <string name="content_multiscreen_connection_limit">La cuenta de esta lista de reproducción ya está usando todas sus conexiones. Quita primero una de sus pantallas.</string>
+    <string name="content_multiscreen_not_allowed">Este canal no está disponible en este perfil</string>
+    <string name="content_multiscreen_press_ok_retry">Presiona Aceptar para reintentar</string>
+    <string name="content_multiscreen_tile_connection_limit">Se alcanzó el límite de conexiones de esta cuenta</string>
+    <string name="content_reminder_notifications_off">Las notificaciones de esta app están desactivadas, así que los recordatorios solo aparecen mientras está abierta. Puedes activarlas en la configuración de Android.</string>
 </resources>

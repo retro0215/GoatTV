@@ -127,7 +127,9 @@ class ReminderRelinker(
         val now = now()
         for (reminder in reminderDao.getAll()) {
             if (reminder.programStartMs <= now) {
-                reminderDao.delete(reminder.channelId, reminder.programStartMs)
+                // BUG-041: a tune missed in the background while its programme is still on is kept, for the profile
+                // that set it (ProgramReminders.takeMissedTunes); one whose programme ended is removed, as before.
+                if (reminder.programEndMs <= now) reminderDao.delete(reminder.channelId, reminder.programStartMs)
             } else {
                 jobs.schedule(reminder)
             }

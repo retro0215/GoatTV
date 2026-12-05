@@ -22,7 +22,25 @@ import tv.own.owntv.core.model.MediaType
  * the browse queries below LEFT JOIN both). See [CustomCategoryMemberEntity].
  */
 @Dao
-interface CustomCategoryDao {
+interface CustomCategoryDao : ContextRows {
+    @Query(UserDataRelinkSql.M_FIND)
+    override suspend fun findInContext(profileId: Long, type: MediaType, contextKey: String, itemId: Long): PositionedRow?
+
+    @Query(UserDataRelinkSql.M_REPOINT)
+    override suspend fun repointRow(rowId: Long, newItemId: Long): Int
+
+    @Query(UserDataRelinkSql.M_DELETE_ROW)
+    override suspend fun deleteRow(rowId: Long): Int
+
+    /** Adds the row unless the item already has one in its context (a record kept while its content was missing). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(row: CustomCategoryMemberEntity): Long
+
+    /** Phase 10O re-sync: moves the item's row to its new id, keeping its position; never writes a position. */
+    @Transaction
+    suspend fun relinkItem(profileId: Long, type: MediaType, contextKey: String, oldItemId: Long, newItemId: Long): RelinkOutcome =
+        relinkInContext(profileId, type, contextKey, oldItemId, newItemId)
+
 
     // --- write side (mirrors ContentOrderDao) ---
 

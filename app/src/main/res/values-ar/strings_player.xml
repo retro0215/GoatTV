@@ -250,6 +250,12 @@
     <string name="player_reason_one_session_provider">مزود الخدمة يسمح بجلسة واحدة في كل مرة</string>
     <string name="player_reason_mpv_handoff">تم تسليم هذه القناة إلى mpv</string>
     <string name="player_reason_stream_report">تقرير البث</string>
+    <string name="player_tune_still_connecting">لا يزال الاتصال جاريًا\u2026</string>
+    <string name="player_tune_trying_another_way">جارٍ تجربة طريقة أخرى لتشغيل هذه القناة\u2026</string>
+    <string name="player_tune_reconnecting">جارٍ إعادة الاتصال\u2026</string>
+    <string name="player_tune_back_to_cancel">اضغط رجوع للإلغاء</string>
+    <string name="player_reason_portal_auth">لم تقبل البوابة هذا الجهاز. تحقّق من عنوان MAC والاشتراك.</string>
+    <string name="player_reason_portal_busy">البوابة مشغولة أو غير متاحة مؤقتًا. حاول مجددًا بعد قليل.</string>
     <string name="player_stream_audio_output">مخرج الصوت</string>
     <string name="player_stream_live_buffer">المخزن المؤقت للبث المباشر</string>
     <string name="player_stream_audio_passthrough">التمرير (يفك التلفزيون أو جهاز الاستقبال الترميز)</string>
@@ -275,4 +281,7 @@
     <string name="player_reason_live_no_fallback">فشل التشغيل المباشر — لا يوجد أي خيار بديل متبقٍ</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> ستُعاد المحاولة خلال <xliff:g id="seconds">%3$d</xliff:g> ث.</string>
     <string name="player_provider_busy">المزوّد مشغول.</string>
+    <string name="player_audio_remembered">محفوظ لهذا المسلسل</string>
+    <string name="player_audio_use_default">استخدام اللغة الافتراضية</string>
+    <string name="player_audio_use_default_detail">الإعدادات: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

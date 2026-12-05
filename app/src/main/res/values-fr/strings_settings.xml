@@ -959,9 +959,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> réglages personnalisés</item>
     </plurals>
     <string name="settings_surround_stereo">Stéréo uniquement</string>
-    <string name="settings_surround_auto_description">Auto — essayez le son surround Dolby/DTS et revenez automatiquement à la stéréo si le téléviseur ou la barre de son ne le restitue pas. Recommandé.</string>
     <string name="settings_surround_stereo_description">Stéréo uniquement — toujours décoder dans l\'application et envoyer un simple son 2.0. Utilisez ceci avec les haut-parleurs du téléviseur ou une barre de son stéréo, ou si l\'audio est en retard sur l\'image.</string>
-    <string name="settings_surround_forced_description">Surround — envoyer le Dolby/DTS vers un véritable récepteur 5.1/7.1. Si le son coupe ou saccade, <xliff:g id="app_name">%1$s</xliff:g> revient quand même à la stéréo et vous le signale.</string>
     <string name="settings_panel_width">Ajustement de la largeur des panneaux</string>
     <string name="settings_panel_width_description">Redimensionnez les panneaux de catégorie, de liste et d\'aperçu dans TV en direct, Films et Séries.</string>
     <string name="settings_search_keywords_epg_offset">epg guide décalage horaire décaler fuseau horaire est ouest heures</string>
@@ -1048,4 +1046,18 @@
     <string name="settings_glass_full_transparency_description">Désactive le seuil automatique de lisibilité pour un verre aussi clair que possible.</string>
     <string name="settings_glass_depth_title">Profondeur et ombres</string>
     <string name="settings_glass_depth_description">Active la lumière suivant le focus, la parallaxe subtile et le mouvement de profondeur.</string>
+    <string name="settings_audio_auto_description">Auto — envoie le son Dolby/DTS au téléviseur ou au récepteur s’il le prend en charge, sinon le lit décodé. Si vous n’entendez aucun son, choisissez Stéréo uniquement. Recommandé.</string>
+    <string name="settings_audio_surround_description">Son surround — fonctionne actuellement comme Auto : le son Dolby/DTS est envoyé au téléviseur ou au récepteur s’il le prend en charge. Il n’y a pas de basculement automatique en stéréo ; si le son s’arrête, choisissez Stéréo uniquement.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nLes liens de listes de lecture et de guide qui contiennent vos identifiants de fournisseur sont également exclus : ces listes de lecture devront donc être ajoutées à nouveau après la restauration.</string>
+    <string name="settings_backup_login_links_omitted">Les liens de listes de lecture et de guide contenant des identifiants ont été exclus.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> liste de lecture n’a pas été restaurée, car son lien contient des identifiants absents de cette sauvegarde. Ajoutez-la à nouveau dans Paramètres → Sources.</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> listes de lecture n’ont pas été restaurées, car leurs liens contiennent des identifiants absents de cette sauvegarde. Ajoutez-les à nouveau dans Paramètres → Sources.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> listes de lecture n’ont pas été restaurées, car leurs liens contiennent des identifiants absents de cette sauvegarde. Ajoutez-les à nouveau dans Paramètres → Sources.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Les sauvegardes ne peuvent être restaurées que depuis un profil parent.</string>
+    <string name="settings_reset_series_audio">Audio mémorisé des séries</string>
+    <string name="settings_reset_series_audio_description">Choisir une piste audio dans une série mémorise sa langue pour cette série, sur ce profil et cette playlist. Réinitialisez pour que toutes les séries suivent de nouveau votre langue audio préférée.</string>
+    <string name="settings_reset_series_audio_confirm">Oublier l’audio mémorisé des séries ?</string>
+    <string name="settings_reset_series_audio_confirm_description">Toutes les séries, sur tous les profils, reviennent à votre langue audio préférée. Le réglage de la langue audio préférée lui-même ne change pas.</string>
 </resources>

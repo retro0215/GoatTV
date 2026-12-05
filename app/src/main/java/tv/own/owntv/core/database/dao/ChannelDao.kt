@@ -174,6 +174,10 @@ interface ChannelDao {
     @Query("SELECT remoteId, id, contentHash, sortOrder FROM channels WHERE sourceId = :sourceId AND remoteId IS NOT NULL")
     suspend fun contentHashesForSource(sourceId: Long): List<ContentHashProjection>
 
+    /** Phase 10O: the local rows of [remoteIds] (rows a sync just inserted), for the position pass. */
+    @Query("SELECT remoteId, id, contentHash, sortOrder FROM channels WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)")
+    suspend fun storedForRemoteIds(sourceId: Long, remoteIds: List<String>): List<ContentHashProjection>
+
     // --- Direct tune (channel-number lookup) ---
     /** All channels whose provider number matches [number] in the given sources. Non-unique because
      *  provider data can contain duplicates; the caller applies visibility and zap-context policy. */
@@ -352,6 +356,14 @@ interface ChannelDao {
             "WHERE f.profileId = :profileId ORDER BY f.addedAt DESC",
     )
     fun pagingFavorites(profileId: Long): PagingSource<Int, ChannelEntity>
+
+    /**
+     * BUG-029: this profile's live favorites within the given (active) playlists, newest first — the query
+     * behind the Live TV Favorites screen ([FavoritesSql.LIVE]), paged for the Multiscreen picker. A favorite
+     * saved in another playlist stays saved; it is only listed when that playlist is active again.
+     */
+    @Query(FavoritesSql.LIVE)
+    fun pagingFavoritesForSources(profileId: Long, sourceIds: List<Long>): PagingSource<Int, ChannelEntity>
 
     @Query(
         "SELECT c.* FROM channels c " +

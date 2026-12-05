@@ -941,9 +941,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> Playlists angepasst</item>
     </plurals>
     <string name="settings_surround_stereo">Nur Stereo</string>
-    <string name="settings_surround_auto_description">Auto — Dolby/DTS-Surround ausprobieren und automatisch wieder zu Stereo wechseln, wenn der Fernseher oder die Soundbar den Ton nicht wiedergeben kann. Empfohlen.</string>
     <string name="settings_surround_stereo_description">Nur Stereo — immer in der App dekodieren und reinen 2.0-Ton ausgeben. Verwende diese Option bei TV-Lautsprechern oder einer Stereo-Soundbar oder wenn der Ton dem Bild hinterherhinkt.</string>
-    <string name="settings_surround_forced_description">Surround — Dolby/DTS an einen echten 5.1/7.1-Receiver ausgeben. Wenn der Ton ausfällt oder ruckelt, wechselt <xliff:g id="app_name">%1$s</xliff:g> trotzdem zu Stereo und informiert dich.</string>
     <string name="settings_panel_width">Panelbreite anpassen</string>
     <string name="settings_panel_width_description">Die Kategorie-, Listen- und Vorschau-Panels für Live-TV sowie Filme &amp; Serien in der Größe ändern.</string>
     <string name="settings_search_keywords_epg_offset">epg programmführer zeitversatz verschieben zeitzone ost west stunden</string>
@@ -1030,4 +1028,17 @@
     <string name="settings_glass_full_transparency_description">Deaktiviert die automatische Lesbarkeitsgrenze für maximal klares Glas.</string>
     <string name="settings_glass_depth_title">Tiefe und Schatten</string>
     <string name="settings_glass_depth_description">Aktiviert Fokuslicht, dezente Parallaxe und Tiefenbewegung.</string>
+    <string name="settings_audio_auto_description">Automatisch — sendet Dolby/DTS-Ton an den Fernseher oder Receiver, wenn dieser ihn unterstützt; andernfalls wird er decodiert wiedergegeben. Wenn Sie keinen Ton hören, wählen Sie „Nur Stereo“. Empfohlen.</string>
+    <string name="settings_audio_surround_description">Surround-Sound — funktioniert derzeit wie „Automatisch“: Dolby/DTS-Ton geht an den Fernseher oder Receiver, wenn dieser ihn unterstützt. Es gibt keinen automatischen Wechsel zu Stereo; wenn der Ton aussetzt, wählen Sie „Nur Stereo“.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nWiedergabelisten- und EPG-Links, die Ihre Anbieter-Anmeldedaten enthalten, werden ebenfalls weggelassen. Diese Wiedergabelisten müssen nach dem Wiederherstellen erneut hinzugefügt werden.</string>
+    <string name="settings_backup_login_links_omitted">Wiedergabelisten- und EPG-Links mit Anmeldedaten wurden weggelassen.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> Wiedergabeliste wurde nicht wiederhergestellt, weil ihr Link Anmeldedaten enthält, die nicht in dieser Sicherung enthalten sind. Fügen Sie sie unter Einstellungen → Quellen erneut hinzu.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> Wiedergabelisten wurden nicht wiederhergestellt, weil ihre Links Anmeldedaten enthalten, die nicht in dieser Sicherung enthalten sind. Fügen Sie sie unter Einstellungen → Quellen erneut hinzu.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Sicherungen können nur in einem Elternprofil wiederhergestellt werden.</string>
+    <string name="settings_reset_series_audio">Gespeicherte Audiosprache für Serien</string>
+    <string name="settings_reset_series_audio_description">Wenn du in einer Serie eine Audiospur auswählst, wird ihre Sprache für diese Serie gespeichert – für dieses Profil und diese Playlist. Setze sie zurück, damit alle Serien wieder deiner bevorzugten Audiosprache folgen.</string>
+    <string name="settings_reset_series_audio_confirm">Gespeicherte Audiosprachen für Serien vergessen?</string>
+    <string name="settings_reset_series_audio_confirm_description">Alle Serien in allen Profilen kehren zu deiner bevorzugten Audiosprache zurück. Die Einstellung für die bevorzugte Audiosprache selbst ändert sich nicht.</string>
 </resources>

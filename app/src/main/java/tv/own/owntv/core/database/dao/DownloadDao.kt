@@ -41,6 +41,18 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE status IN ('QUEUED', 'RUNNING') ORDER BY createdAt ASC")
     suspend fun pending(): List<DownloadEntity>
 
+    /** STORAGE-004: every download row of one profile (its files are cleaned up when the profile is deleted). */
+    @Query("SELECT * FROM downloads WHERE profileId = :profileId")
+    suspend fun forProfile(profileId: Long): List<DownloadEntity>
+
+    /** STORAGE-004: every file path any download row still owns (any profile, any status). */
+    @Query("SELECT filePath FROM downloads WHERE filePath IS NOT NULL")
+    suspend fun ownedFilePaths(): List<String>
+
+    /** Other rows (other profiles) whose download is the same file — the same title saves to the same path. */
+    @Query("SELECT * FROM downloads WHERE filePath = :path AND id != :exceptId")
+    suspend fun othersAtPath(path: String, exceptId: Long): List<DownloadEntity>
+
     @Query("SELECT COUNT(*) FROM downloads WHERE profileId = :profileId")
     fun count(profileId: Long): Flow<Int>
 

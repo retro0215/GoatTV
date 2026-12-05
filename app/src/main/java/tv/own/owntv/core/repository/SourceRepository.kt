@@ -27,6 +27,8 @@ class SourceRepository(
     private val seriesDao: tv.own.owntv.core.database.dao.SeriesDao,
     private val categoryDao: tv.own.owntv.core.database.dao.CategoryDao,
     private val reminderRelinker: tv.own.owntv.core.sync.work.ReminderRelinker,
+    /** Series audio memory: a deleted playlist's series memories go with it (a later playlist may reuse its id). */
+    private val seriesAudio: tv.own.owntv.core.player.SeriesAudioPrefsStore? = null,
 ) {
     fun observeSources(profileId: Long): Flow<List<SourceEntity>> = sourceDao.observeForProfile(profileId)
 
@@ -75,7 +77,10 @@ class SourceRepository(
         return source.copy(id = id)
     }
 
-    suspend fun deleteSource(source: SourceEntity) = sourceDao.delete(source)
+    suspend fun deleteSource(source: SourceEntity) {
+        sourceDao.delete(source)
+        seriesAudio?.removePlaylist(source.id)
+    }
 
     /**
      * Wipe a source's imported content (channels/movies/series + their categories) but KEEP the
@@ -115,7 +120,29 @@ class SourceRepository(
             .onFailure { Log.w(TAG, "reminder snapshot failed sourceId=${source.id}", it) }
             .getOrNull()
         val coreStartedAt = SystemClock.elapsedRealtime()
-        val (result, _) = syncManager.sync(source, onProgress, contentTypes, forcePrune)
+        // Serialized: parallel source syncs (startup refresh runs every source at once) must not
+        // relink/purge against each other's mid-flight state.
+        suspend fun relink(purge: Boolean) {
+            val relinkStartedAt = SystemClock.elapsedRealtime()
+            relinkMutex.withLock {
+                runCatching { userData.relinkAfterSync(snapshot ?: org.json.JSONArray(), purge = purge) }
+                    .onSuccess { Log.i(TAG, "userData relink sourceId=${source.id} rows=${snapshot?.length() ?: 0} purge=$purge ms=${SystemClock.elapsedRealtime() - relinkStartedAt}") }
+                    .onFailure { Log.w(TAG, "userData relink failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - relinkStartedAt}", it) }
+                if (!reminderSnapshot.isNullOrEmpty()) {
+                    runCatching { reminderRelinker.relink(source.id, source.type, reminderSnapshot) }
+                        .onSuccess { Log.i(TAG, "reminder relink sourceId=${source.id} ${it.values.groupingBy { o -> o }.eachCount()}") }
+                        .onFailure { Log.w(TAG, "reminder relink failed sourceId=${source.id}", it) }
+                }
+            }
+        }
+        val (result, _) = try {
+            syncManager.sync(source, onProgress, contentTypes, forcePrune)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // D4 (Phase 10O): a cancelled sync can still have rewritten some rows; re-attach the snapshot before
+            // giving up (never a purge: a cancelled sync proves nothing), as the comment below always promised.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { relink(purge = false) }
+            throw e
+        }
         Log.i(TAG, "core sync sourceId=${source.id} result=${result.name()} ms=${SystemClock.elapsedRealtime() - coreStartedAt}")
         // Always re-attach the snapshot to the new ids — a failed/cancelled sync can still have
         // rewritten some rows (M3U is clear-then-insert; Xtream REPLACE-upserts renumber ids), and
@@ -125,19 +152,7 @@ class SourceRepository(
         // nothing. Off sections retain cache + user data, so their favorites stay resolvable.
         val effective = contentTypes.effectiveFor(source)
         val purge = result is SyncResult.Success && effective.isCompleteFor(SyncContentTypes.enabledFor(source))
-        val relinkStartedAt = SystemClock.elapsedRealtime()
-        // Serialized: parallel source syncs (startup refresh runs every source at once) must not
-        // relink/purge against each other's mid-flight state.
-        relinkMutex.withLock {
-            runCatching { userData.relinkAfterSync(snapshot ?: org.json.JSONArray(), purge = purge) }
-                .onSuccess { Log.i(TAG, "userData relink sourceId=${source.id} rows=${snapshot?.length() ?: 0} purge=$purge ms=${SystemClock.elapsedRealtime() - relinkStartedAt}") }
-                .onFailure { Log.w(TAG, "userData relink failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - relinkStartedAt}", it) }
-            if (!reminderSnapshot.isNullOrEmpty()) {
-                runCatching { reminderRelinker.relink(source.id, source.type, reminderSnapshot) }
-                    .onSuccess { Log.i(TAG, "reminder relink sourceId=${source.id} ${it.values.groupingBy { o -> o }.eachCount()}") }
-                    .onFailure { Log.w(TAG, "reminder relink failed sourceId=${source.id}", it) }
-            }
-        }
+        relink(purge)
         // Episodes are fetched lazily on show-open, never by the syncer, so a resync would otherwise
         // leave every already-opened show frozen on the episode list it cached the first time (S8).
         // Zeroing the stamps makes the user's "I'll just resync" actually refresh them, on demand

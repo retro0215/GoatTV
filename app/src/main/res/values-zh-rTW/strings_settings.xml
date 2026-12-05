@@ -923,9 +923,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 個播放清單</item>
     </plurals>
     <string name="settings_surround_stereo">僅立體聲</string>
-    <string name="settings_surround_auto_description">自動 — 嘗試播放 Dolby/DTS 環繞音效，如果電視或 Soundbar 無法播放，就會自動切回立體聲。建議使用。</string>
     <string name="settings_surround_stereo_description">僅立體聲 — 一律在應用程式內解碼，並傳送純 2.0 音效。電視喇叭或立體聲 Soundbar 請使用此選項；若聲音比畫面慢，也請使用此選項。</string>
-    <string name="settings_surround_forced_description">環繞音效 — 將 Dolby/DTS 傳送至實體的 5.1/7.1 環繞擴大機。如果出現無聲或卡頓，<xliff:g id="app_name">%1$s</xliff:g> 仍會自動切回立體聲並通知你。</string>
     <string name="settings_panel_width">面板寬度調整</string>
     <string name="settings_panel_width_description">在直播電視、電影與影集中調整分類、清單和預覽面板的大小。</string>
     <string name="settings_search_keywords_epg_offset">電子節目表 節目表 時間 偏移 平移 時區 東 西 小時</string>
@@ -1012,4 +1010,16 @@
     <string name="settings_glass_full_transparency_description">關閉自動可讀性下限，以獲得最通透的玻璃效果。</string>
     <string name="settings_glass_depth_title">深度與陰影</string>
     <string name="settings_glass_depth_description">啟用焦點移動光效、輕微視差與深度動態。</string>
+    <string name="settings_audio_auto_description">自動 — 當電視或接收器回報支援時，將 Dolby/DTS 音效直接傳送給它們；否則會先解碼再播放。如果沒有聲音，請選擇「僅立體聲」。建議使用。</string>
+    <string name="settings_audio_surround_description">環繞音效 — 目前的運作方式與「自動」相同：當電視或接收器回報支援時，會將 Dolby/DTS 音效傳送給它們。不會自動切換為立體聲；如果聲音中斷，請選擇「僅立體聲」。</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\n含有供應商登入資訊的播放清單和節目表連結也會略過，因此還原後需要重新新增這些播放清單。</string>
+    <string name="settings_backup_login_links_omitted">已略過含有登入資訊的播放清單和節目表連結。</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="other">有 <xliff:g id="count">%1$d</xliff:g> 個播放清單未還原，因為其連結含有此備份中沒有的登入資訊。請在「設定 → 來源」中重新新增。</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">只能在家長的使用者檔案中還原備份。</string>
+    <string name="settings_reset_series_audio">影集記住的音訊</string>
+    <string name="settings_reset_series_audio_description">在影集中選擇音訊軌後，會在此個人檔案與播放清單中為該影集記住其語言。重設後，所有影集會重新使用你偏好的音訊語言。</string>
+    <string name="settings_reset_series_audio_confirm">要忘記影集記住的音訊嗎？</string>
+    <string name="settings_reset_series_audio_confirm_description">所有個人檔案中的所有影集都會恢復為你偏好的音訊語言。偏好的音訊語言設定本身不會改變。</string>
 </resources>

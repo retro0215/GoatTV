@@ -33,6 +33,10 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders")
     suspend fun getAll(): List<ReminderEntity>
 
+    /** STORAGE-007: reminders whose profile no longer exists (the table has no foreign key). */
+    @Query(tv.own.owntv.core.storage.RetentionSql.REMINDERS_OF_DELETED_PROFILES)
+    suspend fun ofDeletedProfiles(): List<ReminderEntity>
+
     @Query("SELECT * FROM reminders WHERE id = :id")
     suspend fun getById(id: Long): ReminderEntity?
 

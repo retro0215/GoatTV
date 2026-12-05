@@ -172,4 +172,44 @@
     <string name="home_trending_resume">繼續</string>
     <string name="home_trending_next">下一個</string>
     <string name="home_trending_unavailable">此版本已無法使用</string>
+    <string name="profiles_add_from_gate_blocked">如要新增使用者檔案，請在家長的使用者檔案中開啟「設定 → 使用者檔案」。</string>
+    <string name="profiles_manage_kids_blocked">只能在家長的使用者檔案中變更使用者檔案。</string>
+    <string name="profiles_manage_pin_again">請再次輸入此使用者檔案的 PIN，才能進行這項變更。</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="other">PIN 錯誤次數過多 — 請在 <xliff:g id="count">%1$d</xliff:g> 分鐘後再試一次</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="other">PIN 錯誤次數過多 — 請在 <xliff:g id="count">%1$d</xliff:g> 秒後再試一次</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">多次嘗試後，自動修復仍未成功。資料庫會在此裝置上維持原狀。</string>
+    <string name="recovery_busy">資料庫忙碌中或儲存空間沒有回應。請稍後再試一次。沒有刪除任何內容。</string>
+    <string name="recovery_continue">繼續</string>
+    <string name="recovery_damaged_body">資料庫檔案有部分損毀，這可能是停電所致。沒有刪除任何內容。\n\n「修復」會將您的使用者檔案、播放清單、我的最愛、觀看記錄和設定複製到新的資料庫。電視節目表和部分快取資訊會視需要重新下載。這可能需要幾分鐘。</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> 發現資料庫已損毀</string>
+    <string name="recovery_lost_downloads">下載內容</string>
+    <string name="recovery_lost_favorites">我的最愛</string>
+    <string name="recovery_lost_history">觀看記錄和進度</string>
+    <string name="recovery_lost_other">其他偏好設定</string>
+    <string name="recovery_lost_playlists">播放清單</string>
+    <string name="recovery_lost_profiles">使用者檔案</string>
+    <string name="recovery_lost_reminders">提醒</string>
+    <string name="recovery_repair">修復</string>
+    <string name="recovery_repairing">正在修復… 請勿關閉裝置。</string>
+    <string name="recovery_result_all">修復完成。已復原您的所有資料。</string>
+    <string name="recovery_result_catalog">修復完成。已復原您的使用者檔案、播放清單、我的最愛、觀看記錄和設定。部分頻道或節目會在下次重新整理播放清單時恢復，這些節目可能需要重新加入我的最愛。</string>
+    <string name="recovery_result_customer">修復完成。已復原您的使用者檔案、播放清單、我的最愛、觀看記錄和設定。電視節目表和快取資訊會重新下載。</string>
+    <string name="recovery_result_failed">無法修復資料庫。資料庫會在此裝置上維持原狀。</string>
+    <string name="recovery_result_low_storage">可用儲存空間不足，無法修復。請釋出約 <xliff:g id="size">%1$s</xliff:g> 的空間，然後再試一次。未進行任何變更。</string>
+    <string name="recovery_result_no_damage">未發現損毀。未進行任何變更。</string>
+    <string name="recovery_result_partial">修復已完成，但部分資料無法復原（<xliff:g id="lost">%1$s</xliff:g>）。損毀資料庫的副本會保留在此裝置上。</string>
+    <string name="recovery_storage_full">裝置儲存空間已滿，因此無法開啟資料庫。請釋出一些空間，然後再試一次。沒有刪除任何內容。</string>
+    <string name="update_damaged_download">更新未完整下載或已損毀，因此未安裝。請檢查網路連線，然後再試一次。</string>
+    <string name="update_discovery_incomplete">檢查更新時找不到此應用程式的最新版本。請稍後再試。</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> 尚未獲准安裝更新。請按「再試一次」開啟設定，允許「安裝不明應用程式」，然後再次更新。如果沒有開啟任何設定，請前往「設定」、「應用程式」、「特殊應用程式存取權」查看。</string>
+    <string name="update_install_rejected">系統安裝程式拒絕了此更新：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">可用儲存空間不足，無法更新。請釋出約 <xliff:g id="size">%1$s</xliff:g> 的空間，然後再試一次。</string>
+    <string name="update_not_newer">下載的更新並未比已安裝的版本新，因此未安裝。</string>
+    <string name="update_not_this_app">下載的檔案不是此應用程式的有效更新，因此未安裝。</string>
+    <string name="update_rate_limited">更新伺服器目前忙碌中。請稍後再試。</string>
+    <string name="update_untrusted_source">此更新並非透過安全連線從官方發行伺服器取得，因此未下載。</string>
 </resources>

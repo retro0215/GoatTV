@@ -21,6 +21,10 @@ data class EpgSource(
     val userAgent: String? = null,
     val lastSyncAt: Long? = null,
     val lastError: String? = null,
+    /** NET-002: automatic downloads that failed in a row since the last success (device-local). */
+    val failCount: Int = 0,
+    /** NET-002: no automatic download before this time (wall clock); null = no hold. Manual refresh ignores it. */
+    val nextAttemptAt: Long? = null,
 )
 
 private val Context.epgStore: DataStore<Preferences> by preferencesDataStore(name = "owntv_epg_sources")
@@ -46,6 +50,16 @@ class EpgSourceStore(private val context: Context) {
 
     suspend fun getAll(): List<EpgSource> = parse(context.epgStore.data.first()[Keys.LIST])
 
+    /**
+     * [getAll] for cleanup decisions (STORAGE-005): null when the stored list exists but cannot be parsed, where
+     * [getAll] would answer "no feeds" — and a cleanup that believed it would remove every feed's guide.
+     */
+    suspend fun getAllOrNull(): List<EpgSource>? {
+        val raw = context.epgStore.data.first()[Keys.LIST]
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching { parseOrThrow(raw) }.getOrNull()
+    }
+
     suspend fun add(name: String, url: String, userAgent: String? = null): EpgSource {
         var created: EpgSource? = null
         context.epgStore.edit { prefs ->
@@ -60,7 +74,9 @@ class EpgSourceStore(private val context: Context) {
 
     suspend fun update(source: EpgSource) {
         context.epgStore.edit { prefs ->
-            prefs[Keys.LIST] = write(parse(prefs[Keys.LIST]).map { if (it.id == source.id) source else it })
+            prefs[Keys.LIST] = write(
+                parse(prefs[Keys.LIST]).map { old -> if (old.id != source.id) old else applyUpdate(old, source) },
+            )
         }
     }
 
@@ -73,7 +89,12 @@ class EpgSourceStore(private val context: Context) {
     /** Stamp a source after a sync attempt (success → error null; failure → error message). */
     suspend fun setSynced(id: Long, at: Long, error: String?) {
         context.epgStore.edit { prefs ->
-            prefs[Keys.LIST] = write(parse(prefs[Keys.LIST]).map { if (it.id == id) it.copy(lastSyncAt = at, lastError = error) else it })
+            prefs[Keys.LIST] = write(
+                parse(prefs[Keys.LIST]).map {
+                    // NET-002: a success clears the failure count and any hold.
+                    if (it.id == id) it.copy(lastSyncAt = at, lastError = error, failCount = 0, nextAttemptAt = null) else it
+                },
+            )
         }
     }
 
@@ -87,6 +108,25 @@ class EpgSourceStore(private val context: Context) {
         context.epgStore.edit { prefs ->
             prefs[Keys.LIST] = write(parse(prefs[Keys.LIST]).map { if (it.id == id) it.copy(lastError = message) else it })
         }
+    }
+
+    /**
+     * NET-002: record a failed download with its back-off (see [EpgFailurePolicy]); [EpgSource.lastSyncAt] and the
+     * guide listings are left untouched. Returns the new failure count.
+     */
+    suspend fun markFailure(id: Long, message: String?, nextAttemptAt: (failCount: Int) -> Long): Int {
+        var count = 0
+        context.epgStore.edit { prefs ->
+            prefs[Keys.LIST] = write(
+                parse(prefs[Keys.LIST]).map {
+                    if (it.id != id) it else {
+                        count = it.failCount + 1
+                        it.copy(lastError = message, failCount = count, nextAttemptAt = nextAttemptAt(count))
+                    }
+                },
+            )
+        }
+        return count
     }
 
     /** Has the one-time "playlist EPG → EPG source" migration already run? */
@@ -129,7 +169,7 @@ class EpgSourceStore(private val context: Context) {
                         match.copy(name = src.name, userAgent = src.userAgent ?: match.userAgent)
                     idMap[src.id] = match.id
                 } else {
-                    val added = src.copy(id = nextId, lastSyncAt = null, lastError = null)
+                    val added = src.copy(id = nextId, lastSyncAt = null, lastError = null, failCount = 0, nextAttemptAt = null)
                     nextId -= 1
                     existing += added
                     idMap[src.id] = added.id
@@ -143,20 +183,24 @@ class EpgSourceStore(private val context: Context) {
 
     private fun parse(raw: String?): List<EpgSource> {
         if (raw.isNullOrBlank()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                EpgSource(
-                    id = o.getLong("id"),
-                    name = o.getString("name"),
-                    url = o.getString("url"),
-                    userAgent = o.optString("ua").takeIf { it.isNotEmpty() },
-                    lastSyncAt = if (o.has("at")) o.getLong("at") else null,
-                    lastError = o.optString("err").takeIf { it.isNotEmpty() },
-                )
-            }
-        }.getOrDefault(emptyList())
+        return runCatching { parseOrThrow(raw) }.getOrDefault(emptyList())
+    }
+
+    private fun parseOrThrow(raw: String): List<EpgSource> {
+        val arr = JSONArray(raw)
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            EpgSource(
+                id = o.getLong("id"),
+                name = o.getString("name"),
+                url = o.getString("url"),
+                userAgent = o.optString("ua").takeIf { it.isNotEmpty() },
+                lastSyncAt = if (o.has("at")) o.getLong("at") else null,
+                lastError = o.optString("err").takeIf { it.isNotEmpty() },
+                failCount = o.optInt("fc", 0),
+                nextAttemptAt = if (o.has("na")) o.getLong("na") else null,
+            )
+        }
     }
 
     private fun write(list: List<EpgSource>): String {
@@ -169,9 +213,21 @@ class EpgSourceStore(private val context: Context) {
                         s.userAgent?.let { put("ua", it) }
                         s.lastSyncAt?.let { put("at", it) }
                         s.lastError?.let { put("err", it) }
+                        if (s.failCount > 0) put("fc", s.failCount)
+                        s.nextAttemptAt?.let { put("na", it) }
                     },
             )
         }
         return arr.toString()
+    }
+
+    companion object {
+        /**
+         * NET-002: what [update] stores for [old] edited to [edited]. A new address or User-Agent (a new login,
+         * including a playlist whose password changed: GuideStorageCleanup.playlistGuideChanged moves its feed to
+         * the new address) lifts any hold on automatic downloads; any other edit keeps it.
+         */
+        fun applyUpdate(old: EpgSource, edited: EpgSource): EpgSource =
+            if (old.url != edited.url || old.userAgent != edited.userAgent) edited.copy(failCount = 0, nextAttemptAt = null) else edited
     }
 }

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.flowOf
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.orNone
 import tv.own.owntv.features.settings.data.SettingsRepository
 
 /**
@@ -46,21 +48,36 @@ fun activeProfileSources(
 ): Flow<ActiveProfileSources> =
     settings.activeProfileId
         .flatMapLatest { pid ->
-            if (pid < 0) {
-                flowOf(ActiveProfileSources(pid, emptyList()))
-            } else {
-                combine(sourceDao.observeForProfile(pid), settings.defaultSourceId) { srcs, defaultId ->
-                    val filtered = if (defaultId > 0 && srcs.any { it.id == defaultId }) {
-                        srcs.filter { it.id == defaultId }
-                    } else {
-                        srcs
-                    }
-                    filtered.forEach(::seedSessionLimit)
-                    ActiveProfileSources(pid, filtered)
-                }
-            }
+            if (pid < 0) flowOf(ActiveProfileSources(pid, emptyList())) else profileSources(settings, sourceDao, pid)
         }
         .distinctUntilChanged()
+
+/**
+ * Phase 10N: [activeProfileSources] for everything that shows or starts a profile's content. As soon as the profile
+ * changes, and while its playlists load or cannot be read, this is [NO_PROFILE_SOURCES] (no profile, no playlists).
+ * [activeProfileSources] keeps the previous profile's answer until the new one arrives, and a failed read ends the app.
+ */
+fun currentProfileSources(settings: SettingsRepository, sourceDao: SourceDao): Flow<ActiveProfileSources> =
+    settings.activeProfileId
+        .distinctUntilChanged()
+        .currentOnly(owner = { it }, none = NO_PROFILE_SOURCES) { pid ->
+            if (pid < 0) flowOf(NO_PROFILE_SOURCES)
+            else profileSources(settings, sourceDao, pid).orNone(NO_PROFILE_SOURCES)
+        }
+        .distinctUntilChanged()
+
+private val NO_PROFILE_SOURCES = ActiveProfileSources(-1L, emptyList())
+
+internal fun profileSources(settings: SettingsRepository, sourceDao: SourceDao, pid: Long): Flow<ActiveProfileSources> =
+    combine(sourceDao.observeForProfile(pid), settings.defaultSourceId) { srcs, defaultId ->
+        val filtered = if (defaultId > 0 && srcs.any { it.id == defaultId }) {
+            srcs.filter { it.id == defaultId }
+        } else {
+            srcs
+        }
+        filtered.forEach(::seedSessionLimit)
+        ActiveProfileSources(pid, filtered)
+    }
 
 /**
  * Tell the playback layer about a provider that allows only one stream at a time, using the value the

@@ -6,15 +6,15 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import tv.own.owntv.core.database.dao.ReminderDao
-import tv.own.owntv.core.notification.ReminderEventBus
-import tv.own.owntv.core.notification.ReminderNotifier
 
+/**
+ * The WorkManager trigger for a reminder (always scheduled; the fallback when no exact alarm is permitted). The work
+ * itself is [ReminderFiring], shared with [ReminderAlarmReceiver]; whichever trigger runs first cancels the other.
+ */
 class ReminderWorker(
     appContext: Context,
     params: WorkerParameters,
-    private val reminderDao: ReminderDao,
-    private val reminderNotifier: ReminderNotifier,
+    private val firing: ReminderFiring,
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
@@ -23,34 +23,13 @@ class ReminderWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         Log.d(TAG, "REMINDER_WORK_START")
-        val workType = inputData.getString("work_type") ?: "warning"
-        val reminderId = inputData.getLong("reminder_id", -1L)
+        val type = ReminderFiring.Type.of(inputData.getString("work_type"))
         val channelId = inputData.getLong("channel_id", -1L)
         val programStartMs = inputData.getLong("program_start_ms", -1L)
-
-        val reminder = reminderDao.getAll().find {
-            (reminderId > 0 && it.id == reminderId) || (it.channelId == channelId && it.programStartMs == programStartMs)
-        } ?: return@withContext Result.success()
-
-        val now = System.currentTimeMillis()
-        if (now > reminder.programStartMs + 30 * 60 * 1000L) {
-            reminderDao.delete(reminder.channelId, reminder.programStartMs)
-            return@withContext Result.success()
-        }
-
-        when (workType) {
-            "warning" -> {
-                Log.d(TAG, "REMINDER_WARNING")
-                reminderNotifier.notify(reminder)
-                // WARNING WORKER MUST NOT DELETE THE REMINDER!
-            }
-            "autotune" -> {
-                Log.d(TAG, "REMINDER_AUTOTUNE")
-                ReminderEventBus.emitAutotune(reminder)
-                reminderDao.delete(reminder.channelId, reminder.programStartMs)
-            }
-        }
-
+        // COMPAT-002: the exact alarm for this moment, if any, is no longer needed.
+        runCatching { ReminderAlarms.cancel(applicationContext, type, channelId, programStartMs) }
+        val outcome = firing.fire(type, inputData.getLong("reminder_id", -1L), channelId, programStartMs)
+        Log.d(TAG, "REMINDER_WORK_DONE type=${type.key} outcome=$outcome")
         Result.success()
     }
 }

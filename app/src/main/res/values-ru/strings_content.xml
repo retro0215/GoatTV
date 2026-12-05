@@ -355,4 +355,10 @@
     <string name="content_epg_offset_channel_only">Только этот канал · глобальное: <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Использовать глобальное смещение</string>
     <string name="content_preview_single_stream">Предпросмотр отключён — ваш провайдер позволяет одновременно только один поток.</string>
+    <string name="content_downloads_no_storage_message">Недостаточно памяти — освободите место и нажмите «Повторить», чтобы продолжить.</string>
+    <string name="content_multiscreen_connection_limit">Аккаунт этого плейлиста уже использует все свои подключения. Сначала уберите один из его экранов.</string>
+    <string name="content_multiscreen_not_allowed">Этот канал недоступен в этом профиле</string>
+    <string name="content_multiscreen_press_ok_retry">Нажмите OK, чтобы повторить</string>
+    <string name="content_multiscreen_tile_connection_limit">Достигнут лимит подключений для этого аккаунта</string>
+    <string name="content_reminder_notifications_off">Уведомления для этого приложения отключены, поэтому напоминания появляются, только когда оно открыто. Включить их можно в настройках Android.</string>
 </resources>

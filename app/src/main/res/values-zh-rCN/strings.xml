@@ -146,4 +146,53 @@
     <plurals name="sync_status_trending_below_minimum">
         <item quantity="other">已隐藏“当下热门” · 仅有 <xliff:g id="count">%1$d</xliff:g> 个匹配项</item>
     </plurals>
+    <string name="room_channel_restricted_desc">此房间的频道在此用户档案中不可用。</string>
+    <string name="room_unavailable">此房间已不可用。</string>
+    <string name="sports_watch_choose_playlist">请在设置中选择当前播放列表，以查看此赛事的频道。</string>
+    <string name="room_screen_title">社交房间</string>
+    <string name="room_screen_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> 社交房间</string>
+    <string name="room_list_title">可用房间</string>
+    <string name="room_list_loading">正在加载房间…</string>
+    <string name="room_list_error">无法加载社交房间</string>
+    <string name="room_list_empty">暂无可用的社交房间</string>
+    <string name="room_status_upcoming">未开始</string>
+    <string name="room_status_upcoming_at">未开始 • <xliff:g id="time">%1$s</xliff:g> 开始</string>
+    <string name="room_status_ended">已结束</string>
+    <string name="room_opens_at">房间开放时间：<xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">房间开放时间：<xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">房间未开放</string>
+    <string name="room_select">选择 →</string>
+    <string name="room_locked">已锁定 🔒</string>
+    <string name="room_upcoming">房间尚未开始</string>
+    <string name="room_closed">此房间已结束或已关闭</string>
+    <string name="room_viewer">观看者</string>
+    <string name="room_connect_phone">连接手机</string>
+    <string name="room_phone_connected">手机已连接</string>
+    <string name="room_chat_title">聊天</string>
+    <string name="pairing_title">连接你的手机</string>
+    <string name="pairing_subtitle">关联你的移动设备，以控制 <xliff:g id="brand_name">%1$s</xliff:g> 社交房间</string>
+    <string name="pairing_loading">正在初始化安全配对会话…</string>
+    <string name="pairing_scan_qr">扫描二维码</string>
+    <string name="pairing_qr_description">配对二维码</string>
+    <string name="pairing_enter_code">或输入配对码</string>
+    <string name="pairing_code_expires">配对码有效时间剩余：<xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">不想扫码？\n在手机上访问 <xliff:g id="address">%1$s</xliff:g>\n并输入上方的 6 位配对码。</string>
+    <string name="pairing_instructions">操作说明：</string>
+    <string name="pairing_step_open">1. 在手机上打开 <xliff:g id="address">%1$s</xliff:g>。</string>
+    <string name="pairing_step_scan">2. 扫描二维码或输入 6 位配对码进行连接。</string>
+    <string name="pairing_connected_title">手机已连接</string>
+    <string name="pairing_connected_room">已成功连接到社交房间。</string>
+    <string name="pairing_connected_phone">你的手机已连接。</string>
+    <string name="pairing_expired">配对码已过期</string>
+    <string name="pairing_new_code">生成新配对码</string>
+    <string name="pairing_cancelled">配对已取消</string>
+    <string name="pairing_failed">无法创建配对码。请检查互联网连接并重试。</string>
+    <string name="common_nav_social_rooms">社交房间</string>
+    <string name="room_channel_unavailable">● 频道不可用</string>
+    <string name="room_chat_input_indicator">请通过已连接的手机发送聊天消息</string>
+    <string name="room_loading_channel">正在加载频道…</string>
+    <string name="room_loading_feed">正在加载直播…</string>
+    <string name="room_no_messages">暂无消息。\n请通过已连接的手机发送。</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> 回应了 <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">在此设备上找不到关联的直播频道。</string>
 </resources>

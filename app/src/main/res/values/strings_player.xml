@@ -431,6 +431,18 @@
     <string name="player_reason_live_no_fallback">Live playback failed — no fallback remains</string>
     <!-- Translators: Playback-log headline for a diagnostic report explicitly saved by the user. -->
     <string name="player_reason_stream_report">Stream report</string>
+    <!-- Translators: Shown under the loading spinner when a live channel has been connecting for several seconds. -->
+    <string name="player_tune_still_connecting">Still connecting\u2026</string>
+    <!-- Translators: Shown under the loading spinner when the player switches to another engine or stream format to open a live channel. -->
+    <string name="player_tune_trying_another_way">Trying another way to play this channel\u2026</string>
+    <!-- Translators: Shown under the loading spinner when a live channel that was playing is reconnecting. -->
+    <string name="player_tune_reconnecting">Reconnecting\u2026</string>
+    <!-- Translators: Small hint under the loading spinner after a long wait. Back is the remote control key. -->
+    <string name="player_tune_back_to_cancel">Press Back to cancel</string>
+    <!-- Translators: Cause shown under a stream-link error when the Stalker portal refused this device (MAC address, subscription). -->
+    <string name="player_reason_portal_auth">The portal did not accept this device. Check the MAC address and subscription.</string>
+    <!-- Translators: Cause shown under a stream-link error when the Stalker portal returned a temporary error. -->
+    <string name="player_reason_portal_busy">The portal is busy or temporarily unavailable. Try again shortly.</string>
     <!-- Translators: Row label describing what the audio engine sends to the TV or receiver. -->
     <string name="player_stream_audio_output">Audio out</string>
     <!-- Translators: Row label for the resolved live pre-buffer and readahead settings. -->
@@ -463,4 +475,7 @@
     <string name="player_frame_rate_prompt_title">This channel may judder</string>
     <string name="player_frame_rate_prompt_description">It plays at <xliff:g id="fps">%1$d</xliff:g> fps while your TV is running at <xliff:g id="current_hz">%2$d</xliff:g> Hz, which can’t show those frames evenly — motion looks slightly jerky.\n\nAuto frame rate switches the TV to <xliff:g id="target_hz">%3$d</xliff:g> Hz while you watch and puts it back afterwards. Some TVs blank for a moment when the rate changes; you can turn it off again in Settings → Video Player.</string>
     <string name="player_frame_rate_turn_on">Turn on</string>
+    <string name="player_audio_remembered">Remembered for this series</string>
+    <string name="player_audio_use_default">Use default language</string>
+    <string name="player_audio_use_default_detail">Settings: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

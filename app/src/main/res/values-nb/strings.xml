@@ -161,4 +161,53 @@
         <item quantity="one">Populært nå er skjult · bare <xliff:g id="count">%1$d</xliff:g> treff</item>
         <item quantity="other">Populært nå er skjult · bare <xliff:g id="count">%1$d</xliff:g> treff</item>
     </plurals>
+    <string name="room_channel_restricted_desc">Kanalen i dette rommet er ikke tilgjengelig på denne profilen.</string>
+    <string name="room_unavailable">Dette rommet er ikke lenger tilgjengelig.</string>
+    <string name="sports_watch_choose_playlist">Velg en aktiv spilleliste (Innstillinger) for å se kanalene for dette arrangementet.</string>
+    <string name="room_screen_title">SOSIALE ROM</string>
+    <string name="room_screen_subtitle">Sosiale rom i <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="room_list_title">TILGJENGELIGE ROM</string>
+    <string name="room_list_loading">Laster inn rom…</string>
+    <string name="room_list_error">Kunne ikke laste inn sosiale rom</string>
+    <string name="room_list_empty">Ingen tilgjengelige sosiale rom</string>
+    <string name="room_status_upcoming">KOMMENDE</string>
+    <string name="room_status_upcoming_at">KOMMENDE • Starter <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">AVSLUTTET</string>
+    <string name="room_opens_at">Rommet åpner kl. <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">Rommet åpner: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">Rommet er ikke åpent</string>
+    <string name="room_select">Velg →</string>
+    <string name="room_locked">Låst 🔒</string>
+    <string name="room_upcoming">Rommet åpner snart</string>
+    <string name="room_closed">Dette rommet er avsluttet eller stengt</string>
+    <string name="room_viewer">Seer</string>
+    <string name="room_connect_phone">Koble til telefon</string>
+    <string name="room_phone_connected">Telefon tilkoblet</string>
+    <string name="room_chat_title">CHAT</string>
+    <string name="pairing_title">KOBLE TIL TELEFONEN</string>
+    <string name="pairing_subtitle">Koble til mobilenheten din for å styre sosiale rom i <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="pairing_loading">Klargjør sikker paring…</string>
+    <string name="pairing_scan_qr">Skann QR-koden</string>
+    <string name="pairing_qr_description">QR-kode for paring</string>
+    <string name="pairing_enter_code">Eller skriv inn koden</string>
+    <string name="pairing_code_expires">Koden utløper om: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">Vil du ikke skanne?\nGå til <xliff:g id="address">%1$s</xliff:g> på telefonen\nog skriv inn den sekssifrede koden ovenfor.</string>
+    <string name="pairing_instructions">Veiledning:</string>
+    <string name="pairing_step_open">1. Åpne <xliff:g id="address">%1$s</xliff:g> på telefonen.</string>
+    <string name="pairing_step_scan">2. Skann QR-koden eller skriv inn den sekssifrede koden for å koble til.</string>
+    <string name="pairing_connected_title">TELEFON TILKOBLET</string>
+    <string name="pairing_connected_room">Koblet til det sosiale rommet.</string>
+    <string name="pairing_connected_phone">Telefonen din er tilkoblet.</string>
+    <string name="pairing_expired">Paringskoden har utløpt</string>
+    <string name="pairing_new_code">Lag ny kode</string>
+    <string name="pairing_cancelled">Paring avbrutt</string>
+    <string name="pairing_failed">Kunne ikke opprette en paringskode. Kontroller internettforbindelsen og prøv igjen.</string>
+    <string name="common_nav_social_rooms">Sosiale rom</string>
+    <string name="room_channel_unavailable">● Kanalen er ikke tilgjengelig</string>
+    <string name="room_chat_input_indicator">Chat sendes fra den tilkoblede telefonen</string>
+    <string name="room_loading_channel">Laster inn kanal…</string>
+    <string name="room_loading_feed">Laster inn direktesending…</string>
+    <string name="room_no_messages">Ingen meldinger ennå.\nSend fra den tilkoblede telefonen.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> reagerte med <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">Fant ikke den tilknyttede direktekanalen på denne enheten.</string>
 </resources>

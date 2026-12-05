@@ -355,4 +355,10 @@
     <string name="content_epg_offset_channel_only">Pouze tento kanál · globální posun je <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Použít globální</string>
     <string name="content_preview_single_stream">Náhled je vypnutý — tvůj poskytovatel umožňuje pouze jeden stream najednou.</string>
+    <string name="content_downloads_no_storage_message">Nedostatek úložiště — uvolněte místo a pokračujte stisknutím Zkusit znovu.</string>
+    <string name="content_multiscreen_connection_limit">Účet tohoto playlistu už využívá všechna svá připojení. Nejprve odeberte jednu z jeho obrazovek.</string>
+    <string name="content_multiscreen_not_allowed">Tento kanál není v tomto profilu dostupný</string>
+    <string name="content_multiscreen_press_ok_retry">Stiskněte OK a zkuste to znovu</string>
+    <string name="content_multiscreen_tile_connection_limit">Pro tento účet byl dosažen limit připojení</string>
+    <string name="content_reminder_notifications_off">Oznámení jsou pro tuto aplikaci vypnutá, takže se připomínky zobrazují jen tehdy, když je otevřená. Zapnout je můžete v nastavení Androidu.</string>
 </resources>

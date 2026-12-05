@@ -658,6 +658,9 @@ private fun ImportProgressScreen(
                 state.skippedSources.takeIf { it > 0 }?.let { skipped ->
                     Text(pluralStringResource(R.plurals.setup_skipped_sources, skipped, skipped), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
+                state.playlistsNeedingLogin.takeIf { it > 0 }?.let { needing ->
+                    Text(pluralStringResource(R.plurals.settings_backup_playlists_need_login, needing, needing), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
                 if (state.invalidLocale) {
                     Text(stringResource(R.string.setup_invalid_locale), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
                 }

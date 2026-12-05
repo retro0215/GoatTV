@@ -241,10 +241,12 @@ internal class XtreamSyncer(
         val categories = support.refreshCategories(s, p.type, cats, stats)
         Log.d(TAG, "$label categories refreshed sourceId=${s.id} mapped=${categories.idsByRemoteId.size} ms=${SystemClock.elapsedRealtime() - refreshStart}")
         val streams = p.makeStreams(categories.idsByRemoteId)
+        // Phase 10O: positions are planned once the whole list is known, not rewritten chunk by chunk (see PositionPlanner).
+        val planner = if (freshSource) null else support.positionPlanner(label, p.adapter)
         val insertFn: suspend (List<T>) -> UpsertStats = if (freshSource) {
             { rows -> support.insertFresh(rows, p.adapter) }
         } else {
-            { rows -> support.upsertStable(rows, hashDeferred!!, p.adapter) }
+            { rows -> support.upsertStable(rows, hashDeferred!!, p.adapter, planner) }
         }
         val total = intArrayOf(0)
         val remoteIds = if (freshSource) null else HashSet<String>()
@@ -264,6 +266,7 @@ internal class XtreamSyncer(
                 }
             }
             Log.i(TAG, "$label bulk end sourceId=${s.id} complete=$done unique=${total[0]} ms=${SystemClock.elapsedRealtime() - bulkStart}")
+            if (planner != null && done) support.applyPositions(planner, s.id, p.adapter)
             if (!freshSource && done) {
                 support.pruneRemoteIds(label, s.id, remoteIds!!, stats, p.adapter.remoteIdsForSource, p.adapter.deleteByRemoteIds)
                 support.pruneCategories(s.id, p.type, categories.seenRemoteIds, label, stats)
@@ -280,6 +283,12 @@ internal class XtreamSyncer(
             }
             Log.i(TAG, "$label fallback end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - fallbackStart}")
             if (!freshSource) pruneAfterFallback(s, p, label, categories, outcome, remoteIds!!, stats)
+            // The fallback wrote outside the bulk span; the position pass gets its own, so open grids refresh once.
+            if (planner != null) {
+                bulkInsertHelper.withOptimizedBulkInsert(p.table, p.ftsTable, eligible = false, ftsOnly = true) {
+                    support.applyPositions(planner, s.id, p.adapter)
+                }
+            }
         }
         progress.update(p.phase, total[0])
         p.timingKey?.let { stats.phaseTiming[it] = System.currentTimeMillis() - phaseStart }

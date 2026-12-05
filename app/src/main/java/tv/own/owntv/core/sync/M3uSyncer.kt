@@ -105,6 +105,9 @@ internal class M3uSyncer(
             val seenMovieKeys = HashSet<String>()
             val seenSeriesKeys = HashSet<String>()
             val seenGroupsByType = HashMap<MediaType, MutableSet<String>>()
+            // Phase 10O: on a re-sync, Live and Movies positions are planned once the whole playlist is read.
+            val channelPlanner = if (freshSource) null else support.positionPlanner("M3U live", channelAdapter)
+            val moviePlanner = if (freshSource) null else support.positionPlanner("M3U movies", movieAdapter)
             val newCategoriesByType = HashMap<MediaType, MutableList<CategoryEntity>>()
 
             // Categories are per-mediaType: the same group-title can exist for both live and VOD.
@@ -206,7 +209,7 @@ internal class M3uSyncer(
                 }
                 channels.forEach { seenChannelKeys.add(it.remoteId!!) }
                 val start = SystemClock.elapsedRealtime()
-                val upsert = support.upsertStable(channels, CompletableDeferred(channelHashLookup()), channelAdapter)
+                val upsert = support.upsertStable(channels, CompletableDeferred(channelHashLookup()), channelAdapter, channelPlanner)
                 processed += channels.size
                 Log.d(
                     TAG,
@@ -239,7 +242,7 @@ internal class M3uSyncer(
                 }
                 movies.forEach { seenMovieKeys.add(it.remoteId!!) }
                 val start = SystemClock.elapsedRealtime()
-                val upsert = support.upsertStable(movies, CompletableDeferred(movieHashLookup()), movieAdapter)
+                val upsert = support.upsertStable(movies, CompletableDeferred(movieHashLookup()), movieAdapter, moviePlanner)
                 moviesProcessed += movies.size
                 Log.d(
                     TAG,
@@ -439,6 +442,8 @@ internal class M3uSyncer(
                 flushMovies()
             }
             flushSeries()
+            if (processed > 0) channelPlanner?.let { support.applyPositions(it, s.id, channelAdapter) }
+            if (moviesProcessed > 0) moviePlanner?.let { support.applyPositions(it, s.id, movieAdapter) }
 
             // Prune — only for content types that actually appeared, so a live-only playlist (or one
             // whose VOD section failed to parse) never wipes previously-imported rows of other types.

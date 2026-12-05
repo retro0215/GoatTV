@@ -188,4 +188,48 @@
     <string name="home_trending_resume">Reanudar</string>
     <string name="home_trending_next">Siguiente</string>
     <string name="home_trending_unavailable">Esta versión ya no está disponible</string>
+    <string name="profiles_add_from_gate_blocked">Para añadir un perfil, abre Ajustes → Perfiles desde un perfil de padre o madre.</string>
+    <string name="profiles_manage_kids_blocked">Los perfiles solo se pueden cambiar desde un perfil de padre o madre.</string>
+    <string name="profiles_manage_pin_again">Vuelve a introducir el PIN del perfil para hacer este cambio.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Demasiados PIN incorrectos — vuelve a intentarlo dentro de <xliff:g id="count">%1$d</xliff:g> minuto</item>
+        <item quantity="many">Demasiados PIN incorrectos — vuelve a intentarlo dentro de <xliff:g id="count">%1$d</xliff:g> minutos</item>
+        <item quantity="other">Demasiados PIN incorrectos — vuelve a intentarlo dentro de <xliff:g id="count">%1$d</xliff:g> minutos</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Demasiados PIN incorrectos — vuelve a intentarlo dentro de <xliff:g id="count">%1$d</xliff:g> segundo</item>
+        <item quantity="many">Demasiados PIN incorrectos — vuelve a intentarlo dentro de <xliff:g id="count">%1$d</xliff:g> segundos</item>
+        <item quantity="other">Demasiados PIN incorrectos — vuelve a intentarlo dentro de <xliff:g id="count">%1$d</xliff:g> segundos</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">La reparación automática no se ha completado tras varios intentos. La base de datos se conserva sin cambios en este dispositivo.</string>
+    <string name="recovery_busy">La base de datos está ocupada o el almacenamiento no ha respondido. Vuelve a intentarlo en un momento. No se ha eliminado nada.</string>
+    <string name="recovery_continue">Continuar</string>
+    <string name="recovery_damaged_body">Parte del archivo de la base de datos está dañada, algo que puede ocurrir tras un corte de luz. No se ha eliminado nada.\n\nLa reparación copia tus perfiles, listas de reproducción, favoritos, historial y ajustes en una base de datos nueva. La guía de TV y parte de la información en caché se vuelven a descargar si es necesario. Esto puede tardar unos minutos.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> ha encontrado una base de datos dañada</string>
+    <string name="recovery_lost_downloads">descargas</string>
+    <string name="recovery_lost_favorites">favoritos</string>
+    <string name="recovery_lost_history">historial de reproducción y progreso</string>
+    <string name="recovery_lost_other">otras preferencias</string>
+    <string name="recovery_lost_playlists">listas de reproducción</string>
+    <string name="recovery_lost_profiles">perfiles</string>
+    <string name="recovery_lost_reminders">recordatorios</string>
+    <string name="recovery_repair">Reparar</string>
+    <string name="recovery_repairing">Reparando… No apagues el dispositivo.</string>
+    <string name="recovery_result_all">Reparación completada. Se han recuperado todos tus datos.</string>
+    <string name="recovery_result_catalog">Reparación completada. Se han recuperado tus perfiles, listas de reproducción, favoritos, historial y ajustes. Algunos canales o títulos volverán en la próxima actualización de la lista de reproducción, y puede que tengas que volver a añadir esos títulos a favoritos.</string>
+    <string name="recovery_result_customer">Reparación completada. Se han recuperado tus perfiles, listas de reproducción, favoritos, historial y ajustes. La guía de TV y la información en caché se volverán a descargar.</string>
+    <string name="recovery_result_failed">No se ha podido reparar la base de datos. Se conserva sin cambios en este dispositivo.</string>
+    <string name="recovery_result_low_storage">No hay suficiente almacenamiento libre para la reparación. Libera unos <xliff:g id="size">%1$s</xliff:g> y vuelve a intentarlo. No se ha cambiado nada.</string>
+    <string name="recovery_result_no_damage">No se ha encontrado ningún daño. No se ha cambiado nada.</string>
+    <string name="recovery_result_partial">Reparación terminada, pero no se han podido recuperar algunos de tus datos (<xliff:g id="lost">%1$s</xliff:g>). Se conserva una copia de la base de datos dañada en este dispositivo.</string>
+    <string name="recovery_storage_full">El almacenamiento del dispositivo está lleno, así que no se puede abrir la base de datos. Libera algo de espacio y vuelve a intentarlo. No se ha eliminado nada.</string>
+    <string name="update_damaged_download">La actualización no se ha descargado por completo o ha llegado dañada, así que no se ha instalado. Comprueba la conexión y vuelve a intentarlo.</string>
+    <string name="update_discovery_incomplete">La búsqueda de actualizaciones no ha encontrado la última versión de esta aplicación. Vuelve a intentarlo más tarde.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> aún no tiene permiso para instalar actualizaciones. Pulsa Intentar de nuevo para abrir el ajuste, permite «Instalar aplicaciones desconocidas» y vuelve a actualizar. Si no se abre ningún ajuste, búscalo en Ajustes, Aplicaciones, Acceso especial de aplicaciones.</string>
+    <string name="update_install_rejected">El instalador del sistema ha rechazado la actualización: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">No hay suficiente almacenamiento libre para la actualización. Libera unos <xliff:g id="size">%1$s</xliff:g> y vuelve a intentarlo.</string>
+    <string name="update_not_newer">La actualización descargada no es más reciente que la versión instalada, así que no se ha instalado.</string>
+    <string name="update_not_this_app">El archivo descargado no es una actualización válida de esta aplicación, así que no se ha instalado.</string>
+    <string name="update_rate_limited">El servidor de actualizaciones está ocupado en este momento. Vuelve a intentarlo más tarde.</string>
+    <string name="update_untrusted_source">La actualización no procedía del servidor oficial a través de una conexión segura, así que no se ha descargado.</string>
 </resources>

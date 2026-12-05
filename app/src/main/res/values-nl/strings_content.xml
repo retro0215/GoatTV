@@ -327,4 +327,10 @@
     <string name="content_epg_offset_channel_only">Alleen deze zender · globale verschuiving is <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Gebruik globale verschuiving</string>
     <string name="content_preview_single_stream">Voorbeeld uit — je provider staat slechts één stream tegelijk toe.</string>
+    <string name="content_downloads_no_storage_message">Onvoldoende opslag — maak ruimte vrij en tik daarna op Opnieuw proberen om verder te gaan.</string>
+    <string name="content_multiscreen_connection_limit">Het account van deze afspeellijst gebruikt al alle verbindingen. Verwijder eerst een van de schermen ervan.</string>
+    <string name="content_multiscreen_not_allowed">Dit kanaal is niet beschikbaar op dit profiel</string>
+    <string name="content_multiscreen_press_ok_retry">Druk op OK om het opnieuw te proberen</string>
+    <string name="content_multiscreen_tile_connection_limit">Verbindingslimiet bereikt voor dit account</string>
+    <string name="content_reminder_notifications_off">Meldingen staan uit voor deze app, dus herinneringen verschijnen alleen terwijl de app open is. Je kunt ze aanzetten in de Android-instellingen.</string>
 </resources>

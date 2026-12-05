@@ -64,6 +64,7 @@ fun DownloadsScreen(
 ) {
     val vm: DownloadsViewModel = koinViewModel()
     val downloads by vm.downloads.collectAsStateWithLifecycle()
+    val storageFailures by vm.storageFailures.collectAsStateWithLifecycle()
     val lastPlayedId by vm.lastPlayedId.collectAsStateWithLifecycle()
     // Global external-player toggle: never mount the fullscreen in-app player (it spins up mpv)
     // when playback is handed to an external app.
@@ -156,6 +157,7 @@ fun DownloadsScreen(
                             val d = r.download
                             DownloadRow(
                                 download = d,
+                                noStorage = d.id in storageFailures,
                                 focusModifier = when {
                                     d.id == contextId -> Modifier.focusRequester(contextFocus)
                                     d.id == lastPlayedId -> Modifier.focusRequester(selFocus)
@@ -246,6 +248,8 @@ private fun storageSize(bytes: Long, unknown: String): String =
 @Composable
 private fun DownloadRow(
     download: DownloadEntity,
+    /** BUG-044: it stopped because the storage is full (Retry resumes once space is freed). */
+    noStorage: Boolean,
     onPlay: () -> Unit, onPlayExternal: () -> Unit, onRetry: () -> Unit, onPause: () -> Unit, onResume: () -> Unit, onDelete: () -> Unit,
     focusModifier: Modifier = Modifier,
 ) {
@@ -265,7 +269,7 @@ private fun DownloadRow(
                 Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(6.dp))
-            StatusLine(download)
+            StatusLine(download, noStorage)
         }
         Spacer(Modifier.width(12.dp))
         when (download.status) {
@@ -292,11 +296,14 @@ private fun folderCrumb(filePath: String?, separator: String): String? {
 }
 
 @Composable
-private fun StatusLine(d: DownloadEntity) {
+private fun StatusLine(d: DownloadEntity, noStorage: Boolean = false) {
     val colors = OwnTVTheme.colors
     when (d.status) {
         DownloadStatus.COMPLETED -> Text(stringResource(R.string.content_downloads_completed, sizeMb(d.totalBytes, stringResource(R.string.content_downloads_unknown_size))), style = MaterialTheme.typography.bodySmall, color = colors.primary, fontWeight = FontWeight.SemiBold)
-        DownloadStatus.FAILED -> Text(stringResource(R.string.content_downloads_failure_message), style = MaterialTheme.typography.bodySmall, color = Color(0xFFEF4444))
+        DownloadStatus.FAILED -> Text(
+            stringResource(if (noStorage) R.string.content_downloads_no_storage_message else R.string.content_downloads_failure_message),
+            style = MaterialTheme.typography.bodySmall, color = Color(0xFFEF4444),
+        )
         DownloadStatus.QUEUED -> Text(stringResource(R.string.content_downloads_queued), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         else -> { // RUNNING / PAUSED
             val frac = if (d.totalBytes > 0) (d.downloadedBytes.toFloat() / d.totalBytes).coerceIn(0f, 1f) else 0f

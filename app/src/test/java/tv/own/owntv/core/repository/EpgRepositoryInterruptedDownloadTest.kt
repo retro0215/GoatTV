@@ -79,6 +79,7 @@ class EpgRepositoryInterruptedDownloadTest {
         repo = EpgRepository(
             epgDao, http, mockk<XtreamClient>(relaxed = true), channelDao, mockk<CustomizationStore>(relaxed = true),
             settings, context, db, bulk,
+            walGuardOverride = tv.own.owntv.core.database.TestWalGuards.unlimited(),
         )
     }
 

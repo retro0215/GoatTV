@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tv.own.owntv.R
 import tv.own.owntv.core.customize.RenameRules
 import tv.own.owntv.features.settings.PickerDialog
@@ -91,8 +92,8 @@ const val BULK_RENAME_MAX_ROWS = 2000
  */
 class BulkRenameSession(
     private val scope: CoroutineScope,
-    private val persist: suspend (Map<String, String>) -> Unit,
-    private val restore: suspend (Set<String>) -> Unit,
+    private val persist: suspend (owner: Long, renames: Map<String, String>) -> Unit,
+    private val restore: suspend (owner: Long, keys: Set<String>) -> Unit,
     private val existingNames: suspend (selectedKeys: Set<String>) -> Set<String>,
 ) {
     enum class Screen { NONE, CHOICE, BUILDER, REVIEW, RESTORE_CONFIRM, REFUSED }
@@ -117,7 +118,14 @@ class BulkRenameSession(
     private val _accepted = MutableStateFlow<Map<String, String>>(emptyMap())
     val accepted: StateFlow<Map<String, String>> = _accepted.asStateFlow()
 
-    fun start(entries: List<Pair<String, String>>) {
+    /** Phase 10O: the profile whose rows these are; their changes are saved for it or not at all. */
+    private var owner = -1L
+
+    /** Goes up on every profile change, so a preview that began before it is dropped. */
+    private var generation = 0
+
+    fun start(owner: Long, entries: List<Pair<String, String>>) {
+        this.owner = owner
         if (entries.size > BULK_RENAME_MAX_ROWS) {
             _screen.value = Screen.REFUSED
             return
@@ -132,13 +140,23 @@ class BulkRenameSession(
 
     fun close() { _screen.value = Screen.NONE }
 
+    /** Phase 10O: the profile is changing. Nothing of the session is kept, not even a preview still being worked out. */
+    fun endForProfileChange() {
+        generation++
+        owner = -1L
+        _entries.value = emptyList()
+        _preview.value = emptyList()
+        _accepted.value = emptyMap()
+        close()
+    }
+
     // --- choice popup ---
     fun openBuilder() { _screen.value = Screen.BUILDER }
     fun autoCleanup() { _rules.value = RenameRules.autoCleanupRules(); computePreview() }
     fun requestRestore() { _screen.value = Screen.RESTORE_CONFIRM }
     fun confirmRestore() {
         scope.launch {
-            restore(_entries.value.map { it.first }.toSet())
+            restore(owner, _entries.value.map { it.first }.toSet())
             close()
         }
     }
@@ -168,7 +186,7 @@ class BulkRenameSession(
     /** Writes every accepted row in ONE store transaction, then closes the flow. */
     fun done() {
         scope.launch {
-            if (_accepted.value.isNotEmpty()) persist(_accepted.value)
+            if (_accepted.value.isNotEmpty()) persist(owner, _accepted.value)
             close()
         }
     }
@@ -177,45 +195,52 @@ class BulkRenameSession(
 
     /** Computes the preview on Dispatchers.Default — never the main thread (plan §2.5). */
     private fun computePreview() {
-        scope.launch(Dispatchers.Default) {
-            // Rows the user already applied stay applied when they choose "Edit rules". Re-running
-            // them through a new rule set would make them reappear while their old accepted value
-            // still remained queued for Done, which is both misleading and impossible to decline.
-            val entries = _entries.value.filterNot { (key, _) -> key in _accepted.value }
-            val rules = _rules.value
-            val options = _options.value
-            // Exclude the selected rows' own stored overrides. Otherwise re-applying the same
-            // proposed name to an already-renamed row incorrectly warns that it collides with
-            // itself; only names belonging to other rows are genuine existing-name collisions.
-            // Exclude every row in this session from the external-name set. Rows accepted before
-            // "Edit rules" contribute their accepted final names below; pending rows contribute
-            // either a new-name batch candidate or (when unchanged) their original name. Counting
-            // selected originals unconditionally produced false duplicate warnings for names that
-            // the same batch was replacing.
-            val existingOutsideSession = existingNames(_entries.value.map { it.first }.toSet())
-            val rows = entries.map { (key, old) ->
-                val raw = RenameRules.applyRaw(old, rules, options)
-                when {
-                    raw.isBlank() -> BulkPreviewRow(key, old, "", unchanged = true, blankRejected = true, duplicate = false)
-                    raw == old -> BulkPreviewRow(key, old, old, unchanged = true, blankRejected = false, duplicate = false)
-                    else -> BulkPreviewRow(key, old, raw, unchanged = false, blankRejected = false, duplicate = false)
-                }
-            }
-            // Duplicates warn, never block: a new name that repeats inside the batch or already
-            // exists in the section (a provider original or another rename).
-            val newNameCounts = rows.filter { !it.unchanged }.groupingBy { it.newName }.eachCount()
-            val occupiedNames = existingOutsideSession + _accepted.value.values +
-                rows.filter { it.unchanged }.map { it.oldName }
-            val batchDupKeys = rows
-                .filter { !it.unchanged && (newNameCounts[it.newName] ?: 0) > 1 }
-                .map { it.key }
-                .toSet()
-            _preview.value = rows.map { r ->
-                if (r.duplicate) r
-                else if (r.key in batchDupKeys || (!r.unchanged && r.newName in occupiedNames)) r.copy(duplicate = true)
-                else r
-            }
+        val mine = generation
+        scope.launch {
+            val rows = withContext(Dispatchers.Default) { previewRows() }
+            if (mine != generation) return@launch // the profile changed meanwhile
+            _preview.value = rows
             _screen.value = Screen.REVIEW
+        }
+    }
+
+    private suspend fun previewRows(): List<BulkPreviewRow> {
+        // Rows the user already applied stay applied when they choose "Edit rules". Re-running
+        // them through a new rule set would make them reappear while their old accepted value
+        // still remained queued for Done, which is both misleading and impossible to decline.
+        val entries = _entries.value.filterNot { (key, _) -> key in _accepted.value }
+        val rules = _rules.value
+        val options = _options.value
+        // Exclude the selected rows' own stored overrides. Otherwise re-applying the same
+        // proposed name to an already-renamed row incorrectly warns that it collides with
+        // itself; only names belonging to other rows are genuine existing-name collisions.
+        // Exclude every row in this session from the external-name set. Rows accepted before
+        // "Edit rules" contribute their accepted final names below; pending rows contribute
+        // either a new-name batch candidate or (when unchanged) their original name. Counting
+        // selected originals unconditionally produced false duplicate warnings for names that
+        // the same batch was replacing.
+        val existingOutsideSession = existingNames(_entries.value.map { it.first }.toSet())
+        val rows = entries.map { (key, old) ->
+            val raw = RenameRules.applyRaw(old, rules, options)
+            when {
+                raw.isBlank() -> BulkPreviewRow(key, old, "", unchanged = true, blankRejected = true, duplicate = false)
+                raw == old -> BulkPreviewRow(key, old, old, unchanged = true, blankRejected = false, duplicate = false)
+                else -> BulkPreviewRow(key, old, raw, unchanged = false, blankRejected = false, duplicate = false)
+            }
+        }
+        // Duplicates warn, never block: a new name that repeats inside the batch or already
+        // exists in the section (a provider original or another rename).
+        val newNameCounts = rows.filter { !it.unchanged }.groupingBy { it.newName }.eachCount()
+        val occupiedNames = existingOutsideSession + _accepted.value.values +
+            rows.filter { it.unchanged }.map { it.oldName }
+        val batchDupKeys = rows
+            .filter { !it.unchanged && (newNameCounts[it.newName] ?: 0) > 1 }
+            .map { it.key }
+            .toSet()
+        return rows.map { r ->
+            if (r.duplicate) r
+            else if (r.key in batchDupKeys || (!r.unchanged && r.newName in occupiedNames)) r.copy(duplicate = true)
+            else r
         }
     }
 }

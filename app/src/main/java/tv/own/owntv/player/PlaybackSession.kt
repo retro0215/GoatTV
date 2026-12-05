@@ -44,6 +44,17 @@ class PlaybackSession(private val context: Context) {
     private val audioManager by lazy { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
     private var engine: PlaybackEngine? = null
+
+    /** A player is open (STORAGE-003: storage maintenance never compacts the database under playback). */
+    @Volatile var isPlayerOpen: Boolean = false
+        private set
+
+    /**
+     * BUG-016: the shell sets this while a fullscreen trailer covers the mini player or the audio bar. The remote's
+     * Play key (and any other system control) goes to the media session, not to the screen on top, so it could start
+     * the player the trailer had paused. See [SessionTransport].
+     */
+    var coveredByTrailer: Boolean = false
     private var collectJob: Job? = null
     private var session: MediaSession? = null
 
@@ -56,12 +67,32 @@ class PlaybackSession(private val context: Context) {
      * player closed). Safe to call repeatedly with the same engine.
      */
     fun attach(engine: PlaybackEngine?) {
+        base = engine
+        select(overlay ?: base)
+    }
+
+    /** The shell's choice ([attach]) and Multiscreen's audible tile ([attachOverlay]), which outranks it. */
+    private var base: PlaybackEngine? = null
+    private var overlay: PlaybackEngine? = null
+
+    /**
+     * AUDIO-013: Multiscreen's audible tile, or null when Multiscreen closes (the shell's engine, if any, is
+     * represented again). Before, the focused tile requested audio focus through ExoPlayer itself, unlike every
+     * other engine, and lost it again on every focus move.
+     */
+    fun attachOverlay(engine: PlaybackEngine?) {
+        overlay = engine
+        select(overlay ?: base)
+    }
+
+    private fun select(engine: PlaybackEngine?) {
         if (this.engine === engine) return
         collectJob?.cancel()
         // A different engine (or none) starts a fresh session as far as controllers are concerned, so the
         // next publish must send the metadata even if the title happens to match.
         lastMetaKey = null
         this.engine = engine
+        isPlayerOpen = engine != null
         if (engine == null) {
             unduck()
             abandonFocus()
@@ -142,20 +173,7 @@ class PlaybackSession(private val context: Context) {
     }
 
     private fun createSession(): MediaSession = MediaSession(context, SESSION_TAG).apply {
-        setCallback(object : MediaSession.Callback() {
-            override fun onPlay() = withEngine { if (!it.isPlaying.value) it.togglePlayPause() }
-            override fun onPause() = withEngine { if (it.isPlaying.value) it.togglePlayPause() }
-            // Nothing here may tear the player down — this session doesn't own the UI. "Stop" from a
-            // system control therefore means "silence it", which is a pause the user can undo.
-            override fun onStop() = withEngine { if (it.isPlaying.value) it.togglePlayPause() }
-            override fun onSeekTo(pos: Long) = withEngine {
-                if (!it.isLiveContent) it.seekBy(pos - it.position.value)
-            }
-            override fun onFastForward() = withEngine { if (!it.isLiveContent) it.seekBy(SEEK_STEP_MS) }
-            override fun onRewind() = withEngine { if (!it.isLiveContent) it.seekBy(-SEEK_STEP_MS) }
-            override fun onSkipToNext() = withEngine { it.next() }
-            override fun onSkipToPrevious() = withEngine { it.previous() }
-        })
+        setCallback(SessionTransport(covered = { coveredByTrailer }, withEngine = ::withEngine))
     }
 
     /** Callbacks arrive on a binder thread; every engine here is main-thread-only. */
@@ -261,9 +279,39 @@ class PlaybackSession(private val context: Context) {
 
     private companion object {
         const val SESSION_TAG = "OwnTV"
-        const val SEEK_STEP_MS = 30_000L
         /** How far down a manual duck goes — quiet enough to talk over, loud enough not to look broken. */
         const val DUCK_PERCENT = 25
+    }
+}
+
+/**
+ * The media session's commands (remote keys, Assistant, system controls), run on the engine through [withEngine].
+ *
+ * BUG-016: while a trailer [covered] the player, nothing may start it, skip it or move its position; the customer
+ * cannot see it. Pause and Stop still work, because they can only silence it. This is checked when the command runs,
+ * not when it arrives. Audio focus and ducking do not come through here.
+ */
+internal class SessionTransport(
+    private val covered: () -> Boolean,
+    private val withEngine: ((PlaybackEngine) -> Unit) -> Unit,
+) : MediaSession.Callback() {
+    override fun onPlay() = unlessCovered { if (!it.isPlaying.value) it.togglePlayPause() }
+    override fun onPause() = withEngine { if (it.isPlaying.value) it.togglePlayPause() }
+    // Nothing here may tear the player down — this session doesn't own the UI. "Stop" from a
+    // system control therefore means "silence it", which is a pause the user can undo.
+    override fun onStop() = withEngine { if (it.isPlaying.value) it.togglePlayPause() }
+    override fun onSeekTo(pos: Long) = unlessCovered {
+        if (!it.isLiveContent) it.seekBy(pos - it.position.value)
+    }
+    override fun onFastForward() = unlessCovered { if (!it.isLiveContent) it.seekBy(SEEK_STEP_MS) }
+    override fun onRewind() = unlessCovered { if (!it.isLiveContent) it.seekBy(-SEEK_STEP_MS) }
+    override fun onSkipToNext() = unlessCovered { it.next() }
+    override fun onSkipToPrevious() = unlessCovered { it.previous() }
+
+    private fun unlessCovered(block: (PlaybackEngine) -> Unit) = withEngine { if (!covered()) block(it) }
+
+    private companion object {
+        const val SEEK_STEP_MS = 30_000L
     }
 }
 

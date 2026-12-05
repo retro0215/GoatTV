@@ -327,4 +327,10 @@
     <string name="content_epg_offset_channel_only">Bare denne kanalen · den globale er <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Bruk global</string>
     <string name="content_preview_single_stream">Forhåndsvisning er av — leverandøren din tillater bare én strøm om gangen</string>
+    <string name="content_downloads_no_storage_message">Ikke nok lagringsplass — frigjør plass, og trykk deretter på Prøv igjen for å fortsette.</string>
+    <string name="content_multiscreen_connection_limit">Kontoen for denne spillelisten bruker allerede alle tilkoblingene sine. Fjern først én av skjermene dens.</string>
+    <string name="content_multiscreen_not_allowed">Denne kanalen er ikke tilgjengelig på denne profilen</string>
+    <string name="content_multiscreen_press_ok_retry">Trykk på OK for å prøve igjen</string>
+    <string name="content_multiscreen_tile_connection_limit">Tilkoblingsgrensen for denne kontoen er nådd</string>
+    <string name="content_reminder_notifications_off">Varsler er slått av for denne appen, så påminnelser vises bare mens den er åpen. Du kan slå dem på i Android-innstillingene.</string>
 </resources>

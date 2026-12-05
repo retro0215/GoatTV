@@ -24,7 +24,9 @@ class GuideChannelQuerySqlTest {
         db.createStatement().use {
             it.executeUpdate("CREATE TABLE channels (id INTEGER PRIMARY KEY, sourceId INTEGER NOT NULL, name TEXT NOT NULL, number INTEGER, epgChannelId TEXT)")
             it.executeUpdate("CREATE TABLE epg_programmes (id INTEGER PRIMARY KEY AUTOINCREMENT, sourceId INTEGER NOT NULL, epgChannelId TEXT NOT NULL, startMs INTEGER NOT NULL)")
-            it.executeUpdate("CREATE INDEX index_epg_programmes_sourceId_epgChannelId ON epg_programmes (sourceId, epgChannelId)")
+            // v39 (PERF-005): these lookups use the natural key's columns (unique in the app; not here, where the
+            // test inserts several rows per channel at the same start).
+            it.executeUpdate("CREATE INDEX index_epg_programmes_natural_key ON epg_programmes (sourceId, epgChannelId, startMs)")
         }
     }
 

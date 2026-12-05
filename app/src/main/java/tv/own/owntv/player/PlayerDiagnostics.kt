@@ -216,6 +216,10 @@ enum class PlayerFailureReason {
     LIVE_FALLBACK,
     LIVE_NO_FALLBACK,
     STREAM_REPORT,
+    /** BUG-010: the Stalker portal refused this device's session (MAC not authorized, expired token after re-login). */
+    PORTAL_AUTH,
+    /** BUG-010: the Stalker portal answered with a temporary error (busy, rate limit, server error). */
+    PORTAL_BUSY,
 }
 
 /** Maps cryptic playback-failure strings to semantic state. Comparison needles stay English because

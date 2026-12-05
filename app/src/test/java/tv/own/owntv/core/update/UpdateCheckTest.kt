@@ -29,7 +29,7 @@ class UpdateCheckTest {
 
     private fun release(tag: String, vararg apks: String, draft: Boolean = false, pre: Boolean = false) = JSONObject()
         .put("tag_name", tag).put("draft", draft).put("prerelease", pre).put("body", "notes $tag")
-        .put("assets", JSONArray(apks.map { JSONObject().put("name", it).put("browser_download_url", "https://dl/$it") }))
+        .put("assets", JSONArray(apks.map { JSONObject().put("name", it).put("browser_download_url", "https://github.com/example/releases/download/t/$it") }))
 
     /** Newest first, like GitHub: all four brands share one repository's release list. */
     private val releases = JSONArray(
@@ -53,10 +53,10 @@ class UpdateCheckTest {
         assertEquals("4.4.24", select("allaccess-v", "AllAccess").version)
         assertEquals("4.4.24", select("5star-v", "5Star-Ultra").version)
         assertEquals("4.4.24", select("supreme-v", "Supreme-TV").version)
-        assertEquals("https://dl/GoatTV-v4.4.23.apk", select("v", "GoatTV").apkUrl)
-        assertEquals("https://dl/AllAccess-v4.4.24.apk", select("allaccess-v", "AllAccess").apkUrl)
-        assertEquals("https://dl/5Star-Ultra-v4.4.24.apk", select("5star-v", "5Star-Ultra").apkUrl)
-        assertEquals("https://dl/Supreme-TV-v4.4.24.apk", select("supreme-v", "Supreme-TV").apkUrl)
+        assertEquals("https://github.com/example/releases/download/t/GoatTV-v4.4.23.apk", select("v", "GoatTV").apkUrl)
+        assertEquals("https://github.com/example/releases/download/t/AllAccess-v4.4.24.apk", select("allaccess-v", "AllAccess").apkUrl)
+        assertEquals("https://github.com/example/releases/download/t/5Star-Ultra-v4.4.24.apk", select("5star-v", "5Star-Ultra").apkUrl)
+        assertEquals("https://github.com/example/releases/download/t/Supreme-TV-v4.4.24.apk", select("supreme-v", "Supreme-TV").apkUrl)
     }
 
     @Test
@@ -64,7 +64,7 @@ class UpdateCheckTest {
         assertEquals("4.4.24", select("supreme-v", "Supreme-TV").version)          // 4.4.25 is a draft
         assertEquals("4.4.24", select("5star-v", "5Star-Ultra").version)           // 4.4.26 is a pre-release
         assertEquals("4.4.26", select("5star-v", "5Star-Ultra", pre = true).version)
-        assertEquals("https://dl/GoatTV-x86_64-v4.4.23.apk", select("v", "GoatTV", x86 = true).apkUrl)
+        assertEquals("https://github.com/example/releases/download/t/GoatTV-x86_64-v4.4.23.apk", select("v", "GoatTV", x86 = true).apkUrl)
     }
 
     @Test

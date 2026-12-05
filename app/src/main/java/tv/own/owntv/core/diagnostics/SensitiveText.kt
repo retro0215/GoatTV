@@ -32,8 +32,10 @@ object SensitiveText {
     internal val PATTERNS: List<Pair<String, String>> = listOf(
         // `Authorization: ...`, `Cookie: ...` and similar header values, as mpv or OkHttp print them.
         "HEADERS" to
-            """(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-api-key)(\s*[=:]\s*)[^\r\n]+""",
+            """(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-api-key|apikey|x-owntv-client)(\s*[=:]\s*)[^\r\n]+""",
         "BEARER" to """(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]{6,}""",
+        // SEC-004: a JSON Web Token anywhere (Supabase access and anon keys, Firebase installation tokens).
+        "JWT" to """\beyJ[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]{4,}""",
         // `scheme://user[:pass]@host`.
         "USERINFO" to """(?i)([a-z][a-z0-9+.\-]*://)[^/\s@]+@""",
         // `://host/live/<user>/<pass>/...` and the archive (`timeshift`), VOD and series forms.
@@ -44,7 +46,10 @@ object SensitiveText {
         "PARAMS" to
             """(?i)(?<![A-Za-z0-9_])(username|user|login|password|passwd|pass|pwd|token|access_token|auth_token|""" +
             """play_token|refresh_token|id_token|auth|key|api_key|apikey|signature|sig|hash|session|sessionid|""" +
-            """jwt|mac|sn|serial|device_id|data)=([^&\s"'#<>]+)""",
+            """jwt|mac|sn|serial|device_id|data|""" +
+            // SEC-004: phone pairing and Supabase identifiers.
+            """pairing_code|pairingcode|qr_token|qrtoken|user_id|userid|session_id|tv_session_id|p_tv_session_id|""" +
+            """installation_id|client_id|clientid)=([^&\s"'#<>]+)""",
         // Stalker's device identity.
         "MAC_ADDRESS" to """(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[\-:]){5}[0-9a-f]{2}(?![0-9a-f:])""",
     )
@@ -102,6 +107,7 @@ internal class Redactor(patterns: List<Pair<String, String>>) {
             var s = text
             s = r.getValue("HEADERS").replace(s) { "${it.groupValues[1]}${it.groupValues[2]}$mask" }
             s = r.getValue("BEARER").replace(s) { "${it.groupValues[1]} $mask" }
+            s = r.getValue("JWT").replace(s, mask)
             s = r.getValue("USERINFO").replace(s) { "${it.groupValues[1]}$mask@" }
             s = r.getValue("XTREAM_TYPED").replace(s) { "${it.groupValues[1]}$mask/$mask/" }
             s = r.getValue("XTREAM_SHORT").replace(s) { "${it.groupValues[1]}$mask/$mask/${it.groupValues[2]}" }

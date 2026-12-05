@@ -17,6 +17,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- COMPAT-002: programme reminders fire on time with an exact alarm where the user allows "Alarms & reminders"
+         (on by default on Android 12-13, off by default for new installs on 14+). Never requested by a prompt; without
+         it reminders fall back to WorkManager timing as before. RECEIVE_BOOT_COMPLETED comes from WorkManager. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <!-- Volume boost above 100% on Live TV: LoudnessEnhancer attaches an audio effect to the player's
          own audio session. Normal permission, granted at install; no runtime prompt. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -156,6 +161,18 @@
             </intent-filter>
         </activity>
 
+
+        <!-- COMPAT-002: exact reminder alarms, and re-arming them after a reboot, an app update or a clock change.
+             Not exported: only the system and the app itself reach it. -->
+        <receiver
+            android:name=".core.sync.work.ReminderAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -39,6 +39,22 @@
     <string name="profiles_gate_title">Who\'s watching?</string>
     <!-- Translators: Error text on the PIN entry screen when the wrong PIN is entered. -->
     <string name="profiles_wrong_pin">Wrong PIN \u2014 try again</string>
+    <!-- Translators: Settings > Profiles on a Kids profile: profiles cannot be added, changed or deleted from it. -->
+    <string name="profiles_manage_kids_blocked">Profiles can only be changed from a parent\'s profile.</string>
+    <!-- Translators: A change to a PIN-protected profile was refused because its PIN confirmation expired or was not given. -->
+    <string name="profiles_manage_pin_again">Enter the profile\'s PIN again to make this change.</string>
+    <!-- Translators: On the "Who's watching?" screen when a profile cannot be added there because an adult profile has a PIN. -->
+    <string name="profiles_add_from_gate_blocked">To add a profile, open Settings \u2192 Profiles from a parent\'s profile.</string>
+    <!-- Translators: Shown in a PIN prompt after too many wrong PINs. "count" is the number of seconds left before another PIN can be tried. -->
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Too many wrong PINs \u2014 try again in <xliff:g id="count">%1$d</xliff:g> second</item>
+        <item quantity="other">Too many wrong PINs \u2014 try again in <xliff:g id="count">%1$d</xliff:g> seconds</item>
+    </plurals>
+    <!-- Translators: Shown in a PIN prompt after too many wrong PINs. "count" is the number of minutes left before another PIN can be tried. -->
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Too many wrong PINs \u2014 try again in <xliff:g id="count">%1$d</xliff:g> minute</item>
+        <item quantity="other">Too many wrong PINs \u2014 try again in <xliff:g id="count">%1$d</xliff:g> minutes</item>
+    </plurals>
     <!-- Translators: PIN entry prompt. "name" is the profile name. -->
     <string name="profiles_enter_pin"><xliff:g id="name">%1$s</xliff:g> \u2014 enter PIN</string>
     <!-- Translators: Badge shown on kids profiles. All caps is intentional for this badge. -->
@@ -319,6 +335,24 @@
     <string name="update_empty_download">The update server returned an empty APK.</string>
     <!-- Translators: Error when the system installer cannot open the downloaded update. -->
     <string name="update_install_failed">The downloaded update could not be opened by the system installer.</string>
+    <!-- Translators: Error when GitHub's update service limits how often the app may check. -->
+    <string name="update_rate_limited">The update server is busy right now. Try again later.</string>
+    <!-- Translators: Error when the update check could not find this app's release in the list it was allowed to read. -->
+    <string name="update_discovery_incomplete">The update check could not find this app\'s latest release. Try again later.</string>
+    <!-- Translators: Error when the app is not allowed to install updates. "app_name" is the brand name. The setting is called "Install unknown apps" on most devices. -->
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> is not allowed to install updates yet. Press Try again to open the setting, allow \"Install unknown apps\", then update again. If no setting opens, look under Settings, Apps, Special app access.</string>
+    <!-- Translators: Error when the system installer refuses the update. "reason" is the installer's own message, which is usually in English. -->
+    <string name="update_install_rejected">The system installer refused the update: <xliff:g id="reason">%1$s</xliff:g></string>
+    <!-- Translators: Error when there is not enough free storage to download the update. "size" is a formatted size such as "114 MB". -->
+    <string name="update_not_enough_space">Not enough free storage for the update. Free up about <xliff:g id="size">%1$s</xliff:g> and try again.</string>
+    <!-- Translators: Error when the downloaded update file is incomplete or corrupted. It was not installed. -->
+    <string name="update_damaged_download">The update didn’t download completely or arrived damaged, so it was not installed. Check your connection and try again.</string>
+    <!-- Translators: Error when the downloaded file is not a genuine update of this app (wrong app, brand or signature). It was not installed. -->
+    <string name="update_not_this_app">The downloaded file is not a valid update for this app, so it was not installed.</string>
+    <!-- Translators: Error when the downloaded update is not newer than the installed version. -->
+    <string name="update_not_newer">The downloaded update is not newer than the installed version, so it was not installed.</string>
+    <!-- Translators: Error when the update download did not come from the official release server over a secure connection. -->
+    <string name="update_untrusted_source">The update did not come from the official release server over a secure connection, so it was not downloaded.</string>
     <!-- Translators: Status text when an update has been downloaded and is ready to install. "available" is the new version, "current" is the installed version. -->
     <string name="update_ready"><xliff:g id="app_name">%3$s</xliff:g> v<xliff:g id="available">%1$s</xliff:g> is ready (you have v<xliff:g id="current">%2$s</xliff:g>).</string>
 
@@ -334,5 +368,49 @@
     <string name="recovery_confirm_reset">Confirm: erase all app data</string>
     <!-- Translators: Button on the recovery screen to reset all app data as a last resort. -->
     <string name="recovery_reset">Reset app data (last resort)</string>
+    <!-- Translators: Title of the database repair screen, shown when part of the database file is damaged. "app_name" is the brand name. -->
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> found a damaged database</string>
+    <!-- Translators: Body of the database repair screen. Explains that nothing was deleted and what Repair does. -->
+    <string name="recovery_damaged_body">Part of the database file is damaged, which can happen after a power cut. Nothing has been deleted.\n\nRepair copies your profiles, playlists, favorites, history and settings into a new database. The TV guide and some cached information are downloaded again if needed. This can take a few minutes.</string>
+    <!-- Translators: Button on the database repair screen that starts the repair. -->
+    <string name="recovery_repair">Repair</string>
+    <!-- Translators: Status text while the database repair runs. -->
+    <string name="recovery_repairing">Repairing… Don’t turn off the device.</string>
+    <!-- Translators: Shown when automatic database repair has already failed several times. -->
+    <string name="recovery_attempts_exhausted">Automatic repair didn’t succeed after several attempts. The database is kept unchanged on this device.</string>
+    <!-- Translators: Result of a database repair that recovered everything. -->
+    <string name="recovery_result_all">Repair complete. All your data was recovered.</string>
+    <!-- Translators: Result of a database repair that recovered all customer data; the TV guide is downloaded again. -->
+    <string name="recovery_result_customer">Repair complete. Your profiles, playlists, favorites, history and settings were recovered. The TV guide and cached information will download again.</string>
+    <!-- Translators: Result of a database repair where some channels or titles must be downloaded again by a playlist refresh. -->
+    <string name="recovery_result_catalog">Repair complete. Your profiles, playlists, favorites, history and settings were recovered. Some channels or titles will come back at the next playlist refresh, and favorites of those titles may need to be added again.</string>
+    <!-- Translators: Result of a database repair that could not recover everything. "lost" is a list such as "favorites, reminders". -->
+    <string name="recovery_result_partial">Repair finished, but some of your data could not be recovered (<xliff:g id="lost">%1$s</xliff:g>). A copy of the damaged database is kept on this device.</string>
+    <!-- Translators: Result when the database turned out not to be damaged. -->
+    <string name="recovery_result_no_damage">No damage was found. Nothing was changed.</string>
+    <!-- Translators: Result when there is not enough free storage to repair the database. "size" is an amount such as "120 MB". -->
+    <string name="recovery_result_low_storage">Not enough free storage to repair. Free up about <xliff:g id="size">%1$s</xliff:g> and try again. Nothing was changed.</string>
+    <!-- Translators: Result when the database could not be repaired. -->
+    <string name="recovery_result_failed">The database could not be repaired. It is kept unchanged on this device.</string>
+    <!-- Translators: Button that continues into the app after a database repair. -->
+    <string name="recovery_continue">Continue</string>
+    <!-- Translators: Shown when the database cannot be opened because the device storage is full. -->
+    <string name="recovery_storage_full">The device storage is full, so the database can’t be opened. Free up some space and try again. Nothing was deleted.</string>
+    <!-- Translators: Shown when the database was busy or the storage did not respond. -->
+    <string name="recovery_busy">The database is busy or the storage didn’t respond. Try again in a moment. Nothing was deleted.</string>
+    <!-- Translators: Item in the list of data a repair could not recover. -->
+    <string name="recovery_lost_profiles">profiles</string>
+    <!-- Translators: Item in the list of data a repair could not recover. -->
+    <string name="recovery_lost_playlists">playlists</string>
+    <!-- Translators: Item in the list of data a repair could not recover. -->
+    <string name="recovery_lost_favorites">favorites</string>
+    <!-- Translators: Item in the list of data a repair could not recover. -->
+    <string name="recovery_lost_history">watch history and progress</string>
+    <!-- Translators: Item in the list of data a repair could not recover. -->
+    <string name="recovery_lost_downloads">downloads</string>
+    <!-- Translators: Item in the list of data a repair could not recover. -->
+    <string name="recovery_lost_reminders">reminders</string>
+    <!-- Translators: Item in the list of data a repair could not recover (subtitle choices, custom groups, order). -->
+    <string name="recovery_lost_other">other preferences</string>
 
 </resources>

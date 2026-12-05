@@ -14,6 +14,8 @@ import tv.own.owntv.core.database.entity.ProfileEntity
 import tv.own.owntv.core.database.entity.ProfileSourceCrossRef
 import tv.own.owntv.core.launcher.LauncherIntegrationRepository
 import tv.own.owntv.core.util.Pin
+import tv.own.owntv.core.util.PinAttemptLimiter
+import tv.own.owntv.core.content.ProfileManagementGuard
 import tv.own.owntv.features.settings.data.SettingsRepository
 
 /**
@@ -26,7 +28,39 @@ class ProfilesViewModel(
     private val settings: SettingsRepository,
     private val launcherIntegrationRepository: LauncherIntegrationRepository,
     private val openSubtitlesAccounts: tv.own.owntv.core.subtitles.OpenSubtitlesAccountManager,
+    private val pinLimiter: PinAttemptLimiter,
+    private val guard: ProfileManagementGuard,
+    /** STORAGE-004: removes a deleted profile's download files (never one another profile still uses). */
+    private val downloadCleanup: tv.own.owntv.core.download.DownloadFileCleanup,
+    private val transitions: tv.own.owntv.core.profiles.ProfileTransitions,
+    /** Series audio memory: a deleted profile's remembered audio languages go with it. */
+    private val seriesAudio: tv.own.owntv.core.player.SeriesAudioPrefsStore? = null,
 ) : ViewModel() {
+
+    /** BUG-046: why the last profile change was refused, for the screen to explain. */
+    private val _denials = kotlinx.coroutines.flow.MutableSharedFlow<ProfileManagementGuard.Denial>(extraBufferCapacity = 4)
+    val denials: kotlinx.coroutines.flow.SharedFlow<ProfileManagementGuard.Denial> = _denials
+
+    /** Runs [change] only if the guard allows it for [target] (null = a new profile); reports refusals. */
+    private suspend fun authorized(target: ProfileEntity?, operation: ProfileManagementGuard.Operation, change: suspend () -> Unit) {
+        when (val decision = guard.authorize(target, operation)) {
+            ProfileManagementGuard.Decision.Allowed -> change()
+            is ProfileManagementGuard.Decision.Denied -> _denials.tryEmit(decision.reason)
+        }
+    }
+
+    /** Rule 1 of [ProfileManagementGuard], for the screen: null while unknown. */
+    suspend fun mayManage(): ProfileManagementGuard.Decision = guard.mayManage()
+
+    /** Whether [profile] needs its PIN before [operation]. */
+    suspend fun needsPin(profile: ProfileEntity, operation: ProfileManagementGuard.Operation): Boolean = guard.needsPin(profile, operation)
+
+    /** Enter [profile]'s current PIN to authorize one [operation] on it (rate-limited). */
+    suspend fun unlock(profile: ProfileEntity, operation: ProfileManagementGuard.Operation, pin: String): ProfileManagementGuard.UnlockResult =
+        guard.unlock(profile, operation, pin)
+
+    /** Rule 3: whether the gate may start "add a profile". */
+    suspend fun mayAddFromGate(): Boolean = guard.mayAddFromGate()
 
     // Eagerly on purpose: MainActivity's splash gate blocks the first frame on this list, so the
     // query has to start when the ViewModel is built, not on first collection inside composition.
@@ -58,14 +92,19 @@ class ProfilesViewModel(
         }
     }
 
-    fun verifyPin(profile: ProfileEntity, pin: String): Boolean = Pin.verify(pin, profile.pinHash)
+    /** BUG-043: every profile-PIN check is rate-limited per profile (shared with Backup's check). */
+    fun verifyPin(profile: ProfileEntity, pin: String): PinAttemptLimiter.Result =
+        pinLimiter.verify(PinAttemptLimiter.profileKey(profile.id), pin) { Pin.verify(it, profile.pinHash) }
+
+    /** How long [profile]'s PIN still refuses guesses (0 = a PIN may be entered now). */
+    fun pinCooldownMs(profile: ProfileEntity): Long = pinLimiter.remainingCooldownMs(PinAttemptLimiter.profileKey(profile.id))
 
     /**
      * Create a new profile. New profiles inherit the existing sources (single-account, multi-viewer)
      * so they immediately have content; favorites/history stay per-profile.
      */
     fun create(name: String, avatarId: Int, isKids: Boolean, pin: String?, defaultName: String, onCreated: (Long) -> Unit = {}) {
-        viewModelScope.launch {
+        viewModelScope.launch { authorized(null, ProfileManagementGuard.Operation.EDIT) {
             val id = profileDao.insert(
                 ProfileEntity(
                     name = name.ifBlank { defaultName },
@@ -78,12 +117,15 @@ class ProfilesViewModel(
             // Link every existing source to the new profile.
             sourceDao.observeForProfileOnceLinked(id)
             onCreated(id)
-        }
+        } }
     }
 
-    /** Apply edits from the editor dialog. [pin]: null = keep the existing PIN, "" = remove it. */
+    /**
+     * Apply edits from the editor dialog. [pin]: null = keep the existing PIN, "" = remove it.
+     * BUG-046: needs a non-Kids active profile, and for a PIN-protected profile a fresh [unlock].
+     */
     fun edit(profile: ProfileEntity, name: String, avatarId: Int, isKids: Boolean, pin: String?) {
-        viewModelScope.launch {
+        viewModelScope.launch { authorized(profile, ProfileManagementGuard.Operation.EDIT) {
             val pinHash = when {
                 pin == null -> profile.pinHash
                 pin.isEmpty() -> null
@@ -93,36 +135,49 @@ class ProfilesViewModel(
             if (profile.isKids != isKids) {
                 launcherIntegrationRepository.refreshProfile(profile.id, allowBrowsableRequest = false)
             }
-        }
+        } }
     }
 
     fun rename(profile: ProfileEntity, name: String) {
-        viewModelScope.launch { profileDao.update(profile.copy(name = name.ifBlank { profile.name })) }
+        viewModelScope.launch { authorized(profile, ProfileManagementGuard.Operation.EDIT) { profileDao.update(profile.copy(name = name.ifBlank { profile.name })) } }
     }
 
     fun setKids(profile: ProfileEntity, isKids: Boolean) {
-        viewModelScope.launch { profileDao.update(profile.copy(isKids = isKids)) }
+        viewModelScope.launch { authorized(profile, ProfileManagementGuard.Operation.EDIT) { profileDao.update(profile.copy(isKids = isKids)) } }
     }
 
     fun setPin(profile: ProfileEntity, pin: String?) {
-        viewModelScope.launch { profileDao.setPin(profile.id, pin?.takeIf { it.isNotBlank() }?.let { Pin.hash(it) }) }
+        viewModelScope.launch {
+            authorized(profile, ProfileManagementGuard.Operation.EDIT) { profileDao.setPin(profile.id, pin?.takeIf { it.isNotBlank() }?.let { Pin.hash(it) }) }
+        }
     }
 
+    /** BUG-046: needs a non-Kids active profile, and for a PIN-protected profile a fresh [unlock] for DELETE. */
     fun delete(profile: ProfileEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch { authorized(profile, ProfileManagementGuard.Operation.DELETE) {
             // Never delete the last profile.
-            if (profileDao.count() <= 1) return@launch
+            if (profileDao.count() <= 1) return@authorized
             val activeProfileId = settings.activeProfileId.first()
             val remainingProfileId = profileDao.getAllOnce().firstOrNull { it.id != profile.id }?.id
+            // Phase 10N: what it is watching ends now. Its row goes before another profile becomes active.
+            if (activeProfileId == profile.id) transitions.endCurrent()
             runCatching { launcherIntegrationRepository.clearProfile(profile.id) }
             // Deleting a profile permanently erases its stored OpenSubtitles login (subtitle plan §5.5).
             openSubtitlesAccounts.eraseFor(profile.id)
             settings.setStartupChannel(profile.id, null)
-            profileDao.delete(profile)
+            // STORAGE-004: the cascade removes the profile's download rows; their files go too, except one another
+            // profile still uses. Recorded first, so a crash here is finished by the next storage maintenance.
+            val stopped = downloadCleanup.beforeProfileDeleted(profile.id)
+            try {
+                profileDao.delete(profile)
+            } finally {
+                runCatching { downloadCleanup.afterProfileDeleted(stopped) }
+            }
+            seriesAudio?.removeProfile(profile.id)
             if (activeProfileId == profile.id) {
                 settings.setActiveProfile(remainingProfileId ?: -1L)
             }
-        }
+        } }
     }
 }
 

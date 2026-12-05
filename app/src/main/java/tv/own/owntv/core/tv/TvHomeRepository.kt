@@ -287,6 +287,19 @@ class TvHomeRepository(
             deleteExisting(profileId, existingCurrent, MediaType.EPISODE, currentGroupId)
             return
         }
+        // BUG-036: a series removed from history stays out (its progress is kept); an unreadable list publishes nothing.
+        val removedFromHistory = try {
+            tv.own.owntv.core.launcher.WatchNextSuppression.seriesKey(show) in settings.watchNextRemovedSeries(profileId)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            true
+        }
+        if (removedFromHistory) {
+            logD("syncEpisode skip removed-from-history profile=$profileId episodeId=$episodeId showId=${show.id}")
+            deleteExisting(profileId, existingCurrent, MediaType.EPISODE, currentGroupId)
+            return
+        }
         val eligible = launcherPlanner.eligibleForWatchNext(positionMs, durationMs)
         logD(
             "syncEpisode profile=$profileId episodeId=$episodeId showId=${show.id} groupId=$currentGroupId existing=${existingCurrent?.providerProgramId ?: -1} " +

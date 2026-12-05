@@ -49,7 +49,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import tv.own.owntv.R
 import tv.own.owntv.core.model.MediaType
-import tv.own.owntv.core.util.Pin
 import tv.own.owntv.features.profiles.PinDialog
 import tv.own.owntv.features.settings.PickerDialog
 import tv.own.owntv.features.settings.SettingsViewModel
@@ -79,6 +78,14 @@ import tv.own.owntv.ui.theme.OwnTVTheme
 @Composable
 fun CustomizeScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val vm: CustomizeViewModel = koinViewModel()
+    val profileStops by vm.profileStops.collectAsStateWithLifecycle()
+    // Phase 10O: the shell does not start Settings over on a profile change, so this screen does it itself: its
+    // dialogs, typed names and PINs, and the unlocked state belong to the profile that opened them.
+    key(profileStops) { CustomizeContent(vm, onBack, modifier) }
+}
+
+@Composable
+private fun CustomizeContent(vm: CustomizeViewModel, onBack: () -> Unit, modifier: Modifier) {
     val section by vm.section.collectAsStateWithLifecycle()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val hiddenChannels by vm.hiddenChannels.collectAsStateWithLifecycle()
@@ -145,6 +152,8 @@ fun CustomizeScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         return
     }
     if (pinLock.pin != null && !unlocked) {
+        // BUG-043: the wait after too many wrong PINs, read when the lock shows (reopening shows it again).
+        var lockCooldownMs by remember { androidx.compose.runtime.mutableLongStateOf(vm.pinLockCooldownMs()) }
         Column(
             modifier = modifier.fillMaxSize().roundedPanel().padding(horizontal = 40.dp, vertical = 28.dp),
         ) {
@@ -157,13 +166,13 @@ fun CustomizeScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             )
         }
         PinDialog(
-            title = stringResource(if (pinError) R.string.settings_customize_wrong_pin else R.string.settings_customize_enter_pin),
+            title = if (lockCooldownMs > 0) tv.own.owntv.features.profiles.pinCooldownMessage(lockCooldownMs)
+                else stringResource(if (pinError) R.string.settings_customize_wrong_pin else R.string.settings_customize_enter_pin),
             onSubmit = { entered ->
-                if (entered == pinLock.pin || Pin.verify(entered, pinLock.pin)) {
-                    unlocked = true
-                    pinError = false
-                } else {
-                    pinError = true
+                when (val result = vm.verifyPinLock(entered)) {
+                    tv.own.owntv.core.util.PinAttemptLimiter.Result.Accepted -> { unlocked = true; pinError = false; lockCooldownMs = 0 }
+                    is tv.own.owntv.core.util.PinAttemptLimiter.Result.Rejected -> { pinError = true; lockCooldownMs = result.cooldownMs }
+                    is tv.own.owntv.core.util.PinAttemptLimiter.Result.CoolingDown -> lockCooldownMs = result.remainingMs
                 }
             },
             onDismiss = onBack,

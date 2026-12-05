@@ -124,6 +124,8 @@ class SportsRealChannelsTest {
 
     private fun lookup(active: SourceEntity? = goat, channels: List<ChannelEntity> = device) = object : SportsChannelLookup {
         override suspend fun activeSource() = active
+        override suspend fun channelAccess(): tv.own.owntv.core.content.LiveChannelAccess? = tv.own.owntv.core.content.LiveChannelAccess(profileId = 1, isKids = false, hiddenItemKeys = emptySet(), hiddenCategoryIds = emptySet(), knownCategoryIds = emptySet())
+        override suspend fun isActiveProfile(profileId: Long) = true
         override suspend fun findByRemote(sourceId: Long, remoteId: String) = channels.firstOrNull { it.sourceId == sourceId && it.remoteId == remoteId }
     }
 

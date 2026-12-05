@@ -24,6 +24,8 @@ import tv.own.owntv.core.database.dao.ProgressDao
 import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.SeriesDao
 import tv.own.owntv.core.database.dao.UserDataExportRow
+import tv.own.owntv.core.database.dao.existingProfileIdOrNull
+import tv.own.owntv.core.database.dao.KeyedRows
 import tv.own.owntv.core.database.dao.resolveExistingProfileId
 import tv.own.owntv.core.database.entity.ContentOrderEntity
 import tv.own.owntv.core.database.entity.CustomCategoryMemberEntity
@@ -56,7 +58,10 @@ class UserDataResolver(
     private val customCategoryDao: CustomCategoryDao,
     private val seriesSortOrderDao: SeriesSortOrderDao,
     private val db: tv.own.owntv.core.database.OwnTVDatabase,
+    /** The records waiting for their content; the app's own store unless a test supplies a fresh one. */
+    pendingStoreOverride: DataStore<Preferences>? = null,
 ) {
+    private val pending: DataStore<Preferences> by lazy { pendingStoreOverride ?: context.pendingStore }
 
     /** Exports the chosen kinds ("fav" / "his" / "prog" / "order" / "sort" / "member") as stable-key records for the backup file. */
     suspend fun exportAll(kinds: Set<String> = setOf("fav", "his", "prog", "order", "sort", "member")): JSONArray {
@@ -114,21 +119,21 @@ class UserDataResolver(
         val itemName = name ?: return null
         return JSONObject().put("t", mediaType.name).put("src", sourceId).putOpt("rid", remoteId).put("name", itemName)
             .put("p", profileId).put("kind", "order").put("ctx", contextKey).put("pos", position)
-            .put("oid", itemId)
+            .put("oid", itemId).put("v", SNAPSHOT_FORMAT)
     }
 
     private fun CustomCategoryMemberExportRow.toJson(): JSONObject? {
         val itemName = name ?: return null
         return JSONObject().put("t", mediaType.name).put("src", sourceId).putOpt("rid", remoteId).put("name", itemName)
             .put("p", profileId).put("kind", "member").put("ctx", contextKey).put("pos", position)
-            .put("oid", itemId)
+            .put("oid", itemId).put("v", SNAPSHOT_FORMAT)
     }
 
     private fun SeriesSortOrderExportRow.toJson(): JSONObject? {
         val itemName = name ?: return null
         return JSONObject().put("t", MediaType.SERIES.name).put("src", sourceId).putOpt("rid", remoteId).put("name", itemName)
             .put("p", profileId).put("kind", "sort").put("sdesc", seasonsDescending).put("edesc", episodesDescending)
-            .put("oid", seriesId)
+            .put("oid", seriesId).put("v", SNAPSHOT_FORMAT)
     }
 
     private fun UserDataExportRow.toJson(kind: String): JSONObject? {
@@ -144,7 +149,7 @@ class UserDataResolver(
                     .putOpt("rid", remoteId).put("season", seasonNumber ?: 0).put("ep", episodeNumber ?: 0)
             }
         }
-        json.put("p", profileId).put("kind", kind).put("at", at).put("oid", itemId)
+        json.put("p", profileId).put("kind", kind).put("at", at).put("oid", itemId).put("v", SNAPSHOT_FORMAT)
         if (kind == "prog") json.put("pos", positionMs).put("dur", durationMs)
         return json
     }
@@ -170,11 +175,135 @@ class UserDataResolver(
         // purge — the old fallback ran a GLOBAL orphan purge across ALL sources, which could delete
         // another source's favorites while that source's own sync had its content mid-rewrite
         // (M3U clear-then-insert / Xtream stale-prune run concurrently on startup refresh).
-        if (purge && snapshot.hasSourceSnapshotIds()) {
-            purgeSnapshotOrphans(snapshot)
+        val purging = purge && snapshot.hasSourceSnapshotIds()
+        // Phase 10O: history and resume points that could not be re-attached yet keep their row where it is and only
+        // their key waits; a row the purge is about to delete is kept aside with its CURRENT values, read in the same
+        // transaction as the purge, never the ones captured before the sync. A row the customer removed or cleared
+        // during the sync is not kept at all.
+        val waiting = JSONArray()
+        db.withTransaction {
+            for (i in 0 until unresolved.length()) {
+                val e = unresolved.getJSONObject(i)
+                when {
+                    e.isWatchState() -> watchStateToKeep(e, purging)?.let { waiting.put(it) }
+                    e.isAutomaticPreference() -> preferenceToKeep(e, purging)?.let { waiting.put(it) }
+                    else -> waiting.put(e)
+                }
+            }
+            if (purging) purgeSnapshotOrphans(snapshot)
         }
-        if (unresolved.length() > 0) addPending(unresolved)
+        if (waiting.length() > 0) addPending(waiting)
         resolvePending() // also retries any in-flight backup restore
+    }
+
+    private fun JSONObject.isWatchState(): Boolean = has("oid") && optString("kind").let { it == "his" || it == "prog" }
+
+    /** What waits for an unresolved history or resume record: its key, its current values if the purge removes its row, or nothing. */
+    private suspend fun watchStateToKeep(e: JSONObject, purging: Boolean): JSONObject? {
+        val type = runCatching { MediaType.valueOf(e.getString("t")) }.getOrNull() ?: return null
+        val profileId = e.getLong("p")
+        val oid = e.getLong("oid")
+        val kind = e.getString("kind")
+        val row = watchRows(kind).findKeyed(profileId, type, oid) ?: return null // removed or cleared during the sync
+        val kept = JSONObject(e.toString()).put("v", SNAPSHOT_FORMAT)
+        // Episodes are never purged (they load lazily); other rows only when their content row is gone.
+        val purgedNow = purging && type != MediaType.EPISODE && !contentExists(type, oid)
+        if (!purgedNow) return kept
+        kept.put("purged", true).put("at", row.at)
+        if (kind == "prog") {
+            val current = progressDao.get(profileId, type, oid) ?: return null
+            kept.put("pos", current.positionMs).put("dur", current.durationMs).put("at", current.updatedAt)
+        }
+        return kept
+    }
+
+    private fun watchRows(kind: String): KeyedRows = if (kind == "his") historyDao else progressDao
+
+    /** C2: favourites, custom ordering, custom-category members and series sort from a re-sync snapshot. */
+    private fun JSONObject.isAutomaticPreference(): Boolean = has("oid") && optString("kind") in PREFERENCE_KINDS
+
+    /** What waits for an unresolved preference record: as [watchStateToKeep], with the row's current value if purged. */
+    private suspend fun preferenceToKeep(e: JSONObject, purging: Boolean): JSONObject? {
+        val type = runCatching { MediaType.valueOf(e.getString("t")) }.getOrNull() ?: return null
+        val profileId = e.getLong("p")
+        val oid = e.getLong("oid")
+        val kept = JSONObject(e.toString()).put("v", SNAPSHOT_FORMAT)
+        val purgedNow = purging && type != MediaType.EPISODE && !contentExists(type, oid)
+        when (e.getString("kind")) {
+            "fav" -> favoriteDao.findKeyed(profileId, type, oid)?.let { if (purgedNow) kept.put("at", it.at) } ?: return null
+            "order" -> contentOrderDao.findInContext(profileId, type, e.getString("ctx"), oid)?.let { if (purgedNow) kept.put("pos", it.position) } ?: return null
+            "member" -> customCategoryDao.findInContext(profileId, type, e.getString("ctx"), oid)?.let { if (purgedNow) kept.put("pos", it.position) } ?: return null
+            "sort" -> seriesSortOrderDao.get(profileId, oid)?.let { if (purgedNow) kept.put("sdesc", it.seasonsDescending).put("edesc", it.episodesDescending) } ?: return null
+            else -> return null
+        }
+        return if (purgedNow) kept.put("purged", true) else kept
+    }
+
+    private suspend fun preferenceRowExists(e: JSONObject, profileId: Long, type: MediaType, itemId: Long): Boolean = when (e.getString("kind")) {
+        "fav" -> favoriteDao.findKeyed(profileId, type, itemId) != null
+        "order" -> contentOrderDao.findInContext(profileId, type, e.getString("ctx"), itemId) != null
+        "member" -> customCategoryDao.findInContext(profileId, type, e.getString("ctx"), itemId) != null
+        else -> seriesSortOrderDao.findRowId(profileId, itemId) != null
+    }
+
+    /**
+     * C2, automatic records only: the row is moved to the item's current id with whatever the customer last did to it
+     * (a Move, a reset, a removal, a new sort); no position or value from before the sync is written. A record kept
+     * while its content was missing (or left by an older version) is added only where the item has no row now.
+     */
+    private suspend fun relinkPreference(e: JSONObject, type: MediaType): Boolean {
+        val profileId = profileDao.existingProfileIdOrNull(e.getLong("p")) ?: return true
+        val oid = e.getLong("oid")
+        val target = (if (sameItem(e, type, oid)) oid else resolveItemId(e, type)) ?: return false
+        val kind = e.getString("kind")
+        val keptValues = e.optBoolean("purged", false) || (!e.has("v") && !preferenceRowExists(e, profileId, type, oid))
+        if (!keptValues) {
+            when (kind) {
+                "fav" -> favoriteDao.relinkItem(profileId, type, oid, target)
+                "order" -> contentOrderDao.relinkItem(profileId, type, e.getString("ctx"), oid, target)
+                "member" -> customCategoryDao.relinkItem(profileId, type, e.getString("ctx"), oid, target)
+                "sort" -> seriesSortOrderDao.relinkSeries(profileId, oid, target)
+            }
+            return true
+        }
+        when (kind) {
+            "fav" -> favoriteDao.add(FavoriteEntity(profileId = profileId, mediaType = type, itemId = target, addedAt = e.optLong("at", 0L)))
+            "order" -> contentOrderDao.insertIgnore(
+                ContentOrderEntity(profileId = profileId, mediaType = type, contextKey = e.getString("ctx"), itemId = target, position = e.getInt("pos")),
+            )
+            "member" -> customCategoryDao.insertIgnore(
+                CustomCategoryMemberEntity(profileId = profileId, mediaType = type, contextKey = e.getString("ctx"), itemId = target, position = e.getInt("pos")),
+            )
+            "sort" -> seriesSortOrderDao.setOrderIfAbsent(profileId, target, e.optBoolean("sdesc", false), e.optBoolean("edesc", false))
+        }
+        return true
+    }
+
+    private suspend fun contentExists(type: MediaType, id: Long): Boolean = when (type) {
+        MediaType.LIVE -> channelDao.getById(id) != null
+        MediaType.MOVIE -> movieDao.getById(id) != null
+        MediaType.SERIES -> seriesDao.getSeriesById(id) != null
+        MediaType.EPISODE -> seriesDao.getEpisodeById(id) != null
+    }
+
+    /**
+     * Settings' "Clear watch history": the automatic re-sync records of that history waiting for their content are
+     * dropped too, so none of them can come back later. Records from a manual backup restore are left as they are.
+     * [historyTypes] / [progressTypes] null = every type.
+     */
+    suspend fun forgetAutomaticWatchState(profileId: Long, historyTypes: Set<MediaType>?, progressTypes: Set<MediaType>?) {
+        pending.edit { prefs ->
+            val existing = prefs[PENDING_KEY]?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return@edit
+            val kept = JSONArray()
+            for (i in 0 until existing.length()) {
+                val e = existing.getJSONObject(i)
+                val type = runCatching { MediaType.valueOf(e.getString("t")) }.getOrNull()
+                val types = when (e.optString("kind")) { "his" -> historyTypes; "prog" -> progressTypes; else -> emptySet() }
+                val drop = e.isWatchState() && e.optLong("p", -1L) == profileId && (types == null || type in types)
+                if (!drop) kept.put(e)
+            }
+            if (kept.length() == 0) prefs.remove(PENDING_KEY) else prefs[PENDING_KEY] = kept.toString()
+        }
     }
 
     private fun JSONArray.hasSourceSnapshotIds(): Boolean =
@@ -208,7 +337,7 @@ class UserDataResolver(
 
     /** Appends records to the pending set (de-duplicated by content), so they heal on a later resolve. */
     private suspend fun addPending(extra: JSONArray) {
-        context.pendingStore.edit { prefs ->
+        pending.edit { prefs ->
             val existing = prefs[PENDING_KEY]?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()
             val seen = HashSet<String>()
             for (i in 0 until existing.length()) seen.add(existing.getJSONObject(i).toString())
@@ -233,13 +362,20 @@ class UserDataResolver(
      * data tables have unique (profile, type, item) indices) and removed from the pending set.
      */
     suspend fun resolvePending() {
-        val raw = context.pendingStore.data.first()[PENDING_KEY] ?: return
+        val raw = pending.data.first()[PENDING_KEY] ?: return
         val entries = runCatching { JSONArray(raw) }.getOrNull() ?: return
         if (entries.length() == 0) return
 
         val remaining = resolveAllChunked(entries)
-        context.pendingStore.edit { prefs ->
-            if (remaining.length() == 0) prefs.remove(PENDING_KEY) else prefs[PENDING_KEY] = remaining.toString()
+        // Phase 10O: remove only the records resolved here. Writing back the whole remaining list undid a record added
+        // (another sync) or dropped (Settings' clear) while this resolution ran.
+        val left = HashSet<String>().apply { for (i in 0 until remaining.length()) add(remaining.getJSONObject(i).toString()) }
+        val resolved = HashSet<String>().apply { for (i in 0 until entries.length()) entries.getJSONObject(i).toString().let { if (it !in left) add(it) } }
+        pending.edit { prefs ->
+            val current = prefs[PENDING_KEY]?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return@edit
+            val kept = JSONArray()
+            for (i in 0 until current.length()) current.getJSONObject(i).let { if (it.toString() !in resolved) kept.put(it) }
+            if (kept.length() == 0) prefs.remove(PENDING_KEY) else prefs[PENDING_KEY] = kept.toString()
         }
     }
 
@@ -292,21 +428,82 @@ class UserDataResolver(
 
     private suspend fun resolveAndInsert(e: JSONObject): Boolean {
         val type = runCatching { MediaType.valueOf(e.getString("t")) }.getOrNull() ?: return true // drop garbage
+        if (e.isWatchState()) return relinkWatchState(e, type)
+        if (e.isAutomaticPreference()) return relinkPreference(e, type)
+        val itemId = resolveItemId(e, type) ?: return false
+        return insertResolved(e, type, itemId)
+    }
+
+    /**
+     * Phase 10O, automatic records (a re-sync snapshot, never a backup): the newest legitimate customer action wins.
+     * - The row is moved to the item's current id, keeping its id and whatever the customer last did to it; nothing
+     *   captured before the sync is written. A row removed or cleared meanwhile stays removed (GONE).
+     * - A record kept when the purge removed its row (or left by an older version) is written only where the item has
+     *   no row or an older one.
+     * - A profile that no longer exists gets nothing, and nothing goes to another profile instead.
+     * Returns false while the item cannot be found yet (the record keeps waiting).
+     */
+    private suspend fun relinkWatchState(e: JSONObject, type: MediaType): Boolean {
+        val profileId = profileDao.existingProfileIdOrNull(e.getLong("p")) ?: return true
+        val oid = e.getLong("oid")
+        val target = (if (sameItem(e, type, oid)) oid else resolveItemId(e, type)) ?: return false
+        val kind = e.getString("kind")
+        val olderVersion = !e.has("v")
+        val keptValues = e.optBoolean("purged", false) || (olderVersion && watchRows(kind).findKeyed(profileId, type, oid) == null)
+        if (!keptValues) {
+            if (kind == "his") historyDao.relinkItem(profileId, type, oid, target) else progressDao.relinkItem(profileId, type, oid, target)
+            return true
+        }
+        val at = e.optLong("at", 0L)
+        if (kind == "his") {
+            historyDao.recordIfNewer(WatchHistoryEntity(profileId = profileId, mediaType = type, itemId = target, watchedAt = at))
+        } else {
+            progressDao.saveIfNewer(
+                PlaybackProgressEntity(profileId = profileId, mediaType = type, itemId = target, positionMs = e.optLong("pos", 0), durationMs = e.optLong("dur", 0), updatedAt = at),
+            )
+        }
+        return true
+    }
+
+    /** Whether the content row [id] is still the item the record describes (same source, same provider id or name). */
+    private suspend fun sameItem(e: JSONObject, type: MediaType, id: Long): Boolean {
         val src = e.getLong("src")
         val rid = e.optStringOrNull("rid")
-        val itemId: Long = when (type) {
+        fun same(sourceId: Long, remoteId: String?, name: String): Boolean =
+            sourceId == src && if (rid != null) remoteId == rid else name == e.optString("name")
+        return when (type) {
+            MediaType.LIVE -> channelDao.getById(id)?.let { same(it.sourceId, it.remoteId, it.name) } == true
+            MediaType.MOVIE -> movieDao.getById(id)?.let { same(it.sourceId, it.remoteId, it.name) } == true
+            MediaType.SERIES -> seriesDao.getSeriesById(id)?.let { same(it.sourceId, it.remoteId, it.name) } == true
+            MediaType.EPISODE -> {
+                val episode = seriesDao.getEpisodeById(id) ?: return false
+                val show = seriesDao.getSeriesById(episode.seriesId) ?: return false
+                show.sourceId == src && if (rid != null) episode.remoteId == rid
+                else episode.seasonNumber == e.optInt("season") && episode.episodeNumber == e.optInt("ep")
+            }
+        }
+    }
+
+    /** The current content id for a record's stable identity, or null while it is not there. */
+    private suspend fun resolveItemId(e: JSONObject, type: MediaType): Long? {
+        val src = e.getLong("src")
+        val rid = e.optStringOrNull("rid")
+        return when (type) {
             MediaType.LIVE -> (rid?.let { channelDao.findByRemote(src, it) } ?: channelDao.findByName(src, e.getString("name")))?.id
             MediaType.MOVIE -> (rid?.let { movieDao.findByRemote(src, it) } ?: movieDao.findByName(src, e.getString("name")))?.id
             MediaType.SERIES -> (rid?.let { seriesDao.findSeriesByRemote(src, it) } ?: seriesDao.findSeriesByName(src, e.getString("name")))?.id
             MediaType.EPISODE -> {
                 val srid = e.optStringOrNull("srid")
                 val show = (srid?.let { seriesDao.findSeriesByRemote(src, it) } ?: seriesDao.findSeriesByName(src, e.getString("sname")))
-                    ?: return false
+                    ?: return null
                 (rid?.let { seriesDao.findEpisodeByRemote(show.id, it) }
                     ?: seriesDao.findEpisodeByNumber(show.id, e.getInt("season"), e.getInt("ep")))?.id
             }
-        } ?: return false
+        }
+    }
 
+    /** Writes a resolved record with its own values: backup restores, and the kinds not re-pointed above. */
+    private suspend fun insertResolved(e: JSONObject, type: MediaType, itemId: Long): Boolean {
         val pid = profileDao.resolveExistingProfileId(e.getLong("p")) ?: return false
         val at = e.optLong("at", System.currentTimeMillis())
         return runCatching {
@@ -340,6 +537,12 @@ class UserDataResolver(
     private companion object {
         /** Records per write transaction in [resolveAllChunked]. */
         const val RESOLVE_CHUNK = 500
+
+        /** Phase 10O: re-sync snapshot records written by this version (re-pointed, never replayed). */
+        const val SNAPSHOT_FORMAT = 2
+
+        /** C2: the preference kinds re-pointed like history (confirmed stale-restoration defects). */
+        val PREFERENCE_KINDS = setOf("fav", "order", "member", "sort")
     }
 }
 

@@ -1013,9 +1013,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> من قوائم التشغيل</item>
     </plurals>
     <string name="settings_surround_stereo">ستيريو فقط</string>
-    <string name="settings_surround_auto_description">تلقائي — جرّب صوت Dolby/DTS المحيطي، وارجع إلى الستيريو تلقائيًا إذا لم يشغّله التلفزيون أو شريط الصوت. موصى به.</string>
     <string name="settings_surround_stereo_description">ستيريو فقط — فكّ الترميز دائمًا داخل التطبيق وأرسل صوت 2.0 عاديًا. استخدم هذا مع مكبرات صوت التلفزيون أو شريط ستيريو، أو إذا تأخر الصوت خلف الصورة.</string>
-    <string name="settings_surround_forced_description">صوت محيطي — أرسل Dolby/DTS إلى مستقبل 5.1/7.1 حقيقي. إذا انقطع الصوت أو تذبذب، يعود <xliff:g id="app_name">%1$s</xliff:g> إلى الستيريو ويخبرك.</string>
     <string name="settings_panel_width">ضبط عرض اللوحة</string>
     <string name="settings_panel_width_description">غيّر حجم لوحات الفئة والقائمة والمعاينة في تلفزيون مباشر والأفلام والمسلسلات.</string>
     <string name="settings_search_keywords_epg_offset">دليل البرامج الإلكتروني دليل البرامج إزاحة الوقت تحويل المنطقة الزمنية شرق غرب ساعات</string>
@@ -1102,4 +1100,21 @@
     <string name="settings_glass_full_transparency_description">يعطّل الحد التلقائي للوضوح للحصول على أكثر زجاج شفافية.</string>
     <string name="settings_glass_depth_title">العمق والظلال</string>
     <string name="settings_glass_depth_description">يفعّل إضاءة انتقال التركيز والمنظور الخفيف وحركة العمق.</string>
+    <string name="settings_audio_auto_description">تلقائي — يُرسل صوت Dolby/DTS إلى التلفزيون أو جهاز الاستقبال عندما يُبلغ عن دعمه، وإلا فيشغّله بعد فك ترميزه. إذا لم تسمع أي صوت، فاختر «ستيريو فقط». موصى به.</string>
+    <string name="settings_audio_surround_description">الصوت المحيطي — يعمل حاليًا مثل «تلقائي»: يُرسَل صوت Dolby/DTS إلى التلفزيون أو جهاز الاستقبال عندما يُبلغ عن دعمه. لا يوجد تبديل تلقائي إلى الستيريو؛ إذا توقف الصوت، فاختر «ستيريو فقط».</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nوتُستبعد أيضًا روابط قوائم التشغيل والأدلة التي تتضمّن بيانات تسجيل الدخول لدى مزوّدك، لذا يجب إضافة قوائم التشغيل تلك مجددًا بعد الاستعادة.</string>
+    <string name="settings_backup_login_links_omitted">استُبعدت روابط قوائم التشغيل والأدلة التي تتضمّن بيانات تسجيل دخول.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="zero">لم تتم استعادة <xliff:g id="count">%1$d</xliff:g> قائمة تشغيل لأن روابطها تتضمّن بيانات تسجيل دخول غير موجودة في هذه النسخة الاحتياطية. أضفها مجددًا من الإعدادات ← المصادر.</item>
+        <item quantity="one">لم تتم استعادة <xliff:g id="count">%1$d</xliff:g> قائمة تشغيل لأن رابطها يتضمّن بيانات تسجيل دخول غير موجودة في هذه النسخة الاحتياطية. أضفها مجددًا من الإعدادات ← المصادر.</item>
+        <item quantity="two">لم تتم استعادة <xliff:g id="count">%1$d</xliff:g> قائمتَي تشغيل لأن رابطيهما يتضمّنان بيانات تسجيل دخول غير موجودة في هذه النسخة الاحتياطية. أضفهما مجددًا من الإعدادات ← المصادر.</item>
+        <item quantity="few">لم تتم استعادة <xliff:g id="count">%1$d</xliff:g> قوائم تشغيل لأن روابطها تتضمّن بيانات تسجيل دخول غير موجودة في هذه النسخة الاحتياطية. أضفها مجددًا من الإعدادات ← المصادر.</item>
+        <item quantity="many">لم تتم استعادة <xliff:g id="count">%1$d</xliff:g> قائمة تشغيل لأن روابطها تتضمّن بيانات تسجيل دخول غير موجودة في هذه النسخة الاحتياطية. أضفها مجددًا من الإعدادات ← المصادر.</item>
+        <item quantity="other">لم تتم استعادة <xliff:g id="count">%1$d</xliff:g> قائمة تشغيل لأن روابطها تتضمّن بيانات تسجيل دخول غير موجودة في هذه النسخة الاحتياطية. أضفها مجددًا من الإعدادات ← المصادر.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">لا يمكن استعادة النسخ الاحتياطية إلا من الملف الشخصي لأحد الوالدين.</string>
+    <string name="settings_reset_series_audio">صوت المسلسلات المحفوظ</string>
+    <string name="settings_reset_series_audio_description">عند اختيار مسار صوتي في مسلسل، تُحفظ لغته لهذا المسلسل في هذا الملف الشخصي وقائمة التشغيل هذه. أعِد الضبط لتعود كل المسلسلات إلى لغة الصوت المفضّلة.</string>
+    <string name="settings_reset_series_audio_confirm">نسيان صوت المسلسلات المحفوظ؟</string>
+    <string name="settings_reset_series_audio_confirm_description">تعود كل المسلسلات في كل الملفات الشخصية إلى لغة الصوت المفضّلة. لا يتغيّر إعداد لغة الصوت المفضّلة نفسه.</string>
 </resources>

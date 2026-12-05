@@ -12,10 +12,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.whileProfileShown
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.customize.SectionCustomizations
@@ -42,6 +45,7 @@ class DownloadsViewModel(
     private val externalPlayerLauncher: tv.own.owntv.core.player.ExternalPlayerLauncher,
     private val subtitleController: tv.own.owntv.core.subtitles.SubtitleController,
     private val metadata: tv.own.owntv.core.metadata.MetadataRepository,
+    private val transitions: tv.own.owntv.core.profiles.ProfileTransitions = tv.own.owntv.core.profiles.ProfileTransitions(),
 ) : ViewModel() {
 
     /**
@@ -50,8 +54,8 @@ class DownloadsViewModel(
      * unhide (Settings → Customize Category). Downloads whose source item no longer exists (deleted
      * playlist / re-sync id churn) are kept — they can't be resolved to a hide key.
      */
-    val downloads: StateFlow<List<DownloadEntity>> = settings.activeProfileId
-        .flatMapLatest { pid ->
+    val downloads: StateFlow<List<DownloadEntity>> = settings.activeProfileId.distinctUntilChanged()
+        .currentOnly(owner = { it }, none = emptyList()) { pid ->
             if (pid < 0) {
                 flowOf(emptyList())
             } else {
@@ -61,12 +65,13 @@ class DownloadsViewModel(
                 customize.observe(pid, MediaType.SERIES),
                 profileDao.observeById(pid),
             ) { list, custMovie, custSeries, profile ->
-                if (custMovie.hiddenItems.isEmpty() && custSeries.hiddenItems.isEmpty() && profile?.isKids != true) list
-                else list.filterNot { isHidden(it, custMovie, custSeries, profile?.isKids == true) }
+                val isKids = profile?.isKids != false
+                if (custMovie.hiddenItems.isEmpty() && custSeries.hiddenItems.isEmpty() && !isKids) list
+                else list.filterNot { isHidden(it, custMovie, custSeries, isKids) }
                 }
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, whileProfileShown(settings.activeProfileId), emptyList())
 
     private suspend fun isHidden(
         d: DownloadEntity,
@@ -106,9 +111,11 @@ class DownloadsViewModel(
     /** Phase B: always play this download in an external player, regardless of the global toggle. */
     fun playExternal(download: DownloadEntity) {
         val path = download.filePath ?: return
+        val epoch = transitions.epoch
         viewModelScope.launch {
             val pid = settings.activeProfileId.first()
             if (!isDownloadAllowed(download, pid)) return@launch
+            if (epoch != transitions.epoch) return@launch // the profile changed during the check
             _lastPlayedId.value = download.id
             externalPlayerLauncher.launch(path, download.title)
         }
@@ -118,17 +125,21 @@ class DownloadsViewModel(
     fun play(download: DownloadEntity) {
         val path = download.filePath ?: return
         _lastPlayedId.value = download.id
+        val epoch = transitions.epoch
         viewModelScope.launch {
             // External player (global toggle): share the downloaded file with an external app via its
             // FileProvider URI. Otherwise play it in the built-in player.
             val pid = settings.activeProfileId.first()
             if (!isDownloadAllowed(download, pid)) return@launch
-            if (settings.externalPlayerFor(download.mediaType).first()) {
+            val playOutside = settings.externalPlayerFor(download.mediaType).first()
+            if (epoch != transitions.epoch) return@launch // the profile changed during the checks
+            if (playOutside) {
                 externalPlayerLauncher.launch(path, download.title)
                 return@launch
             }
             player.play(path, title = download.title, isLive = false)
             setSubtitleContext(download, path)
+            if (epoch != transitions.epoch) subtitleController.clear()
         }
     }
 
@@ -171,6 +182,9 @@ class DownloadsViewModel(
     }
 
     fun retry(download: DownloadEntity) = downloadManager.retry(download)
+
+    /** BUG-044: downloads that stopped because the storage is full. */
+    val storageFailures: kotlinx.coroutines.flow.StateFlow<Set<Long>> get() = downloadManager.storageFailures
     fun pause(download: DownloadEntity) = downloadManager.pause(download)
     fun resume(download: DownloadEntity) = downloadManager.resume(download)
     fun delete(download: DownloadEntity) = downloadManager.delete(download)

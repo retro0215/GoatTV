@@ -75,6 +75,13 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
     override fun onCreate() {
         Perf.begin() // zero-point for the OwnTVPerf startup timeline (adb logcat -s OwnTVPerf)
         super.onCreate()
+        // DATA-001: before anything can open the database (Koin, WorkManager, start-up jobs): a damaged database
+        // or an interrupted repair keeps it closed in this process, so nothing recreates it empty.
+        runCatching {
+            tv.own.owntv.core.database.recovery.DatabaseRecoveryGate.initAtProcessStart(
+                tv.own.owntv.core.database.recovery.DatabaseRecoveryState.forDatabase(getDatabasePath(tv.own.owntv.core.database.OwnTVDatabase.NAME)),
+            )
+        }
         // Media3 logs playback errors with their cause chain; route it through the credential redactor.
         tv.own.owntv.core.diagnostics.RedactingMedia3Logger.install()
         // If a redaction rule can't compile on this device's regex engine, diagnostics are withheld (never raw).
@@ -103,10 +110,28 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
                     on || BuildConfig.DEBUG || BuildConfig.DIAGNOSTIC_BUILD
             }
         }
+        // Phase 10N: the safety net for a profile id that changed without being announced.
+        appScope.launch {
+            val koin = GlobalContext.get()
+            koin.get<tv.own.owntv.core.profiles.ProfileTransitions>()
+                .watch(koin.get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId, appScope)
+        }
         // Hourly background check that refreshes a due TV guide even when the app is never restarted. Unique
         // work: re-registering on every launch never adds a second schedule.
         appScope.launch {
             runCatching { GlobalContext.get().get<tv.own.owntv.core.sync.work.EpgSyncScheduler>().schedulePeriodicCheck() }
+        }
+        // Phase 4: daily storage maintenance (expired guide rows, orphaned download files, database space). Unique
+        // work: re-registering on every launch never adds a second schedule.
+        appScope.launch {
+            runCatching { tv.own.owntv.core.storage.StorageMaintenance.schedule(this@OwnTVApp) }
+        }
+        // STORAGE-006: an update APK that is now installed (the app just restarted into that version), or an
+        // interrupted download, is removed at start; a pending newer one stays.
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>().cleanUpDownloadedUpdates() }
+            // UPD-004: installer sessions a killed process left behind (process start only).
+            runCatching { GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>().abandonStaleInstallSessions() }
         }
         // Derived movie/series title fields (alternate-version discovery): fill rows that never had them and
         // re-parse after a rule change. Unique work, waits for any catalogue sync; nearly always a no-op.

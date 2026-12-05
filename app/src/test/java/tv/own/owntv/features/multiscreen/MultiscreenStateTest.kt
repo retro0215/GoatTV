@@ -8,6 +8,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.own.owntv.core.database.entity.ChannelEntity
+import tv.own.owntv.core.database.entity.SourceEntity
+import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.player.SurroundMode
 
 /**
@@ -16,6 +18,7 @@ import tv.own.owntv.player.SurroundMode
  * memory and every tile failed. Hidden tiles are now parked (stopped: no decoder, no stream) and resumed
  * once the grid is back. `stop()` is what releases an ExoPlayer's MediaCodec; `prepare()` restarts it.
  */
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 class MultiscreenStateTest {
 
     private fun ch(id: Long) = ChannelEntity(
@@ -24,12 +27,23 @@ class MultiscreenStateTest {
 
     /** Every player the factory built, by channel, in order. */
     private val built = mutableListOf<Pair<Long, ExoPlayer>>()
-    private val state = MultiscreenState { channel, _, _, _ ->
-        mockk<ExoPlayer>(relaxed = true).also { built += channel.id to it }
-    }
+    private val state = MultiscreenState(
+        newPlayer = { channel, _, _, _, _ -> mockk<ExoPlayer>(relaxed = true).also { built += channel.id to it } },
+        scope = kotlinx.coroutines.test.TestScope(),
+        mediaItemFor = { _, _ -> mockk(relaxed = true) },
+    )
+    private val source = SourceEntity(id = 1, name = "P", type = SourceType.M3U, url = "")
 
-    private fun show(vararg ids: Long): List<ExoPlayer> =
-        ids.map { state.getOrCreatePlayer(ch(it), null, SurroundMode.AUTO, true) }
+    /**
+     * Phase 10E: a tile now loads its channel when it is built (the session, not the factory, calls prepare once);
+     * that first load is forgotten here so every count below still means "after the tile was built".
+     */
+    private fun show(vararg ids: Long): List<ExoPlayer> = ids.map { id ->
+        val existed = state.players.containsKey(id)
+        state.getOrCreatePlayer(ch(id), source, SurroundMode.AUTO, true).also {
+            if (!existed) io.mockk.clearMocks(it, answers = false, recordedCalls = true, childMocks = false, verificationMarks = false, exclusionRules = false)
+        }
+    }
 
     private fun grid(vararg ids: Long) = state.setActive(MultiscreenDecoders.activeIds(ids.toList(), null))
     private fun fullscreen(id: Long, vararg ids: Long) = state.setActive(MultiscreenDecoders.activeIds(ids.toList(), id))

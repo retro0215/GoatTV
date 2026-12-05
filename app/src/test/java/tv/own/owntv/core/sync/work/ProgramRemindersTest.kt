@@ -107,7 +107,12 @@ class ProgramRemindersTest {
     }
 
     private val relinker = ReminderRelinker(reminderDao, channelDao, jobs, now = { now })
-    private val actions = ProgramReminders(reminderDao, channelDao, sourceDao, relinker, jobs, activeProfile, now = { now })
+    private val actions = ProgramReminders(
+        reminderDao, channelDao, sourceDao, relinker, jobs, activeProfile,
+        // Unrestricted rules for whichever profile is active (the access rules have their own tests).
+        channelAccess = { tv.own.owntv.core.content.LiveChannelAccess(activeProfile.value, false, emptySet(), emptySet(), emptySet()) },
+        now = { now },
+    )
 
     private fun channel(sourceId: Long, remoteId: String = "${nextChannelId}", name: String = "Ch$remoteId") =
         ChannelEntity(id = nextChannelId++, sourceId = sourceId, name = name, streamUrl = "s", remoteId = remoteId, number = 7)

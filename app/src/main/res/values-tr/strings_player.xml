@@ -222,6 +222,12 @@
     <string name="player_reason_one_session_provider">Sağlayıcı aynı anda yalnızca bir oturuma izin veriyor</string>
     <string name="player_reason_mpv_handoff">Bu kanal mpv\'ye devredildi</string>
     <string name="player_reason_stream_report">Yayın raporu</string>
+    <string name="player_tune_still_connecting">Hâlâ bağlanılıyor\u2026</string>
+    <string name="player_tune_trying_another_way">Bu kanalı oynatmak için başka bir yol deneniyor\u2026</string>
+    <string name="player_tune_reconnecting">Yeniden bağlanılıyor\u2026</string>
+    <string name="player_tune_back_to_cancel">İptal etmek için Geri tuşuna basın</string>
+    <string name="player_reason_portal_auth">Portal bu cihazı kabul etmedi. MAC adresini ve aboneliği kontrol edin.</string>
+    <string name="player_reason_portal_busy">Portal meşgul veya geçici olarak kullanılamıyor. Birazdan tekrar deneyin.</string>
     <string name="player_stream_audio_output">Ses çıkışı</string>
     <string name="player_stream_live_buffer">Canlı yayın arabelleği</string>
     <string name="player_stream_audio_passthrough">Ses geçişi (TV/alıcı çözer)</string>
@@ -247,4 +253,7 @@
     <string name="player_reason_live_no_fallback">Canlı oynatma başarısız oldu — kalan yedek yok</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> <xliff:g id="seconds">%3$d</xliff:g> sn. içinde yeniden denenecek.</string>
     <string name="player_provider_busy">Sağlayıcı meşgul.</string>
+    <string name="player_audio_remembered">Bu dizi için hatırlandı</string>
+    <string name="player_audio_use_default">Varsayılan dili kullan</string>
+    <string name="player_audio_use_default_detail">Ayarlar: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

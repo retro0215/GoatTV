@@ -341,4 +341,10 @@
     <string name="content_epg_offset_channel_only">Cette chaîne uniquement · le décalage global est <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">Utiliser le décalage global</string>
     <string name="content_preview_single_stream">Aperçu désactivé — votre fournisseur n\'autorise qu\'un flux à la fois.</string>
+    <string name="content_downloads_no_storage_message">Espace de stockage insuffisant — libérez de l’espace, puis appuyez sur Réessayer pour continuer.</string>
+    <string name="content_multiscreen_connection_limit">Le compte de cette liste de lecture utilise déjà toutes ses connexions. Retirez d’abord l’un de ses écrans.</string>
+    <string name="content_multiscreen_not_allowed">Cette chaîne n’est pas disponible sur ce profil</string>
+    <string name="content_multiscreen_press_ok_retry">Appuyez sur OK pour réessayer</string>
+    <string name="content_multiscreen_tile_connection_limit">Limite de connexions atteinte pour ce compte</string>
+    <string name="content_reminder_notifications_off">Les notifications sont désactivées pour cette application : les rappels ne s’affichent donc que lorsqu’elle est ouverte. Vous pouvez les activer dans les paramètres Android.</string>
 </resources>

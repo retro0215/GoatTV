@@ -52,7 +52,9 @@ uiautomator = "2.4.0"
 # --- Kotlin libs ---
 coroutines = "1.11.0"
 supabase = "3.8.0"
-ktor = "3.1.1"
+# DEP-001 (Phase 10D): the OkHttp engine follows the Ktor core that supabase-kt brings (3.5.1 for supabase 3.8.0);
+# 3.1.1 left the engine two minor versions behind its own core. Change both together.
+ktor = "3.5.1"
 serialization = "1.11.0"
 
 # --- Third party ---

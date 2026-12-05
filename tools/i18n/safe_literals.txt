@@ -22,21 +22,34 @@
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	BgImage
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	OwnTVHome
 1	compiler	app/src/main/java/tv/own/owntv/MainActivity.kt	RememberReturnType
+2	protocol	app/src/main/java/tv/own/owntv/MainActivity.kt	android.permission.POST_NOTIFICATIONS
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	background image load failed: ${it.result.throwable.message}
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	background image loaded: ${file.absolutePath} (${file.length()} bytes)
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	blur: bounds decode failed for $path
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	blur: crop/scale/blur threw ${t.javaClass.simpleName}: ${t.message}
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	blur: decodeFile returned null for $path
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	blur: produceState failed: ${it.javaClass.simpleName}: ${it.message}
-1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	database probe failed: $error
+1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	database open still running; waiting for it
+1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	database probe failed: ${tv.own.owntv.core.database.recovery.DatabaseFailure.classify(it)}
+1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	db-probe-slow
 1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	db-probed
 1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	destination-ready
 1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	first-composition
+1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	first-frame
+1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	first-key-handled waited=${SystemClock.uptimeMillis() - event.eventTime}ms
 2	technical	app/src/main/java/tv/own/owntv/MainActivity.kt	none
+1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	notification permission granted=$granted
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}
 1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	onNewIntent deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}
+1	protocol	app/src/main/java/tv/own/owntv/MainActivity.kt	open
 1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	profile-id-loaded
 1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	profiles-loaded
+1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	startup warm-up could not resolve ${r.failed}; the first screen builds them
+1	log	app/src/main/java/tv/own/owntv/MainActivity.kt	startup warm-up still running; the startup window waits for it
+1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	warmup-done resolved=${r.resolved} failed=${r.failed.size} timedOut=${r.timedOut} took=${r.elapsedMs}ms
+1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	warmup-slow
+1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	warmup-start
+1	performance	app/src/main/java/tv/own/owntv/MainActivity.kt	window-focused
 1	compiler	app/src/main/java/tv/own/owntv/OwnTVApp.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/OwnTVApp.kt	SensitiveText
 1	file-path	app/src/main/java/tv/own/owntv/OwnTVApp.kt	image_cache
@@ -109,7 +122,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	encrypted=${crypto != null} key=${key != null} profiles=${fileProfiles.length()} sources=${fileSources.length()}
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	epgAutoRefresh
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	epgSources
-2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	epgUrl
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	epgUrl
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	epgUseLogos
 2	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	fav
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	file
@@ -123,7 +136,7 @@
 6	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	id
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	isKids
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	json
-6	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	k
+7	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	k
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	kind
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	language
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	languageName
@@ -145,7 +158,7 @@
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	own
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	owntv-backup.json
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	owntv-backup.own
-11	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	p
+12	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	p
 4	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	password
 4	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	pinHash
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	pinLocked
@@ -162,6 +175,7 @@
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	s
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	sections
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	selections
+2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	seriesAudio
 3	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	session
 5	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	settings
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	sort
@@ -185,41 +199,52 @@
 4	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	tmdb_key_enc
 3	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	type
 4	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	u
-2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	url
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	url
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	userAgent
 3	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	userData
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	username
-3	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	v
+4	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	v
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	version
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	vodExoUrls
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	vodMpvUrls
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	wallpaper
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	z
-5	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	at
-3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	ctx
-3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	dur
-3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	edesc
+3	empty	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	://
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	[]
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	epgUrl
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	epgUrlOmitted
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	err
+2	json	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	url
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	urlHint
+1	json	app/src/main/java/tv/own/owntv/core/backup/BackupSecrets.kt	urlOmitted
+10	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	at
+14	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	ctx
+5	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	dur
+5	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	edesc
 1	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	entries
-3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	ep
-8	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	fav
-8	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	his
-10	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	kind
-9	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	member
-9	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	name
-5	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	oid
-9	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	order
+4	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	ep
+13	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	fav
+13	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	his
+20	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	kind
+14	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	member
+11	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	name
+12	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	oid
+14	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	order
 1	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	owntv_pending_userdata
-10	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	p
-6	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	pos
-9	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	prog
-9	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	rid
-3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	sdesc
-3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	season
+17	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	p
+15	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	pos
+12	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	prog
+4	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	purged
+11	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	rid
+5	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	sdesc
+4	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	season
 3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	sname
-8	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	sort
-9	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	src
+12	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	sort
+11	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	src
 3	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	srid
-10	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	t
+14	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	t
+8	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	v
 7	empty	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	(?i)(?:\\b5[._ ]1\\b|\\bDDP?\\s*5[._ ]1\\b|\\bAC-?3\\s*5[._ ]1\\b)
 1	regex	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	(?i)(?:\\b7[._ ]1\\b|\\bDDP?\\s*7[._ ]1\\b)
@@ -326,6 +351,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.id AS id, x.sourceId AS sourceId, x.categoryId AS categoryId, c.name AS categoryName,
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.providerLanguage AS providerLanguage, x.qualityRank AS qualityRank,
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.titleSignature AS titleSignature, x.parsedYear AS parsedYear,
+1	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Batch ${index + 1}/${batches.size} submitted for brand=$brandId type=$typeStr size=${batch.size} status=$code
 1	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Catalog upload skipped: ${tv.own.owntv.core.isolation.IsolatedTestBuild.REFUSED}
 6	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	ChannelCatalog
 4	empty	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	\0
@@ -349,11 +375,54 @@
 1	technical	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	owntv-remote-restore
 1	file-path	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	remote-backup-export
 3	empty	app/src/main/java/tv/own/owntv/core/companion/CompanionHtml.kt	\0
+1	log	app/src/main/java/tv/own/owntv/core/content/LiveChannelAccess.kt	LiveChannelAccess
+1	log	app/src/main/java/tv/own/owntv/core/content/LiveChannelAccess.kt	live channel rules unavailable — failing closed
+1	log	app/src/main/java/tv/own/owntv/core/content/LivePlaybackAccess.kt	LivePlaybackAccess
+1	log	app/src/main/java/tv/own/owntv/core/content/LivePlaybackAccess.kt	live playback rules unavailable; failing closed
+1	log	app/src/main/java/tv/own/owntv/core/content/VodPlaybackAccess.kt	VodPlaybackAccess
+1	log	app/src/main/java/tv/own/owntv/core/content/VodPlaybackAccess.kt	playback access unavailable; failing closed
 1	preference-key	app/src/main/java/tv/own/owntv/core/customize/CustomizationStore.kt	$sourceId:${remoteId ?: name}
+1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogChangeSignal.kt	categories
+1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogChangeSignal.kt	movies
+1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogChangeSignal.kt	series
+1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogChangeSignal.kt	watch_history
+1	compiler	app/src/main/java/tv/own/owntv/core/database/CatalogSearchPaging.kt	RestrictedApi
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/CatalogSearchPaging.kt	movies
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/CatalogSearchPaging.kt	series
+1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	channels
+1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	movies
+1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	series
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `$it`
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId_epgChannelId
+1	sql	app/src/main/java/tv/own/owntv/core/database/RoomWal.kt	PRAGMA page_size
+1	sql	app/src/main/java/tv/own/owntv/core/database/RoomWal.kt	PRAGMA wal_checkpoint(PASSIVE)
+1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	ENOSPC
+1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	SQLITE_FULL
+1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	android.database.sqlite.SQLiteFullException
+1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	database log is not being reused: wal=${inUse / MB} MB, copied back ${cp.checkpointedFrames} of ${cp.logFrames} frames
+1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	storage low: ${free / MB} MB free
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	) LIMIT :limit OFFSET :offset
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	ORDER BY addedAt DESC, sortOrder DESC, id DESC
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	ORDER BY name ASC
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	SELECT * FROM (
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	SELECT * FROM movies WHERE
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	SELECT * FROM series WHERE
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	SELECT COUNT(*) FROM movies WHERE
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	SELECT COUNT(*) FROM series WHERE
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	sourceId IN (:sourceIds) AND name LIKE '%' || :query || '%'
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT * FROM channels WHERE sourceId = :sourceId AND remoteId = :remoteId
 3	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM channels WHERE sourceId IN (:sourceIds)
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId, id, contentHash, sortOrder FROM channels WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	UPDATE channels SET sortOrder = :sortOrder WHERE id = :id
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/DownloadDao.kt	SELECT * FROM downloads WHERE filePath = :path AND id != :exceptId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/DownloadDao.kt	SELECT * FROM downloads WHERE profileId = :profileId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/DownloadDao.kt	SELECT filePath FROM downloads WHERE filePath IS NOT NULL
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes WHERE sourceId = :sourceId LIMIT :limit)
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes WHERE stopMs < :before LIMIT :limit)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COALESCE(MAX(id), 0) FROM epg_programmes
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(DISTINCT epgChannelId) FROM epg_programmes WHERE sourceId = :sourceId AND stopMs > :from AND startMs < :to
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT DISTINCT sourceId FROM epg_programmes UNION SELECT DISTINCT sourceId FROM epg_channels
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/FavoritesSql.kt	SELECT c.* FROM channels c INNER JOIN favorites f ON f.itemId = c.id AND f.mediaType = 'LIVE'
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/FavoritesSql.kt	SELECT m.* FROM movies m INNER JOIN favorites f ON f.itemId = m.id AND f.mediaType = 'MOVIE'
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/FavoritesSql.kt	SELECT s.* FROM series s INNER JOIN favorites f ON f.itemId = s.id AND f.mediaType = 'SERIES'
@@ -375,6 +444,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT itemId FROM watch_history WHERE profileId = :profileId AND mediaType = :type ORDER BY watchedAt DESC LIMIT 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT * FROM movies WHERE sourceId IN (:sourceIds) AND rating > 0 ORDER BY rating DESC, addedAt DESC, remoteId DESC LIMIT :limit OFFSET :offset
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT * FROM movies WHERE sourceId IN (:sourceIds) ORDER BY addedAt DESC, sortOrder DESC, id DESC LIMIT :limit OFFSET :offset
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT remoteId, id, contentHash, sortOrder FROM movies WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	UPDATE movies SET sortOrder = :sortOrder WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs LIMIT 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE id = :id
@@ -384,6 +454,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	UPDATE reminders SET profileId = :profileId WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT * FROM series WHERE sourceId IN (:sourceIds) AND rating > 0 ORDER BY rating DESC, addedAt DESC, remoteId DESC LIMIT :limit OFFSET :offset
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT * FROM series WHERE sourceId IN (:sourceIds) ORDER BY addedAt DESC, sortOrder DESC, id DESC LIMIT :limit OFFSET :offset
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT remoteId, id, contentHash, sortOrder FROM series WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	UPDATE series SET sortOrder = :sortOrder WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	(
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	(:type = 'LIVE' AND itemId NOT IN (SELECT id FROM channels)) OR
@@ -392,6 +463,135 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	DELETE FROM content_order WHERE profileId = :profileId AND mediaType = :type AND itemId IN (:itemIds) AND
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	DELETE FROM custom_category_members WHERE profileId = :profileId AND mediaType = :type AND itemId IN (:itemIds) AND
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM content_order WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM custom_category_members WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM favorites WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM playback_progress WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM series_sort_order WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM watch_history WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	SELECT * FROM series_sort_order WHERE profileId = :profileId AND seriesId = :seriesId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	SELECT id, addedAt AS at FROM favorites WHERE $H_KEY
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	SELECT id, position FROM content_order WHERE $C_KEY
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	SELECT id, position FROM custom_category_members WHERE $C_KEY
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	SELECT id, updatedAt AS at FROM playback_progress WHERE $H_KEY
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	SELECT id, watchedAt AS at FROM watch_history WHERE $H_KEY
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE content_order SET itemId = :newItemId WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE custom_category_members SET itemId = :newItemId WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE favorites SET itemId = :newItemId WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE playback_progress SET itemId = :newItemId WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE playback_progress SET positionMs = :positionMs, durationMs = :durationMs, updatedAt = :updatedAt WHERE $H_KEY
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE series_sort_order SET seriesId = :newSeriesId WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE watch_history SET itemId = :newItemId WHERE id = :rowId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	UPDATE watch_history SET watchedAt = :watchedAt WHERE $H_KEY
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	profileId = :profileId AND mediaType = :type AND contextKey = :contextKey AND itemId = :itemId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	profileId = :profileId AND mediaType = :type AND itemId = :itemId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	AND (categoryId IS NULL OR categoryId NOT IN (:hiddenCategoryIds)) LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	SELECT sourceId, remoteId, name, categoryId FROM
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	WHERE sourceId IN (:sourceIds) AND addedAt IS NOT NULL
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	movies
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	series
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	PRAGMA quick_check
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_BUSY
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_CORRUPT
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_FULL
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_IOERR
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_NOTADB
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	database is locked
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	disk is full
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	file is not a database
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	igration
+1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	malformed
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	categories
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	channels
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	channels_fts
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	content_order
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	custom_category_members
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	downloads
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	epg_channels
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	epg_programmes
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	episodes
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	episodes_fts
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	favorites
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	metadata_cache
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	metadata_match
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	movies
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	movies_fts
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	playback_prefs
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	playback_progress
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	profile_source
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	profiles
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	provider_metadata_cache
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	reminders
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	seasons
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	series
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	series_fts
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	series_sort_order
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	sources
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	subtitle_cache
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	subtitle_link
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	subtitle_selection
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	subtitle_timing
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	trending_items
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	trending_snapshots
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	tv_provider_programs
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseContents.kt	watch_history
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	\0
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	$prefix$now$DB_SUFFIX
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	,
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	-journal
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	-shm
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	-wal
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	.db
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	.recovering
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	RECOVERED
+2	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	ok
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	owntv-damaged-
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	owntv-reset-
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	recovery: rename failed
+1	file-path	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecovery.kt	recovery: target exists
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	.tmp
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	attempts
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	detectedAt
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	lost
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	outcome
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	owntv-recovery.properties
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	phase
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	quarantine
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	reason
+1	preference-key	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseRecoveryState.kt	recovery state not written
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	$all WHERE rowid = $r
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	$all WHERE rowid BETWEEN $start AND $end
+2	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	,
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	AND name != 'room_master_table' AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	ATTACH DATABASE ? AS damaged
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	DELETE FROM main.`$table`
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	DELETE FROM main.`$table` WHERE rowid = $rowid
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	DETACH DATABASE damaged
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	INSERT INTO `$fts`(`$fts`) VALUES('rebuild')
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	INSERT INTO main.`$table` ($cols) SELECT $cols FROM damaged.`$table`
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	PRAGMA damaged.user_version
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	PRAGMA foreign_keys = OFF
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	PRAGMA main.foreign_key_check
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	PRAGMA main.foreign_key_list(`$table`)
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	PRAGMA main.integrity_check
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	PRAGMA main.table_info(`$table`)
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	PRAGMA main.user_version
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	SELECT count(*) FROM main.`$table`
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	SELECT max(rowid) FROM damaged.`$table`
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	SELECT name FROM damaged.sqlite_master WHERE type = 'table'
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	SELECT name FROM main.sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	SET NULL
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	UPDATE main.`$table` SET $assignments WHERE rowid = $rowid
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	_
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	`${it[1]}`
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	`${it[3]}` = NULL
+1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/DatabaseSalvage.kt	ok
+1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	DbRecovery
+1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	SQLite reported corruption; the database file is kept for repair
+1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	corruption marker not written
+1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	database repair pending
+1	technical	app/src/main/java/tv/own/owntv/core/database/recovery/StartupDatabaseProbe.kt	owntv-db-probe
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	Diagnostics
 1	compiler	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	InlinedApi
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	Range
@@ -422,11 +622,12 @@
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[\\-:]){5}[0-9a-f]{2}(?![0-9a-f:])
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![A-Za-z0-9_])(username|user|login|password|passwd|pass|pwd|token|access_token|auth_token|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)([a-z][a-z0-9+.\\-]*://)[^/\\s@]+@
-1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b(authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-api-key)(\\s*[=:]\\s*)[^\\r\\n]+
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b(authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-api-key|apikey|x-owntv-client)(\\s*[=:]\\s*)[^\\r\\n]+
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=\\-]{6,}
 2	log	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	<-
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	BEARER
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	HEADERS
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	JWT
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	MAC_ADDRESS
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	PARAMS
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	USERINFO
@@ -434,7 +635,10 @@
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	XTREAM_TYPED
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[^/\\s?#&"'<>]
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[diagnostic text withheld: redaction unavailable]
-1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	jwt|mac|sn|serial|device_id|data)=([^&\\s"'#<>]+)
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	\\beyJ[A-Za-z0-9_\\-]{4,}\\.[A-Za-z0-9_\\-]{4,}\\.[A-Za-z0-9_\\-]{4,}
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	installation_id|client_id|clientid)=([^&\\s"'#<>]+)
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	jwt|mac|sn|serial|device_id|data|
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	pairing_code|pairingcode|qr_token|qrtoken|user_id|userid|session_id|tv_session_id|p_tv_session_id|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	play_token|refresh_token|id_token|auth|key|api_key|apikey|signature|sig|hash|session|sessionid|
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	•••
 1	uri	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	/
@@ -443,11 +647,28 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	identity
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	ping.bin
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	speedtest.bin
+1	protocol	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	Content-Range
+1	log	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	download ended short id=$id bytes=$size of $total
+1	log	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	download range mismatch id=$id asked=$existing got=$start
+1	log	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	download stopped: not enough storage id=$id
+1	file-path	app/src/main/java/tv/own/owntv/core/download/DownloadFileCleanup.kt	Movies
+1	file-path	app/src/main/java/tv/own/owntv/core/download/DownloadFileCleanup.kt	Series
+1	preference-key	app/src/main/java/tv/own/owntv/core/download/DownloadFileCleanup.kt	download_cleanup
+1	preference-key	app/src/main/java/tv/own/owntv/core/download/DownloadFileCleanup.kt	pending_deletions
+1	protocol	app/src/main/java/tv/own/owntv/core/download/DownloadResume.kt	bytes
+1	protocol	app/src/main/java/tv/own/owntv/core/download/DownloadSpace.kt	EDQUOT
+1	protocol	app/src/main/java/tv/own/owntv/core/download/DownloadSpace.kt	ENOSPC
+1	protocol	app/src/main/java/tv/own/owntv/core/download/DownloadSpace.kt	No space left
+1	compiler	app/src/main/java/tv/own/owntv/core/download/DownloadSpace.kt	UsableSpace
+1	preference-key	app/src/main/java/tv/own/owntv/core/download/DownloadSpace.kt	download_failure_reasons
+1	preference-key	app/src/main/java/tv/own/owntv/core/download/DownloadSpace.kt	storage
 1	url	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	${g[1]}/streaming/timeshift.php?username=${queryValue(g[2])}&password=${queryValue(g[3])}&stream=${g[4]}
 1	url	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	${g[1]}/streaming/timeshift.php?username=${queryValue(g[2])}&password=${queryValue(g[3])}&stream=${g[6]}&start=${g[5]}&duration=${g[4]}
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	%2B
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	+
 2	protocol	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	UTF-8
+2	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	fc
+3	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	na
 2	empty	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	\0
 1	url	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	${m.groupValues[1]}$PLACEHOLDER/$PLACEHOLDER/
 1	url	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	${m.groupValues[1]}${m.groupValues[2]}=
@@ -462,18 +683,36 @@
 1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	://([^/@?#]+)@
 1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	username|password|user|pass|token|data|auth|signature|sig|key
 1	technical	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	•••
+1	preference-key	app/src/main/java/tv/own/owntv/core/epg/GuideStorageCleanup.kt	guide_cleanup
+1	preference-key	app/src/main/java/tv/own/owntv/core/epg/GuideStorageCleanup.kt	pending_guides
 1	log	app/src/main/java/tv/own/owntv/core/isolation/IsolatedTestBuild.kt	disabled in the isolated test build
+2	uri	app/src/main/java/tv/own/owntv/core/launcher/LauncherDeepLink.kt	id
+1	url	app/src/main/java/tv/own/owntv/core/launcher/LauncherDeepLink.kt	owntv://reminder
+1	uri	app/src/main/java/tv/own/owntv/core/launcher/LauncherDeepLink.kt	reminder
+1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	$profileId|
+1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	$profileId|${seriesKey(series)}
+1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	${series.sourceId}|id:${series.id}
+1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	${series.sourceId}|r:$it
 1	url	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	$base${if ('?' in base) '&' else '?'}dns=$query
 2	protocol	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	AAAA
 2	protocol	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	Accept
+1	json	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	TTL
 1	regex	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	\\d{1,3}(\\.\\d{1,3}){3}
 1	mime	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	application/dns-message
+1	technical	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	doh|$dohUrl|$hostname
+1	technical	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	doh|${cfg.dohUrl}|$hostname
 1	json	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	type
+1	technical	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	udp|$server:$port|$hostname
+1	technical	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	udp|${cfg.host}:${cfg.port}|$hostname
 1	protocol	app/src/main/java/tv/own/owntv/core/network/ExtraTrustAnchors.kt	TLS
 1	protocol	app/src/main/java/tv/own/owntv/core/network/ExtraTrustAnchors.kt	X.509
 1	technical	app/src/main/java/tv/own/owntv/core/network/ExtraTrustAnchors.kt	isrg-$i
+1	protocol	app/src/main/java/tv/own/owntv/core/network/HttpClient.kt	Retry-After
 5	empty	app/src/main/java/tv/own/owntv/core/network/ProxyConfig.kt	\0
+1	log	app/src/main/java/tv/own/owntv/core/notification/ReminderNotifier.kt	AUTOTUNE_EVENT_SENT: accepted=$accepted
+1	log	app/src/main/java/tv/own/owntv/core/notification/ReminderNotifier.kt	REMINDER_NOTIFY_SKIPPED notifications disabled
 1	log	app/src/main/java/tv/own/owntv/core/parser/XmltvParser.kt	parse read failed channels=$channels programmes=$programmes error=${e.javaClass.simpleName}
+1	log	app/src/main/java/tv/own/owntv/core/parser/XmltvParser.kt	stopInferred=${stopTimes.inferred} openEndedDropped=${stopTimes.dropped}
 1	url	app/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	${base(s)}/live/${credentials(s)}/$streamId.m3u8
 1	url	app/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	${base(s)}/live/${credentials(s)}/$streamId.ts
 1	url	app/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	${base(s)}/movie/${credentials(s)}/$streamId.${ext ?: "mp4"}
@@ -492,11 +731,130 @@
 1	mime	app/src/main/java/tv/own/owntv/core/player/DeviceVideoCapabilities.kt	video/hevc
 1	technical	app/src/main/java/tv/own/owntv/core/player/ExternalPlayerLauncher.kt	$title · $subtitle
 1	protocol	app/src/main/java/tv/own/owntv/core/player/ExternalPlayerLauncher.kt	title
+2	empty	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	$profileId|$seriesKey
+1	technical	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	,
+1	protocol	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	SERIES
+1	regex	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	[^\\p{L}]+
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	alb
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	arm
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	baq
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	bo
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	bur
+2	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	c
+3	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	ch
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	chi
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	cs
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	cy
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	cze
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	de
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	dut
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	el
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	eu
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	fa
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	fr
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	fre
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	geo
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	ger
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	gre
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	hy
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	ice
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	is
+1	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	k
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	ka
+2	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	l
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	mac
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	mao
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	may
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	mi
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	mk
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	ms
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	my
+2	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	n
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	nl
+1	file-path	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	owntv_series_audio
+1	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	p
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	per
+2	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	r
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	ro
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	rum
+1	preference-key	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	sa:
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	sk
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	slo
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	sq
+2	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	t
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	tib
+2	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	u
+1	json	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	v
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	wel
+1	locale	app/src/main/java/tv/own/owntv/core/player/SeriesAudioMemory.kt	zh
+1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileContent.kt	ProfileContent
+1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileContent.kt	profile content unavailable; failing closed
+1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileTransitions.kt	ProfileTransitions
+1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileTransitions.kt	profile change step failed
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG $step stopped for storage; the imported guide is kept
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG channel prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - startedAt}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG clean-up waited for the catalogue sync ms=$w total=$waited
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG pre-import prune deferred: a catalogue sync is writing
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG pre-import prune failed
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG prune progress removed=${it.removed} batches=${it.batches} ms=${it.ms}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG prune removed=${result.removed} batches=${result.batches} complete=${result.complete} ms=${result.ms}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep progress removed=${it.removed} batches=${it.batches} ms=${it.ms}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep skipped sourceId=$storeId channels before=$channelsBefore now=${channelsWithProgrammes.size}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep sourceId=$sourceId removed=${result.removed} batches=${result.batches} complete=${result.complete}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync stopped: storage (written=$writtenCount accepted=$processedCount)
+31	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount incomplete=${incomplete != null}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channel prune
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	expiry prune
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stale sweep
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	untracked=${tracker.overflowed} ms=${result.ms}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder relink failed sourceId=${source.id}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder relink sourceId=${source.id} ${it.values.groupingBy { o -> o }.eachCount()}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder snapshot failed sourceId=${source.id}
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	DELETE FROM provider_metadata_cache WHERE sourceId NOT IN (SELECT id FROM sources)
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	DELETE FROM provider_metadata_cache WHERE updatedAt < :cutoff
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	SELECT * FROM reminders WHERE profileId NOT IN (SELECT id FROM profiles)
+1	file-path	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	subshift_
+1	log	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	DbMaintenance
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	PRAGMA $pragma
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	PRAGMA optimize
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	PRAGMA wal_checkpoint(TRUNCATE)
+1	compiler	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	UsableSpace
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	VACUUM
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	VACUUM did not complete (${it.javaClass.simpleName}); database unchanged
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	freelist_count
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	page_count
+1	sql	app/src/main/java/tv/own/owntv/core/storage/DatabaseMaintenance.kt	page_size
+2	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	StorageMaintenance
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	db=skipped
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	decision=${db.decision} vacuumed=${db.vacuumed} checkpointed=${db.checkpointed}
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	download ledger
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	download sweep
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	expired=${s.expiredProgrammesDeleted ?: "skipped"} playback=${s.skippedForPlayback}
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	file=${db.before.fileBytes}->${db.after.fileBytes} free=${db.before.freeBytes}->${db.after.freeBytes}
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	guide prune stopped for storage; continuing with the database checkpoint
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	guide sweep
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	guideCaches=${g?.expiredCaches ?: 0} metadata=${r?.metadata ?: "skipped"} providerMetadata=${r?.providerMetadata ?: 0}
+1	preference-key	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	last_vacuum_attempt_at
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	maintenance failed
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	maintenance step failed: $name
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	reminders=${r?.orphanReminders ?: 0} subShift=${r?.subtitleShiftFiles ?: 0}
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	retention
+3	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	skipped
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	stoppedForPlayback=${s.stoppedForPlayback} $dbLine
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	storage maintenance ledger=${s.ledgerFilesDeleted} orphans=${s.orphanFilesDeleted}
+1	preference-key	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	storage-maintenance
+1	preference-key	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	storage_maintenance
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	update files
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	updates=${s.updateFilesDeleted} guides=${g?.orphanGuides ?: "skipped"} guideRows=${g?.programmesRemoved ?: 0}
+1	log	app/src/main/java/tv/own/owntv/core/storage/StorageMaintenance.kt	wal=${db.before.walBytes}->${db.after.walBytes} ms=${db.ms}
+4	log	app/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	M3U live
+4	log	app/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	M3U movies
+1	log	app/src/main/java/tv/own/owntv/core/sync/PositionPlanner.kt	$label positions rows=${result.rows} kept=${result.kept} written=${result.written} renumbered=${result.renumbered} complete=$complete ms=${result.ms}
+1	log	app/src/main/java/tv/own/owntv/core/sync/PositionPlanner.kt	$label positions stopped for storage after $written of ${moves.size}; the stored order stays valid
+1	log	app/src/main/java/tv/own/owntv/core/sync/PositionPlanner.kt	SyncManager
 1	log	app/src/main/java/tv/own/owntv/core/sync/SyncSupport.kt	$label prune skipped sourceId=$sourceId reason=account_lapsed stored=$stored stale=$stale
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/XtreamSyncer.kt	Expired
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/XtreamSyncer.kt	HTTP 401: $reason
@@ -518,6 +876,7 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncScheduler.kt	epg-auto-refresh-check
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	EPG sync cancelled sourceId=${source.id} reason=$reason stopReason=$why runs=$runAttemptCount
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	EPG sync deferred sourceId=$sourceId reason=$reason runs=$runAttemptCount — another import is running, retry=$defer
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	EPG sync failure sourceId=${source.id} kind=$kind failures=$failures
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	EPG sync given up sourceId=$sourceId reason=$reason runs=$runAttemptCount — left to the next due check
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	EPG sync runs without foreground: ${e.javaClass.simpleName}
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	EPG sync skipped sourceId=${source.id} reason=$reason — refreshed meanwhile
@@ -529,6 +888,26 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	PROGRAM_REMINDERS
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder owner repaired id=${r.id} sourceId=${r.sourceId}
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=other profile
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=restricted
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminders of deleted profiles removed=${orphans.size}
+4	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	REMINDER_ALARM
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	REMINDER_ALARM_FAILED type=${type.key}
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	REMINDER_ALARM_INEXACT (exact alarms not permitted; WorkManager only)
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	channel_id
+1	url	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	owntv-reminder://${type.key}/$channelId/$programStartMs
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	program_start_ms
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	reminder alarm handling failed
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	reminder re-arm failed attempt=$runAttemptCount
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	reminder re-arm not queued
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	reminder-rearm
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	reminder_id
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	tv.own.owntv.action.REMINDER_ALARM
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderAlarms.kt	type
+1	technical	app/src/main/java/tv/own/owntv/core/sync/work/ReminderFiring.kt	${type.key}|$channelId|$programStartMs
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderFiring.kt	REMINDER_AUTOTUNE_KEPT id=${reminder.id}
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderFiring.kt	REMINDER_WORK
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderFiring.kt	autotune
+1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderFiring.kt	warning
 1	empty	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	\0
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	#
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	2
@@ -542,17 +921,79 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=channel missing
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=other playlist
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	unsupported source type
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderWorker.kt	REMINDER_WORK_DONE type=${type.key} outcome=$outcome
+1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomeRepository.kt	syncEpisode skip removed-from-history profile=$profileId episodeId=$episodeId showId=${show.id}
+4	compiler	app/src/main/java/tv/own/owntv/core/update/PackageFactsReader.kt	DEPRECATION
+2	compiler	app/src/main/java/tv/own/owntv/core/update/PackageFactsReader.kt	PackageManagerGetSignatures
+1	regex	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	(0|[1-9][0-9]*)\\.([0-9]|[1-9][0-9])\\.([0-9]|[1-9][0-9])
+1	protocol	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	0
+1	protocol	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	Accept
+1	protocol	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	Retry-After
+1	protocol	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	User-Agent
+1	protocol	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	X-RateLimit-Remaining
+1	protocol	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	X-RateLimit-Reset
+1	protocol	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	application/vnd.github+json
+1	url	app/src/main/java/tv/own/owntv/core/update/ReleaseDiscovery.kt	https://api.github.com/repos/$repo/releases?per_page=$PER_PAGE&page=$page
+1	file-path	app/src/main/java/tv/own/owntv/core/update/UpdateFileCleanup.kt	.apk
+1	file-path	app/src/main/java/tv/own/owntv/core/update/UpdateFileCleanup.kt	.part
+1	file-path	app/src/main/java/tv/own/owntv/core/update/UpdateFileCleanup.kt	update.apk
+1	file-path	app/src/main/java/tv/own/owntv/core/update/UpdateFileCleanup.kt	updates
+1	empty	app/src/main/java/tv/own/owntv/core/update/UpdateInstaller.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/core/update/UpdateInstaller.kt	%02x
+1	protocol	app/src/main/java/tv/own/owntv/core/update/UpdateInstaller.kt	.UPDATE_INSTALL_STATUS
+1	protocol	app/src/main/java/tv/own/owntv/core/update/UpdateInstaller.kt	SHA-256
+1	file-path	app/src/main/java/tv/own/owntv/core/update/UpdateInstaller.kt	update
+1	empty	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	\0
+1	compiler	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	DEPRECATION
+1	compiler	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	UsableSpace
+1	regex	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	[0-9a-f]{64}
+2	json	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	browser_download_url
+1	json	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	digest
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	install-permission settings screen not available
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	installer session unavailable; using the system installer screen
+1	uri	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	package:
+1	protocol	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	sha256:
+1	json	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	size
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	update file cleanup failed: ${it.javaClass.simpleName}
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	update file could not be finalised
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	update install cancelled
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	update install refused status=$status
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	update installed
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	update refused before install: $it
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateManager.kt	update staged; waiting for the installer
+2	empty	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	\0
+2	technical	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	%02x
+2	protocol	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	SHA-256
+1	protocol	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	User-Agent
+1	regex	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	\\d+\\.\\d+\\.\\d+
+1	url	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	github.com
+1	url	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	objects.githubusercontent.com
+1	url	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	release-assets.githubusercontent.com
+1	log	app/src/main/java/tv/own/owntv/core/update/UpdateVerification.kt	update download cancelled
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	HTTP 513
 2	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	Unexpected end of ZLIB input stream
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	Xtream account expired
 2	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	unexpected end of stream
+1	preference-key	app/src/main/java/tv/own/owntv/core/util/PinAttemptLimiter.kt	.failures
+1	preference-key	app/src/main/java/tv/own/owntv/core/util/PinAttemptLimiter.kt	.last_failure_at
+1	preference-key	app/src/main/java/tv/own/owntv/core/util/PinAttemptLimiter.kt	.locked_until
+1	preference-key	app/src/main/java/tv/own/owntv/core/util/PinAttemptLimiter.kt	customize:
+1	preference-key	app/src/main/java/tv/own/owntv/core/util/PinAttemptLimiter.kt	pin_attempts
+1	preference-key	app/src/main/java/tv/own/owntv/core/util/PinAttemptLimiter.kt	profile:
+1	log	app/src/main/java/tv/own/owntv/core/weather/WeatherRepository.kt	HTTP ${response.code}
+1	file-path	app/src/main/java/tv/own/owntv/di/DataModule.kt	-wal
+1	technical	app/src/main/java/tv/own/owntv/di/DatabaseModule.kt	sqlite
+1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
+1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
 1	performance	app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt	Guide.scrollIntoView
+2	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	EpgViewModel
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	background refresh complete
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	channel list kept (window moved)
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	channel query end (${rawChannels.size} channels)
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	channel query start
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	first channel data published (${channels.size} rows)
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	guide keys read (${it.size})
+1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	guide rules unavailable; failing closed
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	inputs read
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	load start
 1	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	reused list on screen (no query)
@@ -577,30 +1018,114 @@
 1	empty	app/src/main/java/tv/own/owntv/features/epg/GuideNav.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/favorites/FavoritesScreen.kt	${it.tab}:${it.id}
 1	compiler	app/src/main/java/tv/own/owntv/features/favorites/FavoritesViewModel.kt	OPT_IN_USAGE
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeContentRules.kt	HomeContentRules
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeContentRules.kt	home content rules unavailable; failing closed
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeRowKeys.kt	$base#$n
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeRowKeys.kt	index:$index
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeRowKeys.kt	movie
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeRowKeys.kt	movie:${item.id}
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeRowKeys.kt	other
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeRowKeys.kt	series
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeRowKeys.kt	series:${item.id}
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	first_frame engine=exo
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	playback_reported engine=youtube
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	playback_requested engine=exo
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	playback_requested engine=youtube
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	player_buffering engine=exo
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	player_error engine=exo
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	player_init engine=youtube
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt	player_ready engine=youtube
+1	empty	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|embed/|shorts/)|youtu\\.be/)([A-Za-z0-9_-]{11})
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	.
+2	technical	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	/
+2	url	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	/embed/
+2	url	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	/shorts/
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	HomeTrailerTiming
+1	protocol	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	UTF-8
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	focus_received row=$row
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	focus_settled
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	lookup_done
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	lookup_done result=none
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	lookup_failed
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	lookup_started
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	provider_cache
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	provider_request
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	provider_skipped
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	t=$token +${monotonicMs() - focusAt}ms $what
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	tmdb_cache
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	trailer_source=$from
+1	log	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	trailer_source=session_cache
+1	uri	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	v
+1	url	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	youtu.be
+1	url	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	youtube.com
+1	technical	app/src/main/java/tv/own/owntv/features/home/HomeViewModel.kt	id:$id
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' - no stream link from the portal ($cause)
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	audio became undecodable during playback
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	no video frame rendered on mpv (audio plays, no picture)
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	stream link failed: $cause
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	unknown
 2	empty	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	default sort check failed; using playlist order
+1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	saveProgressNow progress save failed movieId=${ref.movie.id} profile=${ref.profileId}
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	version lookup failed movieId=${movie.id}
-7	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	MultiscreenDiag
-1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	TILE_PARKED channelId=$id name=${channelNames[id]}
-1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	TILE_RESUMED channelId=$id name=${channelNames[id]}
+1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	watch next refresh failed
+1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenBufferPolicy.kt	onn.
+3	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}
+4	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	MultiscreenDiag
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}
 1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	ms
-1	log	app/src/main/java/tv/own/owntv/features/rooms/RoomExperienceScreen.kt	CHAT
-1	log	app/src/main/java/tv/own/owntv/features/rooms/RoomExperienceScreen.kt	LIVE
-1	log	app/src/main/java/tv/own/owntv/features/rooms/RoomExperienceScreen.kt	Viewer
+3	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	multiscreen
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MULTISCREEN_AUDIO channelId=$id audible=$audible
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	Multiscreen
+3	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MultiscreenDiag
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_ERROR channelId=${channel.id} errorCode=${error.errorCode} next=${step.javaClass.simpleName}
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_PARKED channelId=$id
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_RESUMED channelId=$id
+2	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	Multiscreen
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	profile playlists unavailable — Multiscreen stays empty
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	profile rules unavailable — Multiscreen stays empty
+2	log	app/src/main/java/tv/own/owntv/features/pairing/ConnectPhoneScreen.kt	ConnectPhone
+1	log	app/src/main/java/tv/own/owntv/features/pairing/ConnectPhoneScreen.kt	QR_DEBUG: tokenValid=${state.info.qrToken.isNotBlank()}, codePresent=${state.info.pairingCode.isNotBlank()}
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	,
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	downloads
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	favorites
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	playback_progress
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	profile_source
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	profiles
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	reminders
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	sources
+1	room-schema	app/src/main/java/tv/own/owntv/features/recovery/DatabaseRecoveryScreen.kt	watch_history
+2	technical	app/src/main/java/tv/own/owntv/features/rooms/RoomExperienceScreen.kt	rooms
+1	locale	app/src/main/java/tv/own/owntv/features/rooms/RoomTimes.kt	EEE
+1	locale	app/src/main/java/tv/own/owntv/features/rooms/RoomTimes.kt	EEEMMMd
 1	technical	app/src/main/java/tv/own/owntv/features/search/SearchScreen.kt	c${r.channel.id}
 1	technical	app/src/main/java/tv/own/owntv/features/search/SearchScreen.kt	m${m.id}
 1	technical	app/src/main/java/tv/own/owntv/features/search/SearchScreen.kt	s${ser.id}
 4	empty	app/src/main/java/tv/own/owntv/features/search/SearchViewModel.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	cached series info failed seriesId=${show.id}
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	default sort check failed; using playlist order
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	episode version lookup failed episodeId=${episode.id}
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	remove from history failed seriesId=$seriesId profile=$pid
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	saveEpisodeProgressNow progress save failed episodeId=${ref.episode.id} profile=${ref.profileId}
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	series version lookup failed seriesId=${show.id}
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	watch next refresh failed
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	watch next removal not saved seriesId=$seriesId
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	watch next restore failed seriesId=$seriesId
+4	empty	app/src/main/java/tv/own/owntv/features/settings/BackupScreen.kt	\0
 1	uri	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	package
 1	mime	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	text/plain
 1	log	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterViewModel.kt	diagnostic_resync
 1	locale	app/src/main/java/tv/own/owntv/features/settings/ResourceDiagnosticText.kt	yMMMd
+1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide cleanup deferred
+1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide follow-up failed
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	catalog_title_rules_version
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	movie_version_choices
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	onboarding_imported_source_id
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	series_version_choices
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	watch_next_removed_series
+1	assertion	app/src/main/java/tv/own/owntv/features/setup/SetupViewModel.kt	profile creation not allowed here
 1	log	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	cold_start
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	resume
@@ -608,6 +1133,9 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/SportsScreen.kt	channels:
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/SportsScreen.kt	mma
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/SportsScreen.kt	soccer
+1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	Sports rows unavailable
+1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	SportsChannels
+1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	profile playlists unavailable — Sports channels stay hidden
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/GameCenterApi.kt	AVAILABLE
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/GameCenterApi.kt	GAME
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/GameCenterApi.kt	PENDING
@@ -902,11 +1430,14 @@
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_CAPABILITIES_CHANGED (renderer will re-check formats)
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_SINK build failed (${it.javaClass.simpleName}); using Media3 default
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_SINK kind=$kind
+1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_SINK stereo fallback failed (${it.javaClass.simpleName}); Media3 default, PCM only
+1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_SINK stereo fallback: downmixed PCM sink without diagnostics
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_SINK_ERROR type=${audioSinkError.javaClass.simpleName}
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_TRACK_SELECTED $line
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_UNDERRUN $inWindow in ${AudioOutputPolicy.UNDERRUN_WINDOW_MS / 1000}s (buffer ${bufferSizeMs}ms)
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AUDIO_WATCHDOG no audio position after ${graceMs / 1000}s playing ($what)
 1	technical	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	AVAILABLE_DEVICE ${AudioOutputReport.deviceLabel(dev.id, dev.type)}
+3	technical	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	ENCODING_$encoding
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	EXO_AUDIO_DIAG $message
 1	log	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	EXO_AUDIO_DIAG [$playerTag] $message
@@ -949,14 +1480,25 @@
 1	technical	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	usb_headset
 1	technical	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	wired_headphones
 1	technical	app/src/main/java/tv/own/owntv/player/AudioOutputPolicy.kt	wired_headset
+1	log	app/src/main/java/tv/own/owntv/player/AudioOutputRecovery.kt	audio_capabilities_reset
 1	technical	app/src/main/java/tv/own/owntv/player/ExoRenderers.kt	exo
+1	protocol	app/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	Retry-After
 1	log	app/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	decoderName=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	outputEncoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
 1	log	app/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	passthroughEnabled=${audioWatchdog.outputPassthrough}
 1	technical	app/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	vod
 1	log	app/src/main/java/tv/own/owntv/player/FrameRateController.kt	AFR: ${fps}fps -> mode $targetId deferred ${waitMs}ms (cooldown)
 1	log	app/src/main/java/tv/own/owntv/player/FrameRateController.kt	AFR: video ${fps}fps matches no mode -> display default
+5	empty	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	\0
+1	log	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	-- $dropped diagnostic lines dropped (writer behind) --
+1	log	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	OwnTV-diagnostics
+1	log	app/src/main/java/tv/own/owntv/player/LivePlayerBuild.kt	audio_output
+1	log	app/src/main/java/tv/own/owntv/player/LivePlayerBuild.kt	decoder_order
+1	log	app/src/main/java/tv/own/owntv/player/LivePlayerBuild.kt	load_control
+1	log	app/src/main/java/tv/own/owntv/player/LivePlayerBuild.kt	stereo_recovery
+18	empty	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	$why - new decoder on the same stream
+2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	-
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	AUDIO_RECOVERY_CLEARED content=${safeContentId()} reason=session_end
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	AUDIO_RECOVERY_CLEARED reason=surround_setting_changed
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	AUDIO_RECOVERY_FAILED content=$content reason=already_in_progress
@@ -965,45 +1507,67 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	AUDIO_RECOVERY_REQUESTED content=$content mode=$surroundMode
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	AUDIO_RECOVERY_STEREO_APPLIED content=${safeContentId()} sink=STEREO_PCM sound_unverified=true
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	EXO_AUDIO_DIAG $message
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"}
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio lost after the output reset to PCM-only: rebuilding this channel once
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio output dead-object error: Media3 dropped to PCM-only capabilities; rebuilding at the next tune
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio: restoring the customer's track ${target.index} on this channel
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoderName=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	encoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
-1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
+2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	output=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	outputEncoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	passthrough audio on an unseekable stream: re-opening the audio output after the track change
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	passthroughEnabled=${audioWatchdog.outputPassthrough}
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	picture frozen
-1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	stereo recovery changed (built=$builtStereoOverride now=${stereoRecovery.active}) — rebuilding player
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	player stale (${stale.joinToString()}) built=$builtConfig — rebuilding player
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	restore fresh-url failed: ${it.message}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface from $role kept off the decoder (owner $surfaceOwner)
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch (owner $surfaceOwner) - watching frames
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch ok: ${framesNow - handoffFramesAtSwitch} frames since the switch
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch: no new frame for ${SurfaceHandoff.CHECK_MS}ms
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch: picture frozen again - left to the freeze watchdog
+12	empty	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	${it.className.substringAfterLast('.')}.${it.methodName}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	${thread.state} $top
-1	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	-
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	, Retry-After
+3	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	-
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	<
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	AUDIO_RECOVERY_STEREO_APPLIED sound_unverified=true
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD (ExoPlayer) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()}${if (retryAfterMs != null) ", Retry-After" else ""})
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD (ExoPlayer) connection lost: reconnect budget exhausted (${VodReconnectBudget.MAX})
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD (mpv) connection lost at ${pos / 1000}s: $why
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD (mpv) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()})
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD ended mid-stream at ${pos}ms of ${dur}ms — reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs}ms ($kind)
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD ended mid-stream at ${pos}ms of ${dur}ms — surfacing error: $why
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD reconnect budget: one attempt restored after healthy playback (${vodReconnects.used}/${VodReconnectBudget.MAX} used)
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD_START_TIMEOUT: nothing played within ${budgetMs / 1000}s on $engine — stopping both engines
-4	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	aid
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	a catch-up archive cannot resume at an offset
+7	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	aid
+4	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	alang
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	attached=$surfaceAttached surface=${attachedSurface?.let { System.identityHashCode(it) }}
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	auto
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	direct
-7	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo
+13	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo vod fallback: mpv released, arming ExoPlayer
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo vod fallback: mpv stop still queued after ${MPV_RELEASE_TIMEOUT_MS}ms — starting ExoPlayer anyway
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo vod fallback: stuck mpv still releasing after ${STUCK_MPV_RELEASE_TIMEOUT_MS}ms — starting ExoPlayer anyway
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exoplayer
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	fresh
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardReset: old mpv instance destroyed — core unblocked (${tookMs}ms)
-13	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
+20	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"}
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv live healthy for ${LiveReconnectBudget.HEALTHY_MS}ms — reconnect budget reset
 2	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv-cmd
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	network-timeout
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no picture or sound within ${budgetMs / 1000}s
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — handed to the fallback ladder
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	pending=${pendingUrl != null} pendingExo=$pendingExoStart token=${_surfaceResetToken.value}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prevHeight=$lastVideoHeightPx heavyHere=${heavySurface.heavyOnAttachedSurface()} gen=$loadGeneration
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	queue item resolve failed
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	reconnect budget exhausted (${VodReconnectBudget.MAX})
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	start budget: engine handover, deadline ${before / 1000}s → ${deadline.deadlineMs / 1000}s
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	start timeout
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface attach id=${System.identityHashCode(surface)} before: ${surfaceState()}
@@ -1013,6 +1577,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface startLoad queued gen=$gen
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface startLoad running gen=$gen
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface startLoad skipped gen=$gen now=$loadGeneration
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	the server refused it (not retried)
 2	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/codec
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/default
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/demux-channel-count
@@ -1026,6 +1591,23 @@
 4	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	unknown
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	wait
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog T_OPEN state: ${surfaceState()} mpvThread=${mpvThreadTop()}
+1	empty	app/src/main/java/tv/own/owntv/player/PlaybackEngine.kt	\0
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	--- playback session: keep-awake and reconnects (most recent) ---
+2	empty	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	\0
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	${stamp.format(Date())} $safe
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	(handoff grace ${HANDOFF_GRACE_MS / 1000} s)
+1	technical	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	EEE, dd MMM yyyy HH:mm:ss zzz
+1	technical	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	HH:mm:ss
+1	regex	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	HTTP error (\\d{3})
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	app backgrounded during playback: keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake off
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake on (${keepers.joinToString()})
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder buffering
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder ended
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder failed: keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder not playing (grace ${HANDOFF_GRACE_MS / 1000} s)
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder paused
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $name made no progress for ${STALE_MS / 60_000} min: keep-awake released
 1	empty	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\\s+
 2	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	aac
@@ -1041,6 +1623,7 @@
 2	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	eac3
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	ec-3
 2	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	flac
+1	log	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	kept_for_accessibility
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	matched
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	metadata
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	missing
@@ -1073,9 +1656,11 @@
 1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	VOD_AUDIO_CARRY engine=$engine from=$from content=$key outcome=${result.outcome.wire}$tail
 1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	VOD_AUDIO_GUARD engine=$engine content=$key action=$action from=${decision.from ?: "-"}$to reason=${decision.reason.wire}
 1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	VOD_AUDIO_SELECTED engine=$engine content=$key index=$index reason=${reason.wire}$detail
+1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	VOD_AUDIO_SERIES_MEMORY engine=$engine content=$key result=${if (applied) "applied" else "not_applied"}
 1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	VOD_AUDIO_TRACKS $who content=$key count=${tracks.size} $body
 1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	[$index lang=${language ?: "-"} codec=${codec ?: "-"} ch=${channels ?: "-"}
 1	regex	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	\\p{M}+
+1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	applied
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	audio described
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	audio description
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	audio-description
@@ -1108,6 +1693,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	main_audio_guard
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	n
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	none
+1	log	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	not_applied
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	other
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	sel
 1	technical	app/src/main/java/tv/own/owntv/player/VodAudioDiagnostics.kt	switched
@@ -1127,4 +1713,12 @@
 2	protocol	app/src/main/java/tv/own/owntv/rooms/BrandResolver.kt	supreme
 1	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	Error processing realtime message: ${e.message}
 1	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	Error processing realtime reaction: ${e.message}
-1	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	RoomRealtimeSession
+1	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	Room subscription failed: ${e.message}
+3	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	RoomRealtimeSession
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_READY: anonymous sign-in successful
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_REUSE: acquired lock, session already established
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_REUSE: existing session valid
+1	log	app/src/main/java/tv/own/owntv/rooms/SupabaseRoomRepository.kt	Room Realtime subscription timeout
+1	log	app/src/main/java/tv/own/owntv/rooms/SupabaseRoomRepository.kt	TV_SOCIAL_REALTIME: subscribed=true
+1	log	app/src/main/java/tv/own/owntv/rooms/TvPairingService.kt	PAIRING_RT filter=id
+1	log	app/src/main/java/tv/own/owntv/rooms/TvPairingService.kt	PAIRING_RT session-created status=${response.status}

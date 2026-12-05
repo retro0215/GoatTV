@@ -196,4 +196,50 @@
     <string name="home_trending_resume">Pokračovat</string>
     <string name="home_trending_next">Další</string>
     <string name="home_trending_unavailable">Tato verze již není dostupná</string>
+    <string name="profiles_add_from_gate_blocked">Chcete-li přidat profil, otevřete z profilu rodiče Nastavení → Profily.</string>
+    <string name="profiles_manage_kids_blocked">Profily lze měnit pouze z profilu rodiče.</string>
+    <string name="profiles_manage_pin_again">Pro provedení této změny znovu zadejte PIN profilu.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> minutu</item>
+        <item quantity="few">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> minuty</item>
+        <item quantity="many">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> minuty</item>
+        <item quantity="other">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> minut</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> sekundu</item>
+        <item quantity="few">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> sekundy</item>
+        <item quantity="many">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> sekundy</item>
+        <item quantity="other">Příliš mnoho nesprávných PINů — zkuste to znovu za <xliff:g id="count">%1$d</xliff:g> sekund</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">Automatická oprava se ani po několika pokusech nezdařila. Databáze zůstává v tomto zařízení beze změny.</string>
+    <string name="recovery_busy">Databáze je zaneprázdněná nebo úložiště neodpovědělo. Zkuste to za chvíli znovu. Nic nebylo smazáno.</string>
+    <string name="recovery_continue">Pokračovat</string>
+    <string name="recovery_damaged_body">Část souboru databáze je poškozená, což se může stát po výpadku proudu. Nic nebylo smazáno.\n\nOprava zkopíruje vaše profily, playlisty, oblíbené položky, historii a nastavení do nové databáze. TV program a některé údaje z mezipaměti se v případě potřeby stáhnou znovu. Může to trvat několik minut.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g>: nalezena poškozená databáze</string>
+    <string name="recovery_lost_downloads">stažené položky</string>
+    <string name="recovery_lost_favorites">oblíbené položky</string>
+    <string name="recovery_lost_history">historie a průběh sledování</string>
+    <string name="recovery_lost_other">další předvolby</string>
+    <string name="recovery_lost_playlists">playlisty</string>
+    <string name="recovery_lost_profiles">profily</string>
+    <string name="recovery_lost_reminders">připomínky</string>
+    <string name="recovery_repair">Opravit</string>
+    <string name="recovery_repairing">Probíhá oprava… Nevypínejte zařízení.</string>
+    <string name="recovery_result_all">Oprava dokončena. Všechna vaše data byla obnovena.</string>
+    <string name="recovery_result_catalog">Oprava dokončena. Vaše profily, playlisty, oblíbené položky, historie a nastavení byly obnoveny. Některé kanály nebo tituly se vrátí při příští aktualizaci playlistu a tyto tituly bude možná nutné znovu přidat do oblíbených.</string>
+    <string name="recovery_result_customer">Oprava dokončena. Vaše profily, playlisty, oblíbené položky, historie a nastavení byly obnoveny. TV program a údaje z mezipaměti se stáhnou znovu.</string>
+    <string name="recovery_result_failed">Databázi se nepodařilo opravit. Zůstává v tomto zařízení beze změny.</string>
+    <string name="recovery_result_low_storage">K opravě není dost volného místa. Uvolněte přibližně <xliff:g id="size">%1$s</xliff:g> a zkuste to znovu. Nic nebylo změněno.</string>
+    <string name="recovery_result_no_damage">Nebylo nalezeno žádné poškození. Nic nebylo změněno.</string>
+    <string name="recovery_result_partial">Oprava skončila, ale některá vaše data se nepodařilo obnovit (<xliff:g id="lost">%1$s</xliff:g>). Kopie poškozené databáze zůstává v tomto zařízení.</string>
+    <string name="recovery_storage_full">Úložiště zařízení je plné, takže databázi nelze otevřít. Uvolněte trochu místa a zkuste to znovu. Nic nebylo smazáno.</string>
+    <string name="update_damaged_download">Aktualizace se nestáhla celá nebo dorazila poškozená, a proto nebyla nainstalována. Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="update_discovery_incomplete">Kontrola aktualizací nenašla nejnovější vydání této aplikace. Zkuste to později.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> zatím nemá povolení instalovat aktualizace. Stisknutím Zkusit znovu otevřete nastavení, povolte „Instalace neznámých aplikací“ a poté aktualizujte znovu. Pokud se nastavení neotevře, najdete ho v části Nastavení, Aplikace, Speciální přístup aplikací.</string>
+    <string name="update_install_rejected">Systémový instalační program aktualizaci odmítl: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Pro aktualizaci není dost volného místa. Uvolněte přibližně <xliff:g id="size">%1$s</xliff:g> a zkuste to znovu.</string>
+    <string name="update_not_newer">Stažená aktualizace není novější než nainstalovaná verze, a proto nebyla nainstalována.</string>
+    <string name="update_not_this_app">Stažený soubor není platnou aktualizací této aplikace, a proto nebyl nainstalován.</string>
+    <string name="update_rate_limited">Aktualizační server je právě vytížený. Zkuste to později.</string>
+    <string name="update_untrusted_source">Aktualizace nepřišla z oficiálního serveru vydání přes zabezpečené připojení, a proto nebyla stažena.</string>
 </resources>

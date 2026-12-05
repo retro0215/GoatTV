@@ -1,0 +1,205 @@
+package tv.own.owntv.features.multiscreen
+
+import androidx.media3.common.PlaybackException
+import tv.own.owntv.player.LiveStreamQuirks
+
+/**
+ * BUG-020 / BUG-021: what a Multiscreen tile does after a playback error. Pure: [MultiscreenState] carries the
+ * steps out on the tile's own player.
+ *
+ * Before, an error only put an overlay on the tile, with a Retry button the D-pad could not reach (OK opened
+ * fullscreen), and none of the main Live engine's cheap recoveries ran, so a channel that plays in Live after a
+ * silent fallback stayed dead in a tile. Now, per tile and bounded:
+ *  - HTTP 458 / 509 (the account's session limit): wait once for the provider to free the session, then report
+ *    "connection limit reached" instead of a raw error. Only these two say so: a 403 can as well mean an expired
+ *    account or another refusal, so it is never presented as the connection limit (Phase 10F review);
+ *  - 403 / 503 on the default identity: retry once under [tv.own.owntv.core.network.HttpClient.FALLBACK_USER_AGENT]
+ *    (never when the playlist or channel sets its own User-Agent: that is the customer's choice);
+ *  - a `.ts` answered with a playlist (the provider redirects to HLS): retry the same URL as HLS, once;
+ *  - a genuine format failure: try the `.ts` / `.m3u8` sibling once ([LiveStreamQuirks.alternateFormatUrl]);
+ *  - a network drop, a timeout, a server error or "behind the live window": up to [MAX_TRANSIENT_RETRIES] reloads
+ *    from the live edge after 2, 4 and 8 seconds. The budget is BUG-008's [tv.own.owntv.player.LiveReconnectBudget]:
+ *    it is forgiven only after a minute of healthy playback, so a stream that connects and drops again at once is
+ *    reloaded at most [MAX_TRANSIENT_RETRIES] times, not forever (Phase 10F review);
+ *  - a decoder failure is reported at once (another reload would fight the other tiles for the same decoder).
+ * A refusal (403, 429 and the session statuses) never triggers the format swap: a different extension cannot
+ * answer the account. A manual Retry (OK on the failed tile, or the HUD) starts the ladder again.
+ */
+class MultiscreenTileRecovery(
+    private val originalUrl: String,
+    /** The playlist or the channel sets its own User-Agent: never replaced. */
+    private val customUserAgent: Boolean,
+    /** A playlist-wide lesson from Live TV: this panel refuses the default identity. */
+    startOnFallbackUserAgent: Boolean = false,
+    /** A playlist-wide lesson from Live TV: this panel answers `.ts` with an HLS playlist. */
+    startAsHls: Boolean = false,
+    /** A monotonic clock (elapsed time), for the healthy-playback minute. */
+    private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+) {
+    enum class Failure { CONNECTION_LIMIT, DECODER, NETWORK, CHANNEL }
+
+    sealed interface Step {
+        /** Load [url] again (from the live edge) after [delayMs]. */
+        data class Reload(val url: String, val asHls: Boolean, val fallbackUserAgent: Boolean, val delayMs: Long) : Step
+        data class Fail(val failure: Failure) : Step
+    }
+
+    private val learnedFallbackUa = startOnFallbackUserAgent && !customUserAgent
+    private val learnedHls = startAsHls
+
+    var url: String = originalUrl
+        private set
+    var asHls: Boolean = learnedHls
+        private set
+    var fallbackUserAgent: Boolean = learnedFallbackUa
+        private set
+
+    private var sessionWaitDone = false
+    private var uaRetryDone = learnedFallbackUa
+    private var hlsRetryDone = false
+    private var formatRetryDone = false
+    private val transientBudget = tv.own.owntv.player.LiveReconnectBudget(MAX_TRANSIENT_RETRIES)
+    /** When the tile last started playing; null while it is not playing. */
+    private var playingSinceMs: Long? = null
+
+    /**
+     * The tile plays. Nothing is refilled yet: the budget and the session wait are forgiven only once it has played
+     * for [tv.own.owntv.player.LiveReconnectBudget.HEALTHY_MS] (checked when the next error arrives).
+     */
+    fun onPlaying() {
+        val at = now()
+        playingSinceMs = at
+        transientBudget.noteProgress(at, pictureOk = true)
+    }
+
+    /** At an error: forgive past failures only after a healthy minute; the error itself ends the healthy run. */
+    private fun settleHealth() {
+        val since = playingSinceMs
+        val at = now()
+        if (since != null && at - since >= tv.own.owntv.player.LiveReconnectBudget.HEALTHY_MS) sessionWaitDone = false
+        if (since != null) transientBudget.noteProgress(at, pictureOk = true)
+        transientBudget.noteUnhealthy()
+        playingSinceMs = null
+    }
+
+    /** OK on a failed tile, or the HUD's Retry: the whole ladder again, from the channel's own address. */
+    fun manualRetry(): Step.Reload {
+        url = originalUrl
+        asHls = learnedHls
+        fallbackUserAgent = learnedFallbackUa || (fallbackUserAgent && uaRetryDone)
+        sessionWaitDone = false
+        hlsRetryDone = false
+        formatRetryDone = false
+        transientBudget.reset()
+        playingSinceMs = null
+        return reload(0)
+    }
+
+    /** The next step after an error. */
+    fun onError(errorCode: Int, httpStatus: Int?): Step {
+        settleHealth()
+        if (errorCode in DECODER_ERRORS) return Step.Fail(Failure.DECODER)
+        if (httpStatus != null && (LiveStreamQuirks.isSessionLimit(httpStatus) || httpStatus == HTTP_BANDWIDTH_LIMIT)) {
+            if (!sessionWaitDone) {
+                sessionWaitDone = true
+                return reload(SESSION_RELEASE_MS)
+            }
+            return Step.Fail(Failure.CONNECTION_LIMIT)
+        }
+        if (httpStatus != null && LiveStreamQuirks.isIdentityRefusal(httpStatus) && !customUserAgent && !uaRetryDone) {
+            uaRetryDone = true
+            fallbackUserAgent = true
+            return reload(0)
+        }
+        // A 403 is ambiguous (expired account, region, a refused identity, sometimes the limit): never "limit".
+        if (httpStatus == 403) return Step.Fail(Failure.CHANNEL)
+        if (errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED && !asHls && !hlsRetryDone &&
+            !LiveStreamQuirks.isExplicitHlsUrl(url)
+        ) {
+            hlsRetryDone = true
+            asHls = true
+            return reload(0)
+        }
+        if (isFormatFailure(errorCode, httpStatus) && !formatRetryDone) {
+            formatRetryDone = true
+            val alt = LiveStreamQuirks.alternateFormatUrl(url)?.takeIf { it != url }
+            if (alt != null) {
+                url = alt
+                asHls = LiveStreamQuirks.isExplicitHlsUrl(alt)
+                return reload(0)
+            }
+        }
+        if (isTransient(errorCode, httpStatus)) {
+            val attempt = transientBudget.used
+            if (transientBudget.tryConsume()) return reload(FIRST_BACKOFF_MS shl attempt)
+            return Step.Fail(Failure.NETWORK)
+        }
+        return Step.Fail(Failure.CHANNEL)
+    }
+
+    private fun reload(delayMs: Long) = Step.Reload(url, asHls, fallbackUserAgent, delayMs)
+
+    private fun isFormatFailure(code: Int, http: Int?): Boolean {
+        if (http != null && LiveStreamQuirks.isRequestRefusal(http)) return false
+        return when (code) {
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+            -> true
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> http == 404 || http == 415
+            else -> false
+        }
+    }
+
+    private fun isTransient(code: Int, http: Int?): Boolean = when (code) {
+        PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
+        PlaybackException.ERROR_CODE_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+        PlaybackException.ERROR_CODE_UNSPECIFIED,
+        -> true
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> http == null || http == 429 || http >= 500
+        else -> false
+    }
+
+    companion object {
+        const val MAX_TRANSIENT_RETRIES = 3
+        const val FIRST_BACKOFF_MS = 2_000L
+        /** The same wait Live TV gives a provider to free the account's session. */
+        const val SESSION_RELEASE_MS = 3_000L
+        /** Some panels answer the account's bandwidth/connection cap with 509. */
+        const val HTTP_BANDWIDTH_LIMIT = 509
+        private val DECODER_ERRORS = setOf(
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+        )
+    }
+}
+
+/**
+ * BUG-019: how many streams a playlist's account allows at a time ([tv.own.owntv.core.database.entity.SourceEntity.maxConnections],
+ * read at sync; 0 = unknown or unlimited), counted against the tiles already showing that playlist.
+ *
+ * Every tile counts, parked (behind fullscreen or in the background) and failed ones too: each comes back on its own
+ * connection, so the count is what the account will be asked for. A replaced tile frees its slot. Live TV and Sports
+ * previews are stopped when Multiscreen opens, so tiles are the app's only streams here. Not counted: other devices on
+ * the same subscription (nothing on this device can see them), and a limit changed at the provider since the last
+ * playlist sync (the stored value is used until the next sync; 0 = unknown never blocks).
+ */
+object MultiscreenConnections {
+    /** True when putting [candidate] on screen (in place of [replacing], if any) would exceed its playlist's limit. */
+    fun wouldExceed(tiles: List<tv.own.owntv.core.database.entity.ChannelEntity>, candidate: tv.own.owntv.core.database.entity.ChannelEntity,
+                    replacing: tv.own.owntv.core.database.entity.ChannelEntity?, limitOf: (Long) -> Int): Boolean {
+        val limit = limitOf(candidate.sourceId)
+        if (limit <= 0) return false
+        if (tiles.any { it.id == candidate.id }) return false // already on screen: nothing new is opened
+        val others = tiles.count { it.sourceId == candidate.sourceId && it.id != replacing?.id }
+        return others + 1 > limit
+    }
+}

@@ -22,8 +22,13 @@
     <string name="content_multiscreen_empty">No channels selected for Multiscreen</string>
     <!-- Translators: Toast message shown when the user tries to add more than 4 channels to multiscreen. -->
     <string name="content_multiscreen_full">Multiscreen is full (max 4 channels)</string>
+    <!-- Translators: Toast message shown when a channel cannot be added to multiscreen because the active profile (for example a Kids profile) does not allow it. -->
+    <string name="content_multiscreen_not_allowed">This channel isn\'t available on this profile</string>
     <!-- Translators: Status text shown on a Multiscreen tile when it fails due to decoder exhaustion. -->
     <string name="content_multiscreen_decoder_error">Decoder error (too many streams?)</string>
+    <string name="content_multiscreen_connection_limit">This playlist\'s account is already using all its connections. Remove one of its screens first.</string>
+    <string name="content_multiscreen_tile_connection_limit">Connection limit reached for this account</string>
+    <string name="content_multiscreen_press_ok_retry">Press OK to retry</string>
     <!-- Translators: Menu item to open the full screen player for a specific tile. -->
     <string name="content_fullscreen">Full screen</string>
     <!-- Translators: Dialog title for the multiscreen channel picker. -->
@@ -490,6 +495,8 @@
     <string name="content_downloads_completed"><xliff:g id="size">%1$s</xliff:g> downloaded</string>
     <!-- Translators: Error message on a failed download item. Directs the user to tap Retry. -->
     <string name="content_downloads_failure_message">Download failed \u2014 couldn\'t reach the source. Tap Retry.</string>
+    <!-- Translators: A download stopped because the device or the download drive is almost full. The partial download is kept. -->
+    <string name="content_downloads_no_storage_message">Not enough storage \u2014 free up space, then tap Retry to continue.</string>
     <!-- Translators: Status text for a download that is queued and waiting to start. -->
     <string name="content_downloads_queued">Queued\u2026</string>
     <!-- Translators: Compact download count badge. "count" is the number. -->
@@ -719,6 +726,7 @@
     <string name="content_reminder_upcoming">Upcoming reminders</string>
     <string name="content_reminder_upcoming_description">Review and cancel your program reminders</string>
     <string name="content_reminder_upcoming_empty">No upcoming reminders. Set one from the TV Guide.</string>
+    <string name="content_reminder_notifications_off">Notifications are off for this app, so reminders only appear while it is open. You can turn them on in Android settings.</string>
     <string name="content_reminder_upcoming_item"><xliff:g id="channel">%1$s</xliff:g> · <xliff:g id="time">%2$s</xliff:g></string>
     <string name="content_reminder_cancel_message">Remove the reminder for “<xliff:g id="title">%1$s</xliff:g>”?</string>
     <string name="content_reminder_keep">Keep reminder</string>

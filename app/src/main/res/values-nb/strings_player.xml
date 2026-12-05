@@ -222,6 +222,12 @@
     <string name="player_reason_one_session_provider">Leverandøren tillater bare én sesjon om gangen</string>
     <string name="player_reason_mpv_handoff">Overleverte denne kanalen til mpv</string>
     <string name="player_reason_stream_report">Strømrapport</string>
+    <string name="player_tune_still_connecting">Kobler fortsatt til\u2026</string>
+    <string name="player_tune_trying_another_way">Prøver en annen måte å spille av denne kanalen på\u2026</string>
+    <string name="player_tune_reconnecting">Kobler til på nytt\u2026</string>
+    <string name="player_tune_back_to_cancel">Trykk Tilbake for å avbryte</string>
+    <string name="player_reason_portal_auth">Portalen godtok ikke denne enheten. Kontroller MAC-adressen og abonnementet.</string>
+    <string name="player_reason_portal_busy">Portalen er opptatt eller midlertidig utilgjengelig. Prøv igjen om litt.</string>
     <string name="player_stream_audio_output">Lydutgang</string>
     <string name="player_stream_live_buffer">Direktebuffer</string>
     <string name="player_stream_audio_passthrough">passthrough (TV-en/mottakeren dekoder)</string>
@@ -247,4 +253,7 @@
     <string name="player_reason_live_no_fallback">Direkteavspillingen feilet — ingen fallback gjenstår</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> Prøver på nytt om <xliff:g id="seconds">%3$d</xliff:g> s.</string>
     <string name="player_provider_busy">Leverandøren er opptatt.</string>
+    <string name="player_audio_remembered">Husket for denne serien</string>
+    <string name="player_audio_use_default">Bruk standardspråk</string>
+    <string name="player_audio_use_default_detail">Innstillinger: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

@@ -43,8 +43,13 @@ class SyncManager(
     private val activityTracker: SyncActivityTracker,
     customize: CustomizationStore,
     settings: SettingsRepository,
+    /** Phase 10O: the database, for the storage guard on the position pass (null in tests). */
+    db: tv.own.owntv.core.database.OwnTVDatabase? = null,
 ) {
-    private val support = SyncSupport(categoryDao, channelDao, movieDao, seriesDao, sourceDao, customize, settings)
+    private val support = SyncSupport(
+        categoryDao, channelDao, movieDao, seriesDao, sourceDao, customize, settings,
+        walGuard = db?.let { tv.own.owntv.core.database.WalGuard(tv.own.owntv.core.database.RoomWal(it, context)) },
+    )
     private val xtreamSyncer = XtreamSyncer(xtream, bulkInsertHelper, support)
     private val m3uSyncer = M3uSyncer(context, sourceDao, categoryDao, channelDao, movieDao, seriesDao, m3u, http, bulkInsertHelper, support)
     private val stalkerSyncer = StalkerSyncer(stalkerClient, stalkerAuth, bulkInsertHelper, support, sourceDao)

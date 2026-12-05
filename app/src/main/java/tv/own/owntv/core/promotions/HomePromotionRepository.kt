@@ -50,14 +50,7 @@ data class HomePromotion(
 )
 
 class HomePromotionRepository {
-    private val publicClient by lazy {
-        createSupabaseClient(
-            supabaseUrl = BuildConfig.SUPABASE_URL,
-            supabaseKey = BuildConfig.SUPABASE_ANON_KEY
-        ) {
-            install(Postgrest)
-        }
-    }
+    private val publicClient get() = PromotionsClient.client
 
     @SuppressLint("NewApi")
     suspend fun fetchEligiblePromotions(): List<HomePromotion> {
@@ -112,8 +105,25 @@ class HomePromotionRepository {
                 )
             }.sortedWith(compareByDescending<HomePromotion> { it.featured }.thenBy { it.sortOrder })
         }.getOrElse { e ->
-            Log.e("HomePromoRepo", "Failed to fetch promotions: ${e.message}", e)
+            tv.own.owntv.core.diagnostics.SafeLog.e("HomePromoRepo", "Failed to fetch promotions: ${e.message}", e)
             emptyList()
+        }
+    }
+}
+
+/**
+ * NET-005 (in part): the anonymous promotions client, one per process. Each HomeViewModel built its own
+ * repository and so its own Supabase client — its own HTTP engine and coroutine scope, never closed — so
+ * every Activity recreation left one more behind. Kept separate from the Rooms client on purpose: that one
+ * carries the signed-in session, and promotions are read anonymously.
+ */
+internal object PromotionsClient {
+    val client by lazy {
+        createSupabaseClient(
+            supabaseUrl = BuildConfig.SUPABASE_URL,
+            supabaseKey = BuildConfig.SUPABASE_ANON_KEY
+        ) {
+            install(Postgrest)
         }
     }
 }

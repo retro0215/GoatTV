@@ -959,9 +959,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> set</item>
     </plurals>
     <string name="settings_surround_stereo">Solo stereo</string>
-    <string name="settings_surround_auto_description">Auto — prova il surround Dolby/DTS e torna automaticamente allo stereo se la TV o la soundbar non lo riproducono. Consigliato.</string>
     <string name="settings_surround_stereo_description">Solo stereo — decodifica sempre nell\'app e invia un normale audio stereo 2.0. Usa questa opzione con gli altoparlanti della TV o una soundbar stereo, oppure se l\'audio è in ritardo rispetto all\'immagine.</string>
-    <string name="settings_surround_forced_description">Surround — invia Dolby/DTS a un vero ricevitore 5.1/7.1. Se l\'audio va in muto o ha degli intoppi, <xliff:g id="app_name">%1$s</xliff:g> torna comunque allo stereo e te lo segnala.</string>
     <string name="settings_panel_width">Regolazione larghezza pannelli</string>
     <string name="settings_panel_width_description">Ridimensiona i pannelli di categoria, elenco e anteprima in TV in diretta, Film e Serie TV.</string>
     <string name="settings_search_keywords_epg_offset">EPG guida tempo offset sposta spostamento fuso orario est ovest ore</string>
@@ -1048,4 +1046,18 @@
     <string name="settings_glass_full_transparency_description">Disattiva il limite automatico di leggibilità per un vetro più trasparente possibile.</string>
     <string name="settings_glass_depth_title">Profondità e ombre</string>
     <string name="settings_glass_depth_description">Attiva la luce che segue il focus, la parallasse delicata e il movimento di profondità.</string>
+    <string name="settings_audio_auto_description">Automatico — invia l\'audio Dolby/DTS alla TV o al ricevitore se ne dichiara il supporto, altrimenti lo riproduce decodificato. Se non senti l\'audio, scegli Solo stereo. Consigliato.</string>
+    <string name="settings_audio_surround_description">Audio surround — al momento funziona come Automatico: l\'audio Dolby/DTS viene inviato alla TV o al ricevitore se ne dichiara il supporto. Non c\'è un passaggio automatico allo stereo; se l\'audio si interrompe, scegli Solo stereo.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nVengono esclusi anche i link di playlist e guida che contengono le credenziali del tuo provider, quindi dopo il ripristino dovrai aggiungere di nuovo quelle playlist.</string>
+    <string name="settings_backup_login_links_omitted">I link di playlist e guida che contengono credenziali sono stati esclusi.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> playlist non è stata ripristinata perché il suo link contiene credenziali non presenti in questo backup. Aggiungila di nuovo in Impostazioni → Fonti.</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> playlist non sono state ripristinate perché i loro link contengono credenziali non presenti in questo backup. Aggiungile di nuovo in Impostazioni → Fonti.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> playlist non sono state ripristinate perché i loro link contengono credenziali non presenti in questo backup. Aggiungile di nuovo in Impostazioni → Fonti.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">I backup possono essere ripristinati solo da un profilo genitore.</string>
+    <string name="settings_reset_series_audio">Audio memorizzato delle serie</string>
+    <string name="settings_reset_series_audio_description">Scegliendo una traccia audio in una serie, la sua lingua viene memorizzata per quella serie, su questo profilo e questa playlist. Reimposta per far seguire di nuovo a tutte le serie la tua lingua audio preferita.</string>
+    <string name="settings_reset_series_audio_confirm">Dimenticare l\'audio memorizzato delle serie?</string>
+    <string name="settings_reset_series_audio_confirm_description">Tutte le serie su tutti i profili tornano alla tua lingua audio preferita. L\'impostazione della lingua audio preferita non cambia.</string>
 </resources>

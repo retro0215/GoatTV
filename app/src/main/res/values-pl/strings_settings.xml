@@ -977,9 +977,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> nadpisanego ustawienia</item>
     </plurals>
     <string name="settings_surround_stereo">Tylko stereo</string>
-    <string name="settings_surround_auto_description">Auto — próbuj dźwięku przestrzennego Dolby/DTS i automatycznie wracaj do stereo, jeśli telewizor lub soundbar go nie obsługuje. Zalecane.</string>
     <string name="settings_surround_stereo_description">Tylko stereo — zawsze dekoduj w aplikacji i wysyłaj zwykły dźwięk 2.0. Używaj tego w głośnikach telewizora lub soundbarze stereo albo gdy dźwięk opóźnia się względem obrazu.</string>
-    <string name="settings_surround_forced_description">Dźwięk przestrzenny — wysyłaj Dolby/DTS do prawdziwego amplitunera 5.1/7.1. Jeśli zrobi się cicho albo zacznie się zacinać, <xliff:g id="app_name">%1$s</xliff:g> i tak wróci do stereo i poinformuje o tym.</string>
     <string name="settings_panel_width">Regulacja szerokości paneli</string>
     <string name="settings_panel_width_description">Zmieniaj rozmiar paneli kategorii, listy i podglądu w telewizji na żywo, filmach i serialach.</string>
     <string name="settings_search_keywords_epg_offset">epg przewodnik czas przesunięcie zmiana strefa czasowa wschód zachód godziny</string>
@@ -1066,4 +1064,19 @@
     <string name="settings_glass_full_transparency_description">Wyłącza automatyczny próg czytelności, zapewniając najczystsze szkło.</string>
     <string name="settings_glass_depth_title">Głębia i cienie</string>
     <string name="settings_glass_depth_description">Włącza światło podążające za fokusem, subtelną paralaksę i ruch głębi.</string>
+    <string name="settings_audio_auto_description">Automatycznie — wysyła dźwięk Dolby/DTS do telewizora lub amplitunera, jeśli zgłasza on obsługę, a w przeciwnym razie odtwarza go po zdekodowaniu. Jeśli nie słychać dźwięku, wybierz Tylko stereo. Zalecane.</string>
+    <string name="settings_audio_surround_description">Dźwięk przestrzenny — obecnie działa tak samo jak Automatycznie: dźwięk Dolby/DTS trafia do telewizora lub amplitunera, jeśli zgłasza on obsługę. Nie ma automatycznego przełączania na stereo; jeśli dźwięk zniknie, wybierz Tylko stereo.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nPominięte zostaną też linki do list odtwarzania i EPG zawierające Twoje dane logowania u dostawcy, więc po przywróceniu trzeba będzie ponownie dodać te listy odtwarzania.</string>
+    <string name="settings_backup_login_links_omitted">Pominięto linki do list odtwarzania i EPG zawierające dane logowania.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> lista odtwarzania nie została przywrócona, ponieważ jej link zawiera dane logowania, których nie ma w tej kopii zapasowej. Dodaj ją ponownie w obszarze Ustawienia → Źródła.</item>
+        <item quantity="few"><xliff:g id="count">%1$d</xliff:g> listy odtwarzania nie zostały przywrócone, ponieważ ich linki zawierają dane logowania, których nie ma w tej kopii zapasowej. Dodaj je ponownie w obszarze Ustawienia → Źródła.</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> list odtwarzania nie zostało przywróconych, ponieważ ich linki zawierają dane logowania, których nie ma w tej kopii zapasowej. Dodaj je ponownie w obszarze Ustawienia → Źródła.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> listy odtwarzania nie zostały przywrócone, ponieważ ich linki zawierają dane logowania, których nie ma w tej kopii zapasowej. Dodaj je ponownie w obszarze Ustawienia → Źródła.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Kopie zapasowe można przywracać tylko z profilu rodzica.</string>
+    <string name="settings_reset_series_audio">Zapamiętany dźwięk seriali</string>
+    <string name="settings_reset_series_audio_description">Wybranie ścieżki dźwiękowej w serialu zapamiętuje jej język dla tego serialu, w tym profilu i na tej playliście. Zresetuj, aby wszystkie seriale znów używały preferowanego języka dźwięku.</string>
+    <string name="settings_reset_series_audio_confirm">Zapomnieć zapamiętany dźwięk seriali?</string>
+    <string name="settings_reset_series_audio_confirm_description">Wszystkie seriale we wszystkich profilach wrócą do preferowanego języka dźwięku. Samo ustawienie preferowanego języka dźwięku się nie zmieni.</string>
 </resources>

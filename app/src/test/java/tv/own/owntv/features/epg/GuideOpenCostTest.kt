@@ -93,7 +93,7 @@ class GuideOpenCostTest {
         val screen = src("features/epg/EpgScreen.kt")
         val rows = screen.substringAfter("val rows = remember(state.channels, showAllChannels, cacheRevision) {").substringBefore("\n    }\n")
         assertTrue("screenCache.visibleRows(state.channels, showAllChannels, cacheRevision)" in rows)
-        assertTrue("GuideNav.visibleChannels(state.channels, showAllChannels) { vm.hasGuideInWindow(it) }" in rows)
+        assertTrue("GuideNav.visibleChannels(state.channels, showAllChannels, vm.guideFilterInert()) { vm.hasGuideInWindow(it) }" in rows)
     }
 
     // ---- The single-surface dock is untouched ----------------------------------------------------------

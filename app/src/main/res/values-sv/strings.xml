@@ -161,4 +161,53 @@
         <item quantity="one">Trendigt just nu är dolt · endast <xliff:g id="count">%1$d</xliff:g> träff</item>
         <item quantity="other">Trendigt just nu är dolt · endast <xliff:g id="count">%1$d</xliff:g> träffar</item>
     </plurals>
+    <string name="room_channel_restricted_desc">Rummets kanal är inte tillgänglig i den här profilen.</string>
+    <string name="room_unavailable">Det här rummet är inte längre tillgängligt.</string>
+    <string name="sports_watch_choose_playlist">Välj en aktiv spellista (Inställningar) för att se kanalerna för det här evenemanget.</string>
+    <string name="room_screen_title">SOCIALA RUM</string>
+    <string name="room_screen_subtitle">Sociala rum i <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="room_list_title">TILLGÄNGLIGA RUM</string>
+    <string name="room_list_loading">Läser in rum…</string>
+    <string name="room_list_error">Det gick inte att läsa in sociala rum</string>
+    <string name="room_list_empty">Inga sociala rum tillgängliga</string>
+    <string name="room_status_upcoming">KOMMANDE</string>
+    <string name="room_status_upcoming_at">KOMMANDE • Börjar <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_status_ended">AVSLUTAT</string>
+    <string name="room_opens_at">Rummet öppnar kl. <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">Rummet öppnar: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">Rummet är inte öppet</string>
+    <string name="room_select">Välj →</string>
+    <string name="room_locked">Låst 🔒</string>
+    <string name="room_upcoming">Rummet öppnar snart</string>
+    <string name="room_closed">Det här rummet är avslutat eller stängt</string>
+    <string name="room_viewer">Tittare</string>
+    <string name="room_connect_phone">Anslut telefon</string>
+    <string name="room_phone_connected">Telefon ansluten</string>
+    <string name="room_chat_title">CHATT</string>
+    <string name="pairing_title">ANSLUT DIN TELEFON</string>
+    <string name="pairing_subtitle">Länka din mobila enhet för att styra sociala rum i <xliff:g id="brand_name">%1$s</xliff:g></string>
+    <string name="pairing_loading">Förbereder säker parkoppling…</string>
+    <string name="pairing_scan_qr">Skanna QR-koden</string>
+    <string name="pairing_qr_description">QR-kod för parkoppling</string>
+    <string name="pairing_enter_code">Eller ange koden</string>
+    <string name="pairing_code_expires">Koden upphör om: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">Vill du inte skanna?\nGå till <xliff:g id="address">%1$s</xliff:g> på telefonen\noch ange den sexsiffriga koden ovan.</string>
+    <string name="pairing_instructions">Anvisningar:</string>
+    <string name="pairing_step_open">1. Öppna <xliff:g id="address">%1$s</xliff:g> på telefonen.</string>
+    <string name="pairing_step_scan">2. Skanna QR-koden eller ange den sexsiffriga koden för att ansluta.</string>
+    <string name="pairing_connected_title">TELEFON ANSLUTEN</string>
+    <string name="pairing_connected_room">Ansluten till det sociala rummet.</string>
+    <string name="pairing_connected_phone">Din telefon är ansluten.</string>
+    <string name="pairing_expired">Parkopplingskoden har gått ut</string>
+    <string name="pairing_new_code">Skapa ny kod</string>
+    <string name="pairing_cancelled">Parkopplingen avbröts</string>
+    <string name="pairing_failed">Det gick inte att skapa en parkopplingskod. Kontrollera internetanslutningen och försök igen.</string>
+    <string name="common_nav_social_rooms">Sociala rum</string>
+    <string name="room_channel_unavailable">● Kanalen är inte tillgänglig</string>
+    <string name="room_chat_input_indicator">Chatten skickas från den anslutna telefonen</string>
+    <string name="room_loading_channel">Läser in kanal…</string>
+    <string name="room_loading_feed">Läser in livesändning…</string>
+    <string name="room_no_messages">Inga meddelanden ännu.\nSkicka från den anslutna telefonen.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> reagerade med <xliff:g id="emoji">%2$s</xliff:g></string>
+    <string name="room_channel_unresolved_desc">Den länkade livekanalen hittades inte på den här enheten.</string>
 </resources>

@@ -225,7 +225,7 @@ internal object GameCenterFixtureCatalog : SportsGameCenterFixtures {
         if (specs.isEmpty()) return emptyList()
         val koin = org.koin.core.context.GlobalContext.get()
         val dao = koin.get<tv.own.owntv.core.database.dao.ChannelDao>()
-        val lookup = RoomSportsChannelLookup(koin.get(), koin.get(), dao)
+        val lookup = RoomSportsChannelLookup(koin.get(), koin.get(), dao, koin.get())
         val source = lookup.activeSource() ?: return emptyList()
         return specs.mapIndexedNotNull { i, spec ->
             val local = dao.findByName(source.id, spec.name) ?: return@mapIndexedNotNull null

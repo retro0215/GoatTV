@@ -108,7 +108,7 @@ import tv.own.owntv.core.database.dao.ProviderMetadataDao
         // Program Reminders
         ReminderEntity::class,
     ],
-    version = 38, // v7: content_order (Move). v8: contentHash + browse/unique indexes. v9: EPG contentHash + natural key. v10: TMDB metadata cache. v11: movies/series rating-sort indexes. v12: metadata_cache trailerKey. v13: metadata_cache logoPath. v14: sources.mac (Stalker portal). v15: external-subtitle cache/selection/timing tables. v16: subtitle_link (downloaded-sub ↔ content). v17: sources.syncLive/Movies/Series (skip-sync enabledScope). v18: series.episodesSyncedAt (episode-cache freshness, S8). v19: epg_channels.iconUrl (XMLTV channel logos). v20: channels (sourceId, number) index for direct tune. v21: series.addedAt + date-added sort indexes. v22: series_sort_order (per-series season/episode order). v23: sources.hlsSupported and sources.preferHls. v24: custom_category_members (user custom categories, #87). v25: sources.livePrerollSecs (per-playlist "Pre-buffer"). v26: channels.catchupType + channels.httpHeaders (M3U catch-up styles + per-channel HTTP headers). v27: sources.maxConnections (Xtream session limit read at sync). v28: movies.httpHeaders + episodes.httpHeaders (per-item M3U HTTP headers). v29: optional Stalker serial/device IDs/signature. v30: source-scoped Now Trending snapshots. v31: indexed provider-title metadata and persistent Trending attempt state. v32: playback_prefs (per-item zoom + volume, keyed by the P6 stable content key). v33: channels/movies/episodes drmConfig (M3U Widevine/ClearKey licence details, #115). v34: sources.expiryMs/expiryDate (subscription expiration warning). v35: provider_metadata_cache (on-demand rich provider metadata). v36: episodes rating/releaseDate/stillUrl columns. v37: fix epg_programmes missing DEFAULT 0. v38: reminders table.
+    version = 39, // v7: content_order (Move). v8: contentHash + browse/unique indexes. v9: EPG contentHash + natural key. v10: TMDB metadata cache. v11: movies/series rating-sort indexes. v12: metadata_cache trailerKey. v13: metadata_cache logoPath. v14: sources.mac (Stalker portal). v15: external-subtitle cache/selection/timing tables. v16: subtitle_link (downloaded-sub ↔ content). v17: sources.syncLive/Movies/Series (skip-sync enabledScope). v18: series.episodesSyncedAt (episode-cache freshness, S8). v19: epg_channels.iconUrl (XMLTV channel logos). v20: channels (sourceId, number) index for direct tune. v21: series.addedAt + date-added sort indexes. v22: series_sort_order (per-series season/episode order). v23: sources.hlsSupported and sources.preferHls. v24: custom_category_members (user custom categories, #87). v25: sources.livePrerollSecs (per-playlist "Pre-buffer"). v26: channels.catchupType + channels.httpHeaders (M3U catch-up styles + per-channel HTTP headers). v27: sources.maxConnections (Xtream session limit read at sync). v28: movies.httpHeaders + episodes.httpHeaders (per-item M3U HTTP headers). v29: optional Stalker serial/device IDs/signature. v30: source-scoped Now Trending snapshots. v31: indexed provider-title metadata and persistent Trending attempt state. v32: playback_prefs (per-item zoom + volume, keyed by the P6 stable content key). v33: channels/movies/episodes drmConfig (M3U Widevine/ClearKey licence details, #115). v34: sources.expiryMs/expiryDate (subscription expiration warning). v35: provider_metadata_cache (on-demand rich provider metadata). v36: episodes rating/releaseDate/stillUrl columns. v37: fix epg_programmes missing DEFAULT 0. v38: reminders table. v39: drop the two redundant epg_programmes indexes (PERF-005).
 
     exportSchema = true,
 )
@@ -173,6 +173,27 @@ abstract class OwnTVDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_reminders_triggerAtMs` ON `reminders` (`triggerAtMs`)")
             }
         }
+        /**
+         * v38 -> v39 (PERF-005): drop the two epg_programmes indexes that are leading-column prefixes of the
+         * unique natural key (sourceId, epgChannelId, startMs). Every query that used them takes the same
+         * `sourceId = ?` / `sourceId = ? AND epgChannelId = ?` seek on the natural key instead; neither enforced a
+         * constraint. No row is read, changed or deleted. IF EXISTS: an interrupted bulk import can already have
+         * dropped either. Last hop, so it carries [healSchema] (standing rule), whose canonical list no longer
+         * contains these two, so nothing recreates them. The freed pages are left to the daily storage maintenance.
+         */
+        val MIGRATION_38_39 = object : androidx.room.migration.Migration(38, 39) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                REDUNDANT_EPG_INDEXES_V39.forEach { db.execSQL("DROP INDEX IF EXISTS `$it`") }
+                healSchema(db)
+            }
+        }
+
+        /** PERF-005: removed in v39; covered by `index_epg_programmes_natural_key`. Never recreate them. */
+        val REDUNDANT_EPG_INDEXES_V39: List<String> = listOf(
+            "index_epg_programmes_sourceId",
+            "index_epg_programmes_sourceId_epgChannelId",
+        )
+
         val MIGRATION_36_37 = object : androidx.room.migration.Migration(36, 37) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("DROP TABLE IF EXISTS `epg_programmes`")
@@ -1060,9 +1081,8 @@ abstract class OwnTVDatabase : RoomDatabase() {
             ),
             "epg_programmes" to listOf(
                 "CREATE INDEX IF NOT EXISTS `index_epg_programmes_epgChannelId_startMs` ON `epg_programmes` (`epgChannelId`, `startMs`)",
-                "CREATE INDEX IF NOT EXISTS `index_epg_programmes_sourceId` ON `epg_programmes` (`sourceId`)",
                 "CREATE INDEX IF NOT EXISTS `index_epg_programmes_stopMs` ON `epg_programmes` (`stopMs`)",
-                "CREATE INDEX IF NOT EXISTS `index_epg_programmes_sourceId_epgChannelId` ON `epg_programmes` (`sourceId`, `epgChannelId`)",
+                // v39 (PERF-005): `sourceId` and `(sourceId, epgChannelId)` are gone; the unique natural key covers both.
             ),
         )
 

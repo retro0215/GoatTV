@@ -521,6 +521,9 @@ internal fun Pill(text: String, background: Color, content: Color) {
     }
 }
 
+/** Wake a moment after midnight, so the new day is certainly the current one. */
+private const val MIDNIGHT_MARGIN_MS = 1_000L
+
 /** "Today 7:30 PM" / "Tomorrow 1:00 PM" / "Sat, Oct 4 1:00 PM" in the device's zone and locale. */
 @Composable
 fun rememberStartLabel(startMs: Long): String {
@@ -529,7 +532,15 @@ fun rememberStartLabel(startMs: Long): String {
     val today = stringResource(R.string.sports_day_today)
     val tomorrow = stringResource(R.string.sports_day_tomorrow)
     val dayTime = stringResource(R.string.sports_day_time)
-    return remember(startMs, time, date, today, tomorrow, dayTime) {
+    // BUG-031: the label was computed once per card, so it said "Tomorrow" all the next day. The current day is now
+    // part of the key, and it ticks at local midnight (one wake-up per day, only while a card is on screen).
+    val day by androidx.compose.runtime.produceState(SportsTimeLabels.dayKey(System.currentTimeMillis())) {
+        while (true) {
+            kotlinx.coroutines.delay(SportsTimeLabels.millisUntilNextDay(System.currentTimeMillis()) + MIDNIGHT_MARGIN_MS)
+            value = SportsTimeLabels.dayKey(System.currentTimeMillis())
+        }
+    }
+    return remember(startMs, time, date, today, tomorrow, dayTime, day) {
         val day = when (SportsTimeLabels.dayOffset(startMs, System.currentTimeMillis())) {
             0 -> today
             1 -> tomorrow

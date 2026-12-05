@@ -180,4 +180,46 @@
     <string name="home_trending_resume">Fortsetzen</string>
     <string name="home_trending_next">Weiter</string>
     <string name="home_trending_unavailable">Diese Version ist nicht mehr verfügbar</string>
+    <string name="profiles_add_from_gate_blocked">Um ein Profil hinzuzufügen, öffnen Sie Einstellungen → Profile in einem Elternprofil.</string>
+    <string name="profiles_manage_kids_blocked">Profile können nur in einem Elternprofil geändert werden.</string>
+    <string name="profiles_manage_pin_again">Geben Sie die PIN des Profils erneut ein, um diese Änderung vorzunehmen.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Zu viele falsche PINs — erneut versuchen in <xliff:g id="count">%1$d</xliff:g> Minute</item>
+        <item quantity="other">Zu viele falsche PINs — erneut versuchen in <xliff:g id="count">%1$d</xliff:g> Minuten</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Zu viele falsche PINs — erneut versuchen in <xliff:g id="count">%1$d</xliff:g> Sekunde</item>
+        <item quantity="other">Zu viele falsche PINs — erneut versuchen in <xliff:g id="count">%1$d</xliff:g> Sekunden</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">Die automatische Reparatur ist nach mehreren Versuchen fehlgeschlagen. Die Datenbank bleibt auf diesem Gerät unverändert erhalten.</string>
+    <string name="recovery_busy">Die Datenbank ist ausgelastet oder der Speicher hat nicht reagiert. Versuchen Sie es gleich noch einmal. Es wurde nichts gelöscht.</string>
+    <string name="recovery_continue">Weiter</string>
+    <string name="recovery_damaged_body">Ein Teil der Datenbankdatei ist beschädigt. Das kann nach einem Stromausfall passieren. Es wurde nichts gelöscht.\n\nDie Reparatur kopiert Ihre Profile, Wiedergabelisten, Favoriten, Ihren Verlauf und Ihre Einstellungen in eine neue Datenbank. Die Programmübersicht und einige zwischengespeicherte Informationen werden bei Bedarf erneut heruntergeladen. Das kann einige Minuten dauern.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> hat eine beschädigte Datenbank gefunden</string>
+    <string name="recovery_lost_downloads">Downloads</string>
+    <string name="recovery_lost_favorites">Favoriten</string>
+    <string name="recovery_lost_history">Wiedergabeverlauf und Fortschritt</string>
+    <string name="recovery_lost_other">weitere Einstellungen</string>
+    <string name="recovery_lost_playlists">Wiedergabelisten</string>
+    <string name="recovery_lost_profiles">Profile</string>
+    <string name="recovery_lost_reminders">Erinnerungen</string>
+    <string name="recovery_repair">Reparieren</string>
+    <string name="recovery_repairing">Wird repariert…Schalten Sie das Gerät nicht aus.</string>
+    <string name="recovery_result_all">Reparatur abgeschlossen. Alle Ihre Daten wurden wiederhergestellt.</string>
+    <string name="recovery_result_catalog">Reparatur abgeschlossen. Ihre Profile, Wiedergabelisten, Favoriten, Ihr Verlauf und Ihre Einstellungen wurden wiederhergestellt. Einige Sender oder Titel erscheinen bei der nächsten Aktualisierung der Wiedergabeliste wieder; Favoriten dieser Titel müssen eventuell erneut hinzugefügt werden.</string>
+    <string name="recovery_result_customer">Reparatur abgeschlossen. Ihre Profile, Wiedergabelisten, Favoriten, Ihr Verlauf und Ihre Einstellungen wurden wiederhergestellt. Die Programmübersicht und zwischengespeicherte Informationen werden erneut heruntergeladen.</string>
+    <string name="recovery_result_failed">Die Datenbank konnte nicht repariert werden. Sie bleibt auf diesem Gerät unverändert erhalten.</string>
+    <string name="recovery_result_low_storage">Nicht genügend freier Speicher für die Reparatur. Geben Sie etwa <xliff:g id="size">%1$s</xliff:g> frei und versuchen Sie es erneut. Es wurde nichts geändert.</string>
+    <string name="recovery_result_no_damage">Es wurde kein Schaden gefunden. Es wurde nichts geändert.</string>
+    <string name="recovery_result_partial">Reparatur beendet, aber einige Ihrer Daten konnten nicht wiederhergestellt werden (<xliff:g id="lost">%1$s</xliff:g>). Eine Kopie der beschädigten Datenbank bleibt auf diesem Gerät erhalten.</string>
+    <string name="recovery_storage_full">Der Gerätespeicher ist voll, daher kann die Datenbank nicht geöffnet werden. Geben Sie etwas Speicherplatz frei und versuchen Sie es erneut. Es wurde nichts gelöscht.</string>
+    <string name="update_damaged_download">Das Update wurde nicht vollständig heruntergeladen oder ist beschädigt angekommen und wurde daher nicht installiert. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="update_discovery_incomplete">Bei der Suche nach Updates wurde die neueste Version dieser App nicht gefunden. Versuchen Sie es später erneut.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> darf noch keine Updates installieren. Drücken Sie „Erneut versuchen“, um die Einstellung zu öffnen, erlauben Sie „Unbekannte Apps installieren“ und aktualisieren Sie dann erneut. Falls sich keine Einstellung öffnet, sehen Sie unter Einstellungen, Apps, Spezieller App-Zugriff nach.</string>
+    <string name="update_install_rejected">Das Installationsprogramm des Systems hat das Update abgelehnt: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Nicht genügend freier Speicher für das Update. Geben Sie etwa <xliff:g id="size">%1$s</xliff:g> frei und versuchen Sie es erneut.</string>
+    <string name="update_not_newer">Das heruntergeladene Update ist nicht neuer als die installierte Version und wurde daher nicht installiert.</string>
+    <string name="update_not_this_app">Die heruntergeladene Datei ist kein gültiges Update für diese App und wurde daher nicht installiert.</string>
+    <string name="update_rate_limited">Der Update-Server ist gerade ausgelastet. Versuchen Sie es später erneut.</string>
+    <string name="update_untrusted_source">Das Update kam nicht über eine sichere Verbindung vom offiziellen Release-Server und wurde daher nicht heruntergeladen.</string>
 </resources>

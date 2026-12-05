@@ -25,6 +25,8 @@ internal object GuideLoad {
         val favoriteIds: Set<Long>,
         val customizations: Any?,
         val windowStart: Long,
+        /** Phase 10O: the profile's Kids state and the categories its rules depend on; null when unreadable. */
+        val rules: Any? = null,
     )
 
     /**

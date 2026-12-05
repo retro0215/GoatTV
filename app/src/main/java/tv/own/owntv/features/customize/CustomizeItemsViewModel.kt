@@ -10,6 +10,7 @@ import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.asItemSnapshotListFlow
 import androidx.paging.cachedIn
+import androidx.paging.filter
 import androidx.paging.map
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -27,18 +27,29 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import tv.own.owntv.core.content.AdultCategoryClassifier
+import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ContentOrderDao
 import tv.own.owntv.core.database.dao.CustomCategoryDao
 import tv.own.owntv.core.database.dao.MovieDao
+import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.SeriesDao
 import tv.own.owntv.core.database.dao.SourceDao
+import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.ContentOrderEntity
+import tv.own.owntv.core.database.entity.MovieEntity
+import tv.own.owntv.core.database.entity.SeriesEntity
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.profiles.ProfileTransitions
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.currentPages
+import tv.own.owntv.core.profiles.orNone
+import tv.own.owntv.core.profiles.whileProfileShown
 import tv.own.owntv.core.repository.ActiveProfileSources
-import tv.own.owntv.core.repository.activeProfileSources
+import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
 
 /** One item row in the Customize items screen. */
@@ -49,6 +60,8 @@ data class CustomizeItemRow(
     val displayName: String,
     val hidden: Boolean,
     val renamed: Boolean,
+    /** Phase 10O: whose row this is (see [CustomizeCatRow.profileId]). */
+    val profileId: Long = -1L,
 )
 
 /**
@@ -64,16 +77,30 @@ class CustomizeItemsViewModel(
     private val contentOrderDao: ContentOrderDao,
     private val customCategoryDao: CustomCategoryDao,
     private val customize: CustomizationStore,
+    private val categoryDao: CategoryDao,
+    private val profileDao: ProfileDao,
+    private val transitions: ProfileTransitions,
 ) : ViewModel() {
 
     private data class Ctx(val profileId: Long, val sources: List<tv.own.owntv.core.database.entity.SourceEntity>) {
         fun sourceIdsFor(type: MediaType): List<Long> = ActiveProfileSources(profileId, sources).sourceIdsFor(type)
     }
 
-    private val ctx: StateFlow<Ctx> = activeProfileSources(settings, sourceDao)
+    private val ctx: StateFlow<Ctx> = currentProfileSources(settings, sourceDao)
         .map { aps -> Ctx(aps.profileId, aps.sources) }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, Ctx(-1L, emptyList()))
+
+    /** The profile in use. Nothing is loaded behind this value, so it changes as soon as the profile does. */
+    private val activeProfileId: StateFlow<Long?> = settings.activeProfileId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * Phase 10O: the profile a change in [ci] may be saved for: the one in use, once its playlists are known, if it
+     * opened this category. With [row], only when the row is its own too.
+     */
+    private fun editableProfile(ci: CatInfo, row: CustomizeItemRow? = null): Long? = ctx.value.profileId.takeIf {
+        it >= 0 && it == activeProfileId.value && it == ci.profileId && (row == null || it == row.profileId)
+    }
 
     /** The category whose items are shown. Set via [open], cleared via [close]. [categoryId] is null
      *  for a user's custom combined category (issue #87) — its items live in the membership table. */
@@ -82,6 +109,7 @@ class CustomizeItemsViewModel(
         val contextKey: String,
         val mediaType: MediaType,
         val sourceIds: List<Long>,
+        val profileId: Long,
     ) {
         /** True when this is a user-created combined category (issue #87), keyed "custom:<uuid>". */
         val isCustom: Boolean get() = CustomizeKeys.isCustom(contextKey)
@@ -89,6 +117,10 @@ class CustomizeItemsViewModel(
 
     private val _catInfo = MutableStateFlow<CatInfo?>(null)
     val catInfo: StateFlow<CatInfo?> = _catInfo.asStateFlow()
+
+    /** Phase 10O: the open category, only while the profile that opened it is in use and its playlists are known. */
+    private val openInfo: Flow<CatInfo?> = combine(ctx, _catInfo) { c, ci -> ci?.takeIf { c.profileId >= 0 && it.profileId == c.profileId } }
+        .distinctUntilChanged()
 
     fun open(info: CatInfo) {
         span.cancel() // a stale span from a previous category must never carry over
@@ -101,20 +133,20 @@ class CustomizeItemsViewModel(
     }
 
     /** Whether this category has manual-order rows (fast-path switch, same as LiveViewModel). */
-    private val hasOrder: StateFlow<Boolean> = combine(ctx, _catInfo) { c, ci -> c to ci }
-        .flatMapLatest { (c, ci) ->
-            if (c.profileId < 0 || ci == null) flowOf(false)
-            else contentOrderDao.observeContextKeys(c.profileId, ci.mediaType)
-                .map { keys -> ci.contextKey in keys }
+    private val hasOrder: StateFlow<Boolean> = openInfo
+        .currentOnly(owner = { it }, none = false) { ci ->
+            if (ci == null) flowOf(false)
+            else contentOrderDao.observeContextKeys(ci.profileId, ci.mediaType)
+                .map { keys -> ci.contextKey in keys }.orNone(false)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Customizations for the current section (drives hidden state + display names of items). */
     private val customizeForItems: StateFlow<tv.own.owntv.core.customize.SectionCustomizations> =
-        combine(ctx, _catInfo) { c, ci -> c to ci }
-            .flatMapLatest { (c, ci) ->
-                if (c.profileId < 0 || ci == null) flowOf(tv.own.owntv.core.customize.SectionCustomizations())
-                else customize.observe(c.profileId, ci.mediaType)
+        openInfo
+            .currentOnly(owner = { it }, none = tv.own.owntv.core.customize.SectionCustomizations()) { ci ->
+                if (ci == null) flowOf(tv.own.owntv.core.customize.SectionCustomizations())
+                else customize.observe(ci.profileId, ci.mediaType).orNone(tv.own.owntv.core.customize.SectionCustomizations())
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.customize.SectionCustomizations())
 
@@ -124,17 +156,48 @@ class CustomizeItemsViewModel(
         else cust.categoryNames[ci.contextKey] ?: "" // will be set from outside (the row's displayName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
+    /** What [info] may list: everything, or for Kids nothing adult and nothing whose category cannot be classified. */
+    private data class ItemRules(val info: CatInfo, val isKids: Boolean, val safeCategoryIds: Set<Long>) {
+        fun allows(entity: Any): Boolean {
+            if (!isKids) return true
+            val categoryId = when (entity) {
+                is ChannelEntity -> entity.categoryId
+                is MovieEntity -> entity.categoryId
+                is SeriesEntity -> entity.categoryId
+                else -> return false
+            }
+            return categoryId == null || categoryId in safeCategoryIds
+        }
+    }
+
+    /**
+     * Null when the profile no longer exists or its rules cannot be read: nothing is listed then. Phase 10O: a Kids
+     * profile's own folder listed the adult titles in it.
+     */
+    private fun observeRules(ci: CatInfo): Flow<ItemRules?> =
+        combine(profileDao.observeById(ci.profileId), categoryDao.observe(ci.sourceIds, ci.mediaType)) { profile, categories ->
+            profile?.let {
+                val safe = categories.filterNot { c -> AdultCategoryClassifier.isAdult(c.name) }.mapTo(hashSetOf()) { c -> c.id }
+                ItemRules(ci, it.isKids, safe)
+            }
+        }.orNone(null)
+
+    private val rules: Flow<ItemRules?> = openInfo
+        .currentOnly(owner = { it }, none = null as ItemRules?) { ci -> if (ci == null) flowOf(null) else observeRules(ci) }
+        .distinctUntilChanged()
+
     /** Paged items in this category, with customizations applied (display names, hidden state). */
-    val items: Flow<PagingData<CustomizeItemRow>> = combine(_catInfo, hasOrder, customizeForItems) { ci, ordered, cust ->
-        Triple(ci, ordered, cust)
-    }.flatMapLatest { (ci, ordered, cust) ->
-        if (ci == null) flowOf(PagingData.empty())
+    val items: Flow<PagingData<CustomizeItemRow>> = combine(rules, hasOrder, customizeForItems) { rules, ordered, cust ->
+        Triple(rules, ordered, cust)
+    }.currentPages(owner = { it.first?.info }) { (rules, ordered, cust) ->
+        if (rules == null) flowOf(PagingData.empty())
         else {
+            val ci = rules.info
             Pager(PagingConfig(pageSize = 60)) { pagingSource(ci.categoryId, ci, ordered) }
                 .flow
                 .map { pagingData ->
-                    pagingData.map { entity ->
-                        mapToRow(entity, ci.mediaType, cust)
+                    pagingData.filter { rules.allows(it) }.map { entity ->
+                        mapToRow(entity, ci, cust)
                     }
                 }
         }
@@ -168,9 +231,10 @@ class CustomizeItemsViewModel(
     fun applyRange(endRow: CustomizeItemRow, hidden: Boolean) {
         val keys = span.keysInRange(endRow) ?: return
         val ci = _catInfo.value ?: return
+        val pid = editableProfile(ci, endRow) ?: return
         viewModelScope.launch {
             val labels = loadedRows.value.filter { it.key in keys }.associate { it.key to it.originalName }
-            customize.setItemsHidden(ctx.value.profileId, ci.mediaType, labels, hidden)
+            customize.setItemsHidden(pid, ci.mediaType, labels, hidden)
         }
         span.cancel()
     }
@@ -182,11 +246,10 @@ class CustomizeItemsViewModel(
     private val moveMutex = Mutex()
 
     /** Snapshot of the whole category in current display order: (itemId, stable key) pairs.
-     *  Null when the category can't be snapshotted (EPISODE or no profile). Custom categories (#87)
+     *  Null when the category can't be snapshotted (EPISODE). Custom categories (#87)
      *  snapshot the membership join (same rail-order query as the browse screens). */
     private suspend fun orderedSnapshot(ci: CatInfo): List<Pair<Long, String>>? {
-        val pid = ctx.value.profileId
-        if (pid < 0) return null
+        val pid = ci.profileId
         if (ci.isCustom) {
             return when (ci.mediaType) {
                 MediaType.LIVE -> customCategoryDao.snapshotChannels(pid, ci.contextKey, ci.sourceIds, SNAPSHOT_LIMIT)
@@ -211,7 +274,7 @@ class CustomizeItemsViewModel(
 
     /** Writes the full resulting order for this context (the Move commit point). */
     private suspend fun persistOrder(ci: CatInfo, orderedIds: List<Long>) {
-        val pid = ctx.value.profileId
+        val pid = ci.profileId
         contentOrderDao.replaceContext(
             profileId = pid,
             type = ci.mediaType,
@@ -222,9 +285,13 @@ class CustomizeItemsViewModel(
         )
     }
 
-    private suspend fun runMove(ci: CatInfo, block: (List<Pair<Long, String>>) -> List<Long>?) {
+    private suspend fun runMove(ci: CatInfo, row: CustomizeItemRow, block: (List<Pair<Long, String>>) -> List<Long>?) {
+        editableProfile(ci, row) ?: return
+        val epoch = transitions.epoch
         moveMutex.withLock {
             val snapshot = orderedSnapshot(ci) ?: return
+            // Phase 10O: the profile changed meanwhile. This order used to be saved for the new profile.
+            if (epoch != transitions.epoch) return
             val reordered = block(snapshot) ?: return
             persistOrder(ci, reordered)
         }
@@ -234,7 +301,7 @@ class CustomizeItemsViewModel(
     fun move(row: CustomizeItemRow, up: Boolean) {
         val ci = _catInfo.value ?: return
         viewModelScope.launch {
-            runMove(ci) { snapshot ->
+            runMove(ci, row) { snapshot ->
                 val index = snapshot.indexOfFirst { it.second == row.key }
                 if (index < 0) return@runMove null
                 moveBlock(snapshot, index, index, if (up) MoveKind.UP else MoveKind.DOWN)?.map { it.first }
@@ -246,7 +313,7 @@ class CustomizeItemsViewModel(
     fun moveToEdge(row: CustomizeItemRow, top: Boolean) {
         val ci = _catInfo.value ?: return
         viewModelScope.launch {
-            runMove(ci) { snapshot ->
+            runMove(ci, row) { snapshot ->
                 val index = snapshot.indexOfFirst { it.second == row.key }
                 if (index < 0) return@runMove null
                 moveBlock(snapshot, index, index, if (top) MoveKind.TOP else MoveKind.BOTTOM)?.map { it.first }
@@ -261,7 +328,7 @@ class CustomizeItemsViewModel(
         val anchorKey = span.anchorKey.value ?: return
         val endKey = span.endKey.value ?: endRow.key
         viewModelScope.launch {
-            runMove(ci) { snapshot ->
+            runMove(ci, endRow) { snapshot ->
                 val anchorIndex = snapshot.indexOfFirst { it.second == anchorKey }
                 val endIndex = snapshot.indexOfFirst { it.second == endKey }
                 if (anchorIndex < 0 || endIndex < 0) return@runMove null
@@ -282,25 +349,25 @@ class CustomizeItemsViewModel(
     private fun pagingSource(categoryId: Long?, info: CatInfo, ordered: Boolean): PagingSource<Int, *> {
         if (info.isCustom) {
             return when (info.mediaType) {
-                MediaType.LIVE -> customCategoryDao.pagingChannels(ctx.value.profileId, info.contextKey, info.sourceIds)
-                MediaType.MOVIE -> customCategoryDao.pagingMovies(ctx.value.profileId, info.contextKey, info.sourceIds)
-                MediaType.SERIES -> customCategoryDao.pagingSeries(ctx.value.profileId, info.contextKey, info.sourceIds)
+                MediaType.LIVE -> customCategoryDao.pagingChannels(info.profileId, info.contextKey, info.sourceIds)
+                MediaType.MOVIE -> customCategoryDao.pagingMovies(info.profileId, info.contextKey, info.sourceIds)
+                MediaType.SERIES -> customCategoryDao.pagingSeries(info.profileId, info.contextKey, info.sourceIds)
                 MediaType.EPISODE -> error("EPISODE not applicable to category items")
             }
         }
         return when (info.mediaType) {
             MediaType.LIVE -> if (ordered) {
-                channelDao.pagingByCategoryManual(categoryId!!, ctx.value.profileId, info.contextKey)
+                channelDao.pagingByCategoryManual(categoryId!!, info.profileId, info.contextKey)
             } else {
                 channelDao.pagingByCategory(categoryId!!)
             }
             MediaType.MOVIE -> if (ordered) {
-                movieDao.pagingByCategoryManual(categoryId!!, ctx.value.profileId, info.contextKey)
+                movieDao.pagingByCategoryManual(categoryId!!, info.profileId, info.contextKey)
             } else {
                 movieDao.pagingByCategory(categoryId!!)
             }
             MediaType.SERIES -> if (ordered) {
-                seriesDao.pagingByCategoryManual(categoryId!!, ctx.value.profileId, info.contextKey)
+                seriesDao.pagingByCategoryManual(categoryId!!, info.profileId, info.contextKey)
             } else {
                 seriesDao.pagingByCategory(categoryId!!)
             }
@@ -311,13 +378,13 @@ class CustomizeItemsViewModel(
     /** Maps one entity (any media type) to [CustomizeItemRow] with customizations applied. */
     private fun mapToRow(
         entity: Any,
-        mediaType: MediaType,
+        info: CatInfo,
         cust: tv.own.owntv.core.customize.SectionCustomizations,
     ): CustomizeItemRow {
         val name: String
         val itemId: Long
         val key: String
-        when (mediaType) {
+        when (info.mediaType) {
             MediaType.LIVE -> {
                 val ch = entity as tv.own.owntv.core.database.entity.ChannelEntity
                 name = ch.name
@@ -345,6 +412,7 @@ class CustomizeItemsViewModel(
             displayName = cust.itemNames[key] ?: name,
             hidden = key in cust.hiddenItems,
             renamed = key in cust.itemNames,
+            profileId = info.profileId,
         )
     }
 
@@ -352,16 +420,18 @@ class CustomizeItemsViewModel(
 
     fun setItemHidden(row: CustomizeItemRow, hidden: Boolean) {
         val ci = _catInfo.value ?: return
+        val pid = editableProfile(ci, row) ?: return
         viewModelScope.launch {
-            customize.setItemHidden(ctx.value.profileId, ci.mediaType, row.key, row.originalName, hidden)
+            customize.setItemHidden(pid, ci.mediaType, row.key, row.originalName, hidden)
         }
     }
 
     /** Rename an item (Live TV channels only — Movies/Series use bulk rename in Phase 2). */
     fun renameItem(row: CustomizeItemRow, name: String?) {
         val ci = _catInfo.value ?: return
+        val pid = editableProfile(ci, row) ?: return
         viewModelScope.launch {
-            customize.renameItem(ctx.value.profileId, ci.mediaType, row.key, name)
+            customize.renameItem(pid, ci.mediaType, row.key, name)
         }
     }
 
@@ -373,13 +443,13 @@ class CustomizeItemsViewModel(
      */
     val bulk = BulkRenameSession(
         scope = viewModelScope,
-        persist = { renames ->
+        persist = { pid, renames ->
             val ci = _catInfo.value
-            if (ci != null) customize.applyBulkRenames(ctx.value.profileId, ci.mediaType, renames)
+            if (ci != null && pid == editableProfile(ci)) customize.applyBulkRenames(pid, ci.mediaType, renames)
         },
-        restore = { keys ->
+        restore = { pid, keys ->
             val ci = _catInfo.value
-            if (ci != null) customize.clearItemNames(ctx.value.profileId, ci.mediaType, keys)
+            if (ci != null && pid == editableProfile(ci)) customize.clearItemNames(pid, ci.mediaType, keys)
         },
         existingNames = { selectedKeys ->
             val ci = _catInfo.value
@@ -398,9 +468,10 @@ class CustomizeItemsViewModel(
      * names. Returns null when no span is active — the caller then opens the single-row rename.
      */
     fun finishRenameRange(endRow: CustomizeItemRow): List<String>? {
+        val pid = _catInfo.value?.let { editableProfile(it, endRow) } ?: return null
         val keys = span.finishRenameRange(endRow.key) ?: return null
         val byKey = loadedRows.value.associateBy { it.key }
-        bulk.start(keys.mapNotNull { byKey[it]?.let { row -> row.key to row.originalName } })
+        bulk.start(pid, keys.mapNotNull { byKey[it]?.let { row -> row.key to row.originalName } })
         return keys
     }
 
@@ -411,31 +482,33 @@ class CustomizeItemsViewModel(
      */
     fun bulkRenameAll(autocleanup: Boolean) {
         val ci = _catInfo.value ?: return
-        val pid = ctx.value.profileId
-        if (pid < 0) return
+        val pid = editableProfile(ci) ?: return
+        val epoch = transitions.epoch
         viewModelScope.launch {
+            val rules = observeRules(ci).first() ?: return@launch
             val entries: List<Pair<String, String>> = when {
                 ci.isCustom -> when (ci.mediaType) {
                     MediaType.LIVE -> customCategoryDao.snapshotChannels(pid, ci.contextKey, ci.sourceIds, SNAPSHOT_LIMIT)
-                        .map { CustomizeKeys.channel(it) to it.name }
+                        .filter(rules::allows).map { CustomizeKeys.channel(it) to it.name }
                     MediaType.MOVIE -> customCategoryDao.snapshotMovies(pid, ci.contextKey, ci.sourceIds, SNAPSHOT_LIMIT)
-                        .map { CustomizeKeys.movie(it) to it.name }
+                        .filter(rules::allows).map { CustomizeKeys.movie(it) to it.name }
                     MediaType.SERIES -> customCategoryDao.snapshotSeries(pid, ci.contextKey, ci.sourceIds, SNAPSHOT_LIMIT)
-                        .map { CustomizeKeys.series(it) to it.name }
+                        .filter(rules::allows).map { CustomizeKeys.series(it) to it.name }
                     MediaType.EPISODE -> return@launch
                 }
                 else -> when (ci.mediaType) {
                     MediaType.LIVE -> channelDao.snapshotByCategoryManual(ci.categoryId!!, pid, ci.contextKey, SNAPSHOT_LIMIT)
-                        .map { CustomizeKeys.channel(it) to it.name }
+                        .filter(rules::allows).map { CustomizeKeys.channel(it) to it.name }
                     MediaType.MOVIE -> movieDao.snapshotByCategoryManual(ci.categoryId!!, pid, ci.contextKey, SNAPSHOT_LIMIT)
-                        .map { CustomizeKeys.movie(it) to it.name }
+                        .filter(rules::allows).map { CustomizeKeys.movie(it) to it.name }
                     MediaType.SERIES -> seriesDao.snapshotByCategoryManual(ci.categoryId!!, pid, ci.contextKey, SNAPSHOT_LIMIT)
-                        .map { CustomizeKeys.series(it) to it.name }
+                        .filter(rules::allows).map { CustomizeKeys.series(it) to it.name }
                     MediaType.EPISODE -> return@launch
                 }
             }
+            if (epoch != transitions.epoch) return@launch // the profile changed meanwhile
             if (entries.isEmpty()) return@launch
-            bulk.start(entries)
+            bulk.start(pid, entries)
             if (autocleanup) bulk.autoCleanup()
         }
     }
@@ -444,15 +517,15 @@ class CustomizeItemsViewModel(
 
     /** The user's custom categories (with member counts) minus THIS category — the "Move to…"
      *  dialog's list. A category can't contain itself. */
-    val moveTargets: StateFlow<List<MoveTarget>> = combine(ctx, _catInfo, customizeForItems) { c, ci, cust ->
-        Triple(c, ci, cust)
-    }.flatMapLatest { (c, ci, cust) ->
-        if (c.profileId < 0 || ci == null || cust.customCategories.isEmpty()) flowOf(emptyList())
+    val moveTargets: StateFlow<List<MoveTarget>> = combine(openInfo, customizeForItems) { ci, cust ->
+        ci to cust
+    }.currentOnly(owner = { it.first }, none = emptyList()) { (ci, cust) ->
+        if (ci == null || cust.customCategories.isEmpty()) flowOf(emptyList())
         else {
             val targets = cust.customCategories.map { it.id }.filterNot { it == ci.contextKey }
             if (targets.isEmpty()) flowOf(emptyList())
             else customCategoryDao.observeCountsByContexts(
-                c.profileId,
+                ci.profileId,
                 ci.mediaType,
                 targets,
                 ci.sourceIds.ifEmpty { listOf(-1L) },
@@ -467,13 +540,14 @@ class CustomizeItemsViewModel(
                     }
                 }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.stateIn(viewModelScope, whileProfileShown(settings.activeProfileId), emptyList())
 
     /** Creates a custom category (issue #87) — the Move dialog's "＋ New category…" flow. */
     fun createCustomCategory(name: String) {
         val ci = _catInfo.value ?: return
+        val pid = editableProfile(ci) ?: return
         viewModelScope.launch {
-            customize.createCustomCategory(ctx.value.profileId, ci.mediaType, name)
+            customize.createCustomCategory(pid, ci.mediaType, name)
         }
     }
 
@@ -486,8 +560,8 @@ class CustomizeItemsViewModel(
     fun moveTo(row: CustomizeItemRow, targetId: String, keepInOrigin: Boolean) {
         val ci = _catInfo.value ?: return
         if (targetId == ci.contextKey) return
+        val pid = editableProfile(ci, row) ?: return
         viewModelScope.launch {
-            val pid = ctx.value.profileId
             customCategoryDao.appendItem(pid, ci.mediaType, targetId, row.itemId)
             if (!keepInOrigin) {
                 when {
@@ -500,6 +574,14 @@ class CustomizeItemsViewModel(
                     else -> customize.setItemMovedFromOrigin(pid, ci.mediaType, row.key, ci.contextKey, moved = true)
                 }
             }
+        }
+    }
+
+    init {
+        // Phase 10O: nothing that was open, selected or being renamed is the next profile's.
+        transitions.onChange(viewModelScope) {
+            close()
+            bulk.endForProfileChange()
         }
     }
 }

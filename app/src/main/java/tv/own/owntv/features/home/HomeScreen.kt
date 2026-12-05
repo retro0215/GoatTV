@@ -38,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -99,6 +101,8 @@ import tv.own.owntv.core.database.dao.TrendingDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import android.util.Log
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.core.database.entity.MetadataCacheEntity
 import tv.own.owntv.core.database.entity.MovieEntity
@@ -120,7 +124,7 @@ import tv.own.owntv.ui.components.OwnTVButtonStyle
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.components.OwnTVSpinner
 import tv.own.owntv.ui.components.RankingPosterCard
-import tv.own.owntv.ui.components.TrailerPlayerScreen
+import tv.own.owntv.ui.components.Trailer
 import tv.own.owntv.ui.components.PosterCard
 import tv.own.owntv.ui.components.rememberInAppToast
 import tv.own.owntv.ui.components.roundedPanel
@@ -171,6 +175,17 @@ fun HomeScreen(
     }
     LaunchedEffect(contentScrolled) { onContentScrolled(contentScrolled) }
     val homeScope = rememberCoroutineScope()
+    // BUG-018: every card action asks the view model first. It re-reads the title and the active profile's
+    // hidden and Kids rules, so a card still on screen after a profile switch, a hide or a sync opens nothing.
+    val openMovieChecked: (MovieEntity) -> Unit = { m -> homeScope.launch { vm.allowedMovie(m.id)?.let(onOpenMovie) } }
+    val openSeriesChecked: (SeriesEntity) -> Unit = { s -> homeScope.launch { vm.allowedSeries(s.id)?.let(onOpenSeries) } }
+    val playMovieChecked: (Long, Long) -> Unit = { id, pos -> homeScope.launch { if (vm.allowedMovie(id) != null) onPlayMovie(id, pos) } }
+    val playEpisodeChecked: (Long, Long, Long) -> Unit = { seriesId, episodeId, pos ->
+        homeScope.launch { if (vm.allowsEpisode(episodeId)) onPlayEpisode(seriesId, episodeId, pos) }
+    }
+    val playChannelChecked: (Long, List<ChannelEntity>) -> Unit = { id, zap ->
+        homeScope.launch { if (vm.allowedChannel(id) != null) onPlayChannel(id, vm.allowedChannels(zap)) }
+    }
     val heroFocus = remember { FocusRequester() }
     val fallbackFocus = remember { FocusRequester() }
     val trendingPrimaryFocus = remember { FocusRequester() }
@@ -244,39 +259,66 @@ fun HomeScreen(
         activeTrailerItem = null
     }
 
-    // Dwell-to-expand: a card widens only after a delay.
-    LaunchedEffect(focusedRow, focusedIndex) {
+    // BUG-017: read at the moment a delayed step lands, not when it was scheduled.
+    val previewEnabledNow by rememberUpdatedState(previewEnabled)
+    // Trailer Stage 1 (P6): Home's own lifecycle. Nothing automatic is looked up, attached or started while it is
+    // stopped, and coming back starts a fresh dwell rather than finishing one begun before.
+    val homeLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val homeStarted = HomeAutoPreview.foreground(homeLifecycle.isAtLeast(Lifecycle.State.STARTED))
+    val homeStartedNow by rememberUpdatedState(homeStarted)
+    val trailerOpenNow by rememberUpdatedState(trailerVideoKey != null)
+
+    // Dwell-to-expand: a card widens only after a delay. Trailer Stage 1: a trailer row's lookup starts once focus has
+    // settled and runs during the rest of the dwell (HomeTrailerDwell). Keyed on the profile too, so a profile switch
+    // cancels a dwell (and its lookup) begun for the previous one.
+    LaunchedEffect(focusedRow, focusedIndex, state.profileId, homeStarted) {
         val row = focusedRow
         val index = focusedIndex
         if (index < 0 || row == null) return@LaunchedEffect
-        
-        val delayMs = if (row == HomeRow.HERO) 3_000L else 1_500L
-        kotlinx.coroutines.delay(delayMs)
-        
-        if (focusedRow == row && focusedIndex == index) {
-            expandedRow = row
-            expandedIndex = index
-            
-            when (row) {
-                HomeRow.TOP_RATED_MOVIES, HomeRow.RECENT_MOVIES -> {
-                    val item = if (row == HomeRow.TOP_RATED_MOVIES) state.topRatedMovies[index] else state.recentMovies[index]
-                    activeTrailerItem = vm.resolveTrailerHero(item) as? HeroItem.TrailerHero
-                }
-                HomeRow.TOP_RATED_SERIES, HomeRow.RECENT_SERIES -> {
-                    val item = if (row == HomeRow.TOP_RATED_SERIES) state.topRatedSeries[index] else state.recentSeries[index]
-                    activeTrailerItem = vm.resolveTrailerHero(item) as? HeroItem.TrailerHero
-                }
-                else -> {
-                    activeTrailerItem = null
-                }
-            }
+        if (!homeStarted) {
+            activeTrailerItem = null
+            return@LaunchedEffect
         }
+        HomeTrailerTrace.focus(row.name)
+        val stillFocused = { focusedRow == row && focusedIndex == index }
+        if (row == HomeRow.HERO) {
+            kotlinx.coroutines.delay(HomeTrailerTiming.dwellMs(row))
+            if (stillFocused()) {
+                expandedRow = row
+                expandedIndex = index
+                activeTrailerItem = null
+            }
+            return@LaunchedEffect
+        }
+        val item: Any? = when (row) {
+            HomeRow.TOP_RATED_MOVIES -> state.topRatedMovies.getOrNull(index)
+            HomeRow.RECENT_MOVIES -> state.recentMovies.getOrNull(index)
+            HomeRow.TOP_RATED_SERIES -> state.topRatedSeries.getOrNull(index)
+            HomeRow.RECENT_SERIES -> state.recentSeries.getOrNull(index)
+            else -> null
+        }
+        val resolved = HomeTrailerDwell.run(
+            settleMs = HomeTrailerTiming.FOCUS_SETTLE_MS,
+            dwellMs = HomeTrailerTiming.dwellMs(row),
+            stillFocused = stillFocused,
+            mayShow = { previewEnabledNow && homeStartedNow && !trailerOpenNow },
+            onExpand = {
+                expandedRow = row
+                expandedIndex = index
+                activeTrailerItem = null
+            },
+            resolve = { item?.let { vm.resolveTrailerHero(it) as? HeroItem.TrailerHero } },
+            trace = HomeTrailerTrace::event,
+        )
+        activeTrailerItem = HomeAutoPreview.afterDwell(resolved, previewEnabledNow)
     }
 
     LaunchedEffect(previewEnabled) {
         vm.setPreviewEnabled(previewEnabled)
         if (!previewEnabled) {
             vm.stopPreview() // keep the hero expanded (poster); just stop the video
+            // BUG-017: the rows' YouTube trailer is a separate surface the engine stop never reached.
+            activeTrailerItem = null
         }
     }
 
@@ -415,12 +457,15 @@ fun HomeScreen(
                         onActivate = { item ->
                             onActivateTrending(item) {
                                 trendingToast.show(trendingUnavailableMessage)
-                                vm.refresh()
+                                vm.refresh(force = true)
                             }
                         },
                         onTrailer = { item ->
                             vm.stopPreview()
-                            trailerVideoKey = item.snapshot.trailerKey
+                            homeScope.launch {
+                                val current = vm.revalidateTrendingItem(item) ?: return@launch
+                                trailerVideoKey = current.snapshot.trailerKey
+                            }
                         },
                         onDetails = { item ->
                             vm.stopPreview()
@@ -453,6 +498,7 @@ fun HomeScreen(
                             engineState = engineState,
                             youtubeFailed = youtubeFailed,
                             onYoutubeFailed = { youtubeFailed = true },
+                            autoPreview = isPreviewActive,
                             heroFocusRequester = firstItemFocusRequester ?: heroFocus,
                             heroMetadata = state.heroMetadata,
                             onHeroFocusChanged = { i, hasFocus ->
@@ -475,9 +521,9 @@ fun HomeScreen(
                             },
                             onPlay = { item ->
                                 when (item) {
-                                    is HeroItem.MovieHero -> onPlayMovie(item.movie.id, item.positionMs)
-                                    is HeroItem.SeriesHero -> onPlayEpisode(item.series.id, item.episode.id, item.positionMs)
-                                    is HeroItem.LiveHero -> onPlayChannel(item.channel.id, state.recentLive)
+                                    is HeroItem.MovieHero -> playMovieChecked(item.movie.id, item.positionMs)
+                                    is HeroItem.SeriesHero -> playEpisodeChecked(item.series.id, item.episode.id, item.positionMs)
+                                    is HeroItem.LiveHero -> playChannelChecked(item.channel.id, state.recentLive)
                                     else -> Unit
                                 }
                             },
@@ -501,9 +547,10 @@ fun HomeScreen(
                         engineState = engineState,
                         youtubeFailed = youtubeFailed,
                         onYoutubeFailed = { youtubeFailed = true },
+                        autoPreview = previewEnabled,
                         trailerItem = if (expandedRow == HomeRow.TOP_RATED_MOVIES) activeTrailerItem else null,
                         showRank = true,
-                        onItemClick = { onOpenMovie(it as MovieEntity) },
+                        onItemClick = { openMovieChecked(it as MovieEntity) },
                         onFocusChanged = { i, hasFocus ->
                             if (hasFocus) {
                                 if (expandedRow != HomeRow.TOP_RATED_MOVIES || expandedIndex != i) {
@@ -521,7 +568,7 @@ fun HomeScreen(
                                 focusedRow = null
                             }
                         },
-                        onPlayTrailer = { onOpenMovie(it as MovieEntity) },
+                        onPlayTrailer = { openMovieChecked(it as MovieEntity) },
                         firstItemFocusRequester = firstItemFocusRequester,
                     )
                 }
@@ -535,9 +582,10 @@ fun HomeScreen(
                         engineState = engineState,
                         youtubeFailed = youtubeFailed,
                         onYoutubeFailed = { youtubeFailed = true },
+                        autoPreview = previewEnabled,
                         trailerItem = if (expandedRow == HomeRow.TOP_RATED_SERIES) activeTrailerItem else null,
                         showRank = true,
-                        onItemClick = { onOpenSeries(it as SeriesEntity) },
+                        onItemClick = { openSeriesChecked(it as SeriesEntity) },
                         onFocusChanged = { i, hasFocus ->
                             if (hasFocus) {
                                 if (expandedRow != HomeRow.TOP_RATED_SERIES || expandedIndex != i) {
@@ -555,7 +603,7 @@ fun HomeScreen(
                                 focusedRow = null
                             }
                         },
-                        onPlayTrailer = { onOpenSeries(it as SeriesEntity) },
+                        onPlayTrailer = { openSeriesChecked(it as SeriesEntity) },
                         firstItemFocusRequester = firstItemFocusRequester,
                     )
                 }
@@ -569,8 +617,9 @@ fun HomeScreen(
                         engineState = engineState,
                         youtubeFailed = youtubeFailed,
                         onYoutubeFailed = { youtubeFailed = true },
+                        autoPreview = previewEnabled,
                         trailerItem = if (expandedRow == HomeRow.RECENT_MOVIES) activeTrailerItem else null,
-                        onItemClick = { onOpenMovie(it as MovieEntity) },
+                        onItemClick = { openMovieChecked(it as MovieEntity) },
                         onFocusChanged = { i, hasFocus ->
                             if (hasFocus) {
                                 if (expandedRow != HomeRow.RECENT_MOVIES || expandedIndex != i) {
@@ -588,7 +637,7 @@ fun HomeScreen(
                                 focusedRow = null
                             }
                         },
-                        onPlayTrailer = { onOpenMovie(it as MovieEntity) },
+                        onPlayTrailer = { openMovieChecked(it as MovieEntity) },
                         firstItemFocusRequester = firstItemFocusRequester,
                     )
                 }
@@ -602,8 +651,9 @@ fun HomeScreen(
                         engineState = engineState,
                         youtubeFailed = youtubeFailed,
                         onYoutubeFailed = { youtubeFailed = true },
+                        autoPreview = previewEnabled,
                         trailerItem = if (expandedRow == HomeRow.RECENT_SERIES) activeTrailerItem else null,
-                        onItemClick = { onOpenSeries(it as SeriesEntity) },
+                        onItemClick = { openSeriesChecked(it as SeriesEntity) },
                         onFocusChanged = { i, hasFocus ->
                             if (hasFocus) {
                                 if (expandedRow != HomeRow.RECENT_SERIES || expandedIndex != i) {
@@ -621,7 +671,7 @@ fun HomeScreen(
                                 focusedRow = null
                             }
                         },
-                        onPlayTrailer = { onOpenSeries(it as SeriesEntity) },
+                        onPlayTrailer = { openSeriesChecked(it as SeriesEntity) },
                         firstItemFocusRequester = firstItemFocusRequester,
                     )
                 }
@@ -632,7 +682,7 @@ fun HomeScreen(
                         mode = state.config.recentLiveMode,
                         channels = state.recentLive,
                         guide = state.recentGuide,
-                        onChannelClick = onPlayChannel,
+                        onChannelClick = playChannelChecked,
                         onFocus = onNonHeroFocused,
                         firstItemFocusRequester = firstItemFocusRequester,
                         onContainerDown = onMoveToNextRow,
@@ -646,7 +696,7 @@ fun HomeScreen(
                         mode = state.config.favoriteLiveMode,
                         channels = state.favoriteLive,
                         guide = state.favoriteGuide,
-                        onChannelClick = onPlayChannel,
+                        onChannelClick = playChannelChecked,
                         onFocus = onNonHeroFocused,
                         firstItemFocusRequester = firstItemFocusRequester,
                         onContainerDown = onMoveToNextRow,
@@ -658,7 +708,7 @@ fun HomeScreen(
                     ContinueWatchingRow(
                         title = row.displayTitle(),
                         items = state.continueMovies,
-                        onItemClick = { onPlayMovie(it.sourceItemId, it.positionMs) },
+                        onItemClick = { playMovieChecked(it.sourceItemId, it.positionMs) },
                         onFocus = onNonHeroFocused,
                         firstItemFocusRequester = firstItemFocusRequester,
                     )
@@ -670,7 +720,7 @@ fun HomeScreen(
                         items = state.continueSeries,
                         posterOverrides = state.continuationArtwork,
                         landscapeTiles = true,
-                        onItemClick = { onPlayEpisode(0L, it.targetItemId, it.positionMs) },
+                        onItemClick = { playEpisodeChecked(0L, it.targetItemId, it.positionMs) },
                         onFocus = onNonHeroFocused,
                         onItemFocus = {
                             onNonHeroFocused()
@@ -684,8 +734,8 @@ fun HomeScreen(
       }
     }
 
-    LaunchedEffect(isPreviewActive, activeExpandedItem, expandedIndex, focusedIndex, lastInteractionMs, trailerVideoKey) {
-        if (!isPreviewActive || trailerVideoKey != null || activeExpandedItem == null || expandedIndex < 0 ||
+    LaunchedEffect(isPreviewActive, activeExpandedItem, expandedIndex, focusedIndex, lastInteractionMs, trailerVideoKey, homeStarted) {
+        if (!isPreviewActive || !homeStarted || trailerVideoKey != null || activeExpandedItem == null || expandedIndex < 0 ||
             focusedIndex != expandedIndex
         ) {
             heroPreviewEngine.stop()
@@ -697,18 +747,31 @@ fun HomeScreen(
         val interactionStamp = lastInteractionMs
 
         heroPreviewEngine.stop()
-        kotlinx.coroutines.delay(520L)
-        if (!isPreviewActive || interactionStamp != lastInteractionMs) return@LaunchedEffect
+        // Trailer Stage 1: Keep Watching waits for its card to widen (1.5 s from focus in all); a trailer row has
+        // already dwelt and resolved, so it starts at once.
+        kotlinx.coroutines.delay(HomeTrailerTiming.previewStartDelayMs(scheduledHero))
+        if (!isPreviewActive || !homeStartedNow || interactionStamp != lastInteractionMs) return@LaunchedEffect
         if (focusedIndex != scheduledIndex || expandedIndex != scheduledIndex) return@LaunchedEffect
-        
+
         // Only start ExoPlayer if it's NOT a YouTube trailer
         if (scheduledHero is HeroItem.TrailerHero && !scheduledHero.youtubeVideoId.isNullOrBlank()) return@LaunchedEffect
 
+        HomeTrailerTrace.event("playback_requested engine=exo")
         vm.startPreview(scheduledHero)
     }
 
+    // Debug-only timing: the ExoPlayer preview reports PLAYING on its first rendered frame.
+    LaunchedEffect(engineState) {
+        when (engineState) {
+            HeroPreviewEngine.State.LOADING -> HomeTrailerTrace.event("player_buffering engine=exo")
+            HeroPreviewEngine.State.PLAYING -> HomeTrailerTrace.event("first_frame engine=exo")
+            HeroPreviewEngine.State.ERROR -> HomeTrailerTrace.event("player_error engine=exo")
+            HeroPreviewEngine.State.IDLE -> Unit
+        }
+    }
+
     trailerVideoKey?.let { key ->
-        TrailerPlayerScreen(videoKey = key) {
+        Trailer(videoKey = key) {
             trailerVideoKey = null
             homeScope.launch {
                 kotlinx.coroutines.delay(60)
@@ -1102,11 +1165,16 @@ private fun TrendingHeroSection(
             Spacer(Modifier.width(12.dp))
             TrendingControlButton(OwnTVIcon.SKIP_NEXT, nextLabel, onContainerDown) { navigate(1) }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(colors.surfaceContainerHigh)) {
-            Box(
-                modifier = Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(colors.primary),
-            )
-        }
+        // PERF-003: [progress] changes every 80 ms. Read in composition (as a fillMaxWidth fraction) it
+        // recomposed this whole hero about 12 times a second; read only inside drawBehind, each tick is a
+        // redraw of this 3 dp bar and nothing else.
+        val progressColor = colors.primary
+        Box(
+            modifier = Modifier.fillMaxWidth().height(3.dp).background(colors.surfaceContainerHigh).drawBehind {
+                val (left, width) = HeroProgressBar.span(progress, size.width, layoutDirection == LayoutDirection.Rtl)
+                drawRect(color = progressColor, topLeft = Offset(left, 0f), size = Size(width, size.height))
+            },
+        )
       }
     }
 }
@@ -1272,6 +1340,8 @@ private fun HeroRowSection(
     engineState: HeroPreviewEngine.State,
     youtubeFailed: Boolean,
     onYoutubeFailed: () -> Unit,
+    /** BUG-017: whether an automatic preview may play here at all (the same gate as the ExoPlayer preview). */
+    autoPreview: Boolean,
     heroFocusRequester: FocusRequester,
     heroMetadata: Map<String, HomeHeroMetadata>,
     onHeroFocusChanged: (index: Int, hasFocus: Boolean) -> Unit,
@@ -1609,6 +1679,7 @@ private fun HeroRowSection(
                                 engine = heroPreviewEngine,
                                 youtubeFailed = youtubeFailed,
                                 onYoutubeFailed = onYoutubeFailed,
+                                autoPreview = autoPreview,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             if (engineState != HeroPreviewEngine.State.PLAYING) {
@@ -1856,11 +1927,19 @@ private fun HeroPreviewSurface(
     engine: HeroPreviewEngine,
     youtubeFailed: Boolean,
     onYoutubeFailed: () -> Unit,
+    autoPreview: Boolean,
     onStateChanged: (HeroPreviewEngine.State) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (item is HeroItem.TrailerHero && !item.youtubeVideoId.isNullOrBlank()) {
         if (youtubeFailed) return
+        // BUG-017: the YouTube player is only composed while automatic previews may play. Before, the gate stopped
+        // only the ExoPlayer engine; leaving the surface out of composition releases the YouTube player too.
+        if (!HomeAutoPreview.youtubeAllowed(autoPreview)) return
+        // Trailer Stage 1 (P6): never composed while Home is stopped. A YouTube player attached in the background
+        // only receives the lifecycle events from then on, so it would never get the ON_STOP that pauses it.
+        val surfaceLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+        if (!HomeAutoPreview.foreground(surfaceLifecycle.isAtLeast(Lifecycle.State.STARTED))) return
 
         val settings = koinInject<SettingsRepository>()
         val previewAudioEnabled by settings.livePreviewAudio.collectAsStateWithLifecycle(initialValue = true)
@@ -1870,6 +1949,7 @@ private fun HeroPreviewSurface(
 
         var youtubePlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
         val playerView = remember {
+            HomeTrailerTrace.event("player_init engine=youtube")
             runCatching {
                 YouTubePlayerView(context).apply {
                     enableAutomaticInitialization = false
@@ -1892,6 +1972,7 @@ private fun HeroPreviewSurface(
         LaunchedEffect(videoKey, youtubePlayer) {
             val p = youtubePlayer ?: return@LaunchedEffect
             if (BuildConfig.DEBUG) Log.d("HomePreview", "YouTube loadVideo: $videoKey")
+            HomeTrailerTrace.event("playback_requested engine=youtube")
             p.loadVideo(videoKey, 0f)
         }
 
@@ -1900,13 +1981,18 @@ private fun HeroPreviewSurface(
                 override fun onReady(youTubePlayer: YouTubePlayer) {
                     youtubePlayer = youTubePlayer
                     if (BuildConfig.DEBUG) Log.d("HomePreview", "YouTube player ready")
+                    HomeTrailerTrace.event("player_ready engine=youtube")
                     if (previewAudioEnabled) youTubePlayer.unMute() else youTubePlayer.mute()
                 }
 
                 override fun onStateChange(youTubePlayer: YouTubePlayer, state: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState) {
                     if (BuildConfig.DEBUG) Log.d("HomePreview", "YouTube state change: $state")
                     when (state) {
-                        com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING -> onStateChanged(HeroPreviewEngine.State.PLAYING)
+                        com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING -> {
+                            // The IFrame API reports no first-frame event; PLAYING is the closest it exposes.
+                            HomeTrailerTrace.event("playback_reported engine=youtube")
+                            onStateChanged(HeroPreviewEngine.State.PLAYING)
+                        }
                         com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.BUFFERING -> onStateChanged(HeroPreviewEngine.State.LOADING)
                         com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.ENDED -> onStateChanged(HeroPreviewEngine.State.IDLE)
                         else -> Unit
@@ -1970,6 +2056,8 @@ private fun ExpandableRowSection(
     engineState: HeroPreviewEngine.State,
     youtubeFailed: Boolean,
     onYoutubeFailed: () -> Unit,
+    /** BUG-017: whether an automatic preview may play here at all. */
+    autoPreview: Boolean,
     trailerItem: HeroItem.TrailerHero?,
     onItemClick: (Any) -> Unit,
     onFocusChanged: (index: Int, hasFocus: Boolean) -> Unit,
@@ -1988,6 +2076,7 @@ private fun ExpandableRowSection(
     var rowTopLeftInRoot by remember { mutableStateOf(Offset.Zero) }
     var previewRectInRowPx by remember { mutableStateOf<Rect?>(null) }
     val rowState = rememberLazyListState()
+    val itemKeys = remember(items) { HomeRowKeys.of(items) }
 
     LaunchedEffect(expandedIndex) {
         if (expandedIndex < 0) {
@@ -2021,7 +2110,11 @@ private fun ExpandableRowSection(
                 contentPadding = PaddingValues(horizontal = Dimens.HomeRowPaddingH),
                 modifier = Modifier.fillMaxSize().focusGroup(),
             ) {
-                itemsIndexed(items) { index, item ->
+                itemsIndexed(
+                    items,
+                    key = { index, _ -> itemKeys[index] },
+                    contentType = { _, item -> HomeRowKeys.contentType(item) },
+                ) { index, item ->
                     val isExpanded = index == expandedIndex
                     val targetWidth = if (isExpanded) expandedWidth else 150.dp
                     val width by animateDpAsState(
@@ -2098,6 +2191,9 @@ private fun ExpandableRowSection(
 
             val rect = previewRectInRowPx
             if (rect != null && expandedIndex >= 0 && trailerItem != null) {
+                // D1: per trailer, read by the artwork cover AND the spinner below.
+                var youtubeState by remember(trailerItem.itemId) { mutableStateOf(HeroPreviewEngine.State.IDLE) }
+                val youtubeTrailer = !trailerItem.youtubeVideoId.isNullOrBlank()
                 val ox = with(density) { rect.left.toDp() }
                 val oy = with(density) { rect.top.toDp() }
                 val ow = with(density) { rect.width.toDp() }
@@ -2115,18 +2211,17 @@ private fun ExpandableRowSection(
                         Modifier.fillMaxSize().background(Color.Black),
                         contentAlignment = Alignment.Center,
                     ) {
-                        var youtubeState by remember(trailerItem.itemId) { mutableStateOf(HeroPreviewEngine.State.IDLE) }
-                        
                         HeroPreviewSurface(
                             item = trailerItem,
                             engine = heroPreviewEngine,
                             youtubeFailed = youtubeFailed,
                             onYoutubeFailed = onYoutubeFailed,
+                            autoPreview = autoPreview,
                             onStateChanged = { youtubeState = it },
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        val isPlaying = if (!trailerItem.youtubeVideoId.isNullOrBlank()) {
+                        val isPlaying = if (youtubeTrailer) {
                             youtubeState == HeroPreviewEngine.State.PLAYING
                         } else {
                             engineState == HeroPreviewEngine.State.PLAYING
@@ -2212,7 +2307,12 @@ private fun ExpandableRowSection(
                         )
                     }
 
-                    if (engineState == HeroPreviewEngine.State.LOADING) {
+                    if (HomeAutoPreview.rowLoading(
+                            youtubeTrailer = youtubeTrailer,
+                            youtubeLoading = youtubeState == HeroPreviewEngine.State.LOADING,
+                            engineLoading = engineState == HeroPreviewEngine.State.LOADING,
+                        )
+                    ) {
                         OwnTVSpinner(
                             sizeDp = 18,
                             modifier = Modifier

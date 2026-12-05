@@ -1,6 +1,7 @@
 package tv.own.owntv.rooms
 
 import kotlinx.coroutines.flow.first
+import tv.own.owntv.core.content.LiveChannelAccess
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.database.entity.ChannelEntity
@@ -10,18 +11,30 @@ sealed interface ChannelResolutionResult {
     data class Resolved(val channel: ChannelEntity) : ChannelResolutionResult
     object Unavailable : ChannelResolutionResult
     object Ambiguous : ChannelResolutionResult
+    /** ROOMS-008: the room's channel exists but the active profile may not watch it (or its rules are unknown). */
+    object Restricted : ChannelResolutionResult
 }
 
+/**
+ * Finds the local channel a room plays. ROOMS-008: every candidate passes the active profile's Live TV
+ * rules ([LiveChannelAccess]: Kids adult filter, hidden groups and channels) before it can be chosen, and
+ * when those rules cannot be established nothing resolves (fail closed). Candidates the profile may not
+ * watch are dropped before disambiguation, so a restricted match never decides the result.
+ */
 class RoomChannelResolver(
     private val channelDao: ChannelDao,
     private val sourceDao: SourceDao? = null,
-    private val settingsRepository: SettingsRepository? = null
+    private val settingsRepository: SettingsRepository? = null,
+    private val channelAccess: suspend () -> LiveChannelAccess?,
 ) {
     suspend fun resolve(channelRef: RoomChannelReference?): ChannelResolutionResult {
         if (channelRef == null) return ChannelResolutionResult.Unavailable
+        val access = channelAccess() ?: return ChannelResolutionResult.Restricted
 
-        suspend fun disambiguate(matches: List<ChannelEntity>): ChannelResolutionResult {
-            if (matches.isEmpty()) return ChannelResolutionResult.Unavailable
+        suspend fun disambiguate(found: List<ChannelEntity>): ChannelResolutionResult {
+            if (found.isEmpty()) return ChannelResolutionResult.Unavailable
+            val matches = found.filter(access::allows)
+            if (matches.isEmpty()) return ChannelResolutionResult.Restricted
             if (matches.size == 1) return ChannelResolutionResult.Resolved(matches.first())
 
             val activeSourceId = runCatching {

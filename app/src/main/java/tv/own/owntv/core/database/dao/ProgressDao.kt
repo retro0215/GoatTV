@@ -4,16 +4,59 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import tv.own.owntv.core.database.entity.PlaybackProgressEntity
 import tv.own.owntv.core.model.MediaType
 
 /** Resume positions for VOD and episodes (per profile). */
 @Dao
-interface ProgressDao {
-    /** One row per (profile, type, item); REPLACE updates position via the unique index. */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun save(progress: PlaybackProgressEntity)
+interface ProgressDao : KeyedRows {
+    /**
+     * One row per (profile, type, item): updates the position on the existing row, or adds the row. Phase 10O: it used
+     * to be `INSERT OR REPLACE`, a delete plus an insert that gave the row a new id on every save.
+     */
+    @Transaction
+    suspend fun save(progress: PlaybackProgressEntity) {
+        if (updateByKey(progress.profileId, progress.mediaType, progress.itemId, progress.positionMs, progress.durationMs, progress.updatedAt) == 0) {
+            insertIgnore(progress.copy(id = 0))
+        }
+    }
+
+    @Query(UserDataRelinkSql.P_UPDATE_BY_KEY)
+    suspend fun updateByKey(profileId: Long, type: MediaType, itemId: Long, positionMs: Long, durationMs: Long, updatedAt: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(progress: PlaybackProgressEntity): Long
+
+    @Query(UserDataRelinkSql.P_FIND)
+    override suspend fun findKeyed(profileId: Long, type: MediaType, itemId: Long): KeyedRow?
+
+    @Query(UserDataRelinkSql.P_REPOINT)
+    override suspend fun repointRow(rowId: Long, newItemId: Long): Int
+
+    @Query(UserDataRelinkSql.P_DELETE_ROW)
+    override suspend fun deleteRow(rowId: Long): Int
+
+    /** Re-sync: moves the row to the item's new id without writing its values (see [relinkByKey]). */
+    @Transaction
+    suspend fun relinkItem(profileId: Long, type: MediaType, oldItemId: Long, newItemId: Long): RelinkOutcome =
+        relinkByKey(profileId, type, oldItemId, newItemId)
+
+    /**
+     * A resume point kept aside while its content was missing: added if the item has no row, applied only if it is
+     * strictly newer (by `updatedAt`, never by position) than the row there. An equal time keeps the existing row.
+     */
+    @Transaction
+    suspend fun saveIfNewer(progress: PlaybackProgressEntity): Boolean {
+        val current = findKeyed(progress.profileId, progress.mediaType, progress.itemId)
+        return when {
+            current == null -> insertIgnore(progress.copy(id = 0)) != -1L
+            progress.updatedAt > current.at ->
+                updateByKey(progress.profileId, progress.mediaType, progress.itemId, progress.positionMs, progress.durationMs, progress.updatedAt) > 0
+            else -> false
+        }
+    }
 
     @Query("SELECT * FROM playback_progress WHERE profileId = :profileId AND mediaType = :type AND itemId = :itemId")
     fun observe(profileId: Long, type: MediaType, itemId: Long): Flow<PlaybackProgressEntity?>

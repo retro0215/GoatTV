@@ -95,7 +95,7 @@ fun SportsScreen(
     val vm: SportsViewModel = koinViewModel()
     val liveVm: LiveViewModel = koinViewModel()
     val msVm: MultiscreenViewModel = koinViewModel()
-    val sections by vm.sportsSections.collectAsStateWithLifecycle()
+    val builtSections by vm.sportsSections.collectAsStateWithLifecycle()
     val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
     val previewArmed by liveVm.previewArmed.collectAsStateWithLifecycle()
     val previewState by liveVm.previewEngine.state.collectAsStateWithLifecycle()
@@ -128,7 +128,12 @@ fun SportsScreen(
     // The card that opened the details panel gets focus back when the panel closes.
     var eventReturnFocus by remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
     val whereToWatch by eventsVm.whereToWatch.collectAsStateWithLifecycle()
-    var contextChannel by remember { mutableStateOf<ChannelEntity?>(null) }
+    val profileId by vm.activeProfileId.collectAsStateWithLifecycle()
+    val channelAccess by vm.access.collectAsStateWithLifecycle()
+    // BUG-025: the list kept since the last visit can be the previous profile's; it is checked again for this one.
+    val sections = remember(builtSections, channelAccess) { vm.showable(builtSections) }
+    // The long-press menu names a channel, so it does not outlive the profile that opened it.
+    var contextChannel by remember(profileId) { mutableStateOf<ChannelEntity?>(null) }
     val eventOverlayOpen = selectedEventId != null || whereToWatch != null || contextChannel != null
     // The long-press Multiscreen menu is an event modal too: no automatic preview behind it.
     androidx.compose.runtime.LaunchedEffect(contextChannel != null) { eventsVm.setEventMenuOpen(contextChannel != null) }
@@ -149,8 +154,11 @@ fun SportsScreen(
 
     val toast = tv.own.owntv.ui.components.rememberInAppToast()
     val multiscreenFullMessage = stringResource(R.string.content_multiscreen_full)
+    val multiscreenConnectionLimitMessage = stringResource(R.string.content_multiscreen_connection_limit)
+    val multiscreenNotAllowedMessage = stringResource(R.string.content_multiscreen_not_allowed)
+    val channelGoneMessage = stringResource(R.string.content_channel_unavailable)
 
-    SportsPreviewDriver(eventsVm, liveVm, previewChannel, previewArmed)
+    SportsPreviewDriver(eventsVm, liveVm, previewChannel, previewArmed, channelAccess, vm::mayPlay)
     val onEventFocused = remember(eventsVm) { { event: SportsEvent -> eventsVm.onEventFocused(event) } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val slateNow = (eventsState as? SportsLiveState.Content)?.slate
@@ -159,7 +167,8 @@ fun SportsScreen(
     fun watchEventChannel(event: SportsEvent, channelId: Long) {
         scope.launch {
             val verified = eventsVm.verifiedChannels(event)
-            val pick = verified.firstOrNull { it.channel.id == channelId } ?: return@launch
+            // BUG-030: the feed went (or is no longer allowed): say so instead of doing nothing.
+            val pick = verified.firstOrNull { it.channel.id == channelId } ?: run { toast.show(channelGoneMessage); return@launch }
             // Explicit choice first (the pane resumes this feed when fullscreen returns), then close:
             // closing a modal with an explicit feed playing never restarts the automatic dwell.
             eventsVm.previewFeed(event, pick.channel)
@@ -170,7 +179,7 @@ fun SportsScreen(
     }
     fun previewEventChannel(event: SportsEvent, channelId: Long) {
         scope.launch {
-            val pick = eventsVm.reverify(event, channelId) ?: return@launch
+            val pick = eventsVm.reverify(event, channelId) ?: run { toast.show(channelGoneMessage); return@launch }
             eventsVm.previewFeed(event, pick.channel) // intentional: plays now, no dwell
             eventsVm.closeWhereToWatch()
         }
@@ -237,8 +246,9 @@ fun SportsScreen(
                     .background(colors.surfaceContainerLowest),
                 contentAlignment = Alignment.Center,
             ) {
-                SportsPreviewPane(eventsVm, eventsState, liveVm, previewState) {
-                    val currentChannel = previewChannel
+                SportsPreviewPane(eventsVm, eventsState, liveVm, previewState, channelAccess, vm::mayPlay) {
+                    // BUG-025: the last focused channel outlives a profile switch; its name, logo and picture must not.
+                    val currentChannel = previewChannel?.takeIf { channelAccess != null && vm.mayPlay(it) }
                     if (currentChannel != null) {
                         if (!currentChannel.displayLogoUrl.isNullOrBlank()) {
                             AsyncImage(
@@ -336,6 +346,7 @@ fun SportsScreen(
             ) {
                 SportsEventsArea(
                     state = eventsState,
+                    onRetry = eventsVm::retryNow,
                     query = eventsQuery,
                     onEventClick = { event, requester ->
                         eventReturnFocus = requester
@@ -366,7 +377,8 @@ fun SportsScreen(
                             SportsSectionRow(
                                 sectionData = sectionData,
                                 onChannelClick = { channel ->
-                                    onOpenChannel(channel, sectionData.channels)
+                                    // BUG-025: checked again at play time, not only by what the row lists.
+                                    if (vm.mayPlay(channel)) onOpenChannel(channel, sectionData.channels.filter(vm::mayPlay))
                                 },
                                 onChannelLongClick = { channel ->
                                     contextChannel = channel
@@ -393,7 +405,12 @@ fun SportsScreen(
                 tv.own.owntv.features.sports.live.SportsFightDetails(event = selectedEvent, league = selectedLeague, onDismiss = { eventsVm.closeEvent() })
             } else {
                 // Actions over LOCALLY verified channels only (Close alone while event channels are off).
-                val verified by androidx.compose.runtime.produceState<List<tv.own.owntv.features.sports.live.ResolvedSportsChannel>>(emptyList(), selectedEvent.id) {
+                // BUG-030: keyed on the event's channels and the profile's rules too (it was the id only), so channels
+                // arriving or going while the panel is open change its Watch / Select Channel actions.
+                val verified by androidx.compose.runtime.produceState<List<tv.own.owntv.features.sports.live.ResolvedSportsChannel>>(
+                    emptyList(), selectedEvent.id, selectedEvent.channels, channelAccess,
+                ) {
+                    if (channelAccess == null) value = emptyList() // BUG-025: not the previous profile's actions meanwhile
                     value = eventsVm.verifiedChannels(selectedEvent)
                 }
                 SportsEventDetails(
@@ -433,7 +450,7 @@ fun SportsScreen(
                     onPick = { channelId ->
                         if (wtw.purpose == SportsWhereToWatchPurpose.MULTISCREEN) {
                             scope.launch {
-                                val pick = eventsVm.reverify(wtwEvent, channelId) ?: return@launch
+                                val pick = eventsVm.reverify(wtwEvent, channelId) ?: run { toast.show(channelGoneMessage); return@launch }
                                 contextChannel = pick.channel
                                 eventsVm.closeWhereToWatch()
                             }
@@ -460,8 +477,11 @@ fun SportsScreen(
                     if (msVm.isInMultiscreen(ch.id)) {
                         msVm.removeChannel(ch.id)
                     } else {
-                        if (!msVm.addChannel(ch)) {
-                            toast.show(multiscreenFullMessage)
+                        when (msVm.addChannel(ch)) {
+                            tv.own.owntv.features.multiscreen.MultiscreenAddResult.FULL -> toast.show(multiscreenFullMessage)
+                            tv.own.owntv.features.multiscreen.MultiscreenAddResult.NOT_ALLOWED -> toast.show(multiscreenNotAllowedMessage)
+                            tv.own.owntv.features.multiscreen.MultiscreenAddResult.ADDED -> Unit
+                            tv.own.owntv.features.multiscreen.MultiscreenAddResult.CONNECTION_LIMIT -> toast.show(multiscreenConnectionLimitMessage)
                         }
                     }
                     contextChannel = null
@@ -489,20 +509,26 @@ private fun SportsPreviewDriver(
     liveVm: LiveViewModel,
     previewChannel: ChannelEntity?,
     previewArmed: Boolean,
+    access: tv.own.owntv.core.content.LiveChannelAccess?,
+    mayPlay: (ChannelEntity) -> Boolean,
 ) {
+    androidx.compose.runtime.DisposableEffect(liveVm) { onDispose { liveVm.cancelPreviewLookup() } }
     val previewMode by eventsVm.previewMode.collectAsStateWithLifecycle()
     val channelKey = if (previewMode == SportsPreviewMode.ChannelVideo) previewChannel?.id else null
-    androidx.compose.runtime.LaunchedEffect(previewMode, channelKey, previewArmed) {
-        when (val mode = previewMode) {
-            SportsPreviewMode.ChannelVideo -> {
-                if (!previewArmed) return@LaunchedEffect
-                val ch = previewChannel ?: return@LaunchedEffect
-                delay(400L) // 400ms Sports focus debounce
-                liveVm.playPreview(ch)
-            }
-            is SportsPreviewMode.EventGameCenter -> liveVm.stopPanePreview()
-            is SportsPreviewMode.EventVideo -> liveVm.playPreview(mode.channel)
-        }
+    // BUG-025: every preview is checked against the active profile's rules right before it plays. A feed
+    // remembered from before a profile switch, or any channel the profile may not watch, never starts; the
+    // effect re-runs when the rules change, so a refused feed stops and an allowed one resumes.
+    val previewReady by liveVm.previewReady.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(previewMode, channelKey, previewArmed, access, previewReady) {
+        driveSportsPreview(
+            mode = previewMode,
+            focusedChannel = previewChannel,
+            armed = previewArmed,
+            mayPlay = mayPlay,
+            settle = { delay(400L) }, // 400ms Sports focus debounce
+            play = { liveVm.previewFromSports(it, mayPlay) },
+            stop = liveVm::stopPanePreview,
+        )
     }
 }
 
@@ -516,6 +542,8 @@ private fun androidx.compose.foundation.layout.BoxScope.SportsPreviewPane(
     eventsState: SportsLiveState,
     liveVm: LiveViewModel,
     engineState: LivePreviewEngine.State,
+    access: tv.own.owntv.core.content.LiveChannelAccess?,
+    mayPlay: (ChannelEntity) -> Boolean,
     channelContent: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val previewMode by eventsVm.previewMode.collectAsStateWithLifecycle()
@@ -526,7 +554,8 @@ private fun androidx.compose.foundation.layout.BoxScope.SportsPreviewPane(
         is SportsPreviewMode.EventVideo -> mode.eventId
         SportsPreviewMode.ChannelVideo -> null
     }?.let { id -> slate?.eventsById?.get(id) }
-    val videoMode = previewMode as? SportsPreviewMode.EventVideo
+    // BUG-025: the event video names its channel, so it shows only while this profile may watch it (else Game Center).
+    val videoMode = (previewMode as? SportsPreviewMode.EventVideo)?.takeIf { access != null && mayPlay(it.channel) }
     if (focusedEvent != null && videoMode != null) {
         SportsEventVideoPane(
             event = focusedEvent,
@@ -534,6 +563,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SportsPreviewPane(
             engine = liveVm.previewEngine,
             engineState = engineState,
             onFailed = { eventsVm.onEventVideoFailed(focusedEvent.id) },
+            onThisChannel = { liveVm.previewIsOn(videoMode.channel) },
         )
     } else if (focusedEvent != null) {
         SportsGameCenterPreview(
@@ -554,6 +584,8 @@ private fun androidx.compose.foundation.layout.BoxScope.SportsPreviewPane(
 @Composable
 private fun SportsEventsArea(
     state: SportsLiveState,
+    /** BUG-024: refresh now (the automatic retry may be minutes away). */
+    onRetry: () -> Unit,
     query: String,
     onEventClick: (SportsEvent, androidx.compose.ui.focus.FocusRequester) -> Unit,
     onFocused: () -> Unit,
@@ -571,12 +603,23 @@ private fun SportsEventsArea(
             OwnTVSpinner(sizeDp = 24)
             Text(stringResource(R.string.sports_events_loading), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
         }
-        SportsLiveState.TemporarilyUnavailable -> Text(
-            text = stringResource(R.string.sports_events_unavailable),
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurfaceVariant,
+        SportsLiveState.TemporarilyUnavailable -> Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(start = 4.dp),
-        )
+        ) {
+            Text(
+                text = stringResource(R.string.sports_events_unavailable),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+            )
+            tv.own.owntv.ui.components.OwnTVButton(
+                label = stringResource(R.string.common_retry),
+                onClick = onRetry,
+                compact = true,
+                modifier = Modifier.onFocusChanged { if (it.isFocused) onFocused() },
+            )
+        }
         is SportsLiveState.Content -> {
             val popularTitle = stringResource(R.string.sports_popular_events)
             // One row per grouped sport (Soccer = every enabled competition); titles localized here.

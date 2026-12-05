@@ -48,6 +48,10 @@ class ExoSubtitleEngine(
     private val budget: PlayerBudget,
     private val callbacks: Callbacks,
 ) {
+    /** VOD reconnects: this item has shown a picture, so a later network failure is an interruption, not a refusal. */
+    @Volatile private var renderedThisItem = false
+    @Volatile private var lastStartUrl: String? = null
+
     /** Hooks back into [OwnTVPlayer]'s StateFlows (all fire on the main thread). */
     interface Callbacks {
         fun onPlayingChanged(playing: Boolean)
@@ -64,6 +68,11 @@ class ExoSubtitleEngine(
         fun onAudioCandidates(candidates: List<AudioCandidate>) {}
         /** The outcome of re-finding a carried pick in this engine's list (5B). */
         fun onAudioCarry(result: CarryResult, applied: Boolean) {}
+        /**
+         * VOD reconnects: a network failure after this item had rendered (status = the HTTP code when the server
+         * answered, [retryAfterMs] its valid Retry-After). True = the owner reconnects; false = report [onError].
+         */
+        fun onRecoverableInterruption(httpStatus: Int?, retryAfterMs: Long?): Boolean = false
         /** Text/image subtitle tracks from the active file — [OwnTVPlayer] shows these in the HUD while
          *  this engine owns playback as a VOD engine (mpv never probed the file, so its list is empty). */
         fun onTextTracks(tracks: List<TrackOption>)
@@ -250,6 +259,7 @@ class ExoSubtitleEngine(
         }
 
         override fun onRenderedFirstFrame() {
+            renderedThisItem = true
             firstFrameSeen = true
             mainHandler.removeCallbacks(noVideoTimeout)
             callbacks.onFirstFrame()
@@ -282,8 +292,28 @@ class ExoSubtitleEngine(
                 onSoftwareRescue?.invoke(url, isArchiveItem)
                 return
             }
+            // VOD reconnects: a connection that failed after the picture had started is offered to the owner's
+            // bounded reconnect budget first. ExoPlayer's own load retries inside the connection are already spent
+            // when this fires, so the two never run at once.
+            if (renderedThisItem && error.errorCode in INTERRUPTION_ERROR_CODES) {
+                val (status, retryAfter) = interruptionDetails(error)
+                if (callbacks.onRecoverableInterruption(status, retryAfter)) return
+            }
             callbacks.onError(friendlyFailure(error))
         }
+    }
+
+    /** The HTTP status and a valid Retry-After (ms) of a failed load, when the server answered. */
+    private fun interruptionDetails(error: PlaybackException): Pair<Int?, Long?> {
+        var cause: Throwable? = error.cause
+        while (cause != null) {
+            if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                val header = cause.headerFields.entries.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value?.firstOrNull()
+                return cause.responseCode to VodReconnect.parseRetryAfter(header, System.currentTimeMillis())
+            }
+            cause = cause.cause
+        }
+        return null to null
     }
 
     /** Build (if needed) and start playback of [url] at [positionMs] on [surface], selecting the image
@@ -317,6 +347,9 @@ class ExoSubtitleEngine(
         pendingSubLang = subLang
         pendingSubTypeIndex = subTypeIndex
         pendingAudioChoice = audioChoice
+        // VOD reconnects: a restart of the same item (a reconnect, the software rung) keeps "it has rendered".
+        if (url != lastStartUrl) renderedThisItem = false
+        lastStartUrl = url
         subtitleApplied = false
         firstFrameSeen = false
         reachedReady = false
@@ -1088,6 +1121,14 @@ class ExoSubtitleEngine(
 
         /** Failures a different (software) decoder can plausibly fix — see the software rescue in
          *  `onPlayerError`. Everything else (network, source, DRM, renderer/timeout) goes to mpv. */
+        /** VOD reconnects: failures of the connection itself (a refused status is classified by the owner). */
+        val INTERRUPTION_ERROR_CODES = setOf(
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        )
+
         val DECODE_ERROR_CODES = setOf(
             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
             PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,

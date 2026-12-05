@@ -25,6 +25,8 @@ class KoinWorkerFactory : WorkerFactory() {
                 koin.get(),
             )
             EpgAutoRefreshWorker::class.java.name -> EpgAutoRefreshWorker(appContext, workerParameters, koin.get())
+            tv.own.owntv.core.storage.StorageMaintenanceWorker::class.java.name ->
+                tv.own.owntv.core.storage.StorageMaintenanceWorker(appContext, workerParameters, koin.get())
             TrendingRefreshWorker::class.java.name -> TrendingRefreshWorker(
                 appContext,
                 workerParameters,
@@ -60,10 +62,10 @@ class KoinWorkerFactory : WorkerFactory() {
                 koin.get(),
                 koin.get(),
             )
+            ReminderRescheduleWorker::class.java.name -> ReminderRescheduleWorker(appContext, workerParameters, koin.get())
             ReminderWorker::class.java.name -> ReminderWorker(
                 appContext,
                 workerParameters,
-                koin.get(),
                 koin.get(),
             )
             else -> null

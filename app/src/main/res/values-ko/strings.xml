@@ -146,4 +146,53 @@
     <plurals name="sync_status_trending_below_minimum">
         <item quantity="other">지금 인기 급상승 항목 숨김 · 일치 항목이 <xliff:g id="count">%1$d</xliff:g>개뿐임</item>
     </plurals>
+    <string name="room_channel_restricted_desc">이 방의 채널은 이 프로필에서 볼 수 없습니다.</string>
+    <string name="room_unavailable">이 방은 더 이상 사용할 수 없습니다.</string>
+    <string name="sports_watch_choose_playlist">이 이벤트의 채널을 보려면 설정에서 활성 플레이리스트를 선택하세요.</string>
+    <string name="room_screen_title">소셜 방</string>
+    <string name="room_screen_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> 소셜 방</string>
+    <string name="room_list_title">이용 가능한 방</string>
+    <string name="room_list_loading">방을 불러오는 중…</string>
+    <string name="room_list_error">소셜 방을 불러올 수 없음</string>
+    <string name="room_list_empty">이용 가능한 소셜 방 없음</string>
+    <string name="room_status_upcoming">예정</string>
+    <string name="room_status_upcoming_at">예정 • <xliff:g id="time">%1$s</xliff:g> 시작</string>
+    <string name="room_status_ended">종료됨</string>
+    <string name="room_opens_at">방 시작 시간: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">방 시작 시간: <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">방이 열려 있지 않습니다</string>
+    <string name="room_select">선택 →</string>
+    <string name="room_locked">잠김 🔒</string>
+    <string name="room_upcoming">아직 시작되지 않은 방입니다</string>
+    <string name="room_closed">종료되었거나 닫힌 방입니다</string>
+    <string name="room_viewer">시청자</string>
+    <string name="room_connect_phone">휴대전화 연결</string>
+    <string name="room_phone_connected">휴대전화 연결됨</string>
+    <string name="room_chat_title">채팅</string>
+    <string name="pairing_title">휴대전화 연결</string>
+    <string name="pairing_subtitle">모바일 기기를 연결하여 <xliff:g id="brand_name">%1$s</xliff:g> 소셜 방을 제어하세요</string>
+    <string name="pairing_loading">안전한 페어링 세션을 준비하는 중…</string>
+    <string name="pairing_scan_qr">QR 코드 스캔</string>
+    <string name="pairing_qr_description">페어링 QR 코드</string>
+    <string name="pairing_enter_code">또는 코드 입력</string>
+    <string name="pairing_code_expires">코드 만료까지: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">스캔하고 싶지 않으신가요?\n휴대전화에서 <xliff:g id="address">%1$s</xliff:g> 주소로 이동한 다음\n위의 6자리 코드를 입력하세요.</string>
+    <string name="pairing_instructions">안내:</string>
+    <string name="pairing_step_open">1. 휴대전화에서 <xliff:g id="address">%1$s</xliff:g> 주소를 여세요.</string>
+    <string name="pairing_step_scan">2. QR 코드를 스캔하거나 6자리 코드를 입력하여 연결하세요.</string>
+    <string name="pairing_connected_title">휴대전화 연결됨</string>
+    <string name="pairing_connected_room">소셜 방에 연결되었습니다.</string>
+    <string name="pairing_connected_phone">휴대전화가 연결되었습니다.</string>
+    <string name="pairing_expired">페어링 코드가 만료되었습니다</string>
+    <string name="pairing_new_code">새 코드 생성</string>
+    <string name="pairing_cancelled">페어링이 취소되었습니다</string>
+    <string name="pairing_failed">페어링 코드를 만들지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.</string>
+    <string name="common_nav_social_rooms">소셜 방</string>
+    <string name="room_channel_unavailable">● 채널을 이용할 수 없음</string>
+    <string name="room_chat_input_indicator">채팅은 연결된 휴대전화에서 보냅니다</string>
+    <string name="room_loading_channel">채널을 불러오는 중…</string>
+    <string name="room_loading_feed">실시간 방송을 불러오는 중…</string>
+    <string name="room_no_messages">아직 메시지가 없습니다.\n연결된 휴대전화에서 보내세요.</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> 님이 <xliff:g id="emoji">%2$s</xliff:g> 반응을 보냈습니다</string>
+    <string name="room_channel_unresolved_desc">연결된 실시간 채널을 이 기기에서 찾을 수 없습니다.</string>
 </resources>

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -33,7 +34,10 @@ import tv.own.owntv.core.database.entity.MovieEntity
 import tv.own.owntv.core.database.entity.SeriesEntity
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.ActiveProfileSources
-import tv.own.owntv.core.repository.activeProfileSources
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.whileProfileShown
+import tv.own.owntv.core.repository.currentProfileSources
+import tv.own.owntv.core.repository.profileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
 
 /** The Favorites screen's tabs, in their on-screen order. */
@@ -107,21 +111,35 @@ class FavoritesViewModel(
     /** Entering Favorites from another destination starts on Live; returning from its own player/details does not. */
     fun resetTab() { _tab.value = FavoritesTab.LIVE }
 
-    private val active: StateFlow<ActiveProfileSources?> = activeProfileSources(settings, sourceDao)
+    private val active: StateFlow<ActiveProfileSources?> = currentProfileSources(settings, sourceDao)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val state: StateFlow<FavoritesState> = activeProfileSources(settings, sourceDao)
-        .flatMapLatest { a ->
-            if (a.profileId < 0) flowOf(FavoritesState(loading = false))
-            else combine(liveFlow(a), movieFlow(a), seriesFlow(a)) { l, m, s ->
-                FavoritesState(loading = false, live = l, movies = m, series = s)
-            }
-        }
-        .catch { emit(FavoritesState(loading = false, error = true)) }
-        .flowOn(Dispatchers.Default) // filtering a long favorites list never runs on the main thread
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FavoritesState())
+    /** Where the lists are built: filtering a long favorites list never runs on the main thread. Internal so a test
+     *  can run it on its own scheduler; never changed in the app. */
+    internal var workDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
 
-    private fun isKids(profileId: Long): Flow<Boolean> = profileDao.observeById(profileId).map { it?.isKids == true }
+    /**
+     * Phase 10N: per profile. A profile change shows "loading" at once (also when this screen is closed), drops
+     * whatever the previous profile's queries still return, and a failed load no longer ends the updates for every
+     * later profile. Saved favorites are only read here.
+     */
+    val state: StateFlow<FavoritesState> by lazy {
+        settings.activeProfileId.distinctUntilChanged()
+            .currentOnly(owner = { it }, none = FavoritesState()) { pid ->
+                if (pid < 0) flowOf(FavoritesState(loading = false))
+                else profileSources(settings, sourceDao, pid).distinctUntilChanged()
+                    .flatMapLatest { a ->
+                        combine(liveFlow(a), movieFlow(a), seriesFlow(a)) { l, m, s ->
+                            FavoritesState(loading = false, live = l, movies = m, series = s)
+                        }
+                    }
+                    .catch { emit(FavoritesState(loading = false, error = true)) }
+            }
+            .flowOn(workDispatcher)
+            .stateIn(viewModelScope, whileProfileShown(settings.activeProfileId), FavoritesState())
+    }
+
+    private fun isKids(profileId: Long): Flow<Boolean> = profileDao.observeById(profileId).map { it?.isKids != false }
 
     private fun liveFlow(a: ActiveProfileSources): Flow<List<ChannelEntity>> {
         val ids = a.liveSourceIds

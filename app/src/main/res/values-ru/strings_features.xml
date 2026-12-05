@@ -196,4 +196,50 @@
     <string name="home_trending_resume">Продолжить</string>
     <string name="home_trending_next">Следующий</string>
     <string name="home_trending_unavailable">Эта версия больше недоступна</string>
+    <string name="profiles_add_from_gate_blocked">Чтобы добавить профиль, откройте «Настройки → Профили» в профиле родителя.</string>
+    <string name="profiles_manage_kids_blocked">Изменять профили можно только из профиля родителя.</string>
+    <string name="profiles_manage_pin_again">Чтобы внести это изменение, снова введите PIN-код профиля.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> минуту</item>
+        <item quantity="few">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> минуты</item>
+        <item quantity="many">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> минут</item>
+        <item quantity="other">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> минуты</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> секунду</item>
+        <item quantity="few">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> секунды</item>
+        <item quantity="many">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> секунд</item>
+        <item quantity="other">Слишком много неверных PIN-кодов — повторите попытку через <xliff:g id="count">%1$d</xliff:g> секунды</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">Автоматическое исправление не удалось после нескольких попыток. База данных на этом устройстве остаётся без изменений.</string>
+    <string name="recovery_busy">База данных занята или хранилище не ответило. Повторите попытку чуть позже. Ничего не удалено.</string>
+    <string name="recovery_continue">Продолжить</string>
+    <string name="recovery_damaged_body">Часть файла базы данных повреждена — такое бывает после отключения питания. Ничего не удалено.\n\nИсправление скопирует ваши профили, плейлисты, избранное, историю и настройки в новую базу данных. Программа передач и часть кэшированных данных при необходимости будут загружены заново. Это может занять несколько минут.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g>: обнаружена повреждённая база данных</string>
+    <string name="recovery_lost_downloads">загрузки</string>
+    <string name="recovery_lost_favorites">избранное</string>
+    <string name="recovery_lost_history">история и прогресс просмотра</string>
+    <string name="recovery_lost_other">другие настройки</string>
+    <string name="recovery_lost_playlists">плейлисты</string>
+    <string name="recovery_lost_profiles">профили</string>
+    <string name="recovery_lost_reminders">напоминания</string>
+    <string name="recovery_repair">Исправить</string>
+    <string name="recovery_repairing">Идёт исправление… Не выключайте устройство.</string>
+    <string name="recovery_result_all">Исправление завершено. Все ваши данные восстановлены.</string>
+    <string name="recovery_result_catalog">Исправление завершено. Ваши профили, плейлисты, избранное, история и настройки восстановлены. Некоторые каналы или материалы вернутся при следующем обновлении плейлиста, и, возможно, их придётся снова добавить в избранное.</string>
+    <string name="recovery_result_customer">Исправление завершено. Ваши профили, плейлисты, избранное, история и настройки восстановлены. Программа передач и кэшированные данные будут загружены заново.</string>
+    <string name="recovery_result_failed">Не удалось исправить базу данных. Она остаётся на этом устройстве без изменений.</string>
+    <string name="recovery_result_low_storage">Недостаточно свободного места для исправления. Освободите около <xliff:g id="size">%1$s</xliff:g> и повторите попытку. Ничего не изменено.</string>
+    <string name="recovery_result_no_damage">Повреждений не обнаружено. Ничего не изменено.</string>
+    <string name="recovery_result_partial">Исправление завершено, но часть ваших данных восстановить не удалось (<xliff:g id="lost">%1$s</xliff:g>). Копия повреждённой базы данных сохранена на этом устройстве.</string>
+    <string name="recovery_storage_full">Память устройства заполнена, поэтому базу данных нельзя открыть. Освободите немного места и повторите попытку. Ничего не удалено.</string>
+    <string name="update_damaged_download">Обновление загрузилось не полностью или повреждено, поэтому оно не было установлено. Проверьте подключение и повторите попытку.</string>
+    <string name="update_discovery_incomplete">При проверке обновлений не удалось найти последнюю версию этого приложения. Повторите попытку позже.</string>
+    <string name="update_install_permission">У приложения <xliff:g id="app_name">%1$s</xliff:g> пока нет разрешения на установку обновлений. Нажмите «Попробовать ещё раз», чтобы открыть настройку, включите «Установка неизвестных приложений» и снова запустите обновление. Если настройка не откроется, найдите её в разделе «Настройки», «Приложения», «Специальный доступ».</string>
+    <string name="update_install_rejected">Системный установщик отклонил обновление: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Недостаточно свободного места для обновления. Освободите около <xliff:g id="size">%1$s</xliff:g> и повторите попытку.</string>
+    <string name="update_not_newer">Загруженное обновление не новее установленной версии, поэтому оно не было установлено.</string>
+    <string name="update_not_this_app">Загруженный файл не является действительным обновлением этого приложения, поэтому он не был установлен.</string>
+    <string name="update_rate_limited">Сервер обновлений сейчас перегружен. Повторите попытку позже.</string>
+    <string name="update_untrusted_source">Обновление получено не с официального сервера релизов по защищённому соединению, поэтому оно не было загружено.</string>
 </resources>

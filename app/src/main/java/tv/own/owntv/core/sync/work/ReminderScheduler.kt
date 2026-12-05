@@ -12,10 +12,12 @@ import java.util.concurrent.TimeUnit
 
 object ReminderScheduler {
     private const val TAG = "REMINDER_SCHEDULER"
+    /** The warning comes this long before the start. */
+    const val WARNING_LEAD_MS = 60_000L
 
     fun schedule(context: Context, reminder: ReminderEntity) {
         val now = System.currentTimeMillis()
-        val warningTrigger = maxOf(now, reminder.programStartMs - 60_000L)
+        val warningTrigger = maxOf(now, reminder.programStartMs - WARNING_LEAD_MS)
         val autotuneTrigger = maxOf(now, reminder.programStartMs)
 
         val warningDelayMs = maxOf(0L, warningTrigger - now)
@@ -60,6 +62,8 @@ object ReminderScheduler {
             ExistingWorkPolicy.REPLACE,
             autotuneReq,
         )
+        // COMPAT-002: plus an exact, wall-clock alarm where Android permits one (WorkManager above stays as the fallback).
+        runCatching { ReminderAlarms.schedule(context, reminder, now) }
         Log.d(TAG, "REMINDER_SCHEDULED: channelId=${reminder.channelId}, title=${reminder.programTitle}")
     }
 
@@ -67,6 +71,7 @@ object ReminderScheduler {
         Log.d(TAG, "REMINDER_CANCELLED: channelId=$channelId, start=$programStartMs")
         WorkManager.getInstance(context).cancelUniqueWork(warningWorkName(channelId, programStartMs))
         WorkManager.getInstance(context).cancelUniqueWork(autotuneWorkName(channelId, programStartMs))
+        runCatching { ReminderAlarms.cancel(context, channelId, programStartMs) } // COMPAT-002
     }
 
     /** Unique WorkManager names; [schedule] and [cancel] must agree, so both read them from here. */

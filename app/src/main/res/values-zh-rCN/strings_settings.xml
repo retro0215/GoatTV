@@ -923,9 +923,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 项设置</item>
     </plurals>
     <string name="settings_surround_stereo">仅立体声</string>
-    <string name="settings_surround_auto_description">自动 — 尝试 Dolby/DTS 环绕声，如果电视或条形音箱无法播放，则自动切换回立体声。推荐使用。</string>
     <string name="settings_surround_stereo_description">仅立体声 — 始终在应用内解码并输出普通 2.0 声音。适用于电视扬声器或立体声条形音箱，或音频落后于画面时使用。</string>
-    <string name="settings_surround_forced_description">环绕声 — 将 Dolby/DTS 发送到真正的 5.1/7.1 接收器。如果声音消失或出现卡顿，<xliff:g id="app_name">%1$s</xliff:g> 仍会回退到立体声并通知你。</string>
     <string name="settings_panel_width">面板宽度调整</string>
     <string name="settings_panel_width_description">调整电视直播、电影和剧集中的分类、列表和预览面板大小。</string>
     <string name="settings_search_keywords_epg_offset">EPG 电子节目指南 节目指南 时间 偏移 平移 时区 东 西 小时</string>
@@ -1012,4 +1010,16 @@
     <string name="settings_glass_full_transparency_description">关闭自动可读性下限，以获得最通透的玻璃效果。</string>
     <string name="settings_glass_depth_title">深度与阴影</string>
     <string name="settings_glass_depth_description">启用焦点移动光效、轻微视差和深度运动。</string>
+    <string name="settings_audio_auto_description">自动 — 当电视或接收器报告支持时，将 Dolby/DTS 声音直接输出给它们；否则先解码再播放。如果没有声音，请选择“仅立体声”。推荐。</string>
+    <string name="settings_audio_surround_description">环绕声 — 目前与“自动”的工作方式相同：当电视或接收器报告支持时，Dolby/DTS 声音会直接输出给它们。不会自动切换为立体声；如果声音中断，请选择“仅立体声”。</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\n包含服务提供商登录信息的播放列表和节目指南链接也会被省略，因此恢复后需要重新添加这些播放列表。</string>
+    <string name="settings_backup_login_links_omitted">已省略包含登录信息的播放列表和节目指南链接。</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 个播放列表未恢复，因为其链接包含此备份中没有的登录信息。请在设置 → 源中重新添加。</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">只能在家长用户档案中恢复备份。</string>
+    <string name="settings_reset_series_audio">剧集记住的音频</string>
+    <string name="settings_reset_series_audio_description">在剧集中选择音轨后，会在此个人资料和播放列表中为该剧集记住其语言。重置后，所有剧集将重新使用你的首选音频语言。</string>
+    <string name="settings_reset_series_audio_confirm">要忘记剧集记住的音频吗？</string>
+    <string name="settings_reset_series_audio_confirm_description">所有个人资料中的所有剧集都将恢复为你的首选音频语言。首选音频语言设置本身不会改变。</string>
 </resources>

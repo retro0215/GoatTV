@@ -112,7 +112,8 @@ class OwnTVDatabaseMigrationTest {
             assertIndexExists(sqlite, "index_movies_sourceId_remoteId")
             assertIndexExists(sqlite, "index_series_sourceId_remoteId")
             assertIndexExists(sqlite, "index_epg_programmes_natural_key")
-            assertIndexExists(sqlite, "index_epg_programmes_sourceId_epgChannelId")
+            // v39 (PERF-005): the redundant guide index is gone; the natural key above serves its lookups.
+            assertMissing(sqlite, "index", "index_epg_programmes_sourceId_epgChannelId")
             assertTableExists(sqlite, "metadata_cache")
             assertColumnExists(sqlite, "metadata_cache", "logoPath")
             assertColumnExists(sqlite, "sources", "mac")
@@ -530,7 +531,7 @@ class OwnTVDatabaseMigrationTest {
         val db = openWithAllMigrations()
         try {
             val sqlite = db.openHelper.writableDatabase
-            assertEquals(37, sqlite.version)
+            assertEquals(CURRENT_VERSION, sqlite.version)
             assertColumnExists(sqlite, "epg_programmes", "contentHash")
             // Verify default value is restored.
             sqlite.query("PRAGMA table_info(`epg_programmes`)").use { cursor ->
@@ -547,6 +548,50 @@ class OwnTVDatabaseMigrationTest {
             }
         } finally {
             db.close()
+        }
+    }
+
+    /**
+     * PERF-005: v38 -> v39 on the platform SQLite with Room's own schema validation. The two redundant guide
+     * indexes go (also when one is already missing), every customer row keeps its id and values, the natural key
+     * still rejects a duplicate programme, and the database passes integrity and foreign-key checks.
+     */
+    @Test
+    fun migrateVersion38To39_dropsRedundantEpgIndexes_keepsEveryRow() {
+        for (preDropped in listOf(emptyList(), listOf("index_epg_programmes_sourceId"), OwnTVDatabase.REDUNDANT_EPG_INDEXES_V39)) {
+            context.deleteDatabase(DB_NAME)
+            val db38 = context.openOrCreateDatabase(DB_NAME, Context.MODE_PRIVATE, null)
+            try {
+                executeSchemaQueries(db38, "tv.own.owntv.core.database.OwnTVDatabase/38.json")
+                db38.execSQL("INSERT INTO profiles (id, name, avatarColor, avatarId, isKids, pinHash, createdAt) VALUES (1, 'Adult', 1, 1, 0, 'synthetic-hash', 1), (2, 'Kids', 2, 2, 1, NULL, 2)")
+                db38.execSQL("INSERT INTO watch_history (id, profileId, itemId, mediaType, watchedAt) VALUES (7, 1, 42, 'SERIES', 100)")
+                db38.execSQL("INSERT INTO playback_progress (id, profileId, itemId, mediaType, positionMs, durationMs, updatedAt) VALUES (9, 1, 4201, 'EPISODE', 600000, 2400000, 100)")
+                for (i in 1..50) db38.execSQL("INSERT INTO epg_programmes (sourceId, epgChannelId, startMs, stopMs, title) VALUES (-1, 'ch${i % 5}.example', $i, ${i + 1}, 'Synthetic $i')")
+                preDropped.forEach { db38.execSQL("DROP INDEX IF EXISTS `$it`") }
+                db38.version = 38
+            } finally {
+                db38.close()
+            }
+            val db = openWithAllMigrations()
+            try {
+                val sqlite = db.openHelper.writableDatabase // Room validates the full v39 schema here
+                assertEquals(CURRENT_VERSION, sqlite.version)
+                OwnTVDatabase.REDUNDANT_EPG_INDEXES_V39.forEach { assertMissing(sqlite, "index", it) }
+                assertIndexExists(sqlite, "index_epg_programmes_natural_key")
+                assertCount(sqlite, "profiles", 2)
+                assertCount(sqlite, "watch_history", 1)
+                assertColumnValue(sqlite, "playback_progress", "positionMs", 9L, 600000L)
+                assertCount(sqlite, "epg_programmes", 50)
+                assertEquals(1L, countRows(sqlite, "SELECT COUNT(*) FROM profiles WHERE id = 2 AND isKids = 1"))
+                sqlite.query("PRAGMA integrity_check").use { it.moveToFirst(); assertEquals("ok", it.getString(0)) }
+                sqlite.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+                val duplicate = runCatching {
+                    sqlite.execSQL("INSERT INTO epg_programmes (sourceId, epgChannelId, startMs, stopMs, title) VALUES (-1, 'ch1.example', 1, 2, 'dup')")
+                }
+                assert(duplicate.isFailure) { "the natural key must still reject a duplicate programme" }
+            } finally {
+                db.close()
+            }
         }
     }
 
@@ -604,6 +649,8 @@ class OwnTVDatabaseMigrationTest {
             OwnTVDatabase.MIGRATION_34_35,
             OwnTVDatabase.MIGRATION_35_36,
             OwnTVDatabase.MIGRATION_36_37,
+            OwnTVDatabase.MIGRATION_37_38,
+            OwnTVDatabase.MIGRATION_38_39,
         )
         .allowMainThreadQueries()
         .build()
@@ -830,7 +877,7 @@ class OwnTVDatabaseMigrationTest {
         private const val DB_NAME = "owntv-migration-test.db"
 
         /** Must match `@Database(version = …)` on [OwnTVDatabase]. */
-        private const val CURRENT_VERSION = 37
+        private const val CURRENT_VERSION = 39
 
         /**
          * Every version with an exported schema that a real database can be sitting at.

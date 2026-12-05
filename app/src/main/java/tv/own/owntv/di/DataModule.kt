@@ -9,6 +9,8 @@ import tv.own.owntv.core.database.BulkInsertHelper
 import tv.own.owntv.core.backup.UserDataResolver
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.download.DownloadEngine
+import tv.own.owntv.core.download.DownloadFailureReasons
+import tv.own.owntv.core.download.FileDownloadSpace
 import tv.own.owntv.core.download.DownloadManager
 import tv.own.owntv.core.network.ConnectivityObserver
 import tv.own.owntv.core.network.HttpClient
@@ -130,9 +132,19 @@ val dataModule = module {
     // every one against the user's ACTIVE Xtream source before it can be shown or played.
     single { tv.own.owntv.features.sports.live.SportsApiClient(get()) }
     single { tv.own.owntv.features.sports.live.SportsLiveStore(get<tv.own.owntv.features.sports.live.SportsApiClient>().asSportsApi()) }
+    // Wrong-PIN cooldowns for every PIN lock, kept across restarts (BUG-043).
+    single { tv.own.owntv.core.util.PinAttemptLimiter(tv.own.owntv.core.util.SharedPrefsPinAttemptStore(androidContext())) }
+    // Who may change profiles (Settings → Profiles, onboarding from the gate, restore) — BUG-046.
+    single {
+        tv.own.owntv.core.content.ProfileManagementGuard(
+            get(), get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId, get(),
+        )
+    }
+    // Live TV's channel rules for the active profile, shared by Sports and Rooms (BUG-025 / ROOMS-008).
+    single { tv.own.owntv.core.content.LiveChannelAccessReader(get(), get(), get(), get(), get()) }
     single {
         tv.own.owntv.features.sports.live.SportsChannelResolver(
-            tv.own.owntv.features.sports.live.RoomSportsChannelLookup(get(), get(), get()),
+            tv.own.owntv.features.sports.live.RoomSportsChannelLookup(get(), get(), get(), get()),
         )
     }
     // Game Center preview: real detail from the Sports API (GET /sports/events/{id}/game-center). A
@@ -173,10 +185,23 @@ val dataModule = module {
     // contentOrderDao, customCategoryDao, seriesSortOrderDao, db
     single { UserDataResolver(androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     // sourceDao, syncManager, userDataResolver, channelDao, movieDao, seriesDao, categoryDao, reminderRelinker
-    single { SourceRepository(get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { SourceRepository(get(), get(), get(), get(), get(), get(), get(), get(), seriesAudio = get()) }
+    // Series audio memory: the remembered audio language per profile, playlist and series (its own DataStore file).
+    single { tv.own.owntv.core.player.SeriesAudioPrefsStore(androidContext()) }
     single {
         tv.own.owntv.core.sync.work.ReminderRelinker(
             get(), get(), tv.own.owntv.core.sync.work.WorkManagerReminderJobs(androidContext()),
+        )
+    }
+    // BUG-041 / COMPAT-002: what a reminder moment does, for both the WorkManager job and the exact alarm.
+    single {
+        val notifier = get<tv.own.owntv.core.notification.ReminderNotifier>()
+        val reminders = get<tv.own.owntv.core.sync.work.ProgramReminders>()
+        tv.own.owntv.core.sync.work.ReminderFiring(
+            reminderDao = get(),
+            notify = notifier::notify,
+            belongsToActiveProfile = reminders::belongsToActiveProfile,
+            deliverTune = tv.own.owntv.core.notification.ReminderEventBus::emitAutotune,
         )
     }
     single {
@@ -187,6 +212,9 @@ val dataModule = module {
             relinker = get(),
             jobs = tv.own.owntv.core.sync.work.WorkManagerReminderJobs(androidContext()),
             activeProfileId = get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId,
+            channelAccess = get<tv.own.owntv.core.content.LiveChannelAccessReader>().let { reader -> { reader.current() } },
+            // BUG-027: the first reminder a profile sets asks for the notification permission (Android 13+).
+            onReminderSet = tv.own.owntv.core.notification.NotificationPermissionRequests::requestIfNeeded,
         )
     }
     single {
@@ -206,6 +234,7 @@ val dataModule = module {
             activityTracker = get(),
             customize = get(),
             settings = get(),
+            db = get(),
         )
     }
     // App-wide "sync running" signal for the shell status pill (every sync funnels through SyncManager).
@@ -235,19 +264,99 @@ val dataModule = module {
     single { tv.own.owntv.core.catalog.versions.catalogTitleBackfill(get(), get(), get(), get()) }
     single { tv.own.owntv.core.player.DeviceVideoCapabilities(androidContext()) }
     single { tv.own.owntv.core.repository.MovieRepository(get(), get(), get(), get()) }
+    // Default sort (Movies & Series): the dated-title reads behind Customize's sort pill.
+    single { tv.own.owntv.core.catalog.VodDatedContent(get(), get()) }
     // sourceDao, movieDao, seriesDao, progressDao
-    single { LauncherRecommendationPlanner(get(), get(), get(), get(), get(), get()) }
+    single {
+        val settings: tv.own.owntv.features.settings.data.SettingsRepository = get()
+        // BUG-036: + the series each profile removed from its history
+        LauncherRecommendationPlanner(get(), get(), get(), get(), get(), get(), get(), removedSeries = settings::watchNextRemovedSeries)
+    }
     // sourceDao, channelDao, movieDao, seriesDao, progressDao
-    single { LauncherLaunchResolver(get(), get(), get(), get(), get(), get(), get()) }
+    single { LauncherLaunchResolver(get(), get(), get(), get(), get(), get(), get(), get()) }
     // context, sourceDao, channelDao, movieDao, seriesDao, progressDao, tvProviderProgramDao, customize, settings, localeStore
     single { TvHomeRepository(androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     // planner, resolver, tvHomeRepository
     single { LauncherIntegrationRepository(get(), get(), get()) }
     // downloadDao, okHttpClient, sourceDao, movieDao, seriesDao, streamUrlResolver
     // (the last four are D-3: Stalker downloads resolve the stored cmd at download-start time)
-    single { DownloadEngine(get(), get(), get(), get(), get(), get()) }
+    single {
+        // BUG-044: + the volume's free space and the persisted "not enough storage" reasons
+        DownloadEngine(get(), get(), get(), get(), get(), get(), FileDownloadSpace, DownloadFailureReasons.Persistent(androidContext()))
+    }
     // context, downloadDao, settings, engine
     single { DownloadManager(androidContext(), get(), get(), get()) }
+    // Phase 4: daily storage maintenance (expired guide rows, orphaned downloads, WAL checkpoint, thresholded VACUUM).
+    single {
+        val repo = get<EpgRepository>()
+        val database = get<tv.own.owntv.core.database.OwnTVDatabase>()
+        val dbFile = androidContext().getDatabasePath(tv.own.owntv.core.database.OwnTVDatabase.NAME)
+        tv.own.owntv.core.storage.StorageMaintenance(
+            epg = object : tv.own.owntv.core.storage.StorageMaintenance.Epg {
+                override suspend fun <T : Any> whenNoImport(block: suspend () -> T): T? = repo.maintainWhenIdle(block)
+                override suspend fun pruneExpired(now: Long): Int = repo.pruneExpired(now)
+            },
+            downloads = get(),
+            database = tv.own.owntv.core.storage.DatabaseMaintenance(tv.own.owntv.core.storage.SupportSql { database.openHelper.writableDatabase }),
+            playerOpen = { get<tv.own.owntv.player.PlaybackSession>().isPlayerOpen },
+            walFile = { java.io.File(dbFile.path + "-wal") },
+            usableBytes = { tv.own.owntv.core.storage.CompactionPolicy.volumeFreeBytes(dbFile.parentFile) },
+            state = tv.own.owntv.core.storage.SharedPrefsMaintenanceState(androidContext()),
+            guides = { get<tv.own.owntv.core.epg.GuideStorageCleanup>().sweep() },
+            retention = { playerOpen -> get<tv.own.owntv.core.storage.DataRetention>().run(playerOpen) },
+            updateFiles = { get<UpdateManager>().cleanUpDownloadedUpdates() },
+            availableMemory = { tv.own.owntv.core.storage.CompactionPolicy.availableMemoryBytes(androidContext()) },
+        )
+    }
+    // STORAGE-007: retention for the small disposable stores (see DataRetention).
+    single {
+        val metadataDao = get<tv.own.owntv.core.database.dao.MetadataDao>()
+        val providerDao = get<tv.own.owntv.core.database.dao.ProviderMetadataDao>()
+        val reminders = get<tv.own.owntv.core.sync.work.ProgramReminders>()
+        tv.own.owntv.core.storage.DataRetention(
+            stores = object : tv.own.owntv.core.storage.DataRetention.Stores {
+                override suspend fun evictMetadataOlderThan(cutoff: Long): Int =
+                    metadataDao.evictCacheOlderThan(cutoff) + metadataDao.evictMatchesOlderThan(cutoff)
+                override suspend fun evictProviderMetadataOlderThan(cutoff: Long): Int = providerDao.evictOlderThan(cutoff)
+                override suspend fun deleteProviderMetadataOfDeletedPlaylists(): Int = providerDao.deleteOfDeletedPlaylists()
+                override suspend fun removeRemindersOfDeletedProfiles(): Int = reminders.removeOfDeletedProfiles()
+            },
+            cacheDir = { androidContext().cacheDir },
+        )
+    }
+    // STORAGE-005: a deleted playlist's own guide (feed entry, rows, cache file) and orphaned guide data.
+    single {
+        val repo = get<EpgRepository>()
+        val store = get<tv.own.owntv.core.epg.EpgSourceStore>()
+        val epgSync = get<EpgSyncScheduler>()
+        val sourceDao = get<tv.own.owntv.core.database.dao.SourceDao>()
+        tv.own.owntv.core.epg.GuideStorageCleanup(
+            feeds = object : tv.own.owntv.core.epg.GuideStorageCleanup.Feeds {
+                override suspend fun all() = store.getAllOrNull()
+                override suspend fun remove(id: Long) = store.remove(id)
+                override suspend fun update(source: tv.own.owntv.core.epg.EpgSource) = store.update(source)
+            },
+            guide = object : tv.own.owntv.core.epg.GuideStorageCleanup.Guide {
+                override suspend fun <T : Any> whenNoImport(block: suspend () -> T): T? = repo.maintainWhenIdle(block)
+                override suspend fun clear(storeId: Long): Int = repo.clearStoredGuide(storeId)
+                override suspend fun storedIds(): Set<Long> = repo.storedGuideIds()
+                override fun sweepExpiredCaches(now: Long): Int = repo.sweepExpiredGuideCaches(now)
+                override fun cancelRefresh(storeId: Long) = epgSync.cancelSync(storeId)
+            },
+            playlists = { sourceDao.getAllOnce() },
+            guideUrl = repo::guideUrl,
+            ledger = tv.own.owntv.core.epg.SharedPrefsGuideLedger(androidContext()),
+        )
+    }
+    // STORAGE-004: download files left by deleted profiles (and the orphan sweep of the app's own folder).
+    single {
+        tv.own.owntv.core.download.DownloadFileCleanup(
+            downloadDao = get(),
+            transfers = tv.own.owntv.core.download.EngineTransfers(get()),
+            ledger = tv.own.owntv.core.download.SharedPrefsDownloadLedger(androidContext()),
+            appRoot = { runCatching { tv.own.owntv.core.storage.StorageAccess.defaultRoot(androidContext()) }.getOrNull() },
+        )
+    }
     // profileDao, sourceDao, settings, customizationStore, userDataResolver, epgSourceStore,
     // forceMpvStore, vodEngineStore, db, metadataOverrideStore, metadataDao, openSubtitlesAuthStore,
     // backgroundsDir (same folder ingestBackgroundImage writes to — the .own container carries the wallpaper),
@@ -257,6 +366,8 @@ val dataModule = module {
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             java.io.File(androidContext().filesDir, "backgrounds"),
             java.io.File(androidContext().filesDir, "subtitles"),
+            get<tv.own.owntv.core.content.ProfileManagementGuard>(),
+            seriesAudio = get(),
         )
     }
     // context, okHttpClient — in-app updates from GitHub Releases

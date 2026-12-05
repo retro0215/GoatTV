@@ -222,6 +222,12 @@
     <string name="player_reason_one_session_provider">Leverantören tillåter endast en session åt gången</string>
     <string name="player_reason_mpv_handoff">Lämnade över den här kanalen till mpv</string>
     <string name="player_reason_stream_report">Strömningsrapport</string>
+    <string name="player_tune_still_connecting">Ansluter fortfarande\u2026</string>
+    <string name="player_tune_trying_another_way">Provar ett annat sätt att spela upp kanalen\u2026</string>
+    <string name="player_tune_reconnecting">Ansluter igen\u2026</string>
+    <string name="player_tune_back_to_cancel">Tryck på Tillbaka för att avbryta</string>
+    <string name="player_reason_portal_auth">Portalen godkände inte den här enheten. Kontrollera MAC-adressen och prenumerationen.</string>
+    <string name="player_reason_portal_busy">Portalen är upptagen eller tillfälligt otillgänglig. Försök igen om en stund.</string>
     <string name="player_stream_audio_output">Ljud ut</string>
     <string name="player_stream_live_buffer">Live-buffert</string>
     <string name="player_stream_audio_passthrough">passthrough (TV/mottagaren avkodar)</string>
@@ -247,4 +253,7 @@
     <string name="player_reason_live_no_fallback">Live-uppspelning misslyckades — ingen fallback återstår</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> Försöker igen om <xliff:g id="seconds">%3$d</xliff:g> s.</string>
     <string name="player_provider_busy">Leverantören är upptagen.</string>
+    <string name="player_audio_remembered">Sparat för den här serien</string>
+    <string name="player_audio_use_default">Använd standardspråk</string>
+    <string name="player_audio_use_default_detail">Inställningar: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

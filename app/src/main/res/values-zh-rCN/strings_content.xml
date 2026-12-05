@@ -313,4 +313,10 @@
     <string name="content_epg_offset_channel_only">仅此频道 · 全局为 <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">使用全局</string>
     <string name="content_preview_single_stream">预览已关闭——你的提供商一次只允许一个流。</string>
+    <string name="content_downloads_no_storage_message">存储空间不足 — 请释放空间，然后点按“重试”继续。</string>
+    <string name="content_multiscreen_connection_limit">此播放列表的账户已用完所有连接。请先移除该账户的一个画面。</string>
+    <string name="content_multiscreen_not_allowed">此频道在此用户档案中不可用</string>
+    <string name="content_multiscreen_press_ok_retry">按“确定”重试</string>
+    <string name="content_multiscreen_tile_connection_limit">此账户已达到连接数上限</string>
+    <string name="content_reminder_notifications_off">此应用的通知已关闭，因此提醒仅在应用打开时显示。您可以在 Android 设置中开启通知。</string>
 </resources>

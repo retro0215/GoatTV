@@ -50,7 +50,9 @@ val appModule = module {
     // SettingsRepository binding below resolves it. The same instance observes the in-process StateFlow
     // for the picker and the named non-Compose renderers.
     single { LocaleStore.from(androidContext()) }
-    single { SettingsRepository(androidContext(), get()) }
+    // Profile changes (Phase 10N): SettingsRepository announces them, everything that plays or lists content listens.
+    single { tv.own.owntv.core.profiles.ProfileTransitions() }
+    single { SettingsRepository(androidContext(), get(), get()) }
     // Remote (companion) add-source LAN server — one shared instance for Setup + Settings.
     single { CompanionController(androidContext(), get()) }
 
@@ -60,8 +62,27 @@ val appModule = module {
     viewModelOf(::MultiscreenViewModel)
     // Takes a Context first; Koin resolves it from androidContext().
     viewModelOf(::LiveViewModel)
-    viewModelOf(::MovieViewModel)
-    viewModelOf(::SeriesViewModel)
+    // 23 and 24 constructor parameters since Phase 10N, so both are explicit; see SettingsViewModel below.
+    viewModel {
+        MovieViewModel(
+            movieDao = get(), categoryDao = get(), favoriteDao = get(), historyDao = get(), progressDao = get(),
+            profileDao = get(), sourceDao = get(), settings = get(), customize = get(), player = get(),
+            downloadManager = get(), launcherIntegrationRepository = get(), contentOrderDao = get(),
+            customCategoryDao = get(), metadata = get(), movieRepository = get(), externalPlayerLauncher = get(),
+            streamUrlResolver = get(), subtitleController = get(), versionRepository = get(), deviceVideo = get(),
+            searchPaging = get(), transitions = get(),
+        )
+    }
+    viewModel {
+        SeriesViewModel(
+            seriesDao = get(), categoryDao = get(), favoriteDao = get(), historyDao = get(), progressDao = get(),
+            profileDao = get(), sourceDao = get(), seriesRepository = get(), settings = get(), customize = get(),
+            player = get(), downloadManager = get(), launcherIntegrationRepository = get(), contentOrderDao = get(),
+            customCategoryDao = get(), seriesSortOrderDao = get(), metadata = get(), externalPlayerLauncher = get(),
+            streamUrlResolver = get(), subtitleController = get(), versionRepository = get(), deviceVideo = get(),
+            searchPaging = get(), transitions = get(),
+        )
+    }
     viewModelOf(::SportsViewModel)
     viewModelOf(::SportsEventsViewModel)
     viewModelOf(::SearchViewModel)
@@ -104,6 +125,9 @@ val appModule = module {
             companion = get(),
             vodEngineStore = get(),
             playbackPrefs = get(),
+            guideCleanup = get(),
+            seriesAudio = get(),
+            userData = get(),
         )
     }
     viewModelOf(::HomeSettingsViewModel)

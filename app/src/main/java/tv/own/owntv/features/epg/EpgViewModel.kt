@@ -32,7 +32,7 @@ import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.SourceDao
-import tv.own.owntv.core.database.dao.resolveExistingProfileId
+import tv.own.owntv.core.database.dao.existingProfileIdOrNull
 import tv.own.owntv.core.epg.CatchupUrl
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.parser.XtreamClient
@@ -46,7 +46,10 @@ import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.network.ConnectivityObserver
 import tv.own.owntv.core.repository.EpgRepository
 import tv.own.owntv.core.repository.SourceRepository
-import tv.own.owntv.core.repository.activeProfileSources
+import tv.own.owntv.core.profiles.ProfileTransitions
+import tv.own.owntv.core.profiles.currentOnly
+import tv.own.owntv.core.profiles.whileProfileShown
+import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.core.repository.activeSourceIds
 import tv.own.owntv.features.settings.data.SettingsRepository
 
@@ -125,6 +128,7 @@ class EpgViewModel(
     private val customCategoryDao: tv.own.owntv.core.database.dao.CustomCategoryDao,
     private val epgActivity: tv.own.owntv.core.sync.EpgActivityTracker,
     private val historyDao: tv.own.owntv.core.database.dao.HistoryDao,
+    private val transitions: ProfileTransitions = ProfileTransitions(),
 ) : ViewModel() {
 
     // The guide grid can hold hundreds of thousands of programme rows. Only one load may be in flight
@@ -189,8 +193,8 @@ class EpgViewModel(
 
     // This profile's customizations — shared by the Guide picker, guide rows, and manual EPG match.
     // It must be initialized before guideCategories (Kotlin property initializers run top-to-bottom).
-    private val custom: StateFlow<SectionCustomizations> = settings.activeProfileId
-        .flatMapLatest { pid -> if (pid < 0) flowOf(SectionCustomizations()) else customize.observe(pid, MediaType.LIVE) }
+    private val custom: StateFlow<SectionCustomizations> = settings.activeProfileId.distinctUntilChanged()
+        .currentOnly(owner = { it }, none = SectionCustomizations()) { pid -> if (pid < 0) flowOf(SectionCustomizations()) else customize.observe(pid, MediaType.LIVE) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SectionCustomizations())
 
     /** Global guide shift in minutes; a per-channel override in [custom] wins over it. */
@@ -210,15 +214,15 @@ class EpgViewModel(
      *  profile's Live customizations like the Live TV rail does: hidden categories stay out of the
      *  picker, renames show, manually reordered categories stay pinned first. */
     val guideCategories: StateFlow<List<GuideCategory>> =
-        activeProfileSources(settings, sourceDao)
-            .flatMapLatest { aps ->
+        currentProfileSources(settings, sourceDao)
+            .currentOnly(owner = { it.profileId }, none = emptyList()) { aps ->
                 if (aps.sources.isEmpty()) flowOf(emptyList())
             else combine(categoryDao.observe(aps.liveSourceIds, MediaType.LIVE), settings.sortLive, custom, profileDao.observeById(aps.profileId)) { cats, sort, cust, profile ->
                 // Mirror Live TV: hidden filtered + renames + pinned order; A–Z sorts the rest.
-                val visibleCats = if (profile?.isKids == true) {
+                val visibleCats = if (profile?.isKids != false) {
                     cats.filterNot { tv.own.owntv.core.content.AdultCategoryClassifier.isAdult(it.name) }
                 } else cats
-                val visibleCustoms = if (profile?.isKids == true) {
+                val visibleCustoms = if (profile?.isKids != false) {
                     cust.customCategories.filterNot { tv.own.owntv.core.content.AdultCategoryClassifier.isAdult(it.name) }
                 } else cust.customCategories
                 visibleCats.applyCustomizationsWithCustoms(
@@ -235,7 +239,7 @@ class EpgViewModel(
                     }
                 }
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .stateIn(viewModelScope, whileProfileShown(settings.activeProfileId), emptyList())
 
     /**
      * 4.6.0: the grid's category dot colours by category id, worked out off the main thread once per category
@@ -289,6 +293,13 @@ class EpgViewModel(
      * Whether [channel]'s row has programmes in the loaded window: null while unknown (its guide isn't
      * read yet, or no batch load backs the cache, e.g. during an EPG import), so it is never hidden early.
      */
+    /**
+     * Phase 10O (B4): nothing of the guide is loaded yet (first open). [hasGuideInWindow] then answers false for a
+     * channel without a guide key and null (unknown) for every other, so the screen can keep exactly those channels
+     * without asking 19k times on the main thread.
+     */
+    fun guideFilterInert(): Boolean = cachedWindow == null && rowCache.isEmpty() && shiftedRowCache.isEmpty()
+
     fun hasGuideInWindow(channel: ChannelEntity): Boolean? {
         cachedProgrammes(channel)?.let { return it.isNotEmpty() }
         if (channel.epgChannelId.isNullOrBlank()) return false
@@ -364,7 +375,25 @@ class EpgViewModel(
             all.groupBy { it.epgChannelId }.mapValues { (_, v) -> v.sortedBy { it.startMs } }
         }
 
+    /**
+     * Phase 10N: the profile is changing. The list on screen, everything kept for the next visit and the match
+     * suggestions go, and a load still running for the previous profile is dropped (see [transitions] in [load]).
+     * It used to stay until the next profile's own load had finished.
+     */
+    private fun endForProfileChange() {
+        categoryJob?.cancel()
+        releaseGridCache()
+        lastBase = null
+        lastSignal = null
+        lastTunedChannelId = null
+        _review.value = emptyList()
+        _matchSummary.value = null
+        _state.value = EpgUiState()
+        if (screenVisible.value) load()
+    }
+
     init {
+        transitions.onChange(viewModelScope, clear = ::endForProfileChange)
         // Re-filter the grid as the user types (DB-level, so it searches ALL guide channels, not
         // just the visible rows). drop(1): the screen triggers the initial load itself.
         _query
@@ -401,15 +430,17 @@ class EpgViewModel(
             .launchIn(viewModelScope)
         // Reload when the stored guide data changes — but never mid-import. An EPG sync writes a batch every
         // few seconds; reloading the whole window after each one stacked full copies of the guide in memory
-        // and crashed the app (OutOfMemoryError) while the user browsed during a long sync. The count is
-        // only taken once no EPG sync is running, so a sync causes exactly one reload when it finishes, and
-        // only while the Guide is actually on screen (it reloads itself on the next open otherwise).
-        epgSourceStore.sources
-            .map { sources -> sources.map { it.id } }
-            .distinctUntilChanged()
-            .flatMapLatest { ids ->
-                if (ids.isEmpty()) flowOf(0) else combine(ids.map { epgDao.countForSource(it) }) { it.sum() }
-            }
+        // and crashed the app (OutOfMemoryError) while the user browsed during a long sync. A sync causes
+        // exactly one reload when it finishes, and only while the Guide is actually on screen (it reloads
+        // itself on the next open otherwise).
+        // Phase 10O: the count itself is observed only while no bulk guide write runs. Room re-runs an observed
+        // COUNT after every committed batch; on the onn each run took 12-17 s, so a reader always held an old
+        // snapshot, the WAL could never restart, and it grew to 3.5 GB and filled the device.
+        guideProgrammeCount(
+            ids = epgSourceStore.sources.map { sources -> sources.map { it.id } },
+            writesIdle = epgRepository.guideWritesIdle,
+            count = epgDao::countForSource,
+        )
             .onEach { dataSignal = it.toLong() }
             .let { counts -> guideReloadTriggers(counts, epgActivity.active.map { it.isEmpty() }, GUIDE_DATA_SETTLE_MS) }
             .onEach { if (screenVisible.value) load() }
@@ -469,17 +500,30 @@ class EpgViewModel(
     val catchupPlayer: StateFlow<SettingsRepository.CatchupPlayer> = settings.catchupPlayer
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.CatchupPlayer.INTERNAL)
 
-    /** Hand an archive programme to an external app (VLC, MX Player) instead of the in-app player. */
+    /** Phase 10O: the live rule every other live and catch-up start asks (see [tv.own.owntv.core.content.LivePlaybackAccess]). */
+    private val livePlaybackAccess = tv.own.owntv.core.content.LivePlaybackAccess(
+        { currentProfileId() }, channelDao, sourceDao,
+        tv.own.owntv.features.home.HomeContentRulesReader(customize, profileDao, categoryDao, sourceDao),
+    )
+
+    /**
+     * Hand an archive programme to an external app (VLC, MX Player) instead of the in-app player. Phase 10O: it asked
+     * only the Kids adult rule, not hidden channels and categories or playlist ownership. Nothing can be stopped once
+     * the other app has the link, so the rule is asked before the link is looked up and again right before the launch.
+     */
     fun playCatchupExternal(channel: ChannelEntity, programme: EpgProgrammeEntity) {
+        val epoch = transitions.epoch
         viewModelScope.launch {
-            val profileId = settings.activeProfileId.first()
-            if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(profileId, channel.categoryId, profileDao, categoryDao)) return@launch
+            livePlaybackAccess.authorize(channel) ?: return@launch
             val url = withContext(kotlinx.coroutines.Dispatchers.IO) { catchupUrlFor(channel, programme) }
+            if (epoch != transitions.epoch) return@launch // neither the link nor "unavailable" is the new profile's
             if (url == null) {
                 _matchSummary.value = EpgMatchSummary.CatchupUnavailable
                 return@launch
             }
             val sourceUa = withContext(kotlinx.coroutines.Dispatchers.IO) { sourceDao.getById(channel.sourceId)?.userAgent }
+            livePlaybackAccess.authorize(channel) ?: return@launch // the rules changed during the lookup
+            if (epoch != transitions.epoch) return@launch // the profile changed during the lookup
             externalPlayerLauncher.launch(
                 url = url,
                 title = channel.name,
@@ -511,8 +555,8 @@ class EpgViewModel(
         GuideNav.canCatchup(channel, programme, now)
 
     /** Live channels this profile has favourited — so the Guide can show/toggle a channel's star. */
-    val favoriteChannelIds: StateFlow<Set<Long>> = settings.activeProfileId
-        .flatMapLatest { pid -> if (pid < 0) flowOf(emptyList()) else favoriteDao.observeFavoriteIds(pid, MediaType.LIVE) }
+    val favoriteChannelIds: StateFlow<Set<Long>> = settings.activeProfileId.distinctUntilChanged()
+        .currentOnly(owner = { it }, none = emptyList()) { pid -> if (pid < 0) flowOf(emptyList()) else favoriteDao.observeFavoriteIds(pid, MediaType.LIVE) }
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
@@ -625,6 +669,7 @@ class EpgViewModel(
      */
     fun autoMatchEpg() {
         if (_matching.value) return
+        val epoch = transitions.epoch
         viewModelScope.launch {
             _matching.value = true
             try {
@@ -666,6 +711,7 @@ class EpgViewModel(
                     Triple(applied, review.sortedByDescending { it.score }, toApply.map { it.second })
                 }
 
+                if (epoch != transitions.epoch) return@launch // the suggestions are the previous profile's
                 _review.value = review
                 _matchSummary.value = if (applied == 0 && review.isEmpty()) {
                     EpgMatchSummary.AllMatched
@@ -686,6 +732,7 @@ class EpgViewModel(
      */
     fun autoMatchOne(channel: ChannelEntity) {
         if (_matching.value) return
+        val epoch = transitions.epoch
         viewModelScope.launch {
             _matching.value = true
             try {
@@ -700,6 +747,7 @@ class EpgViewModel(
                     )
                     tv.own.owntv.core.epg.EpgMatcher.bestEpgMatchPrepared(channel.name, prepared)
                 }
+                if (epoch != transitions.epoch) return@launch
                 if (best == null) {
                     _matchSummary.value = EpgMatchSummary.NoMatch(channel.name)
                 } else {
@@ -770,11 +818,13 @@ class EpgViewModel(
             return
         }
         categoryJob?.cancel()
+        val epoch = transitions.epoch
         categoryJob = viewModelScope.launch {
             if (currentProfileId() != base.profileId) {
                 load()
                 return@launch
             }
+            if (epoch != transitions.epoch) return@launch
             _state.value = _state.value.copy(refreshing = true)
             val channels = withContext(Dispatchers.Default) {
                 GuideNav.filterByCategory(base.sorted, null, category?.categoryId, category?.key) { ch ->
@@ -786,6 +836,7 @@ class EpgViewModel(
                 channels.isEmpty() -> EpgMessage.MismatchedIds
                 else -> null
             }
+            if (epoch != transitions.epoch) return@launch // the profile changed while it was filtered
             _state.value = _state.value.copy(channels = channels, message = message, refreshing = false)
             lastKey = lastKey?.copy(category = _categoryFilter.value)
         }
@@ -807,6 +858,25 @@ class EpgViewModel(
         val maxProgrammeId: Long,
         val channelCount: Int,
     )
+
+    /** What the Guide's rules need besides the customizations. Part of [GuideLoad.Key], so a kept list never outlives them. */
+    private data class RuleInputs(val isKids: Boolean, val categories: List<tv.own.owntv.core.database.entity.CategoryEntity>)
+
+    /**
+     * Null when the profile is gone or these cannot be read: nothing may be listed then. The categories are read only
+     * when something can depend on them.
+     */
+    private suspend fun ruleInputs(pid: Long, playlistIds: List<Long>, cust: SectionCustomizations): RuleInputs? = try {
+        profileDao.getById(pid)?.let { profile ->
+            val needed = profile.isKids || cust.hiddenCategories.isNotEmpty()
+            RuleInputs(profile.isKids, if (needed) categoryDao.observe(playlistIds, MediaType.LIVE).first() else emptyList())
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        tv.own.owntv.core.diagnostics.SafeLog.w("EpgViewModel", "guide rules unavailable; failing closed", e)
+        null
+    }
 
     /** One load's channel list, with the counts shown beside it. */
     private class BuiltList(val channels: List<ChannelEntity>, val catchupCount: Int, val favoriteIds: Set<Long>)
@@ -834,6 +904,7 @@ class EpgViewModel(
         loadJob?.cancel()
         backfillJob?.cancel()
         categoryJob?.cancel()
+        val epoch = transitions.epoch
         loadJob = viewModelScope.launch {
             // Show the spinner only on the FIRST load. The EpgViewModel is shared, so on re-entry the guide
             // is already populated — keep the existing list on screen and refresh it silently, so opening the
@@ -902,10 +973,12 @@ class EpgViewModel(
             val cust = inputs.cust
             val q = _query.value.trim()
             val favoriteIdsEarly = inputs.favoriteIds
+            val ruleInputs = ruleInputs(pid, playlistIds, cust)
             val key = GuideLoad.Key(
                 profileId = pid, sourceIds = ids, query = q, category = _categoryFilter.value,
                 sortLive = inputs.sortLive.name, sortGuide = inputs.sortGuide.name,
                 favoriteIds = favoriteIdsEarly, customizations = cust, windowStart = windowStart,
+                rules = ruleInputs,
             )
             val signal = GuideLoad.Signal(dataSignal, inputs.maxProgrammeId, inputs.channelCount)
             val importRunningAtOpen = epgActivity.active.value.isNotEmpty()
@@ -915,6 +988,9 @@ class EpgViewModel(
                 timing.mark("reused list on screen (no query)")
                 return@launch
             }
+            // Phase 10O (B3): the stored programme count (a full count, about 2.5 s on the onn) starts now, alongside the
+            // keys and channel reads, instead of after the first rows are shown; the result is the same.
+            val storedAsync = async { epgDao.countForSources(ids) }
             // Phase 4C: only the half-hour window moved: the same channel list, new programmes.
             val reuseList = GuideLoad.reuseList(lastKey, key, lastSignal, signal, _state.value.channels.isNotEmpty(), importRunningAtOpen)
             val built: BuiltList = if (reuseList) {
@@ -932,16 +1008,8 @@ class EpgViewModel(
                 val sortGuideMode = inputs.sortGuide
                 // Hidden categories keep their channels out of the guide too (parity with Live TV), and a
                 // filter pointing at a now-hidden category falls back to "All" instead of an empty grid.
-            val isKidsProfile = profileDao.getById(pid)?.isKids == true
-            val hiddenCatIds = if (cust.hiddenCategories.isEmpty() && !isKidsProfile) {
-                emptySet()
-            } else {
-                tv.own.owntv.core.content.AdultCategoryClassifier.hiddenCategoryIds(
-                    categoryDao.observe(ids, MediaType.LIVE).first(),
-                    cust.hiddenCategories,
-                    isKidsProfile,
-                )
-            }
+                // Phase 10O: one rule, Live TV's, for every list. Custom categories used to skip the category part of
+                // it, and a manual guide match could add a channel it had left out.
                 val categoryFilter = _categoryFilter.value
                     ?.let { key -> guideCategories.value.firstOrNull { it.key == key } }
                 val customMemberIds = categoryFilter?.customId
@@ -949,13 +1017,14 @@ class EpgViewModel(
                 // Heavy work — filter hidden, apply renames + manual EPG matches, sort, category-filter — runs off
                 // the main thread (#3/#5) so a 50k-channel playlist never freezes the UI building the guide list.
                 val (sortedAll, channels) = withContext(Dispatchers.Default) {
+                    val access = ruleInputs?.let {
+                        tv.own.owntv.core.content.LiveChannelAccess.of(pid, it.isKids, it.categories, cust)
+                    }
+                    val allowed: (ChannelEntity) -> Boolean = { access?.allows(it) == true }
                     val auto = rawChannels
-                        .filter { CustomizeKeys.channel(it) !in cust.hiddenItems }
-                        .filter {
-                            customMemberIds != null || it.categoryId == null || it.categoryId !in hiddenCatIds
-                        }
+                        .filter(allowed)
                         .map { ch -> cust.itemNames[CustomizeKeys.channel(ch)]?.let { ch.copy(name = it) } ?: ch }
-                    val matched = applyEpgMatches(auto, cust, playlistIds, q)
+                    val matched = applyEpgMatches(auto, cust, playlistIds, q, allowed)
                     // Order the guide by its own sort. LIVE_TV mirrors the Live sort; CATCHUP floats archive
                     // channels to the top; ALPHA/PROVIDER are explicit. CATCHUP with none available falls to LIVE_TV.
                     val byAlpha = compareBy<ChannelEntity> { it.name.lowercase() }
@@ -981,8 +1050,9 @@ class EpgViewModel(
                         ) { ch -> cust.movedFromOrigin[CustomizeKeys.channel(ch)] }
                     }
                 }
-                // Kept for category changes; a custom category's list skipped the hidden-category filter.
-                lastBase = if (customMemberIds == null) GuideBase(pid, q, sortedAll, cust) else null
+                if (epoch != transitions.epoch) return@launch // built for the previous profile
+                // Kept for category changes, unless it is empty only because the rules could not be read.
+                lastBase = if (customMemberIds == null && ruleInputs != null) GuideBase(pid, q, sortedAll, cust) else null
                 BuiltList(channels, catchupCount, favoriteIds)
             }
             val channels = built.channels
@@ -992,6 +1062,7 @@ class EpgViewModel(
             // Show the guide now (Phase 4B): rows read their own programmes (one indexed query each) while the
             // window preload, counts and stats below run behind them. An empty list still waits for the
             // count, which decides between "no guide yet" and "no matches".
+            if (epoch != transitions.epoch) return@launch
             if (channels.isNotEmpty()) {
                 _state.value = _state.value.copy(
                     channels = channels, windowStart = windowStart, windowEnd = windowEnd, now = now,
@@ -1000,7 +1071,7 @@ class EpgViewModel(
                 )
                 timing.mark("first channel data published (${channels.size} rows)")
             }
-            val stored = epgDao.countForSources(ids)
+            val stored = storedAsync.await()
             timing.mark("stored count done ($stored)")
 
 
@@ -1055,6 +1126,7 @@ class EpgViewModel(
                 val forwardKey = GuideWindowProgress.Key(ids, nowAligned, windowEnd, stored, inputs.maxProgrammeId)
                 timing.mark("window preload start")
                 val forward = loadWindowGrouped(forwardKey)
+                if (epoch != transitions.epoch) return@launch
                 forward.forEach { (k, list) -> rowCache[k] = list }
                 cachedWindow = windowStart to windowEnd
                 coverage = Coverage(ids, nowAligned, windowEnd, stored, inputs.maxProgrammeId)
@@ -1072,13 +1144,16 @@ class EpgViewModel(
                 channels.isEmpty() -> EpgMessage.MismatchedIds
                 else -> null
             }
-            val guideChannels = if (stored > 0) epgDao.countGuideChannels(ids) else 0
+            // Phase 10O (B2): the key set read for the channel list is exactly COUNT(DISTINCT epgChannelId) under the same
+            // filter, so its size is the count; the query (a second full scan) runs only when no current set is held.
+            val guideChannels = GuideStatsCount.guideChannels(stored, guideKeys?.size) { epgDao.countGuideChannels(ids) }
             val stats = EpgStats(
                 guideChannels = guideChannels,
                 programmes = stored,
                 catchupChannels = catchupCount,
             )
 
+            if (epoch != transitions.epoch) return@launch
             _state.value = EpgUiState(
                 channels = channels, windowStart = windowStart, windowEnd = windowEnd, now = now,
                 loading = false, message = message, hasEpgSources = hasEpg, stats = stats, catchupCount = catchupCount,
@@ -1110,12 +1185,13 @@ class EpgViewModel(
         }
     }
 
-    /** Apply per-channel manual EPG overrides to the auto-matched guide list. */
+    /** Apply per-channel manual EPG overrides to the auto-matched guide list; only [allowed] channels are added. */
     private suspend fun applyEpgMatches(
         auto: List<ChannelEntity>,
         cust: tv.own.owntv.core.customize.SectionCustomizations,
         playlistIds: List<Long>,
         query: String,
+        allowed: (ChannelEntity) -> Boolean,
     ): List<ChannelEntity> {
         val matches = cust.epgMatches
         if (matches.isEmpty()) return auto
@@ -1133,7 +1209,7 @@ class EpgViewModel(
             val resolved = channelDao.findByRemoteIds(playlistIds, remoteIds).associateBy { CustomizeKeys.channel(it) }
             for (key in missingKeys) {
                 val epgId = matches[key] ?: continue
-                val ch = resolved[key] ?: continue
+                val ch = resolved[key]?.takeIf(allowed) ?: continue // the stored row, before any rename
                 val name = cust.itemNames[key] ?: ch.name
                 if (query.isNotBlank() && !name.contains(query, ignoreCase = true)) continue
                 overridden.add(ch.copy(epgChannelId = epgId, name = name))
@@ -1158,8 +1234,7 @@ class EpgViewModel(
     }
 
     private suspend fun currentProfileId(): Long? {
-        val preferred = settings.activeProfileId.first()
-        return if (preferred >= 0) profileDao.resolveExistingProfileId(preferred) else null
+        return profileDao.existingProfileIdOrNull(settings.activeProfileId.first())
     }
 
     companion object {

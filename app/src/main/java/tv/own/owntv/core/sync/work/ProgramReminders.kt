@@ -30,14 +30,22 @@ class ProgramReminders(
     private val relinker: ReminderRelinker,
     private val jobs: ReminderJobs,
     private val activeProfileId: Flow<Long>,
+    /**
+     * BUG-045: the active profile's Live TV rules (Kids adult filter, hidden groups and channels); null when
+     * they cannot be established, which refuses (fail closed).
+     */
+    private val channelAccess: suspend () -> tv.own.owntv.core.content.LiveChannelAccess?,
     private val now: () -> Long = System::currentTimeMillis,
+    /** BUG-027: a reminder was set (the app may now ask for the notification permission). */
+    private val onReminderSet: () -> Unit = {},
 ) {
     /** One reminder slot: the unique (channel, programme start) the table is keyed on. */
     data class Key(val channelId: Long, val programStartMs: Long)
 
     enum class Status { NONE, SET, OTHER_PROFILE }
 
-    enum class SetResult { SET, ALREADY_SET, OTHER_PROFILE, NOT_IN_PROFILE, CHANNEL_MISSING, ENDED }
+    /** [RESTRICTED]: the active profile may not watch the channel (or its rules are unknown). */
+    enum class SetResult { SET, ALREADY_SET, OTHER_PROFILE, NOT_IN_PROFILE, CHANNEL_MISSING, ENDED, RESTRICTED }
 
     enum class RemoveResult { REMOVED, NOT_SET, OTHER_PROFILE }
 
@@ -68,6 +76,7 @@ class ProgramReminders(
         if (current == null || current.sourceId != channel.sourceId) return SetResult.CHANNEL_MISSING
         val pid = activeProfileId.first()
         if (channel.sourceId !in sourceDao.sourceIdsForProfile(pid)) return SetResult.NOT_IN_PROFILE
+        if (!mayWatch(pid, current)) return SetResult.RESTRICTED
         reminderDao.getFor(channel.id, startMs)?.let { existing ->
             return if (existing.profileId == pid) SetResult.ALREADY_SET else SetResult.OTHER_PROFILE
         }
@@ -91,6 +100,7 @@ class ProgramReminders(
             return if (holder == null || holder.profileId == pid) SetResult.ALREADY_SET else SetResult.OTHER_PROFILE
         }
         jobs.schedule(reminder.copy(id = id))
+        onReminderSet()
         return SetResult.SET
     }
 
@@ -113,6 +123,25 @@ class ProgramReminders(
         return RemoveResult.REMOVED
     }
 
+    /** BUG-042: the reminder a notification tap refers to, if it still exists. */
+    suspend fun byId(reminderId: Long): ReminderEntity? = reminderDao.getById(reminderId)
+
+    /**
+     * BUG-041: the active profile's reminders whose automatic tune came while no screen was listening (the app was in
+     * the background) and whose programme is still on. They are removed here (each is offered once); ended ones are
+     * removed too. Another profile's reminders are left alone.
+     */
+    suspend fun takeMissedTunes(): List<ReminderEntity> {
+        val pid = activeProfileId.first()
+        val at = now()
+        val due = reminderDao.getAll().filter { it.profileId == pid && it.programStartMs <= at }
+        for (r in due) {
+            reminderDao.deleteById(r.id)
+            jobs.cancel(r.channelId, r.programStartMs)
+        }
+        return due.filter { it.programEndMs > at }.sortedByDescending { it.programStartMs }
+    }
+
     /** Whether the reminder banner should be shown for [reminder] to the profile now on screen. */
     suspend fun belongsToActiveProfile(reminder: ReminderEntity): Boolean {
         val stored = reminderDao.getById(reminder.id) ?: reminder
@@ -122,7 +151,10 @@ class ProgramReminders(
     /**
      * The channel a firing reminder may tune, or null. On top of [ReminderRelinker.safeTuneChannelId]
      * (the channel must still exist and be in the reminder's own playlist), the reminder must belong to
-     * the profile on screen and that profile must still have the playlist.
+     * the profile on screen and that profile must still have the playlist — and (BUG-045) that profile's
+     * Live TV rules must allow the channel now: a channel or group hidden since the reminder was set, or a
+     * channel a re-link moved into a group a Kids profile may not watch, never tunes, and nothing tunes
+     * while the rules are unknown. The reminder itself is left alone (it belongs to its profile).
      */
     suspend fun tuneChannelId(reminder: ReminderEntity): Long? {
         val stored = reminderDao.getById(reminder.id) ?: reminder
@@ -131,7 +163,19 @@ class ProgramReminders(
             Log.i(TAG, "reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=other profile")
             return null
         }
-        return relinker.safeTuneChannelId(stored)
+        val channelId = relinker.safeTuneChannelId(stored) ?: return null
+        val channel = channelDao.getById(channelId) ?: return null
+        if (!mayWatch(pid, channel)) {
+            Log.i(TAG, "reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=restricted")
+            return null
+        }
+        return channelId
+    }
+
+    /** The active profile [profileId]'s rules allow [channel]; false when they cannot be established. */
+    private suspend fun mayWatch(profileId: Long, channel: ChannelEntity): Boolean {
+        val rules = channelAccess() ?: return false
+        return rules.profileId == profileId && rules.allows(channel)
     }
 
     /**
@@ -147,6 +191,22 @@ class ProgramReminders(
                 Log.i(TAG, "reminder owner repaired id=${r.id} sourceId=${r.sourceId}")
             }
         }
+    }
+
+    /**
+     * STORAGE-007: reminders of a deleted profile (no foreign key) are never shown to anyone yet stay scheduled.
+     * The 4.5.0 owner repair runs first, so a legacy reminder saved under a profile id that no longer exists is
+     * re-owned rather than removed when its playlist has exactly one profile. Returns the reminders removed.
+     */
+    suspend fun removeOfDeletedProfiles(): Int {
+        repairLegacyOwners()
+        val orphans = reminderDao.ofDeletedProfiles()
+        for (r in orphans) {
+            reminderDao.deleteById(r.id)
+            jobs.cancel(r.channelId, r.programStartMs)
+        }
+        if (orphans.isNotEmpty()) Log.i(TAG, "reminders of deleted profiles removed=${orphans.size}")
+        return orphans.size
     }
 
     private companion object {

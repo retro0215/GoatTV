@@ -1437,6 +1437,15 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_backup_encrypt_title">Encrypt this backup?</string>
     <!-- Translators: Description explaining backup encryption options. -->
     <string name="settings_backup_encrypt_message">With a backup password, the whole file is encrypted — playlists, profiles and saved passwords included — and nothing in it can be read without that password. Keep it safe: if you lose it, the backup cannot be opened at all. Without a password the file is not encrypted, and saved passwords and PINs are left out of it.</string>
+    <!-- Translators: The backup encryption prompt. "message" is settings_backup_encrypt_message; the sentence after it says what else a backup without a password leaves out. -->
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nPlaylist and guide links that contain your provider login are left out too, so those playlists need to be added again after restoring.</string>
+    <!-- Translators: Shown after saving a backup without a password, under the saved-to message. -->
+    <string name="settings_backup_login_links_omitted">Playlist and guide links that contain a login were left out.</string>
+    <!-- Translators: After a restore: playlists that were not restored because the backup (made without a password) does not contain their login-bearing link. "count" is the number of playlists. -->
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> playlist wasn\'t restored because its link contains a login that isn\'t in this backup. Add it again in Settings → Sources.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> playlists weren\'t restored because their links contain a login that isn\'t in this backup. Add them again in Settings → Sources.</item>
+    </plurals>
     <!-- Translators: Section header for the backup export flow. -->
     <string name="settings_backup_export_title">Export a backup</string>
     <!-- Translators: Description of the backup export process. -->
@@ -1555,6 +1564,8 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_backup_read_error">Couldn\'t read the backup file.</string>
     <!-- Translators: Error text when backup import fails. -->
     <string name="settings_backup_import_error">Import failed.</string>
+    <!-- Translators: Shown when a backup restore is refused because it was started from a Kids profile (a restore can change profiles). -->
+    <string name="settings_backup_restore_not_allowed">Backups can only be restored from a parent\'s profile.</string>
     <!-- Translators: Warning when the backup contains an unsupported language. -->
     <string name="settings_backup_invalid_locale">This backup contained an unsupported app language. The restore succeeded, but your current language was kept.</string>
     <!-- Translators: Section header for selecting which profiles to back up. -->
@@ -1829,9 +1840,11 @@ Resync and remove missing titles also allows removing titles the provider no lon
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> set</item>
     </plurals>
     <string name="settings_surround_stereo">Stereo only</string>
-    <string name="settings_surround_auto_description">Auto — try Dolby/DTS surround, and switch back to stereo automatically if the TV or soundbar does not play it. Recommended.</string>
+    <!-- Translators: Description of the Auto audio output mode (AUDIO-007). Dolby and DTS are brand names. -->
+    <string name="settings_audio_auto_description">Auto — sends Dolby/DTS sound to the TV or receiver when it reports support, otherwise plays it decoded. If you hear no sound, choose Stereo only. Recommended.</string>
     <string name="settings_surround_stereo_description">Stereo only — always decode in the app and send plain 2.0 sound. Use this on TV speakers or a stereo soundbar, or if audio lags behind the picture.</string>
-    <string name="settings_surround_forced_description">Surround — send Dolby/DTS to a real 5.1/7.1 receiver. If it goes silent or stutters, <xliff:g id="app_name">%1$s</xliff:g> still falls back to stereo and tells you.</string>
+    <!-- Translators: Description of the Surround audio output mode (AUDIO-012): it currently works the same as Auto. -->
+    <string name="settings_audio_surround_description">Surround — currently works the same as Auto: Dolby/DTS sound goes to the TV or receiver when it reports support. There is no automatic switch to stereo; if sound stops, choose Stereo only.</string>
     <string name="settings_panel_width">Panel Width Adjustment</string>
     <string name="settings_panel_width_description">Resize the category, list and preview panels in Live TV, Movies &amp; Series.</string>
     <string name="settings_search_keywords_epg_offset">epg guide time offset shift timezone east west hours</string>
@@ -2118,4 +2131,8 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="tutorials_category_settings">Settings</string>
     <string name="tutorials_category_troubleshooting">Troubleshooting</string>
     <string name="tutorials_category_other">More Tutorials</string>
+    <string name="settings_reset_series_audio">Remembered series audio</string>
+    <string name="settings_reset_series_audio_description">Choosing an audio track in a series remembers its language for that series, on this profile and playlist. Reset to make every series follow your preferred audio language again.</string>
+    <string name="settings_reset_series_audio_confirm">Forget remembered series audio?</string>
+    <string name="settings_reset_series_audio_confirm_description">Every series on every profile goes back to your preferred audio language. The preferred audio language setting itself does not change.</string>
 </resources>

@@ -327,4 +327,10 @@
     <string name="content_epg_offset_channel_only">শুধু এই চ্যানেল · গ্লোবাল হলো <xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">গ্লোবাল ব্যবহার করুন</string>
     <string name="content_preview_single_stream">প্রিভিউ বন্ধ — আপনার প্রদানকারী এক সময়ে একটি স্ট্রিমের অনুমতি দেয়</string>
+    <string name="content_downloads_no_storage_message">যথেষ্ট স্টোরেজ নেই — জায়গা খালি করুন, তারপর চালিয়ে যেতে আবার চেষ্টা করুন-এ ট্যাপ করুন।</string>
+    <string name="content_multiscreen_connection_limit">এই প্লেলিস্টের অ্যাকাউন্ট ইতিমধ্যেই এর সব কানেকশন ব্যবহার করছে। আগে এর একটি স্ক্রিন সরান।</string>
+    <string name="content_multiscreen_not_allowed">এই চ্যানেলটি এই প্রোফাইলে উপলভ্য নয়</string>
+    <string name="content_multiscreen_press_ok_retry">আবার চেষ্টা করতে ঠিক আছে চাপুন</string>
+    <string name="content_multiscreen_tile_connection_limit">এই অ্যাকাউন্টের কানেকশন সীমা পূর্ণ হয়েছে</string>
+    <string name="content_reminder_notifications_off">এই অ্যাপের বিজ্ঞপ্তি বন্ধ আছে, তাই রিমাইন্ডার শুধু অ্যাপটি খোলা থাকলেই দেখা যায়। Android সেটিংসে গিয়ে এগুলো চালু করতে পারেন।</string>
 </resources>

@@ -172,4 +172,44 @@
     <string name="home_trending_resume">이어보기</string>
     <string name="home_trending_next">다음</string>
     <string name="home_trending_unavailable">이 버전은 더 이상 사용할 수 없습니다</string>
+    <string name="profiles_add_from_gate_blocked">프로필을 추가하려면 보호자 프로필에서 설정 → 프로필을 여세요.</string>
+    <string name="profiles_manage_kids_blocked">프로필은 보호자 프로필에서만 변경할 수 있습니다.</string>
+    <string name="profiles_manage_pin_again">이 변경 사항을 적용하려면 프로필 PIN을 다시 입력하세요.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="other">잘못된 PIN을 너무 많이 입력했습니다 — <xliff:g id="count">%1$d</xliff:g>분 후에 다시 시도하세요</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="other">잘못된 PIN을 너무 많이 입력했습니다 — <xliff:g id="count">%1$d</xliff:g>초 후에 다시 시도하세요</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">여러 번 시도했지만 자동 복구에 실패했습니다. 데이터베이스는 변경 없이 이 기기에 보관됩니다.</string>
+    <string name="recovery_busy">데이터베이스가 사용 중이거나 저장 공간이 응답하지 않았습니다. 잠시 후 다시 시도하세요. 삭제된 항목은 없습니다.</string>
+    <string name="recovery_continue">계속</string>
+    <string name="recovery_damaged_body">데이터베이스 파일의 일부가 손상되었습니다. 정전 후에 이런 문제가 생길 수 있습니다. 삭제된 항목은 없습니다.\n\n복구를 누르면 프로필, 플레이리스트, 즐겨찾기, 시청 기록 및 설정이 새 데이터베이스로 복사됩니다. TV 편성표와 일부 캐시된 정보는 필요하면 다시 다운로드됩니다. 몇 분 정도 걸릴 수 있습니다.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g>에서 손상된 데이터베이스를 발견했습니다</string>
+    <string name="recovery_lost_downloads">다운로드</string>
+    <string name="recovery_lost_favorites">즐겨찾기</string>
+    <string name="recovery_lost_history">시청 기록 및 진행 상황</string>
+    <string name="recovery_lost_other">기타 환경설정</string>
+    <string name="recovery_lost_playlists">플레이리스트</string>
+    <string name="recovery_lost_profiles">프로필</string>
+    <string name="recovery_lost_reminders">리마인더</string>
+    <string name="recovery_repair">복구</string>
+    <string name="recovery_repairing">복구 중… 기기를 끄지 마세요.</string>
+    <string name="recovery_result_all">복구가 완료되었습니다. 모든 데이터를 되찾았습니다.</string>
+    <string name="recovery_result_catalog">복구가 완료되었습니다. 프로필, 플레이리스트, 즐겨찾기, 시청 기록 및 설정을 되찾았습니다. 일부 채널이나 콘텐츠는 다음 플레이리스트 새로 고침 때 다시 표시되며, 해당 콘텐츠는 즐겨찾기에 다시 추가해야 할 수 있습니다.</string>
+    <string name="recovery_result_customer">복구가 완료되었습니다. 프로필, 플레이리스트, 즐겨찾기, 시청 기록 및 설정을 되찾았습니다. TV 편성표와 캐시된 정보는 다시 다운로드됩니다.</string>
+    <string name="recovery_result_failed">데이터베이스를 복구할 수 없습니다. 데이터베이스는 변경 없이 이 기기에 보관됩니다.</string>
+    <string name="recovery_result_low_storage">복구에 필요한 여유 저장 공간이 부족합니다. 약 <xliff:g id="size">%1$s</xliff:g>의 공간을 확보한 후 다시 시도하세요. 변경된 사항은 없습니다.</string>
+    <string name="recovery_result_no_damage">손상이 발견되지 않았습니다. 변경된 사항은 없습니다.</string>
+    <string name="recovery_result_partial">복구를 마쳤지만 일부 데이터를 되찾지 못했습니다(<xliff:g id="lost">%1$s</xliff:g>). 손상된 데이터베이스의 사본은 이 기기에 보관됩니다.</string>
+    <string name="recovery_storage_full">기기 저장 공간이 가득 차서 데이터베이스를 열 수 없습니다. 공간을 확보한 후 다시 시도하세요. 삭제된 항목은 없습니다.</string>
+    <string name="update_damaged_download">업데이트가 완전히 다운로드되지 않았거나 손상되어 설치하지 않았습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="update_discovery_incomplete">업데이트 확인에서 이 앱의 최신 릴리스를 찾지 못했습니다. 나중에 다시 시도하세요.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g>에 아직 업데이트 설치 권한이 없습니다. 다시 시도를 눌러 설정을 열고 “출처를 알 수 없는 앱 설치”를 허용한 다음 다시 업데이트하세요. 설정이 열리지 않으면 설정, 앱, 특별한 앱 액세스에서 찾아보세요.</string>
+    <string name="update_install_rejected">시스템 설치 프로그램이 업데이트를 거부했습니다: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">업데이트에 필요한 여유 저장 공간이 부족합니다. 약 <xliff:g id="size">%1$s</xliff:g>의 공간을 확보한 후 다시 시도하세요.</string>
+    <string name="update_not_newer">다운로드한 업데이트가 설치된 버전보다 최신 버전이 아니므로 설치하지 않았습니다.</string>
+    <string name="update_not_this_app">다운로드한 파일이 이 앱의 올바른 업데이트가 아니므로 설치하지 않았습니다.</string>
+    <string name="update_rate_limited">지금은 업데이트 서버가 혼잡합니다. 나중에 다시 시도하세요.</string>
+    <string name="update_untrusted_source">업데이트가 보안 연결을 통해 공식 릴리스 서버에서 제공되지 않아 다운로드하지 않았습니다.</string>
 </resources>

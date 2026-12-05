@@ -313,4 +313,10 @@
     <string name="content_epg_offset_channel_only">このチャンネルのみ・グローバルオフセットは<xliff:g id="offset">%1$s</xliff:g></string>
     <string name="content_epg_offset_use_global">グローバルを使用</string>
     <string name="content_preview_single_stream">プレビューはオフ — お使いのプロバイダーは一度に1つのストリームしか許可していません</string>
+    <string name="content_downloads_no_storage_message">ストレージの空き容量が不足しています。空き容量を増やしてから「再試行」をタップして続行してください。</string>
+    <string name="content_multiscreen_connection_limit">このプレイリストのアカウントは、すでにすべての接続を使用しています。先にこのアカウントの画面を1つ削除してください。</string>
+    <string name="content_multiscreen_not_allowed">このチャンネルは、このプロフィールでは視聴できません</string>
+    <string name="content_multiscreen_press_ok_retry">OKを押して再試行</string>
+    <string name="content_multiscreen_tile_connection_limit">このアカウントの接続数の上限に達しました</string>
+    <string name="content_reminder_notifications_off">このアプリの通知がオフになっているため、リマインダーはアプリを開いているときにのみ表示されます。Androidの設定で通知をオンにできます。</string>
 </resources>

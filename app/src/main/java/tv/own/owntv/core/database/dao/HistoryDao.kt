@@ -4,16 +4,56 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import tv.own.owntv.core.database.entity.WatchHistoryEntity
 import tv.own.owntv.core.model.MediaType
 
 /** Write side of watch history; the recently-watched content rows live in the content DAOs (joins). */
 @Dao
-interface HistoryDao {
-    /** One row per (profile, type, item); REPLACE bumps `watchedAt` via the unique index. */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun record(entry: WatchHistoryEntity)
+interface HistoryDao : KeyedRows {
+    /**
+     * One row per (profile, type, item): sets `watchedAt` on the existing row, or adds the row. Phase 10O: it used to
+     * be `INSERT OR REPLACE`, a delete plus an insert that gave the row a new id on every watch.
+     */
+    @Transaction
+    suspend fun record(entry: WatchHistoryEntity) {
+        if (touch(entry.profileId, entry.mediaType, entry.itemId, entry.watchedAt) == 0) insertIgnore(entry.copy(id = 0))
+    }
+
+    @Query(UserDataRelinkSql.H_TOUCH)
+    suspend fun touch(profileId: Long, type: MediaType, itemId: Long, watchedAt: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(entry: WatchHistoryEntity): Long
+
+    @Query(UserDataRelinkSql.H_FIND)
+    override suspend fun findKeyed(profileId: Long, type: MediaType, itemId: Long): KeyedRow?
+
+    @Query(UserDataRelinkSql.H_REPOINT)
+    override suspend fun repointRow(rowId: Long, newItemId: Long): Int
+
+    @Query(UserDataRelinkSql.H_DELETE_ROW)
+    override suspend fun deleteRow(rowId: Long): Int
+
+    /** Re-sync: moves the row to the item's new id without writing its values (see [relinkByKey]). */
+    @Transaction
+    suspend fun relinkItem(profileId: Long, type: MediaType, oldItemId: Long, newItemId: Long): RelinkOutcome =
+        relinkByKey(profileId, type, oldItemId, newItemId)
+
+    /**
+     * A record kept aside while its content was missing: added if the item has no row, applied only if it is strictly
+     * newer than the row there. An equal time keeps the existing row. Returns whether anything was written.
+     */
+    @Transaction
+    suspend fun recordIfNewer(entry: WatchHistoryEntity): Boolean {
+        val current = findKeyed(entry.profileId, entry.mediaType, entry.itemId)
+        return when {
+            current == null -> insertIgnore(entry.copy(id = 0)) != -1L
+            entry.watchedAt > current.at -> touch(entry.profileId, entry.mediaType, entry.itemId, entry.watchedAt) > 0
+            else -> false
+        }
+    }
 
     @Query("DELETE FROM watch_history WHERE profileId = :profileId AND mediaType = :type AND itemId = :itemId")
     suspend fun remove(profileId: Long, type: MediaType, itemId: Long)

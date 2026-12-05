@@ -977,9 +977,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> nastavení</item>
     </plurals>
     <string name="settings_surround_stereo">Pouze stereo</string>
-    <string name="settings_surround_auto_description">Auto – zkusí prostorový zvuk Dolby/DTS a automaticky přepne zpět na stereo, pokud ho televize nebo soundbar nepřehraje. Doporučeno.</string>
     <string name="settings_surround_stereo_description">Pouze stereo – vždy dekódujte v aplikaci a posílejte čistý zvuk 2.0. Použijte to u reproduktorů televize nebo stereo soundbaru, případně pokud zvuk zaostává za obrazem.</string>
-    <string name="settings_surround_forced_description">Prostorový zvuk – posílejte Dolby/DTS do skutečného přijímače 5.1/7.1. Pokud ztichne nebo se zadrhává, <xliff:g id="app_name">%1$s</xliff:g> se i tak vrátí ke stereu a dá vám vědět.</string>
     <string name="settings_panel_width">Úprava šířky panelů</string>
     <string name="settings_panel_width_description">Změňte velikost panelů kategorií, seznamu a náhledu v Živé TV, filmech a seriálech.</string>
     <string name="settings_search_keywords_epg_offset">epg průvodce časový posun posun časové pásmo východ západ hodiny</string>
@@ -1066,4 +1064,19 @@
     <string name="settings_glass_full_transparency_description">Vypne automatickou hranici čitelnosti pro nejčistší možné sklo.</string>
     <string name="settings_glass_depth_title">Hloubka a stíny</string>
     <string name="settings_glass_depth_description">Zapne světlo sledující zaměření, jemnou paralaxu a pohyb hloubky.</string>
+    <string name="settings_audio_auto_description">Automaticky — pokud televizor nebo přijímač hlásí podporu, posílá do něj zvuk Dolby/DTS, jinak ho přehrává dekódovaný. Pokud neslyšíte zvuk, zvolte Pouze stereo. Doporučeno.</string>
+    <string name="settings_audio_surround_description">Prostorový zvuk — zatím funguje stejně jako Automaticky: zvuk Dolby/DTS jde do televizoru nebo přijímače, pokud hlásí podporu. Automatické přepnutí na stereo neexistuje; pokud zvuk přestane hrát, zvolte Pouze stereo.</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nVynechány jsou také odkazy na playlisty a EPG, které obsahují vaše přihlašovací údaje k poskytovateli, takže tyto playlisty bude po obnovení nutné přidat znovu.</string>
+    <string name="settings_backup_login_links_omitted">Odkazy na playlisty a EPG obsahující přihlašovací údaje byly vynechány.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> playlist nebyl obnoven, protože jeho odkaz obsahuje přihlašovací údaje, které v této záloze nejsou. Přidejte ho znovu v Nastavení → Zdroje.</item>
+        <item quantity="few"><xliff:g id="count">%1$d</xliff:g> playlisty nebyly obnoveny, protože jejich odkazy obsahují přihlašovací údaje, které v této záloze nejsou. Přidejte je znovu v Nastavení → Zdroje.</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> playlistu nebylo obnoveno, protože jejich odkazy obsahují přihlašovací údaje, které v této záloze nejsou. Přidejte je znovu v Nastavení → Zdroje.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> playlistů nebylo obnoveno, protože jejich odkazy obsahují přihlašovací údaje, které v této záloze nejsou. Přidejte je znovu v Nastavení → Zdroje.</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Zálohy lze obnovit pouze z profilu rodiče.</string>
+    <string name="settings_reset_series_audio">Zapamatovaný zvuk seriálů</string>
+    <string name="settings_reset_series_audio_description">Výběr zvukové stopy v seriálu zapamatuje její jazyk pro tento seriál, v tomto profilu a playlistu. Resetujte, aby všechny seriály znovu používaly preferovaný jazyk zvuku.</string>
+    <string name="settings_reset_series_audio_confirm">Zapomenout zapamatovaný zvuk seriálů?</string>
+    <string name="settings_reset_series_audio_confirm_description">Všechny seriály ve všech profilech se vrátí k preferovanému jazyku zvuku. Samotné nastavení preferovaného jazyka zvuku se nezmění.</string>
 </resources>

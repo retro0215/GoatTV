@@ -77,6 +77,11 @@ internal fun TrackDialog(
     onSubtitleTiming: (() -> Unit)? = null,
     // Non-null on the Audio dialog when the engine offers the one-tap stereo recovery → one last row.
     onStereoRecovery: (() -> Unit)? = null,
+    // Series audio memory (Audio dialog, a series episode only): the track the remembered language chose, and the
+    // "Use default language" row, which is shown whenever a memory exists, even if this episode lacks its language.
+    rememberedTrackId: Int? = null,
+    onUseDefaultLanguage: (() -> Unit)? = null,
+    defaultLanguageName: String? = null,
 ) {
     val colors = OwnTVTheme.colors
     val focus = remember { FocusRequester() }
@@ -124,8 +129,19 @@ internal fun TrackDialog(
                 label = if (!track.image) track.displayLabel() else stringResource(R.string.player_image_track, track.displayLabel()),
                 selected = track.selected,
                 modifier = if (focusThis) Modifier.focusRequester(focus) else Modifier,
+                detail = if (rememberedTrackId != null && track.mpvId == rememberedTrackId) stringResource(R.string.player_audio_remembered) else null,
                 onClick = { onSelect(track) },
             )
+        }
+        if (onUseDefaultLanguage != null) {
+            item {
+                OptionRow(
+                    label = stringResource(R.string.player_audio_use_default),
+                    selected = false,
+                    detail = stringResource(R.string.player_audio_use_default_detail, defaultLanguageName.orEmpty()),
+                    onClick = onUseDefaultLanguage,
+                )
+            }
         }
         // ADD SUBTITLES (subtitles dialog, movie/episode only) — OpenSubtitles search + local file (§4/§7).
         if (onSearchSubtitles != null || onSelectLocalSubtitle != null) {
@@ -359,7 +375,7 @@ private fun DialogScaffold(
 }
 
 @Composable
-private fun OptionRow(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun OptionRow(label: String, selected: Boolean, modifier: Modifier = Modifier, detail: String? = null, onClick: () -> Unit) {
     val colors = OwnTVTheme.colors
     FocusableSurface(
         onClick = onClick, modifier = modifier.fillMaxWidth(), selected = selected, shape = RoundedCornerShape(12.dp),
@@ -367,7 +383,14 @@ private fun OptionRow(label: String, selected: Boolean, modifier: Modifier = Mod
         surface = GlassSurface.DIALOGS,
     ) { focused ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) colors.onPrimaryContainer else if (focused) colors.primary else colors.onSurface)
+            if (detail == null) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) colors.onPrimaryContainer else if (focused) colors.primary else colors.onSurface)
+            } else {
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false)) {
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) colors.onPrimaryContainer else if (focused) colors.primary else colors.onSurface)
+                    Text(detail, style = MaterialTheme.typography.labelSmall, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                }
+            }
             if (selected) {
                 Spacer(Modifier.weight(1f))
                 OwnTVIcon(OwnTVIcon.STAR, tint = colors.onPrimaryContainer, filled = true, modifier = Modifier.size(14.dp))

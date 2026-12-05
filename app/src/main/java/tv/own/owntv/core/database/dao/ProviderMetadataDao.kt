@@ -22,4 +22,12 @@ interface ProviderMetadataDao {
 
     @Query("DELETE FROM provider_metadata_cache")
     suspend fun clearAll()
+
+    /** STORAGE-007: rows not refreshed since [cutoff] (re-fetched on the next detail view). */
+    @Query(tv.own.owntv.core.storage.RetentionSql.PROVIDER_METADATA_OLDER_THAN)
+    suspend fun evictOlderThan(cutoff: Long): Int
+
+    /** STORAGE-007: rows of deleted playlists (no foreign key, so the playlist delete left them). */
+    @Query(tv.own.owntv.core.storage.RetentionSql.PROVIDER_METADATA_OF_DELETED_PLAYLISTS)
+    suspend fun deleteOfDeletedPlaylists(): Int
 }

@@ -78,6 +78,10 @@ interface SeriesDao {
     @Query("SELECT remoteId, id, contentHash, sortOrder FROM series WHERE sourceId = :sourceId AND remoteId IS NOT NULL")
     suspend fun contentHashesForSource(sourceId: Long): List<ContentHashProjection>
 
+    /** Phase 10O: the local rows of [remoteIds] (rows a sync just inserted), for the position pass. */
+    @Query("SELECT remoteId, id, contentHash, sortOrder FROM series WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)")
+    suspend fun storedForRemoteIds(sourceId: Long, remoteIds: List<String>): List<ContentHashProjection>
+
     @Query("DELETE FROM series WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)")
     suspend fun deleteByRemoteIds(sourceId: Long, remoteIds: List<String>)
 
@@ -129,11 +133,15 @@ interface SeriesDao {
     @Query("SELECT * FROM series WHERE categoryId = :categoryId ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun pagingByCategoryDateAdded(categoryId: Long): PagingSource<Int, SeriesEntity>
 
-    @Query("SELECT * FROM series WHERE sourceId IN (:sourceIds) AND name LIKE '%' || :query || '%' ORDER BY addedAt DESC, sortOrder DESC, id DESC")
+    @Query(CatalogSearchSql.SERIES_ALL_DATE_ADDED)
     fun searchAllDateAdded(query: String, sourceIds: List<Long>): PagingSource<Int, SeriesEntity>
 
     @Query("SELECT * FROM series WHERE categoryId = :categoryId AND name LIKE '%' || :query || '%' ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun searchInCategoryDateAdded(query: String, categoryId: Long): PagingSource<Int, SeriesEntity>
+
+    /** Default sort: as [MovieDao.datedTitles], for series. */
+    @Query(VodSortSql.SERIES_DATED)
+    suspend fun datedTitles(sourceIds: List<Long>, hiddenCategoryIds: List<Long>, limit: Int): List<DatedTitleRow>
 
     // --- Manual order (Move) — see ChannelDao for the join shape. ---
     @Query(
@@ -216,8 +224,18 @@ interface SeriesDao {
     fun search(query: String, sourceIds: List<Long>): PagingSource<Int, SeriesEntity>
 
     // --- Inline folder-scoped search (substring) ---
-    @Query("SELECT * FROM series WHERE sourceId IN (:sourceIds) AND name LIKE '%' || :query || '%' ORDER BY name ASC")
+    @Query(CatalogSearchSql.SERIES_ALL)
     fun searchAll(query: String, sourceIds: List<Long>): PagingSource<Int, SeriesEntity>
+
+    // --- PERF-012: the same "All" searches with a direct count (see CatalogSearchSql, CatalogSearchPaging) ---
+    @Query(CatalogSearchSql.SERIES_ALL_COUNT)
+    suspend fun searchAllCount(query: String, sourceIds: List<Long>): Int
+
+    @Query(CatalogSearchSql.PAGE_PREFIX + CatalogSearchSql.SERIES_ALL + CatalogSearchSql.PAGE_SUFFIX)
+    suspend fun searchAllPage(query: String, sourceIds: List<Long>, limit: Int, offset: Int): List<SeriesEntity>
+
+    @Query(CatalogSearchSql.PAGE_PREFIX + CatalogSearchSql.SERIES_ALL_DATE_ADDED + CatalogSearchSql.PAGE_SUFFIX)
+    suspend fun searchAllDateAddedPage(query: String, sourceIds: List<Long>, limit: Int, offset: Int): List<SeriesEntity>
 
     @Query("SELECT * FROM series WHERE categoryId = :categoryId AND name LIKE '%' || :query || '%' ORDER BY sortOrder ASC, name ASC")
     fun searchInCategory(query: String, categoryId: Long): PagingSource<Int, SeriesEntity>

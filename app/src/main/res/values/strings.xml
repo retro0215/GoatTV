@@ -161,6 +161,7 @@
     <string name="sports_watch_checking">Checking your channels…</string>
     <!-- Translators: No channel in the user's playlist can play this event. -->
     <string name="sports_watch_none">No playable channel is available yet.</string>
+    <string name="sports_watch_choose_playlist">Choose an active playlist (Settings) to see this event\'s channels.</string>
     <!-- Translators: Button that plays a channel in the small preview area instead of fullscreen. -->
     <string name="sports_watch_preview">Preview</string>
     <!-- Translators: Marks the channel the user already picked for this game. -->
@@ -384,5 +385,85 @@
     <string name="room_no_reactions">No reactions yet</string>
     <string name="room_tap_emoji">Tap emoji\non phone</string>
     <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g> reacted with <xliff:g id="emoji">%2$s</xliff:g></string>
+    <!-- Translators: Shown when a promoted watch-party room no longer exists or is not available for this app. -->
+    <string name="room_unavailable">This room is no longer available.</string>
     <string name="room_channel_unresolved_desc">The linked live channel could not be resolved on this device.</string>
+    <!-- Translators: Shown in a room when its live channel exists on this device but the active profile (for example a Kids profile) may not watch it. -->
+    <string name="room_channel_restricted_desc">This room\'s channel isn\'t available on this profile.</string>
+    <!-- Translators: Title of the Social Rooms screen (group watch rooms with a chat). All caps is intentional where the language has capitals. -->
+    <string name="room_screen_title">SOCIAL ROOMS</string>
+    <!-- Translators: Under the title; the placeholder is the app's brand name. -->
+    <string name="room_screen_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> Social Rooms</string>
+    <!-- Translators: Heading above the list of rooms. All caps is intentional where the language has capitals. -->
+    <string name="room_list_title">AVAILABLE ROOMS</string>
+    <!-- Translators: Shown while the list of rooms loads. -->
+    <string name="room_list_loading">Loading rooms…</string>
+    <!-- Translators: Shown with a Retry button when the list of rooms could not be loaded. -->
+    <string name="room_list_error">Unable to Load Social Rooms</string>
+    <!-- Translators: Shown when there are no rooms. -->
+    <string name="room_list_empty">No Social Rooms Available</string>
+    <!-- Translators: State of a room that has not opened yet. A state, not a command. -->
+    <string name="room_status_upcoming">UPCOMING</string>
+    <!-- Translators: State of a room that has not opened yet. The placeholder is a localized weekday and time, for example Fri 7:00 PM. -->
+    <string name="room_status_upcoming_at">UPCOMING • Starts <xliff:g id="time">%1$s</xliff:g></string>
+    <!-- Translators: State of a room that is over or closed. A state, not a command. -->
+    <string name="room_status_ended">ENDED</string>
+    <!-- Translators: The placeholder is a localized time of day, for example 7:00 PM. -->
+    <string name="room_opens_at">Room opens at <xliff:g id="time">%1$s</xliff:g></string>
+    <!-- Translators: The placeholder is a localized weekday, date and time, for example Fri, Dec 4, 7:00 PM. -->
+    <string name="room_opens_on">Room opens at <xliff:g id="time">%1$s</xliff:g></string>
+    <!-- Translators: Shown when a locked room with no known opening time is selected. -->
+    <string name="room_not_open">Room is not open</string>
+    <!-- Translators: At the end of an open room's row: press to enter the room. The arrow points in the reading direction; use a left arrow in right-to-left languages. -->
+    <string name="room_select">Select →</string>
+    <!-- Translators: At the end of the row of a room that cannot be entered now. Keep the padlock. -->
+    <string name="room_locked">Locked 🔒</string>
+    <!-- Translators: Shown on the page of a room that has not opened and has no known opening time. -->
+    <string name="room_upcoming">Room is upcoming</string>
+    <!-- Translators: Shown on the page of a room that is over. -->
+    <string name="room_closed">This room has ended or is closed</string>
+    <!-- Translators: Stands in for the name of a person in the room's chat whose name is not known yet. A noun; gender-neutral if possible. -->
+    <string name="room_viewer">Viewer</string>
+    <!-- Translators: Button that opens the screen for linking a phone to the TV. -->
+    <string name="room_connect_phone">Connect Phone</string>
+    <!-- Translators: Button label once a phone is linked. A state, not a command. -->
+    <string name="room_phone_connected">Phone Connected</string>
+    <!-- Translators: Heading of the room's chat panel. All caps is intentional where the language has capitals. -->
+    <string name="room_chat_title">CHAT</string>
+    <!-- Translators: Title of the screen for linking a phone to the TV. All caps is intentional where the language has capitals. -->
+    <string name="pairing_title">CONNECT YOUR PHONE</string>
+    <!-- Translators: The placeholder is the app's brand name. -->
+    <string name="pairing_subtitle">Link your mobile device to control <xliff:g id="brand_name">%1$s</xliff:g> Social Rooms</string>
+    <!-- Translators: Shown while the pairing code is being created. -->
+    <string name="pairing_loading">Initializing secure pairing session…</string>
+    <!-- Translators: Heading above the QR code. -->
+    <string name="pairing_scan_qr">Scan QR Code</string>
+    <!-- Translators: Screen reader description of the QR code image. -->
+    <string name="pairing_qr_description">Pairing QR Code</string>
+    <!-- Translators: Heading above the 6-digit pairing code, next to the QR code. -->
+    <string name="pairing_enter_code">Or Enter Code</string>
+    <!-- Translators: Countdown in minutes and seconds, for example 04:59. Keep the colon between the two placeholders. -->
+    <string name="pairing_code_expires">Code expires in: <xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <!-- Translators: Three short lines. The placeholder is a web address. -->
+    <string name="pairing_manual_hint">Don\'t want to scan?\nGo to <xliff:g id="address">%1$s</xliff:g> on your phone\nand enter the 6-digit code above.</string>
+    <!-- Translators: Heading above two numbered steps. -->
+    <string name="pairing_instructions">Instructions:</string>
+    <!-- Translators: First step. The placeholder is a web address. -->
+    <string name="pairing_step_open">1. Open <xliff:g id="address">%1$s</xliff:g> on your phone.</string>
+    <!-- Translators: Second step. -->
+    <string name="pairing_step_scan">2. Scan the QR code or enter the 6-digit code to connect.</string>
+    <!-- Translators: Title once the phone is linked. All caps is intentional where the language has capitals. -->
+    <string name="pairing_connected_title">PHONE CONNECTED</string>
+    <!-- Translators: Shown when the phone was linked for a room. -->
+    <string name="pairing_connected_room">Connected to social room successfully.</string>
+    <!-- Translators: Shown when the phone was linked without a room. -->
+    <string name="pairing_connected_phone">Your phone is connected.</string>
+    <!-- Translators: Shown when the code was not used in time. -->
+    <string name="pairing_expired">Pairing code expired</string>
+    <!-- Translators: Button that creates another pairing code. -->
+    <string name="pairing_new_code">Generate New Code</string>
+    <!-- Translators: Shown when linking the phone was cancelled. -->
+    <string name="pairing_cancelled">Pairing cancelled</string>
+    <!-- Translators: Shown with a Retry button when a pairing code could not be created. -->
+    <string name="pairing_failed">Couldn\'t create a pairing code. Check your internet connection and try again.</string>
 </resources>

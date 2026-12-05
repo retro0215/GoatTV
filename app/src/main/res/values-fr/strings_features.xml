@@ -188,4 +188,48 @@
     <string name="home_trending_resume">Reprendre</string>
     <string name="home_trending_next">Suivant</string>
     <string name="home_trending_unavailable">Cette version n’est plus disponible</string>
+    <string name="profiles_add_from_gate_blocked">Pour ajouter un profil, ouvrez Paramètres → Profils depuis un profil parent.</string>
+    <string name="profiles_manage_kids_blocked">Les profils ne peuvent être modifiés que depuis un profil parent.</string>
+    <string name="profiles_manage_pin_again">Saisissez à nouveau le PIN du profil pour effectuer cette modification.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">Trop de PIN incorrects — réessayez dans <xliff:g id="count">%1$d</xliff:g> minute</item>
+        <item quantity="many">Trop de PIN incorrects — réessayez dans <xliff:g id="count">%1$d</xliff:g> minutes</item>
+        <item quantity="other">Trop de PIN incorrects — réessayez dans <xliff:g id="count">%1$d</xliff:g> minutes</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">Trop de PIN incorrects — réessayez dans <xliff:g id="count">%1$d</xliff:g> seconde</item>
+        <item quantity="many">Trop de PIN incorrects — réessayez dans <xliff:g id="count">%1$d</xliff:g> secondes</item>
+        <item quantity="other">Trop de PIN incorrects — réessayez dans <xliff:g id="count">%1$d</xliff:g> secondes</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">La réparation automatique a échoué après plusieurs tentatives. La base de données est conservée telle quelle sur cet appareil.</string>
+    <string name="recovery_busy">La base de données est occupée ou le stockage n’a pas répondu. Réessayez dans un instant. Rien n’a été supprimé.</string>
+    <string name="recovery_continue">Continuer</string>
+    <string name="recovery_damaged_body">Une partie du fichier de la base de données est endommagée, ce qui peut arriver après une coupure de courant. Rien n’a été supprimé.\n\nLa réparation copie vos profils, listes de lecture, favoris, historique et paramètres dans une nouvelle base de données. Le guide TV et certaines informations en cache sont de nouveau téléchargés si nécessaire. Cela peut prendre quelques minutes.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> a détecté une base de données endommagée</string>
+    <string name="recovery_lost_downloads">téléchargements</string>
+    <string name="recovery_lost_favorites">favoris</string>
+    <string name="recovery_lost_history">historique de visionnage et progression</string>
+    <string name="recovery_lost_other">autres préférences</string>
+    <string name="recovery_lost_playlists">listes de lecture</string>
+    <string name="recovery_lost_profiles">profils</string>
+    <string name="recovery_lost_reminders">rappels</string>
+    <string name="recovery_repair">Réparer</string>
+    <string name="recovery_repairing">Réparation en cours… N’éteignez pas l’appareil.</string>
+    <string name="recovery_result_all">Réparation terminée. Toutes vos données ont été récupérées.</string>
+    <string name="recovery_result_catalog">Réparation terminée. Vos profils, listes de lecture, favoris, historique et paramètres ont été récupérés. Certaines chaînes ou certains titres reviendront lors de la prochaine actualisation de la liste de lecture, et il faudra peut-être ajouter à nouveau ces titres à vos favoris.</string>
+    <string name="recovery_result_customer">Réparation terminée. Vos profils, listes de lecture, favoris, historique et paramètres ont été récupérés. Le guide TV et les informations en cache seront de nouveau téléchargés.</string>
+    <string name="recovery_result_failed">La base de données n’a pas pu être réparée. Elle est conservée telle quelle sur cet appareil.</string>
+    <string name="recovery_result_low_storage">Espace de stockage insuffisant pour la réparation. Libérez environ <xliff:g id="size">%1$s</xliff:g> et réessayez. Rien n’a été modifié.</string>
+    <string name="recovery_result_no_damage">Aucun dommage détecté. Rien n’a été modifié.</string>
+    <string name="recovery_result_partial">Réparation terminée, mais certaines de vos données n’ont pas pu être récupérées (<xliff:g id="lost">%1$s</xliff:g>). Une copie de la base de données endommagée est conservée sur cet appareil.</string>
+    <string name="recovery_storage_full">Le stockage de l’appareil est plein : la base de données ne peut donc pas être ouverte. Libérez de l’espace et réessayez. Rien n’a été supprimé.</string>
+    <string name="update_damaged_download">La mise à jour n’a pas été entièrement téléchargée ou est arrivée endommagée ; elle n’a donc pas été installée. Vérifiez votre connexion et réessayez.</string>
+    <string name="update_discovery_incomplete">La recherche de mises à jour n’a pas trouvé la dernière version de cette application. Réessayez plus tard.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> n’est pas encore autorisée à installer des mises à jour. Appuyez sur Réessayer pour ouvrir le paramètre, autorisez « Installer des applis inconnues », puis relancez la mise à jour. Si aucun paramètre ne s’ouvre, consultez Paramètres, Applications, Accès spécifiques des applications.</string>
+    <string name="update_install_rejected">Le programme d’installation du système a refusé la mise à jour : <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Espace de stockage insuffisant pour la mise à jour. Libérez environ <xliff:g id="size">%1$s</xliff:g> et réessayez.</string>
+    <string name="update_not_newer">La mise à jour téléchargée n’est pas plus récente que la version installée ; elle n’a donc pas été installée.</string>
+    <string name="update_not_this_app">Le fichier téléchargé n’est pas une mise à jour valide de cette application ; il n’a donc pas été installé.</string>
+    <string name="update_rate_limited">Le serveur de mise à jour est occupé pour le moment. Réessayez plus tard.</string>
+    <string name="update_untrusted_source">La mise à jour ne provenait pas du serveur officiel via une connexion sécurisée ; elle n’a donc pas été téléchargée.</string>
 </resources>

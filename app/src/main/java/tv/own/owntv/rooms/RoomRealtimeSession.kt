@@ -1,11 +1,14 @@
 package tv.own.owntv.rooms
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,14 +25,31 @@ import tv.own.owntv.player.SyncedRoomMessage
 import tv.own.owntv.player.SyncedRoomReaction
 import kotlin.coroutines.CoroutineContext
 
+/**
+ * A room's chat and reactions for one screen.
+ *
+ * ROOMS-003: the join ran in an untracked coroutine. Leaving while it was still fetching history cancelled nothing,
+ * so the join went on to subscribe — a realtime channel nobody would ever remove — and the screen never called
+ * [release], so this scope lived on. Now the join is one tracked job: [leaveRoom] cancels it and removes the room's
+ * channel only after that job has finished (so a subscription made in the meantime is removed too), every step
+ * re-checks that the room is still the active one, a failing subscription is contained, and the clean-up runs in
+ * [cleanupScope], which [release] does not cancel.
+ *
+ * ROOMS-005 (session part): the realtime client reconnects and rejoins on its own; messages sent while this TV was
+ * offline never arrive as events. After a drop and reconnect the history is fetched once and merged (by id).
+ */
 class RoomRealtimeSession(
     private val repository: RoomRepository,
-    private val dispatcher: CoroutineContext = Dispatchers.Main.immediate
+    private val dispatcher: CoroutineContext = Dispatchers.Main.immediate,
+    private val cleanupScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private var activeRoomId: String? = null
+    private var joiningRoomId: String? = null
+    private var joinJob: Job? = null
     private var messageSubJob: Job? = null
     private var reactionSubJob: Job? = null
+    private var reconnectJob: Job? = null
 
     private val _deliveredMessages = MutableStateFlow<List<DeliveredMessage>>(emptyList())
     val deliveredMessages: StateFlow<List<DeliveredMessage>> = _deliveredMessages.asStateFlow()
@@ -38,15 +58,15 @@ class RoomRealtimeSession(
     val deliveredReactions: StateFlow<List<DeliveredReaction>> = _deliveredReactions.asStateFlow()
 
     fun joinRoom(roomId: String) {
-        scope.launch {
+        val previous = joinJob
+        joiningRoomId = roomId
+        joinJob = scope.launch {
+            previous?.cancelAndJoin()
             val oldRoom = activeRoomId
             activeRoomId = null
-            messageSubJob?.cancel()
-            reactionSubJob?.cancel()
-            messageSubJob = null
-            reactionSubJob = null
+            cancelSubscriptions()
 
-            if (oldRoom != null) {
+            if (oldRoom != null && oldRoom != roomId) {
                 repository.leaveRoom(oldRoom)
             }
             clearRoomInternal()
@@ -54,27 +74,20 @@ class RoomRealtimeSession(
             activeRoomId = roomId
 
             // 1. Fetch history
-            val msgResult = repository.fetchHistoryMessages(roomId)
-            if (msgResult is RoomResult.Success) {
-                val delivered = msgResult.data
-                    .sortedBy { it.createdAtMs }
-                    .takeLast(100)
-                    .map { DeliveredMessage(it, SyncDeliveryDecision.SHOW_NOW) }
-                _deliveredMessages.value = delivered
-            }
+            loadHistory(roomId)
+            if (activeRoomId != roomId) return@launch
 
-            val reactResult = repository.fetchHistoryReactions(roomId)
-            if (reactResult is RoomResult.Success) {
-                val delivered = reactResult.data
-                    .sortedBy { it.createdAtMs }
-                    .takeLast(200)
-                    .map { DeliveredReaction(it, SyncDeliveryDecision.SHOW_NOW) }
-                _deliveredReactions.value = delivered
+            // 2. Subscribe. A failure here is contained: chat stays empty, nothing crashes or leaks.
+            val stream = try {
+                repository.subscribeRoom(roomId)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                tv.own.owntv.core.diagnostics.SafeLog.e("RoomRealtimeSession", "Room subscription failed: ${e.message}", e)
+                return@launch
             }
+            if (!isActive || activeRoomId != roomId) return@launch
 
-            // 2. Subscribe to Realtime stream directly without clock gating
-            val stream = repository.subscribeRoom(roomId)
-            
             messageSubJob = stream.messages
                 .onEach { msg ->
                     if (activeRoomId == roomId) {
@@ -83,7 +96,7 @@ class RoomRealtimeSession(
                                 appendMessage(msg)
                             }
                         } catch (e: Exception) {
-                            Log.e("RoomRealtimeSession", "Error processing realtime message: ${e.message}", e)
+                            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRealtimeSession", "Error processing realtime message: ${e.message}", e)
                         }
                     }
                 }
@@ -97,12 +110,60 @@ class RoomRealtimeSession(
                                 appendReaction(react)
                             }
                         } catch (e: Exception) {
-                            Log.e("RoomRealtimeSession", "Error processing realtime reaction: ${e.message}", e)
+                            tv.own.owntv.core.diagnostics.SafeLog.e("RoomRealtimeSession", "Error processing realtime reaction: ${e.message}", e)
                         }
                     }
                 }
                 .launchIn(scope)
+
+            // 3. After a dropped connection comes back, catch up once on what was missed (no reconnect loop of our
+            // own: the realtime client reconnects with its own delay).
+            reconnectJob = scope.launch {
+                var connectedBefore = false
+                var dropped = false
+                repository.realtimeConnected().collect { connected ->
+                    if (!connected && connectedBefore) dropped = true
+                    if (connected) {
+                        if (dropped && activeRoomId == roomId) {
+                            dropped = false
+                            loadHistory(roomId, merge = true)
+                        }
+                        connectedBefore = true
+                    }
+                }
+            }
         }
+    }
+
+    private suspend fun loadHistory(roomId: String, merge: Boolean = false) {
+        val msgResult = repository.fetchHistoryMessages(roomId)
+        if (activeRoomId != roomId) return
+        if (msgResult is RoomResult.Success) {
+            if (merge) msgResult.data.forEach(::appendMessage)
+            else _deliveredMessages.value = msgResult.data
+                .sortedBy { it.createdAtMs }
+                .takeLast(100)
+                .map { DeliveredMessage(it, SyncDeliveryDecision.SHOW_NOW) }
+        }
+
+        val reactResult = repository.fetchHistoryReactions(roomId)
+        if (activeRoomId != roomId) return
+        if (reactResult is RoomResult.Success) {
+            if (merge) reactResult.data.forEach(::appendReaction)
+            else _deliveredReactions.value = reactResult.data
+                .sortedBy { it.createdAtMs }
+                .takeLast(200)
+                .map { DeliveredReaction(it, SyncDeliveryDecision.SHOW_NOW) }
+        }
+    }
+
+    private fun cancelSubscriptions() {
+        messageSubJob?.cancel()
+        reactionSubJob?.cancel()
+        reconnectJob?.cancel()
+        messageSubJob = null
+        reactionSubJob = null
+        reconnectJob = null
     }
 
     private fun appendMessage(message: SyncedRoomMessage) {
@@ -129,16 +190,19 @@ class RoomRealtimeSession(
     }
 
     fun leaveRoom() {
-        val oldRoom = activeRoomId
+        val oldRoom = activeRoomId ?: joiningRoomId
         activeRoomId = null
-        messageSubJob?.cancel()
-        reactionSubJob?.cancel()
-        messageSubJob = null
-        reactionSubJob = null
+        joiningRoomId = null
+        val pendingJoin = joinJob
+        pendingJoin?.cancel()
+        joinJob = null
+        cancelSubscriptions()
         clearRoomInternal()
 
         if (oldRoom != null) {
-            scope.launch {
+            // After the join has really stopped: a subscription it made meanwhile is removed as well.
+            cleanupScope.launch {
+                pendingJoin?.join()
                 repository.leaveRoom(oldRoom)
             }
         }
@@ -184,6 +248,7 @@ class RoomRealtimeSession(
         return result
     }
 
+    /** When the screen leaves: the clean-up started by [leaveRoom] runs in [cleanupScope] and is not cancelled. */
     fun release() {
         leaveRoom()
         scope.cancel()

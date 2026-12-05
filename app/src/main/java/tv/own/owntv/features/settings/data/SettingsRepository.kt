@@ -123,7 +123,11 @@ object SeekSteps {
  * Persists app-level preferences. Phase 1 only needs the theme selection; this will grow to hold
  * UI zoom, custom user-agent, refresh-on-start, etc. in later phases.
  */
-class SettingsRepository(private val context: Context, private val localeStore: LocaleStore) {
+class SettingsRepository(
+    private val context: Context,
+    private val localeStore: LocaleStore,
+    private val profileTransitions: tv.own.owntv.core.profiles.ProfileTransitions,
+) {
 
     /**
      * Scope for the warm settings snapshots below. Lives as long as this singleton — deliberately never
@@ -174,6 +178,8 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val CATALOG_TITLE_RULES_VERSION = intPreferencesKey("catalog_title_rules_version")
         val MOVIE_VERSION_CHOICES = stringPreferencesKey("movie_version_choices")
         val SERIES_VERSION_CHOICES = stringPreferencesKey("series_version_choices")
+        /** BUG-036: series each profile removed from its history, kept out of Watch Next (WatchNextSuppression). */
+        val WATCH_NEXT_REMOVED_SERIES = stringPreferencesKey("watch_next_removed_series")
         val DEFAULT_SOURCE = longPreferencesKey("default_source_id")
         val DOWNLOAD_ROOT = stringPreferencesKey("download_root")
         val REFRESH_SOURCE_IDS = stringSetPreferencesKey("refresh_source_ids")
@@ -775,11 +781,22 @@ class SettingsRepository(private val context: Context, private val localeStore: 
      *  Movies/Series only; Live/EPG never select it. */
     enum class SortMode { PLAYLIST, ALPHA, RATING, DATE_ADDED }
 
-    /** All three browse sections (Live/Movies/Series) default to the playlist/provider's own order — the
-     *  natural grouping a user expects right after a sync. A–Z is one tap away (toggleSort). */
+    /** Live TV defaults to the playlist/provider's own order — the natural grouping a user expects right after a
+     *  sync. A–Z is one tap away (toggleSort). */
     val sortLive: Flow<SortMode> = prefsFlow { parseSort(it[Keys.SORT_LIVE], SortMode.PLAYLIST) }
-    val sortMovies: Flow<SortMode> = prefsFlow { parseSort(it[Keys.SORT_MOVIES], SortMode.PLAYLIST) }
-    val sortSeries: Flow<SortMode> = prefsFlow { parseSort(it[Keys.SORT_SERIES], SortMode.PLAYLIST) }
+
+    /**
+     * Movies / Series: the sort the customer CHOSE, or null when they never chose one (or the stored value is not a
+     * known mode). Null is never written: the screens then use the automatic default
+     * ([tv.own.owntv.core.catalog.VodSortDefaults] — Date added when the profile has dated titles, else the
+     * playlist's order), so a later change of default reaches everyone who never picked.
+     */
+    val savedSortMovies: Flow<SortMode?> = prefsFlow { parseSavedSort(it[Keys.SORT_MOVIES]) }
+    val savedSortSeries: Flow<SortMode?> = prefsFlow { parseSavedSort(it[Keys.SORT_SERIES]) }
+
+    /** The saved choice, else the dated-catalogue default. For readers that cannot check the catalogue. */
+    val sortMovies: Flow<SortMode> = savedSortMovies.map { it ?: tv.own.owntv.core.catalog.VodSortDefaults.WHEN_DATED }
+    val sortSeries: Flow<SortMode> = savedSortSeries.map { it ?: tv.own.owntv.core.catalog.VodSortDefaults.WHEN_DATED }
 
     suspend fun setSortLive(mode: SortMode) {
         context.dataStore.edit { it[Keys.SORT_LIVE] = mode.name }
@@ -793,8 +810,18 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.SORT_SERIES] = mode.name }
     }
 
-    private fun parseSort(raw: String?, default: SortMode): SortMode =
-        raw?.let { runCatching { SortMode.valueOf(it) }.getOrNull() } ?: default
+    /** Forget the Movies choice: back to the automatic default. Only Move's Cancel uses it, to undo its own switch. */
+    suspend fun clearSortMovies() {
+        context.dataStore.edit { it.remove(Keys.SORT_MOVIES) }
+    }
+
+    suspend fun clearSortSeries() {
+        context.dataStore.edit { it.remove(Keys.SORT_SERIES) }
+    }
+
+    private fun parseSort(raw: String?, default: SortMode): SortMode = parseSavedSort(raw) ?: default
+
+    private fun parseSavedSort(raw: String?): SortMode? = tv.own.owntv.core.catalog.VodSortDefaults.parseSaved(raw)
 
     /** The TV Guide's own ordering. LIVE_TV mirrors the Live TV sort; CATCHUP floats archive channels up. */
     enum class GuideSort { ALPHA, PROVIDER, LIVE_TV, CATCHUP, FAVORITES }
@@ -973,10 +1000,10 @@ class SettingsRepository(private val context: Context, private val localeStore: 
      * user with a real receiver should get surround without reading a changelog, and a user whose TV
      * lies about its capabilities should get sound back without knowing why it went.
      *
-     * Hence Auto by default — try multichannel, but fall back the instant the output is caught failing
-     * (see [tv.own.owntv.player.AudioOutputPolicy]). The fallback watchdog runs in **all three** modes,
-     * including Surround: "no sound" is never what the user picked. Reading falls back to the old
-     * boolean so nobody's explicit choice is lost, and nothing is rewritten on upgrade.
+     * Hence Auto by default. AUDIO-007 / AUDIO-012: there is no automatic fallback to stereo any more (the
+     * watchdog only reports), and Auto and Surround currently behave the same (multichannel / Dolby-DTS passthrough
+     * where the output reports support); the Settings copy says so. Reading falls back to the old boolean so nobody's
+     * explicit choice is lost, and nothing is rewritten on upgrade.
      */
     val surroundMode: Flow<SurroundMode> = prefsFlow {
         SurroundMode.of(it[Keys.SURROUND_MODE], it[Keys.SURROUND_SOUND])
@@ -1732,8 +1759,11 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     /** Active profile id; -1 means first-run / setup not yet completed. */
     val activeProfileId: Flow<Long> = prefsFlow { it[Keys.ACTIVE_PROFILE] ?: -1L }
 
+    /** Every profile change goes through here, so this is where the previous profile's content ends (Phase 10N). */
     suspend fun setActiveProfile(id: Long) {
-        context.dataStore.edit { it[Keys.ACTIVE_PROFILE] = id }
+        profileTransitions.changing(from = activeProfileId.first(), to = id) {
+            context.dataStore.edit { it[Keys.ACTIVE_PROFILE] = id }
+        }
     }
 
     /**
@@ -1775,6 +1805,41 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     }
 
     private fun versionChoicesKey(series: Boolean) = if (series) Keys.SERIES_VERSION_CHOICES else Keys.MOVIE_VERSION_CHOICES
+
+    /**
+     * BUG-036: the series keys [profileId] removed from its history (WatchNextSuppression.seriesKey), which stay out
+     * of Android TV's Watch Next. Device-only, in no backup list. Throws when settings cannot be read: the caller
+     * then publishes no series rather than a removed one.
+     */
+    suspend fun watchNextRemovedSeries(profileId: Long): Set<String> =
+        tv.own.owntv.core.launcher.WatchNextSuppression.removedFor(context.dataStore.data.first()[Keys.WATCH_NEXT_REMOVED_SERIES], profileId)
+
+    /** BUG-036: keep [series] out of [profileId]'s Watch Next; entries of profiles/playlists that no longer exist go. */
+    suspend fun removeSeriesFromWatchNext(
+        profileId: Long,
+        series: tv.own.owntv.core.database.entity.SeriesEntity,
+        liveProfiles: Set<Long>?,
+        liveSources: Set<Long>?,
+    ) {
+        context.dataStore.edit {
+            it[Keys.WATCH_NEXT_REMOVED_SERIES] = tv.own.owntv.core.launcher.WatchNextSuppression
+                .add(it[Keys.WATCH_NEXT_REMOVED_SERIES], profileId, series, liveProfiles, liveSources)
+        }
+    }
+
+    /** BUG-036: [series] is watched again; true when it had been removed (Watch Next should be rebuilt). */
+    suspend fun restoreSeriesToWatchNext(profileId: Long, series: tv.own.owntv.core.database.entity.SeriesEntity): Boolean {
+        val current = context.dataStore.data.first()[Keys.WATCH_NEXT_REMOVED_SERIES]
+        if (!tv.own.owntv.core.launcher.WatchNextSuppression.isRemoved(current, profileId, series)) return false // usual case: no write
+        var changed = false
+        context.dataStore.edit {
+            tv.own.owntv.core.launcher.WatchNextSuppression.remove(it[Keys.WATCH_NEXT_REMOVED_SERIES], profileId, series)?.let { updated ->
+                it[Keys.WATCH_NEXT_REMOVED_SERIES] = updated
+                changed = true
+            }
+        }
+        return changed
+    }
 
     // --- Global proxy (Approach 1 — one app-wide HTTP proxy) ---
     // Covers all OkHttp traffic (playlist/API/EPG/images/downloads/updates/weather + ExoPlayer) and mpv

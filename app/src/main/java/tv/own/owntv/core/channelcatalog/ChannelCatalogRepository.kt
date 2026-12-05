@@ -109,21 +109,20 @@ class ChannelCatalogRepository(
             val success = runCatching {
                 okHttpClient.newCall(request).execute().use { response ->
                     val code = response.code
-                    val clientPrefix = clientId.take(8)
-                    Log.d("ChannelCatalog", "Batch ${index + 1}/${batches.size} submitted for brand=$brandId type=$typeStr size=${batch.size} status=$code client=$clientPrefix...")
+                    Log.d("ChannelCatalog", "Batch ${index + 1}/${batches.size} submitted for brand=$brandId type=$typeStr size=${batch.size} status=$code") // SEC-004: no client id
                     if (code == 429) {
                         Log.w("ChannelCatalog", "Rate limited (429). Stopping remaining batches for this sync.")
                         false
                     } else if (code >= 400) {
                         val respBody = response.body?.string().orEmpty().take(200)
-                        Log.w("ChannelCatalog", "Catalog ingestion error code $code: $respBody")
+                        tv.own.owntv.core.diagnostics.SafeLog.w("ChannelCatalog", "Catalog ingestion error code $code: $respBody")
                         false
                     } else {
                         true
                     }
                 }
             }.getOrElse { e ->
-                Log.e("ChannelCatalog", "Network error submitting catalog batch ${index + 1}: ${e.message}", e)
+                tv.own.owntv.core.diagnostics.SafeLog.e("ChannelCatalog", "Network error submitting catalog batch ${index + 1}: ${e.message}", e)
                 false
             }
 

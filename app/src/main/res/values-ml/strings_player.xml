@@ -222,6 +222,12 @@
     <string name="player_reason_one_session_provider">പ്രൊവൈഡർ ഒരു സമയം ഒരു സെഷൻ മാത്രമേ അനുവദിക്കൂ</string>
     <string name="player_reason_mpv_handoff">ഈ ചാനൽ mpv-യ്ക്ക് കൈമാറി</string>
     <string name="player_reason_stream_report">സ്ട്രീം റിപ്പോർട്ട്</string>
+    <string name="player_tune_still_connecting">ഇപ്പോഴും കണക്റ്റ് ചെയ്യുന്നു\u2026</string>
+    <string name="player_tune_trying_another_way">ഈ ചാനൽ പ്ലേ ചെയ്യാൻ മറ്റൊരു വഴി ശ്രമിക്കുന്നു\u2026</string>
+    <string name="player_tune_reconnecting">വീണ്ടും കണക്റ്റ് ചെയ്യുന്നു\u2026</string>
+    <string name="player_tune_back_to_cancel">റദ്ദാക്കാൻ Back അമർത്തുക</string>
+    <string name="player_reason_portal_auth">പോർട്ടൽ ഈ ഉപകരണം സ്വീകരിച്ചില്ല. MAC വിലാസവും സബ്സ്ക്രിപ്ഷനും പരിശോധിക്കുക.</string>
+    <string name="player_reason_portal_busy">പോർട്ടൽ തിരക്കിലാണ് അല്ലെങ്കിൽ താൽക്കാലികമായി ലഭ്യമല്ല. അൽപ്പസമയത്തിനു ശേഷം വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="player_stream_audio_output">ഓഡിയോ ഔട്ട്</string>
     <string name="player_stream_live_buffer">ലൈവ് ബഫർ</string>
     <string name="player_stream_audio_passthrough">പാസ്ത്രൂ (ടിവി/റിസീവർ ഡീകോഡ് ചെയ്യുന്നു)</string>
@@ -247,4 +253,7 @@
     <string name="player_reason_live_no_fallback">ലൈവ് പ്ലേബാക്ക് പരാജയപ്പെട്ടു — ഫോൾബാക്ക് ശേഷിക്കുന്നില്ല</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> <xliff:g id="seconds">%3$d</xliff:g> സെക്കൻഡിനുശേഷം വീണ്ടും ശ്രമിക്കുന്നു.</string>
     <string name="player_provider_busy">ദാതാവ് തിരക്കിലാണ്.</string>
+    <string name="player_audio_remembered">ഈ സീരീസിനായി ഓർമ്മിച്ചു</string>
+    <string name="player_audio_use_default">ഡിഫോൾട്ട് ഭാഷ ഉപയോഗിക്കുക</string>
+    <string name="player_audio_use_default_detail">ക്രമീകരണങ്ങൾ: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

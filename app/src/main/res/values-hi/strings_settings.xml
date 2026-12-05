@@ -941,9 +941,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> सेट</item>
     </plurals>
     <string name="settings_surround_stereo">केवल स्टीरियो</string>
-    <string name="settings_surround_auto_description">ऑटो — Dolby/DTS सराउंड आज़माता है, और अगर टीवी या साउंडबार उसे नहीं चला पाता तो अपने आप स्टीरियो पर लौट आता है। अनुशंसित।</string>
     <string name="settings_surround_stereo_description">केवल स्टीरियो — हमेशा ऐप में डिकोड करता है और सादा 2.0 ऑडियो भेजता है। इसे टीवी स्पीकर या स्टीरियो साउंडबार पर इस्तेमाल करें, या अगर ऑडियो वीडियो से पीछे रह जाता है।</string>
-    <string name="settings_surround_forced_description">सराउंड — Dolby/DTS को असली 5.1/7.1 रिसीवर पर भेजता है। अगर आवाज़ बंद हो जाए या अटक जाए, तो <xliff:g id="app_name">%1$s</xliff:g> फिर भी स्टीरियो पर लौट आता है और आपको बता देता है।</string>
     <string name="settings_panel_width">पैनल चौड़ाई समायोजन</string>
     <string name="settings_panel_width_description">लाइव टीवी, फ़िल्मों और सीरीज़ में श्रेणी, सूची और पूर्वावलोकन पैनल का आकार बदलें।</string>
     <string name="settings_search_keywords_epg_offset">EPG गाइड समय ऑफ़सेट शिफ़्ट टाइमज़ोन ईस्ट पश्चिम घंटे</string>
@@ -1030,4 +1028,17 @@
     <string name="settings_glass_full_transparency_description">सबसे स्पष्ट ग्लास के लिए स्वचालित पठनीयता सीमा बंद करता है।</string>
     <string name="settings_glass_depth_title">गहराई और छाया</string>
     <string name="settings_glass_depth_description">फ़ोकस-यात्रा प्रकाश, हल्का पैरालैक्स और गहराई की गति चालू करता है।</string>
+    <string name="settings_audio_auto_description">अपने-आप — टीवी या रिसीवर के सपोर्ट बताने पर Dolby/DTS ऑडियो उसे भेजता है, नहीं तो उसे डिकोड करके चलाता है। अगर आवाज़ नहीं आती, तो केवल स्टीरियो चुनें। सुझाया गया।</string>
+    <string name="settings_audio_surround_description">सराउंड — फ़िलहाल अपने-आप की तरह ही काम करता है: टीवी या रिसीवर के सपोर्ट बताने पर Dolby/DTS ऑडियो उसे भेजा जाता है। स्टीरियो पर अपने-आप स्विच नहीं होता; अगर आवाज़ बंद हो जाए, तो केवल स्टीरियो चुनें।</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nजिन प्लेलिस्ट और गाइड लिंक में आपके प्रोवाइडर का लॉगिन है, वे भी शामिल नहीं किए जाते, इसलिए रीस्टोर करने के बाद उन प्लेलिस्ट को फिर से जोड़ना होगा।</string>
+    <string name="settings_backup_login_links_omitted">लॉगिन वाले प्लेलिस्ट और गाइड लिंक शामिल नहीं किए गए।</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> प्लेलिस्ट रीस्टोर नहीं हुई, क्योंकि उसके लिंक में ऐसा लॉगिन है जो इस बैकअप में नहीं है। इसे सेटिंग → स्रोत में फिर से जोड़ें।</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> प्लेलिस्ट रीस्टोर नहीं हुईं, क्योंकि उनके लिंक में ऐसा लॉगिन है जो इस बैकअप में नहीं है। इन्हें सेटिंग → स्रोत में फिर से जोड़ें।</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">बैकअप सिर्फ़ माता-पिता की प्रोफ़ाइल से रीस्टोर किए जा सकते हैं।</string>
+    <string name="settings_reset_series_audio">सीरीज़ का याद रखा गया ऑडियो</string>
+    <string name="settings_reset_series_audio_description">किसी सीरीज़ में ऑडियो ट्रैक चुनने पर उसकी भाषा इस प्रोफ़ाइल और प्लेलिस्ट पर उस सीरीज़ के लिए याद रखी जाती है। सभी सीरीज़ को फिर से आपकी पसंदीदा ऑडियो भाषा पर लाने के लिए रीसेट करें।</string>
+    <string name="settings_reset_series_audio_confirm">सीरीज़ का याद रखा गया ऑडियो भुलाएँ?</string>
+    <string name="settings_reset_series_audio_confirm_description">सभी प्रोफ़ाइल की हर सीरीज़ आपकी पसंदीदा ऑडियो भाषा पर लौट आएगी। पसंदीदा ऑडियो भाषा की सेटिंग खुद नहीं बदलेगी।</string>
 </resources>

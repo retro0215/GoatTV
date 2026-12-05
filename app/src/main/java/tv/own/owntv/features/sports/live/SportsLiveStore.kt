@@ -50,6 +50,23 @@ class SportsLiveStore(
     private val mutex = Mutex()
     private var consecutiveFailures = 0
     private var nextDueAtMs = 0L
+    /** The provider asked us to wait (429 Retry-After): no early refresh before this. */
+    private var rateLimitedUntilMs = 0L
+
+    /**
+     * BUG-024: the last refresh failed (nothing shown, or stale data). The failure back-off grows to 10 minutes,
+     * which is right for a backend that is down but wrong once the TV's network is back, so entering Sports, the
+     * network returning and the Retry button refresh now instead. Never while the provider's Retry-After runs, never
+     * while a refresh is already in flight (no duplicate request), and never when the last refresh worked.
+     * Returns true when it refreshed.
+     */
+    suspend fun refreshNowIfFailing(): Boolean {
+        if (consecutiveFailures == 0) return false
+        if (clock() < rateLimitedUntilMs) return false
+        if (mutex.isLocked) return false
+        refresh()
+        return true
+    }
 
     /** Milliseconds until the next refresh is due (0 = now). Lets a returning screen skip a redundant fetch. */
     fun millisUntilDue(): Long = (nextDueAtMs - clock()).coerceAtLeast(0)
@@ -79,6 +96,7 @@ class SportsLiveStore(
             }
         }
 
+        rateLimitedUntilMs = if (retryAfterMs > 0) now + retryAfterMs else 0L
         if (updated != null) {
             consecutiveFailures = 0
             _state.value = SportsLiveState.Content(updated, stale = false)

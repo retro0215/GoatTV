@@ -23,7 +23,12 @@ import java.io.InputStream
 class HttpClient(private val client: OkHttpClient) {
 
     /** Non-2xx response. Thrown before the body block runs, so retrying it never re-emits parsed items. */
-    class HttpStatusException(val code: Int, message: String) : IOException(message)
+    class HttpStatusException(
+        val code: Int,
+        message: String,
+        /** NET-002: the provider's Retry-After (seconds form), or null. */
+        val retryAfterMs: Long? = null,
+    ) : IOException(message)
 
     suspend fun <T> get(
         url: String,
@@ -59,7 +64,7 @@ class HttpClient(private val client: OkHttpClient) {
                 call.execute().use { response ->
                     responseReceived = true
                     val headersAt = SystemClock.elapsedRealtime()
-                    if (!response.isSuccessful) throw HttpStatusException(response.code, "HTTP ${response.code} for ${redact(url)}")
+                    if (!response.isSuccessful) throw HttpStatusException(response.code, "HTTP ${response.code} for ${redact(url)}", retryAfterMs(response.header("Retry-After")))
                     val body = response.body
                     val totalBytes = body.contentLength().takeIf { it >= 0 }
                     Log.d(
@@ -96,6 +101,10 @@ class HttpClient(private val client: OkHttpClient) {
         }
         throw IOException("GET failed for $safeUrl")
     }
+
+    /** NET-002: Retry-After in its delta-seconds form; the HTTP-date form is rare for these feeds and is ignored. */
+    private fun retryAfterMs(value: String?): Long? =
+        value?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.let { it * 1000 }
 
     /** Mask credentials in a URL before it appears in an error/log — Xtream embeds user/pass in the query. */
     private fun redact(url: String): String = redactUrl(url)

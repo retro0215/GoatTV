@@ -977,9 +977,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> набора</item>
     </plurals>
     <string name="settings_surround_stereo">Только стерео</string>
-    <string name="settings_surround_auto_description">Авто — пробовать объёмный звук Dolby/DTS и автоматически возвращаться к стерео, если телевизор или саундбар его не воспроизводит. Рекомендуется.</string>
     <string name="settings_surround_stereo_description">Только стерео — всегда декодировать в приложении и передавать обычный звук 2.0. Используйте на встроенных динамиках телевизора или стерео-саундбаре, а также если звук отстаёт от картинки.</string>
-    <string name="settings_surround_forced_description">Объёмный звук — передавать Dolby/DTS на настоящий ресивер 5.1/7.1. Если звук пропадает или прерывается, <xliff:g id="app_name">%1$s</xliff:g> всё равно переключится на стерео и сообщит вам.</string>
     <string name="settings_panel_width">Настройка ширины панелей</string>
     <string name="settings_panel_width_description">Изменение размера панелей категорий, списка и предпросмотра в разделах «Прямой эфир», «Фильмы» и «Сериалы».</string>
     <string name="settings_search_keywords_epg_offset">epg программа передач время смещение сдвиг часовой пояс восток запад часы</string>
@@ -1066,4 +1064,19 @@
     <string name="settings_glass_full_transparency_description">Отключает автоматический порог читаемости для максимально прозрачного стекла.</string>
     <string name="settings_glass_depth_title">Глубина и тени</string>
     <string name="settings_glass_depth_description">Включает свет при перемещении фокуса, лёгкий параллакс и движение глубины.</string>
+    <string name="settings_audio_auto_description">Авто — передаёт звук Dolby/DTS на телевизор или ресивер, если он сообщает о поддержке, иначе воспроизводит его в декодированном виде. Если звука нет, выберите «Только стерео». Рекомендуется.</string>
+    <string name="settings_audio_surround_description">Объёмный звук — сейчас работает так же, как «Авто»: звук Dolby/DTS передаётся на телевизор или ресивер, если он сообщает о поддержке. Автоматического переключения на стерео нет; если звук пропадёт, выберите «Только стерео».</string>
+    <string name="settings_backup_encrypt_message_with_links"><xliff:g id="message">%1$s</xliff:g>\n\nСсылки на плейлисты и EPG, содержащие ваши данные для входа к провайдеру, также не сохраняются, поэтому после восстановления эти плейлисты нужно будет добавить заново.</string>
+    <string name="settings_backup_login_links_omitted">Ссылки на плейлисты и EPG, содержащие данные для входа, не сохранены.</string>
+    <plurals name="settings_backup_playlists_need_login">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> плейлист не восстановлен, так как его ссылка содержит данные для входа, которых нет в этой резервной копии. Добавьте его снова в разделе «Настройки → Источники».</item>
+        <item quantity="few"><xliff:g id="count">%1$d</xliff:g> плейлиста не восстановлены, так как их ссылки содержат данные для входа, которых нет в этой резервной копии. Добавьте их снова в разделе «Настройки → Источники».</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> плейлистов не восстановлено, так как их ссылки содержат данные для входа, которых нет в этой резервной копии. Добавьте их снова в разделе «Настройки → Источники».</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> плейлиста не восстановлено, так как их ссылки содержат данные для входа, которых нет в этой резервной копии. Добавьте их снова в разделе «Настройки → Источники».</item>
+    </plurals>
+    <string name="settings_backup_restore_not_allowed">Восстанавливать резервные копии можно только из профиля родителя.</string>
+    <string name="settings_reset_series_audio">Запомненный звук сериалов</string>
+    <string name="settings_reset_series_audio_description">Выбранная в сериале звуковая дорожка запоминает свой язык для этого сериала — в этом профиле и плейлисте. Сбросьте, чтобы все сериалы снова использовали предпочитаемый язык звука.</string>
+    <string name="settings_reset_series_audio_confirm">Забыть запомненный звук сериалов?</string>
+    <string name="settings_reset_series_audio_confirm_description">Все сериалы во всех профилях вернутся к предпочитаемому языку звука. Сама настройка предпочитаемого языка звука не изменится.</string>
 </resources>

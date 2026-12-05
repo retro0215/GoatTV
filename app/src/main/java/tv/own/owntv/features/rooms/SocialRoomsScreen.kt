@@ -11,11 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
+import tv.own.owntv.R
 import tv.own.owntv.features.pairing.ConnectPhoneScreen
 import tv.own.owntv.rooms.BrandResolver
 import tv.own.owntv.rooms.RoomAccessPolicy
@@ -41,8 +44,12 @@ fun SocialRoomsScreen(
     modifier: Modifier = Modifier,
     roomRepository: RoomRepository = remember { SupabaseRoomRepository() },
     initialRoomId: String? = null,
+    /** Called once the [initialRoomId] has been opened or reported unavailable, so it is not opened again. */
+    onInitialRoomHandled: () -> Unit = {},
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val roomUnavailableText = stringResource(R.string.room_unavailable)
     val colors = OwnTVTheme.colors
     val brandId = remember { BrandResolver.resolveBrandId() }
     val brandName = remember {
@@ -80,12 +87,13 @@ fun SocialRoomsScreen(
                     rooms = result.data
                     isLoading = false
                     if (!initialRoomId.isNullOrBlank()) {
-                        val target = rooms.firstOrNull { it.id == initialRoomId } ?: SocialRoom(
-                            id = initialRoomId,
-                            name = "Event Room",
-                            status = "open"
-                        )
-                        viewState = SocialRoomsViewState.RoomExperience(target)
+                        // ROOMS-004: only a room this brand actually lists. The old fallback invented an "open"
+                        // room for an unknown id, which skipped its schedule and closed state; the room screen
+                        // still applies the schedule to a listed room.
+                        val target = rooms.firstOrNull { it.id == initialRoomId }
+                        if (target != null) viewState = SocialRoomsViewState.RoomExperience(target)
+                        else noticeMessage = roomUnavailableText
+                        onInitialRoomHandled()
                     }
                 }
                 is RoomResult.Error -> {
@@ -141,14 +149,14 @@ fun SocialRoomsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = "SOCIAL ROOMS",
+                        text = stringResource(R.string.room_screen_title),
                         style = MaterialTheme.typography.headlineLarge,
                         color = colors.onSurface,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "$brandName Social Rooms",
+                        text = stringResource(R.string.room_screen_subtitle, brandName),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                     )
@@ -165,7 +173,7 @@ fun SocialRoomsScreen(
                     }
 
                     Text(
-                        text = "AVAILABLE ROOMS",
+                        text = stringResource(R.string.room_list_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.onSurface,
@@ -175,21 +183,21 @@ fun SocialRoomsScreen(
 
                     when {
                         isLoading -> {
-                            Text("Loading rooms...", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                            Text(stringResource(R.string.room_list_loading), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                         }
                         loadError != null -> {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Unable to Load Social Rooms", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFEF4444))
+                                Text(stringResource(R.string.room_list_error), style = MaterialTheme.typography.bodyLarge, color = Color(0xFFEF4444))
                                 Spacer(Modifier.height(12.dp))
                                 OwnTVButton(
-                                    label = "Retry",
+                                    label = stringResource(R.string.common_retry),
                                     onClick = loadRooms,
                                     modifier = Modifier.focusRequester(focusRequester)
                                 )
                             }
                         }
                         rooms.isEmpty() -> {
-                            Text("No Social Rooms Available", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                            Text(stringResource(R.string.room_list_empty), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                         }
                         else -> {
                             Column(
@@ -200,19 +208,21 @@ fun SocialRoomsScreen(
                                     val accessState = RoomAccessPolicy.evaluate(room.status, room.startsAt, room.endsAt, nowMs)
                                     val statusLabel = when (accessState) {
                                         RoomAccessState.UPCOMING -> {
-                                            val timeStr = room.startsAt?.let { java.text.SimpleDateFormat("EEE • h:mm a", java.util.Locale.US).format(java.util.Date(it)) } ?: ""
-                                            if (timeStr.isNotBlank()) "UPCOMING • Starts $timeStr" else "UPCOMING"
+                                            room.startsAt?.let { stringResource(R.string.room_status_upcoming_at, RoomTimes.listStart(context, it)) }
+                                                ?: stringResource(R.string.room_status_upcoming)
                                         }
-                                        RoomAccessState.OPEN -> "LIVE"
-                                        RoomAccessState.CLOSED -> "ENDED"
+                                        RoomAccessState.OPEN -> stringResource(R.string.player_live)
+                                        RoomAccessState.CLOSED -> stringResource(R.string.room_status_ended)
                                     }
+                                    val lockedNotice = room.startsAt?.let { stringResource(R.string.room_opens_at, RoomTimes.opensAt(context, it)) }
+                                        ?: stringResource(R.string.room_not_open)
 
                                     FocusableSurface(
                                         onClick = {
                                             if (accessState == RoomAccessState.OPEN) {
                                                 viewState = SocialRoomsViewState.RoomExperience(room)
                                             } else {
-                                                noticeMessage = room.startsAt?.let { "Room opens at " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(it)) } ?: "Room is not open"
+                                                noticeMessage = lockedNotice
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
@@ -242,7 +252,7 @@ fun SocialRoomsScreen(
                                                 )
                                             }
                                             Text(
-                                                text = if (accessState == RoomAccessState.OPEN) "Select →" else "Locked 🔒",
+                                                text = stringResource(if (accessState == RoomAccessState.OPEN) R.string.room_select else R.string.room_locked),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 color = if (accessState == RoomAccessState.OPEN) colors.primary else colors.onSurfaceVariant
                                             )
@@ -255,7 +265,7 @@ fun SocialRoomsScreen(
 
                     Spacer(Modifier.height(32.dp))
                     OwnTVButton(
-                        label = "Back",
+                        label = stringResource(R.string.common_back),
                         onClick = onBack,
                         style = OwnTVButtonStyle.SECONDARY
                     )

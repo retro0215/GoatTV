@@ -1,7 +1,6 @@
 package tv.own.owntv.features.multiscreen
 
 import android.content.Context
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -47,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -58,6 +56,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import tv.own.owntv.player.track
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.network.StreamingHttpClient
 import tv.own.owntv.features.settings.data.SettingsRepository
@@ -70,8 +69,6 @@ import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.components.OwnTVButton
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.network.StreamHeaders
-import tv.own.owntv.core.network.HttpClient
-import tv.own.owntv.core.database.entity.playStreamUrl
 import tv.own.owntv.ui.components.OwnTVButtonStyle
 import tv.own.owntv.ui.components.dialogPanel
 import tv.own.owntv.ui.components.modalScrim
@@ -86,80 +83,6 @@ import tv.own.owntv.ui.theme.Dimens
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.*
 
-private const val UNKNOWN_ERR = "unknown"
-
-@UnstableApi
-private class MultiscreenExoEngine(
-    private val player: ExoPlayer,
-    private val channel: ChannelEntity
-) : tv.own.owntv.player.PlaybackEngine {
-    private val _isPlaying = MutableStateFlow(player.playWhenReady)
-    override val isPlaying = _isPlaying.asStateFlow()
-    private val _buffering = MutableStateFlow(false)
-    override val buffering = _buffering.asStateFlow()
-    private val _currentMeta = MutableStateFlow(tv.own.owntv.player.MediaMeta(title = channel.name, logoUrl = channel.displayLogoUrl))
-    override val currentMeta = _currentMeta.asStateFlow()
-    override val isLiveContent = true
-    override val engineChip = MutableStateFlow<String?>(null).asStateFlow()
-    override val volume = MutableStateFlow(100).asStateFlow()
-    override val zoomMode = MutableStateFlow(tv.own.owntv.player.ZoomMode.FIT).asStateFlow()
-
-    override val error = MutableStateFlow<tv.own.owntv.player.PlaybackFailure?>(null).asStateFlow()
-    override val errorInfo = MutableStateFlow<tv.own.owntv.player.ErrorInfo?>(null).asStateFlow()
-    override val videoRes = MutableStateFlow<String?>(null).asStateFlow()
-    override val streamChips = MutableStateFlow(emptyList<String>()).asStateFlow()
-    override val audioCount = MutableStateFlow(0).asStateFlow()
-    override val subCount = MutableStateFlow(0).asStateFlow()
-    override val audioOnly = MutableStateFlow(false).asStateFlow()
-    override val position = MutableStateFlow(0L).asStateFlow()
-    override val duration = MutableStateFlow(0L).asStateFlow()
-    override val speed = MutableStateFlow(1.0).asStateFlow()
-    override val nav = MutableStateFlow(tv.own.owntv.player.NavState(false, false)).asStateFlow()
-    override val nextUpTitle = MutableStateFlow<String?>(null).asStateFlow()
-    override val audioDelayMs = MutableStateFlow(0).asStateFlow()
-    override val subDelayMs = MutableStateFlow(0).asStateFlow()
-    override val seekStepMs = MutableStateFlow(10000L).asStateFlow()
-
-    private val listener = object : Player.Listener {
-        override fun onIsPlayingChanged(isPlaying: Boolean) { _isPlaying.value = isPlaying }
-        override fun onPlaybackStateChanged(state: Int) { _buffering.value = state == Player.STATE_BUFFERING }
-    }
-
-    init {
-        player.addListener(listener)
-    }
-
-    /** The HUD closed: stop listening, so the tile's player keeps no reference to this engine. */
-    fun dispose() = player.removeListener(listener)
-
-    override fun togglePlayPause() { if (player.playWhenReady) player.pause() else player.play() }
-    override fun retry() { player.prepare(); player.play() }
-    override fun setZoomMode(mode: tv.own.owntv.player.ZoomMode) {}
-    override fun adjustVolume(delta: Int) {}
-    override fun setZoomModeByUser(mode: tv.own.owntv.player.ZoomMode) {}
-    override fun adjustVolumeByUser(delta: Int) {}
-    override fun toggleMute() { player.volume = if (player.volume > 0) 0f else 1f }
-    override fun selectAudio(id: Int) {}
-    override fun selectSubtitle(id: Int) {}
-    override fun disableSubtitles() {}
-    override fun addExternalSubtitle(path: String, title: String, lang: String?) {}
-    override fun audioTracks() = emptyList<tv.own.owntv.player.TrackOption>()
-    override fun textTracks() = emptyList<tv.own.owntv.player.TrackOption>()
-    override suspend fun streamInfo() = emptyList<tv.own.owntv.player.StreamInfoRow>()
-    override fun setBitrateTrackingEnabled(enabled: Boolean) {}
-    override fun refreshStreamChips() {}
-    override fun setSpeed(speed: Double) {}
-    override fun adjustAudioDelay(deltaMs: Int) {}
-    override fun adjustSubtitleDelay(deltaMs: Int) {}
-    override fun resetSubtitleDelay() {}
-    override fun previous() {}
-    override fun next() {}
-    override fun seekBy(deltaMs: Long) {}
-    override fun cancelAutoNext() {}
-    override fun enterAudioOnly() {}
-    override fun exitAudioOnly() {}
-}
-
 enum class MultiscreenModal { NONE, ACTION_MENU, CHANNEL_PICKER, FULLSCREEN_HUD }
 
 private class FocusRestoreGate {
@@ -168,21 +91,18 @@ private class FocusRestoreGate {
 }
 
 @UnstableApi
-private fun buildMultiscreenLoadControl(): DefaultLoadControl {
-    val isOnn = Build.MODEL.contains("onn.", ignoreCase = true)
-    val minBufferMs = if (isOnn) 2_500 else 5_000
-    val maxBufferMs = if (isOnn) 5_000 else 10_000
-    val bufferForPlaybackMs = if (isOnn) 1_000 else 1_500
-    val bufferForPlaybackAfterRebufferMs = if (isOnn) 1_500 else 2_000
-    
-    android.util.Log.d("MultiscreenDiag", "Building LoadControl: min=$minBufferMs, max=$maxBufferMs, constrained=$isOnn")
-    
+private fun buildMultiscreenLoadControl(context: Context): DefaultLoadControl {
+    // PERF-002: the constrained buffers follow the device's memory class, not only the onn's model name.
+    val b = MultiscreenBufferPolicy.forDevice(context)
+
+    android.util.Log.d("MultiscreenDiag", "Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}")
+
     return DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            minBufferMs,
-            maxBufferMs,
-            bufferForPlaybackMs,
-            bufferForPlaybackAfterRebufferMs
+            b.minBufferMs,
+            b.maxBufferMs,
+            b.bufferForPlaybackMs,
+            b.bufferForPlaybackAfterRebufferMs
         )
         .setPrioritizeTimeOverSizeThresholds(true)
         .build()
@@ -192,10 +112,13 @@ private fun buildMultiscreenLoadControl(): DefaultLoadControl {
 private fun buildMultiscreenPlayer(
     context: Context,
     streamingHttp: StreamingHttpClient,
-    ua: String,
+    /** Read for every request, so a recovery can switch the tile's identity without a new player. */
+    ua: () -> String,
     headers: Map<String, String>,
     surroundMode: tv.own.owntv.player.SurroundMode,
-    hwDecoding: Boolean
+    hwDecoding: Boolean,
+    /** Settings → Preferred audio language (blank = none), read when the tile's tracks arrive. */
+    preferredAudioLanguage: () -> String? = { null },
 ): ExoPlayer {
     val renderers = ownTVRenderers(
         context,
@@ -203,9 +126,13 @@ private fun buildMultiscreenPlayer(
         softwareFirst = !hwDecoding,
         engine = "ms",
     )
-    val dataSourceFactory = OkHttpDataSource.Factory(streamingHttp.client)
-        .setUserAgent(ua)
-        .setDefaultRequestProperties(headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) })
+    val requestHeaders = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+    val dataSourceFactory = androidx.media3.datasource.DataSource.Factory {
+        OkHttpDataSource.Factory(streamingHttp.client)
+            .setUserAgent(ua())
+            .setDefaultRequestProperties(requestHeaders)
+            .createDataSource()
+    }
 
     val cc1 = Format.Builder()
         .setSampleMimeType(MimeTypes.APPLICATION_CEA608)
@@ -224,124 +151,51 @@ private fun buildMultiscreenPlayer(
     return ExoPlayer.Builder(context)
         .setRenderersFactory(renderers)
         .setMediaSourceFactory(mediaSourceFactory)
-        .setLoadControl(buildMultiscreenLoadControl())
+        .setLoadControl(buildMultiscreenLoadControl(context))
+        // AUDIO-013: tiles never take Android audio focus themselves; the audible tile is PlaybackSession's.
         .setAudioAttributes(audioAttributes, false)
         .build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
             playWhenReady = true
+            // AUDIO-010: tiles followed neither the preferred audio language nor the main-audio rule, so a
+            // focused tile could speak the commentary. Same rules as Live TV (GoatTV first).
+            if (tv.own.owntv.BuildConfig.LIVE_MAIN_AUDIO_GUARD) {
+                val lang = preferredAudioLanguage()?.takeIf { it.isNotBlank() }
+                if (lang != null) trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredAudioLanguage(lang).build()
+                addListener(
+                    tv.own.owntv.player.TileMainAudioGuard(
+                        player = this,
+                        preferredLanguage = preferredAudioLanguage,
+                        audioDescriptionRequested = { tv.own.owntv.player.LiveMainAudio.audioDescriptionRequested(context) },
+                    ),
+                )
+            }
         }
 }
 
-/** Builds a tile's player, already loaded with the channel and prepared. */
-internal typealias MultiscreenPlayerFactory =
-    (channel: ChannelEntity, source: SourceEntity?, surroundMode: tv.own.owntv.player.SurroundMode, hwDecoding: Boolean) -> ExoPlayer
-
-@Stable
-class MultiscreenState internal constructor(
-    private val newPlayer: MultiscreenPlayerFactory,
-) {
-    constructor(context: Context, streamingHttp: StreamingHttpClient) : this({ channel, source, surroundMode, hwDecoding ->
-        val headers = StreamHeaders.decode(channel.httpHeaders)
-        val ua = StreamHeaders.userAgentOf(headers)
-            ?: source?.userAgent
-            ?: HttpClient.DEFAULT_USER_AGENT
-
+/** The production tile state: tiles built by [buildMultiscreenPlayer], recoveries scheduled on [scope]. */
+@UnstableApi
+internal fun multiscreenState(
+    context: Context,
+    streamingHttp: StreamingHttpClient,
+    scope: kotlinx.coroutines.CoroutineScope,
+    isShown: (Long) -> Boolean,
+    preferredAudioLanguage: () -> String?,
+): MultiscreenState = MultiscreenState(
+    newPlayer = { channel, _, surroundMode, hwDecoding, userAgent ->
         buildMultiscreenPlayer(
             context = context,
             streamingHttp = streamingHttp,
-            ua = ua,
-            headers = headers,
+            ua = userAgent,
+            headers = StreamHeaders.decode(channel.httpHeaders),
             surroundMode = surroundMode,
-            hwDecoding = hwDecoding
-        ).apply {
-            setMediaItem(MediaItem.fromUri(channel.playStreamUrl(source)))
-            prepare()
-        }
-    })
-
-    val players = mutableStateMapOf<Long, ExoPlayer>()
-    private val channelNames = mutableMapOf<Long, String>()
-
-    /** Tiles stopped while another tile is fullscreen: no decoder, no connection, player kept for the grid. */
-    private val parked = mutableSetOf<Long>()
-
-    fun getOrCreatePlayer(
-        channel: ChannelEntity,
-        source: SourceEntity?,
-        surroundMode: tv.own.owntv.player.SurroundMode,
-        hwDecoding: Boolean
-    ): ExoPlayer {
-        channelNames[channel.id] = channel.name
-        return players.getOrPut(channel.id) { newPlayer(channel, source, surroundMode, hwDecoding) }
-    }
-
-    fun isParked(channelId: Long): Boolean = channelId in parked
-
-    /**
-     * Only the tiles in [activeIds] keep a decoder (see [MultiscreenDecoders]). The others are stopped,
-     * which releases their MediaCodec and stream; once active again they are prepared from the live edge.
-     *
-     * Hidden tiles used to keep running: when the grid made way for a fullscreen tile, Media3 moved each
-     * hidden decoder onto a placeholder surface and kept decoding, then moved it onto a new SurfaceView on
-     * the way back. Every round trip re-allocated four hardware decoders' output buffers, and on the onn
-     * the second trip exhausted the Amlogic codec memory (codec_mm "No mem") and failed every tile.
-     */
-    fun setActive(activeIds: Set<Long>) {
-        players.forEach { (id, player) ->
-            val active = id in activeIds
-            if (!active && parked.add(id)) {
-                player.stop()
-                android.util.Log.d("MultiscreenDiag", "TILE_PARKED channelId=$id name=${channelNames[id]}")
-            } else if (active && parked.remove(id)) {
-                player.prepare()
-                android.util.Log.d("MultiscreenDiag", "TILE_RESUMED channelId=$id name=${channelNames[id]}")
-            }
-        }
-    }
-
-    fun applyAudioFocus(focusedId: Long?) {
-        android.util.Log.d("Multiscreen", "Applying centralized audio focus: focusedId=$focusedId")
-        players.forEach { (id, player) ->
-            val focused = id == focusedId
-            val name = channelNames[id] ?: "Unknown"
-            
-            val params = player.trackSelectionParameters
-                .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !focused)
-                .build()
-            
-            player.trackSelectionParameters = params
-            player.volume = if (focused) 1f else 0f
-            player.setAudioAttributes(player.audioAttributes, focused)
-            
-            android.util.Log.d("Multiscreen", "MULTISCREEN_AUDIO channelId=$id ($name) enabled=$focused volume=${player.volume} handleFocus=$focused")
-        }
-    }
-
-    fun releaseUnused(currentIds: Set<Long>) {
-        val unused = players.keys.filter { it !in currentIds }
-        unused.forEach { id ->
-            players[id]?.release()
-            players.remove(id)
-            channelNames.remove(id)
-            parked.remove(id)
-        }
-    }
-
-    /** Free one tile's player now (Replace), rather than after the grid recomposes without it. */
-    fun release(channelId: Long) {
-        players.remove(channelId)?.release()
-        channelNames.remove(channelId)
-        parked.remove(channelId)
-    }
-
-    fun releaseAll() {
-        players.values.forEach { it.release() }
-        players.clear()
-        channelNames.clear()
-        parked.clear()
-    }
-}
+            hwDecoding = hwDecoding,
+            preferredAudioLanguage = preferredAudioLanguage,
+        )
+    },
+    scope = scope,
+    isShown = isShown,
+)
 
 /** Mobile Multiview's tile padding: each tile sits this far inside its rect, so tiles show a gap. */
 private val TILE_INSET = 4.dp
@@ -383,7 +237,20 @@ fun MultiscreenScreen(
     val surroundMode by settings.surroundMode.collectAsStateWithLifecycle(tv.own.owntv.player.SurroundMode.AUTO)
     val hwDecoding by settings.hwDecoding.collectAsStateWithLifecycle(true)
 
-    val msState = remember { MultiscreenState(context, streamingHttp) }
+    val preferredAudioLang by settings.preferredAudioLang.collectAsStateWithLifecycle("")
+    val currentAudioLang by rememberUpdatedState(preferredAudioLang)
+    val tileScope = rememberCoroutineScope()
+    val currentTiles by rememberUpdatedState(channels)
+    val msState = remember {
+        multiscreenState(
+            context, streamingHttp, tileScope,
+            isShown = { id -> currentTiles.any { it.id == id } },
+        ) { currentAudioLang }
+    }
+    val playbackSession = koinInject<tv.own.owntv.player.PlaybackSession>()
+    val toast = tv.own.owntv.ui.components.rememberInAppToast()
+    val connectionLimitMessage = stringResource(R.string.content_multiscreen_connection_limit)
+    val notAllowedMessage = stringResource(R.string.content_multiscreen_not_allowed)
     var activeModal by remember { mutableStateOf(MultiscreenModal.NONE) }
     var actionMenuChannelId by remember { mutableStateOf<Long?>(null) }
     var fullscreenChannelId by remember { mutableStateOf<Long?>(null) }
@@ -516,6 +383,29 @@ fun MultiscreenScreen(
     val playerIds = msState.players.keys.toSet()
     LaunchedEffect(focusedId, playerIds) {
         msState.applyAudioFocus(focusedId)
+    }
+    // AUDIO-013: the audible tile is the app's playback session (audio focus, ducking, media keys), like every other
+    // engine; it outranks the shell's choice while Multiscreen is open and is handed back when Multiscreen closes.
+    val audibleEngine = focusedId?.takeIf { it in playerIds }?.let { msState.engineFor(it) }
+    DisposableEffect(audibleEngine) {
+        playbackSession.attachOverlay(audibleEngine)
+        onDispose { playbackSession.attachOverlay(null) }
+    }
+    // Playback reliability: Multiscreen used to hold nothing, so a quiet remote let the TV sleep under the tiles.
+    // The audible tile keeps the screen on, through its own buffering and recoveries; leaving releases it.
+    val keepAwake = koinInject<tv.own.owntv.player.PlaybackKeepAwake>()
+    LaunchedEffect(audibleEngine) {
+        val engine = audibleEngine
+        if (engine == null) {
+            keepAwake.report("multiscreen", tv.own.owntv.player.PlaybackKeepAwake.Activity.STOPPED)
+            return@LaunchedEffect
+        }
+        val loaded = kotlinx.coroutines.flow.MutableStateFlow(true)
+        val noPause = kotlinx.coroutines.flow.MutableStateFlow(false)
+        keepAwake.track(this, "multiscreen", engine.isPlaying, engine.buffering, engine.error, loaded, noPause).join()
+    }
+    DisposableEffect(Unit) {
+        onDispose { keepAwake.report("multiscreen", tv.own.owntv.player.PlaybackKeepAwake.Activity.STOPPED, deliberate = true) }
     }
 
     // Restore focus when modal closes, move mode ends, or fullscreen is exited.
@@ -677,8 +567,14 @@ fun MultiscreenScreen(
                         if (shownFullscreenId != null) {
                             activeModal = MultiscreenModal.FULLSCREEN_HUD
                         } else if (activeModal == MultiscreenModal.NONE && moveModeIndex == null) {
-                            actionMenuChannelId = channels[it].id
-                            enterFullscreen(channels[it].id)
+                            val id = channels[it].id
+                            // BUG-020: OK on a failed tile means Retry (its button could never take focus).
+                            if (msState.failureOf(id) != null) {
+                                msState.retry(id)
+                            } else {
+                                actionMenuChannelId = id
+                                enterFullscreen(id)
+                            }
                         }
                     },
                     onTileLongClick = {
@@ -698,14 +594,11 @@ fun MultiscreenScreen(
 
                 val hudChannel = channels.firstOrNull { it.id == shownFullscreenId }
                 if (hudChannel != null && activeModal == MultiscreenModal.FULLSCREEN_HUD) {
-                    // Multiscreen is ExoPlayer only: the HUD drives this tile's own player.
-                    val engine = remember(hudChannel.id) {
-                        MultiscreenExoEngine(msState.getOrCreatePlayer(hudChannel, sources[hudChannel.sourceId], surroundMode, hwDecoding), hudChannel)
-                    }
-                    DisposableEffect(engine) { onDispose { engine.dispose() } }
+                    // Multiscreen is ExoPlayer only: the HUD drives this tile's own player (its errors, Retry and mute).
+                    val engine = msState.engineFor(hudChannel.id)
                     val favoriteIds by vm.favoriteIds.collectAsStateWithLifecycle()
 
-                    tv.own.owntv.player.PlayerHud(
+                    if (engine != null) tv.own.owntv.player.PlayerHud(
                         player = engine,
                         onBack = { activeModal = MultiscreenModal.NONE },
                         onToggleFavorite = { vm.toggleFavorite(hudChannel) },
@@ -754,7 +647,9 @@ fun MultiscreenScreen(
                     val replaceId = replaceTargetId
                     if (replaceId != null) {
                         val index = channels.indexOfFirst { it.id == replaceId }
-                        if (index >= 0 && ch.id != replaceId && channels.none { it.id == ch.id }) {
+                        val check = if (index >= 0) vm.replaceResult(index, ch) else MultiscreenAddResult.NOT_ALLOWED
+                        if (check == MultiscreenAddResult.CONNECTION_LIMIT) toast.show(connectionLimitMessage)
+                        if (check == MultiscreenAddResult.ADDED && ch.id != replaceId && channels.none { it.id == ch.id }) {
                             // Free the old tile's decoder before the new tile builds its player, so a
                             // decoder-limited box never needs both at once.
                             msState.release(replaceId)
@@ -763,9 +658,14 @@ fun MultiscreenScreen(
                             actionMenuChannelId = ch.id
                             activeModal = MultiscreenModal.NONE
                         }
-                    } else if (vm.addChannel(ch)) {
-                        activeModal = MultiscreenModal.NONE
-                        actionMenuChannelId = ch.id
+                    } else when (vm.addChannel(ch)) {
+                        MultiscreenAddResult.ADDED -> {
+                            activeModal = MultiscreenModal.NONE
+                            actionMenuChannelId = ch.id
+                        }
+                        MultiscreenAddResult.CONNECTION_LIMIT -> toast.show(connectionLimitMessage)
+                        MultiscreenAddResult.NOT_ALLOWED -> toast.show(notAllowedMessage)
+                        MultiscreenAddResult.FULL -> Unit
                     }
                 },
                 onDismiss = { activeModal = MultiscreenModal.NONE },
@@ -844,9 +744,14 @@ private fun MultiscreenGrid(
                             ?.let { tileRequesters[it] }
                             ?: FocusRequester.Cancel
                     val topRow = !fullscreen && MultiscreenLayout.isTopRow(shape, idx)
+                    // BUG-028: no player until the tile's playlist is known (its address, User-Agent and HLS
+                    // preference come from it); until then the tile is a black, focusable box.
+                    val source = sources[channel.sourceId]
                     MultiscreenTile(
                         channel = channel,
-                        player = msState.getOrCreatePlayer(channel, sources[channel.sourceId], surroundMode, hwDecoding),
+                        player = source?.let { msState.getOrCreatePlayer(channel, it, surroundMode, hwDecoding) },
+                        failure = msState.failureOf(channel.id),
+                        onRetry = { msState.retry(channel.id) },
                         isAudible = audibleId == channel.id,
                             isMoving = moveModeIndex == idx,
                         isMoveTarget = moveModeIndex != null && moveTargetIndex == idx && moveModeIndex != idx,
@@ -884,7 +789,10 @@ private fun MultiscreenGrid(
 @Composable
 private fun MultiscreenTile(
     channel: ChannelEntity,
-    player: ExoPlayer,
+    player: ExoPlayer?,
+    /** BUG-020: set once the tile's automatic recovery ran out; OK on the tile then retries. */
+    failure: MultiscreenTileRecovery.Failure?,
+    onRetry: () -> Unit,
     isAudible: Boolean,
     onFocused: () -> Unit,
     onClick: () -> Unit,
@@ -894,27 +802,13 @@ private fun MultiscreenTile(
     isMoveTarget: Boolean = false,
     focusRequester: FocusRequester
 ) {
-    var playbackError by remember(player) { mutableStateOf<String?>(null) }
-    val decoderErrorMessage = stringResource(R.string.content_multiscreen_decoder_error)
-
     DisposableEffect(player) {
+        if (player == null) return@DisposableEffect onDispose {}
         val listener = object : Player.Listener {
-            override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
-                playbackError = when (e.errorCode) {
-                    androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FAILED,
-                    androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-                    androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> {
-                        decoderErrorMessage
-                    }
-                    else -> e.localizedMessage ?: UNKNOWN_ERR
-                }
-                android.util.Log.e("MultiscreenDiag", "TILE_ERROR channelId=${channel.id} name=${channel.name} errorCode=${e.errorCode} message=${e.message}")
-            }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
-                    playbackError = null
                     val format = player.videoFormat
-                    android.util.Log.d("MultiscreenDiag", "TILE_READY channelId=${channel.id} name=${channel.name} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}")
+                    android.util.Log.d("MultiscreenDiag", "TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}")
                 }
             }
         }
@@ -979,7 +873,7 @@ private fun MultiscreenTile(
             .clipToBounds()
             .background(Color.Black)
     ) {
-        AndroidView(
+        if (player != null) AndroidView(
             factory = {
                 PlayerView(it).apply {
                     useController = false
@@ -1006,7 +900,7 @@ private fun MultiscreenTile(
             )
         }
 
-        if (playbackError != null) {
+        if (failure != null) {
             Box(
                 modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)),
                 contentAlignment = Alignment.Center
@@ -1018,11 +912,22 @@ private fun MultiscreenTile(
                         modifier = Modifier.size(32.dp)
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(if (playbackError.isNullOrBlank() || playbackError == UNKNOWN_ERR) stringResource(R.string.common_something_went_wrong) else playbackError!!, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(
+                        stringResource(
+                            when (failure) {
+                                MultiscreenTileRecovery.Failure.DECODER -> R.string.content_multiscreen_decoder_error
+                                MultiscreenTileRecovery.Failure.CONNECTION_LIMIT -> R.string.content_multiscreen_tile_connection_limit
+                                else -> R.string.common_something_went_wrong
+                            },
+                        ),
+                        color = Color.White,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                     Spacer(Modifier.height(12.dp))
+                    // OK on the tile retries (the tile keeps the focus); the button stays for touch screens.
                     OwnTVButton(
-                        label = stringResource(R.string.common_retry),
-                        onClick = { player.prepare(); player.play() },
+                        label = stringResource(R.string.content_multiscreen_press_ok_retry),
+                        onClick = onRetry,
                         compact = true
                     )
                 }

@@ -180,4 +180,46 @@
     <string name="home_trending_resume">Fortsätt</string>
     <string name="home_trending_next">Nästa</string>
     <string name="home_trending_unavailable">Den här versionen är inte längre tillgänglig</string>
+    <string name="profiles_add_from_gate_blocked">Om du vill lägga till en profil öppnar du Inställningar → Profiler från en förälders profil.</string>
+    <string name="profiles_manage_kids_blocked">Profiler kan bara ändras från en förälders profil.</string>
+    <string name="profiles_manage_pin_again">Ange profilens PIN igen för att göra den här ändringen.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">För många felaktiga PIN-koder — försök igen om <xliff:g id="count">%1$d</xliff:g> minut</item>
+        <item quantity="other">För många felaktiga PIN-koder — försök igen om <xliff:g id="count">%1$d</xliff:g> minuter</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">För många felaktiga PIN-koder — försök igen om <xliff:g id="count">%1$d</xliff:g> sekund</item>
+        <item quantity="other">För många felaktiga PIN-koder — försök igen om <xliff:g id="count">%1$d</xliff:g> sekunder</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">Den automatiska reparationen lyckades inte efter flera försök. Databasen lämnas oförändrad på den här enheten.</string>
+    <string name="recovery_busy">Databasen är upptagen eller så svarade inte lagringen. Försök igen om en stund. Inget raderades.</string>
+    <string name="recovery_continue">Fortsätt</string>
+    <string name="recovery_damaged_body">En del av databasfilen är skadad, vilket kan hända efter ett strömavbrott. Inget har raderats.\n\nReparationen kopierar dina profiler, spellistor, favoriter, din historik och dina inställningar till en ny databas. Programguiden och viss cachelagrad information hämtas igen vid behov. Det kan ta några minuter.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> hittade en skadad databas</string>
+    <string name="recovery_lost_downloads">nedladdningar</string>
+    <string name="recovery_lost_favorites">favoriter</string>
+    <string name="recovery_lost_history">visningshistorik och förlopp</string>
+    <string name="recovery_lost_other">övriga preferenser</string>
+    <string name="recovery_lost_playlists">spellistor</string>
+    <string name="recovery_lost_profiles">profiler</string>
+    <string name="recovery_lost_reminders">påminnelser</string>
+    <string name="recovery_repair">Reparera</string>
+    <string name="recovery_repairing">Reparerar… Stäng inte av enheten.</string>
+    <string name="recovery_result_all">Reparationen är klar. Alla dina data återställdes.</string>
+    <string name="recovery_result_catalog">Reparationen är klar. Dina profiler, spellistor, favoriter, din historik och dina inställningar återställdes. Vissa kanaler eller titlar kommer tillbaka vid nästa uppdatering av spellistan, och de titlarna kan behöva läggas till som favoriter igen.</string>
+    <string name="recovery_result_customer">Reparationen är klar. Dina profiler, spellistor, favoriter, din historik och dina inställningar återställdes. Programguiden och cachelagrad information hämtas igen.</string>
+    <string name="recovery_result_failed">Databasen kunde inte repareras. Den lämnas oförändrad på den här enheten.</string>
+    <string name="recovery_result_low_storage">Inte tillräckligt med ledigt lagringsutrymme för reparationen. Frigör ungefär <xliff:g id="size">%1$s</xliff:g> och försök igen. Inget ändrades.</string>
+    <string name="recovery_result_no_damage">Ingen skada hittades. Inget ändrades.</string>
+    <string name="recovery_result_partial">Reparationen slutfördes, men en del av dina data kunde inte återställas (<xliff:g id="lost">%1$s</xliff:g>). En kopia av den skadade databasen sparas på den här enheten.</string>
+    <string name="recovery_storage_full">Enhetens lagringsutrymme är fullt, så databasen kan inte öppnas. Frigör lite utrymme och försök igen. Inget raderades.</string>
+    <string name="update_damaged_download">Uppdateringen hämtades inte helt eller kom fram skadad, så den installerades inte. Kontrollera anslutningen och försök igen.</string>
+    <string name="update_discovery_incomplete">Uppdateringskontrollen hittade inte den senaste versionen av den här appen. Försök igen senare.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g> har ännu inte behörighet att installera uppdateringar. Tryck på Försök igen för att öppna inställningen, tillåt ”Installera okända appar” och uppdatera sedan igen. Om ingen inställning öppnas finns den under Inställningar, Appar, Särskild appåtkomst.</string>
+    <string name="update_install_rejected">Systemets installationsprogram avvisade uppdateringen: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">Inte tillräckligt med ledigt lagringsutrymme för uppdateringen. Frigör ungefär <xliff:g id="size">%1$s</xliff:g> och försök igen.</string>
+    <string name="update_not_newer">Den hämtade uppdateringen är inte nyare än den installerade versionen, så den installerades inte.</string>
+    <string name="update_not_this_app">Den hämtade filen är inte en giltig uppdatering för den här appen, så den installerades inte.</string>
+    <string name="update_rate_limited">Uppdateringsservern är upptagen just nu. Försök igen senare.</string>
+    <string name="update_untrusted_source">Uppdateringen kom inte från den officiella versionsservern via en säker anslutning, så den hämtades inte.</string>
 </resources>

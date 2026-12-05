@@ -215,6 +215,12 @@
     <string name="player_reason_one_session_provider">提供者一次僅允許一個連線</string>
     <string name="player_reason_mpv_handoff">已將此頻道移交給 mpv</string>
     <string name="player_reason_stream_report">串流報告</string>
+    <string name="player_tune_still_connecting">仍在連線\u2026</string>
+    <string name="player_tune_trying_another_way">正在嘗試以其他方式播放此頻道\u2026</string>
+    <string name="player_tune_reconnecting">正在重新連線\u2026</string>
+    <string name="player_tune_back_to_cancel">按返回鍵取消</string>
+    <string name="player_reason_portal_auth">入口網站未接受此裝置。請檢查 MAC 位址和訂閱。</string>
+    <string name="player_reason_portal_busy">入口網站忙碌中或暫時無法使用。請稍後再試。</string>
     <string name="player_stream_audio_output">音訊輸出</string>
     <string name="player_stream_live_buffer">直播緩衝</string>
     <string name="player_stream_audio_passthrough">直通（由電視／接收器解碼）</string>
@@ -240,4 +246,7 @@
     <string name="player_reason_live_no_fallback">直播播放失敗—已無備援方案</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>：<xliff:g id="reason">%2$s</xliff:g> 將於 <xliff:g id="seconds">%3$d</xliff:g> 秒後重試。</string>
     <string name="player_provider_busy">供應商忙碌中。</string>
+    <string name="player_audio_remembered">已為此影集記住</string>
+    <string name="player_audio_use_default">使用預設語言</string>
+    <string name="player_audio_use_default_detail">設定：<xliff:g id="language">%1$s</xliff:g></string>
 </resources>

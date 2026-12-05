@@ -146,4 +146,53 @@
     <plurals name="sync_status_trending_below_minimum">
         <item quantity="other">「現在のトレンド」を非表示 · 一致は<xliff:g id="count">%1$d</xliff:g>件のみ</item>
     </plurals>
+    <string name="room_channel_restricted_desc">このルームのチャンネルは、このプロフィールでは視聴できません。</string>
+    <string name="room_unavailable">このルームは利用できなくなりました。</string>
+    <string name="sports_watch_choose_playlist">このイベントのチャンネルを表示するには、有効なプレイリストを選択してください（設定）。</string>
+    <string name="room_screen_title">ソーシャルルーム</string>
+    <string name="room_screen_subtitle"><xliff:g id="brand_name">%1$s</xliff:g> ソーシャルルーム</string>
+    <string name="room_list_title">利用可能なルーム</string>
+    <string name="room_list_loading">ルームを読み込み中…</string>
+    <string name="room_list_error">ソーシャルルームを読み込めませんでした</string>
+    <string name="room_list_empty">利用可能なソーシャルルームはありません</string>
+    <string name="room_status_upcoming">開始前</string>
+    <string name="room_status_upcoming_at">開始前 • <xliff:g id="time">%1$s</xliff:g>開始</string>
+    <string name="room_status_ended">終了</string>
+    <string name="room_opens_at">ルームの開始：<xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_opens_on">ルームの開始：<xliff:g id="time">%1$s</xliff:g></string>
+    <string name="room_not_open">ルームは開いていません</string>
+    <string name="room_select">選択 →</string>
+    <string name="room_locked">ロック中 🔒</string>
+    <string name="room_upcoming">ルームはまだ始まっていません</string>
+    <string name="room_closed">このルームは終了したか、閉じられています</string>
+    <string name="room_viewer">視聴者</string>
+    <string name="room_connect_phone">スマートフォンを接続</string>
+    <string name="room_phone_connected">スマートフォン接続済み</string>
+    <string name="room_chat_title">チャット</string>
+    <string name="pairing_title">スマートフォンを接続</string>
+    <string name="pairing_subtitle">モバイル端末を接続して、<xliff:g id="brand_name">%1$s</xliff:g>のソーシャルルームを操作できます</string>
+    <string name="pairing_loading">安全なペアリングを準備中…</string>
+    <string name="pairing_scan_qr">QRコードをスキャン</string>
+    <string name="pairing_qr_description">ペアリング用のQRコード</string>
+    <string name="pairing_enter_code">またはコードを入力</string>
+    <string name="pairing_code_expires">コードの有効期限：残り<xliff:g id="minutes">%1$02d</xliff:g>:<xliff:g id="seconds">%2$02d</xliff:g></string>
+    <string name="pairing_manual_hint">スキャンしない場合は、\nスマートフォンで<xliff:g id="address">%1$s</xliff:g>を開き、\n上の6桁のコードを入力してください。</string>
+    <string name="pairing_instructions">手順：</string>
+    <string name="pairing_step_open">1. スマートフォンで<xliff:g id="address">%1$s</xliff:g>を開きます。</string>
+    <string name="pairing_step_scan">2. QRコードをスキャンするか、6桁のコードを入力して接続します。</string>
+    <string name="pairing_connected_title">スマートフォン接続済み</string>
+    <string name="pairing_connected_room">ソーシャルルームに接続しました。</string>
+    <string name="pairing_connected_phone">スマートフォンが接続されました。</string>
+    <string name="pairing_expired">ペアリングコードの有効期限が切れました</string>
+    <string name="pairing_new_code">新しいコードを生成</string>
+    <string name="pairing_cancelled">ペアリングをキャンセルしました</string>
+    <string name="pairing_failed">ペアリングコードを作成できませんでした。インターネット接続を確認して、もう一度お試しください。</string>
+    <string name="common_nav_social_rooms">ソーシャルルーム</string>
+    <string name="room_channel_unavailable">● チャンネルを利用できません</string>
+    <string name="room_chat_input_indicator">チャットは接続したスマートフォンから送信します</string>
+    <string name="room_loading_channel">チャンネルを読み込み中…</string>
+    <string name="room_loading_feed">ライブ映像を読み込み中…</string>
+    <string name="room_no_messages">まだメッセージはありません。\n接続したスマートフォンから送信してください。</string>
+    <string name="room_reaction_format"><xliff:g id="user">%1$s</xliff:g>さんが<xliff:g id="emoji">%2$s</xliff:g>でリアクションしました</string>
+    <string name="room_channel_unresolved_desc">リンクされたライブチャンネルがこの端末で見つかりませんでした。</string>
 </resources>

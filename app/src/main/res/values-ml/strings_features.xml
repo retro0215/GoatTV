@@ -180,4 +180,46 @@
     <string name="home_trending_resume">resume</string>
     <string name="home_trending_next">അടുത്തത്</string>
     <string name="home_trending_unavailable">ഈ version ഇനി ലഭ്യമല്ല</string>
+    <string name="profiles_add_from_gate_blocked">ഒരു പ്രൊഫൈൽ ചേർക്കാൻ, രക്ഷിതാവിന്റെ പ്രൊഫൈലിൽ നിന്ന് ക്രമീകരണങ്ങൾ → പ്രൊഫൈലുകൾ തുറക്കുക.</string>
+    <string name="profiles_manage_kids_blocked">രക്ഷിതാവിന്റെ പ്രൊഫൈലിൽ നിന്ന് മാത്രമേ പ്രൊഫൈലുകൾ മാറ്റാനാകൂ.</string>
+    <string name="profiles_manage_pin_again">ഈ മാറ്റം വരുത്താൻ പ്രൊഫൈലിന്റെ PIN വീണ്ടും നൽകുക.</string>
+    <plurals name="profiles_pin_cooldown_minutes">
+        <item quantity="one">വളരെയധികം തെറ്റായ PIN-കൾ — <xliff:g id="count">%1$d</xliff:g> മിനിറ്റിന് ശേഷം വീണ്ടും ശ്രമിക്കുക</item>
+        <item quantity="other">വളരെയധികം തെറ്റായ PIN-കൾ — <xliff:g id="count">%1$d</xliff:g> മിനിറ്റിന് ശേഷം വീണ്ടും ശ്രമിക്കുക</item>
+    </plurals>
+    <plurals name="profiles_pin_cooldown_seconds">
+        <item quantity="one">വളരെയധികം തെറ്റായ PIN-കൾ — <xliff:g id="count">%1$d</xliff:g> സെക്കൻഡിന് ശേഷം വീണ്ടും ശ്രമിക്കുക</item>
+        <item quantity="other">വളരെയധികം തെറ്റായ PIN-കൾ — <xliff:g id="count">%1$d</xliff:g> സെക്കൻഡിന് ശേഷം വീണ്ടും ശ്രമിക്കുക</item>
+    </plurals>
+    <string name="recovery_attempts_exhausted">പലതവണ ശ്രമിച്ചിട്ടും സ്വയമേവയുള്ള റിപ്പയർ വിജയിച്ചില്ല. ഡാറ്റാബേസ് ഈ ഉപകരണത്തിൽ മാറ്റമില്ലാതെ സൂക്ഷിച്ചിരിക്കുന്നു.</string>
+    <string name="recovery_busy">ഡാറ്റാബേസ് തിരക്കിലാണ്, അല്ലെങ്കിൽ സ്റ്റോറേജ് പ്രതികരിച്ചില്ല. അൽപ്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക. ഒന്നും ഇല്ലാതാക്കിയിട്ടില്ല.</string>
+    <string name="recovery_continue">തുടരുക</string>
+    <string name="recovery_damaged_body">ഡാറ്റാബേസ് ഫയലിന്റെ ഒരു ഭാഗം കേടായിരിക്കുന്നു; വൈദ്യുതി മുടക്കത്തിന് ശേഷം ഇങ്ങനെ സംഭവിക്കാം. ഒന്നും ഇല്ലാതാക്കിയിട്ടില്ല.\n\nറിപ്പയർ നിങ്ങളുടെ പ്രൊഫൈലുകൾ, പ്ലേലിസ്റ്റുകൾ, പ്രിയപ്പെട്ടവ, ചരിത്രം, ക്രമീകരണങ്ങൾ എന്നിവ ഒരു പുതിയ ഡാറ്റാബേസിലേക്ക് പകർത്തുന്നു. ആവശ്യമെങ്കിൽ ടിവി ഗൈഡും ചില കാഷെ ചെയ്ത വിവരങ്ങളും വീണ്ടും ഡൗൺലോഡ് ചെയ്യും. ഇതിന് കുറച്ച് മിനിറ്റുകൾ എടുത്തേക്കാം.</string>
+    <string name="recovery_damaged_title"><xliff:g id="app_name">%1$s</xliff:g> ഒരു കേടായ ഡാറ്റാബേസ് കണ്ടെത്തി</string>
+    <string name="recovery_lost_downloads">ഡൗൺലോഡുകൾ</string>
+    <string name="recovery_lost_favorites">പ്രിയപ്പെട്ടവ</string>
+    <string name="recovery_lost_history">കണ്ടവയുടെ ചരിത്രവും പുരോഗതിയും</string>
+    <string name="recovery_lost_other">മറ്റ് മുൻഗണനകൾ</string>
+    <string name="recovery_lost_playlists">പ്ലേലിസ്റ്റുകൾ</string>
+    <string name="recovery_lost_profiles">പ്രൊഫൈലുകൾ</string>
+    <string name="recovery_lost_reminders">ഓർമ്മപ്പെടുത്തലുകൾ</string>
+    <string name="recovery_repair">റിപ്പയർ ചെയ്യുക</string>
+    <string name="recovery_repairing">റിപ്പയർ ചെയ്യുന്നു… ഉപകരണം ഓഫാക്കരുത്.</string>
+    <string name="recovery_result_all">റിപ്പയർ പൂർത്തിയായി. നിങ്ങളുടെ എല്ലാ ഡാറ്റയും വീണ്ടെടുത്തു.</string>
+    <string name="recovery_result_catalog">റിപ്പയർ പൂർത്തിയായി. നിങ്ങളുടെ പ്രൊഫൈലുകൾ, പ്ലേലിസ്റ്റുകൾ, പ്രിയപ്പെട്ടവ, ചരിത്രം, ക്രമീകരണങ്ങൾ എന്നിവ വീണ്ടെടുത്തു. ചില ചാനലുകളോ ടൈറ്റിലുകളോ അടുത്ത പ്ലേലിസ്റ്റ് റിഫ്രഷിൽ തിരികെ വരും; അത്തരം ടൈറ്റിലുകൾ പ്രിയപ്പെട്ടവയിലേക്ക് വീണ്ടും ചേർക്കേണ്ടി വന്നേക്കാം.</string>
+    <string name="recovery_result_customer">റിപ്പയർ പൂർത്തിയായി. നിങ്ങളുടെ പ്രൊഫൈലുകൾ, പ്ലേലിസ്റ്റുകൾ, പ്രിയപ്പെട്ടവ, ചരിത്രം, ക്രമീകരണങ്ങൾ എന്നിവ വീണ്ടെടുത്തു. ടിവി ഗൈഡും കാഷെ ചെയ്ത വിവരങ്ങളും വീണ്ടും ഡൗൺലോഡ് ചെയ്യും.</string>
+    <string name="recovery_result_failed">ഡാറ്റാബേസ് റിപ്പയർ ചെയ്യാനായില്ല. ഇത് ഈ ഉപകരണത്തിൽ മാറ്റമില്ലാതെ സൂക്ഷിച്ചിരിക്കുന്നു.</string>
+    <string name="recovery_result_low_storage">റിപ്പയർ ചെയ്യാൻ മതിയായ സ്റ്റോറേജ് ഇല്ല. ഏകദേശം <xliff:g id="size">%1$s</xliff:g> ഒഴിവാക്കി വീണ്ടും ശ്രമിക്കുക. ഒന്നും മാറ്റിയിട്ടില്ല.</string>
+    <string name="recovery_result_no_damage">കേടുപാടുകളൊന്നും കണ്ടെത്തിയില്ല. ഒന്നും മാറ്റിയിട്ടില്ല.</string>
+    <string name="recovery_result_partial">റിപ്പയർ പൂർത്തിയായി, പക്ഷേ നിങ്ങളുടെ ചില ഡാറ്റ വീണ്ടെടുക്കാനായില്ല: <xliff:g id="lost">%1$s</xliff:g>. കേടായ ഡാറ്റാബേസിന്റെ ഒരു പകർപ്പ് ഈ ഉപകരണത്തിൽ സൂക്ഷിച്ചിട്ടുണ്ട്.</string>
+    <string name="recovery_storage_full">ഉപകരണത്തിന്റെ സ്റ്റോറേജ് നിറഞ്ഞതിനാൽ ഡാറ്റാബേസ് തുറക്കാനാകുന്നില്ല. കുറച്ച് ഇടം ഒഴിവാക്കി വീണ്ടും ശ്രമിക്കുക. ഒന്നും ഇല്ലാതാക്കിയിട്ടില്ല.</string>
+    <string name="update_damaged_download">അപ്‌ഡേറ്റ് പൂർണ്ണമായി ഡൗൺലോഡ് ആയില്ല, അല്ലെങ്കിൽ കേടായാണ് എത്തിയത്; അതിനാൽ ഇൻസ്റ്റാൾ ചെയ്തില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="update_discovery_incomplete">അപ്‌ഡേറ്റ് പരിശോധനയിൽ ഈ ആപ്പിന്റെ ഏറ്റവും പുതിയ റിലീസ് കണ്ടെത്താനായില്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="update_install_permission"><xliff:g id="app_name">%1$s</xliff:g>-ന് ഇതുവരെ അപ്‌ഡേറ്റുകൾ ഇൻസ്റ്റാൾ ചെയ്യാൻ അനുമതിയില്ല. ക്രമീകരണം തുറക്കാൻ വീണ്ടും ശ്രമിക്കുക അമർത്തുക, \"അജ്ഞാത ആപ്പുകൾ ഇൻസ്‌റ്റാൾ ചെയ്യുക\" അനുവദിക്കുക, തുടർന്ന് വീണ്ടും അപ്‌ഡേറ്റ് ചെയ്യുക. ക്രമീകരണമൊന്നും തുറക്കുന്നില്ലെങ്കിൽ ക്രമീകരണം → ആപ്പുകൾ → പ്രത്യേക ആപ്പ് ആക്‌സസ് എന്നതിൽ നോക്കുക.</string>
+    <string name="update_install_rejected">സിസ്റ്റം ഇൻസ്റ്റാളർ അപ്‌ഡേറ്റ് നിരസിച്ചു: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="update_not_enough_space">അപ്‌ഡേറ്റിന് മതിയായ സ്റ്റോറേജ് ഇല്ല. ഏകദേശം <xliff:g id="size">%1$s</xliff:g> ഒഴിവാക്കി വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="update_not_newer">ഡൗൺലോഡ് ചെയ്ത അപ്‌ഡേറ്റ് ഇൻസ്റ്റാൾ ചെയ്ത പതിപ്പിനെക്കാൾ പുതിയതല്ല, അതിനാൽ ഇൻസ്റ്റാൾ ചെയ്തില്ല.</string>
+    <string name="update_not_this_app">ഡൗൺലോഡ് ചെയ്ത ഫയൽ ഈ ആപ്പിനുള്ള സാധുവായ അപ്‌ഡേറ്റ് അല്ല, അതിനാൽ ഇൻസ്റ്റാൾ ചെയ്തില്ല.</string>
+    <string name="update_rate_limited">അപ്‌ഡേറ്റ് സെർവർ ഇപ്പോൾ തിരക്കിലാണ്. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="update_untrusted_source">അപ്‌ഡേറ്റ് ഔദ്യോഗിക റിലീസ് സെർവറിൽ നിന്ന് സുരക്ഷിത കണക്ഷനിലൂടെ വന്നതല്ല, അതിനാൽ ഡൗൺലോഡ് ചെയ്തില്ല.</string>
 </resources>

@@ -14,6 +14,39 @@ import tv.own.owntv.core.database.entity.SeriesSortOrderEntity
  */
 @Dao
 interface SeriesSortOrderDao {
+    @Query(UserDataRelinkSql.S_GET)
+    suspend fun get(profileId: Long, seriesId: Long): SeriesSortOrderEntity?
+
+    @Query(UserDataRelinkSql.S_REPOINT)
+    suspend fun repointRow(rowId: Long, newSeriesId: Long): Int
+
+    @Query(UserDataRelinkSql.S_DELETE_ROW)
+    suspend fun deleteRow(rowId: Long): Int
+
+    /**
+     * Phase 10O re-sync: moves the series' sort row to its new id, never writing the values from before the sync. If
+     * the new id already has a row (chosen meanwhile), it is kept and the old one removed.
+     */
+    @Transaction
+    suspend fun relinkSeries(profileId: Long, oldSeriesId: Long, newSeriesId: Long): RelinkOutcome {
+        val old = findRowId(profileId, oldSeriesId) ?: return RelinkOutcome.GONE
+        if (oldSeriesId == newSeriesId) return RelinkOutcome.UNCHANGED
+        if (findRowId(profileId, newSeriesId) == null) {
+            repointRow(old, newSeriesId)
+            return RelinkOutcome.REPOINTED
+        }
+        deleteRow(old)
+        return RelinkOutcome.KEPT_TARGET
+    }
+
+    /** A sort kept while its series was missing: written only if the series has no row now. */
+    @Transaction
+    suspend fun setOrderIfAbsent(profileId: Long, seriesId: Long, seasonsDescending: Boolean, episodesDescending: Boolean): Boolean {
+        if (findRowId(profileId, seriesId) != null) return false
+        setOrder(profileId, seriesId, seasonsDescending, episodesDescending)
+        return true
+    }
+
     /** The one row for a series, or null when the user has never changed it. */
     @Query("SELECT * FROM series_sort_order WHERE profileId = :profileId AND seriesId = :seriesId")
     fun observe(profileId: Long, seriesId: Long): Flow<SeriesSortOrderEntity?>

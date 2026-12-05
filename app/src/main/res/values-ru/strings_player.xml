@@ -236,6 +236,12 @@
     <string name="player_reason_one_session_provider">Провайдер разрешает только одну сессию одновременно</string>
     <string name="player_reason_mpv_handoff">Этот канал передан плееру mpv</string>
     <string name="player_reason_stream_report">Отчёт о потоке</string>
+    <string name="player_tune_still_connecting">Всё ещё подключаемся\u2026</string>
+    <string name="player_tune_trying_another_way">Пробуем другой способ воспроизвести этот канал\u2026</string>
+    <string name="player_tune_reconnecting">Переподключение\u2026</string>
+    <string name="player_tune_back_to_cancel">Нажмите «Назад», чтобы отменить</string>
+    <string name="player_reason_portal_auth">Портал не принял это устройство. Проверьте MAC-адрес и подписку.</string>
+    <string name="player_reason_portal_busy">Портал занят или временно недоступен. Повторите попытку чуть позже.</string>
     <string name="player_stream_audio_output">Аудиовыход</string>
     <string name="player_stream_live_buffer">Буфер прямого эфира</string>
     <string name="player_stream_audio_passthrough">сквозная передача (декодирует телевизор/ресивер)</string>
@@ -261,4 +267,7 @@
     <string name="player_reason_live_no_fallback">Воспроизведение прямого эфира не удалось — резервных вариантов не осталось</string>
     <string name="player_provider_retry_after">HTTP <xliff:g id="code">%1$d</xliff:g>: <xliff:g id="reason">%2$s</xliff:g> Повторная попытка через <xliff:g id="seconds">%3$d</xliff:g> с.</string>
     <string name="player_provider_busy">Провайдер занят.</string>
+    <string name="player_audio_remembered">Запомнено для этого сериала</string>
+    <string name="player_audio_use_default">Язык по умолчанию</string>
+    <string name="player_audio_use_default_detail">Настройки: <xliff:g id="language">%1$s</xliff:g></string>
 </resources>

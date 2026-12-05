@@ -80,6 +80,16 @@ interface PlaybackEngine {
     fun audioTracks(): List<TrackOption>
     fun textTracks(): List<TrackOption>
 
+    /**
+     * Series audio memory, for the audio menu: whether this episode has a remembered language and which track it
+     * chose; [useDefaultAudioLanguage] forgets it for this series. Only the Movies & Series player has one: every
+     * other engine keeps these defaults, so its audio menu is unchanged.
+     */
+    fun seriesAudioUi(): tv.own.owntv.core.player.SeriesAudioUi = tv.own.owntv.core.player.SeriesAudioUi()
+    fun useDefaultAudioLanguage() {}
+    /** Settings' preferred audio language (ISO code, blank = none), named by "Use default language". */
+    fun globalAudioLanguage(): String = ""
+
     /** Live technical readout (label → value) for the stream-info overlay — codec, resolution, fps, HDR,
      *  bitrate, decoder, audio, buffer, source. A snapshot; the overlay re-reads it periodically.
      *
@@ -101,8 +111,9 @@ interface PlaybackEngine {
     /** True when this engine can shift audio against video (mpv's `audio-delay`). ExoPlayer cannot, so
      *  the HUD hides the nudge there. mpv supports it on live too — provider A/V drift is real (F19e). */
     fun audioDelayAvailable(): Boolean = false
-    /** True when the HUD may offer "No sound? Switch to stereo" right now. Only the live ExoPlayer engine
-     *  implements it; mpv always decodes in-app and Multiscreen/VOD/hero players are left alone. */
+    /** True when the HUD may offer "No sound? Switch to stereo" right now: the live ExoPlayer engine and, since
+     *  AUDIO-008, the Movies/Series player (both engines, and Live channels played by mpv). Multiscreen tiles and the
+     *  Home hero are left alone. */
     fun stereoRecoveryAvailable(): Boolean = false
     /** Customer-requested, session-only switch of this engine to decoded stereo. Never automatic. */
     fun recoverAudioAsStereo() {}
@@ -164,6 +175,8 @@ class MpvPlaybackEngine(private val p: OwnTVPlayer) : PlaybackEngine {
     override val nextUpTitle get() = p.nextUpTitle
     override val audioDelayMs get() = p.audioDelayMs
     override fun audioDelayAvailable() = true
+    override fun stereoRecoveryAvailable() = p.stereoRecoveryAvailable() // AUDIO-008
+    override fun recoverAudioAsStereo() = p.recoverAudioAsStereo()
     override val subDelayMs get() = p.subDelayMs
     override fun adjustSubtitleDelay(deltaMs: Int) = p.adjustSubtitleDelay(deltaMs)
     override fun resetSubtitleDelay() = p.resetSubtitleDelay()
@@ -181,6 +194,9 @@ class MpvPlaybackEngine(private val p: OwnTVPlayer) : PlaybackEngine {
     override fun addExternalSubtitle(path: String, title: String, lang: String?) = p.addExternalSubtitle(path, title, lang)
     override fun audioTracks() = p.audioTracks()
     override fun textTracks() = p.textTracks()
+    override fun seriesAudioUi() = p.seriesAudioUi.value
+    override fun useDefaultAudioLanguage() = p.useDefaultAudioLanguage()
+    override fun globalAudioLanguage() = p.globalAudioLanguage()
     override suspend fun streamInfo() = p.streamInfo()
     override fun setBitrateTrackingEnabled(enabled: Boolean) = p.setBitrateTrackingEnabled(enabled)
     override fun refreshStreamChips() = p.refreshStreamChips()

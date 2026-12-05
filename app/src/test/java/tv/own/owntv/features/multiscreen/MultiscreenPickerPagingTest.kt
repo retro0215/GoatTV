@@ -62,7 +62,7 @@ class MultiscreenPickerPagingTest {
 
     private val dao = mockk<ChannelDao> {
         every { pagingHistory(any(), any()) } answers { open { history } }
-        every { pagingFavorites(any()) } answers { open { favorites } }
+        every { pagingFavoritesForSources(any(), any()) } answers { open { favorites } }
         every { pagingAllOriginal(any()) } answers { open { all } }
         every { pagingByCategory(any()) } answers { open { all.filter { it.id == 3L } } }
         every { searchAll(any(), any()) } answers { open { all.filter { it.name.contains(firstArg<String>()) } } }
@@ -112,7 +112,7 @@ class MultiscreenPickerPagingTest {
     @Test
     fun `each category opens its own query and a search wins over the category`() {
         fun make(key: LiveKey, query: String = "") = MultiscreenPickerPaging.sourceFactory(dao, 9L, listOf(1L, 2L), key, query)()
-        make(LiveKey.Favorites); verify { dao.pagingFavorites(9L) }
+        make(LiveKey.Favorites); verify { dao.pagingFavoritesForSources(9L, listOf(1L, 2L)) }
         make(LiveKey.History); verify { dao.pagingHistory(9L, listOf(1L, 2L)) }
         make(LiveKey.All); verify { dao.pagingAllOriginal(listOf(1L, 2L)) }
         make(LiveKey.Folder(7L)); verify { dao.pagingByCategory(7L) }

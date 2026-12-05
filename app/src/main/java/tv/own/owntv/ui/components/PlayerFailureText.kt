@@ -31,4 +31,6 @@ fun PlayerFailureReason.displayText(): String = when (this) {
     PlayerFailureReason.LIVE_FALLBACK -> stringResource(R.string.player_reason_live_fallback)
     PlayerFailureReason.LIVE_NO_FALLBACK -> stringResource(R.string.player_reason_live_no_fallback)
     PlayerFailureReason.STREAM_REPORT -> stringResource(R.string.player_reason_stream_report)
+    PlayerFailureReason.PORTAL_AUTH -> stringResource(R.string.player_reason_portal_auth)
+    PlayerFailureReason.PORTAL_BUSY -> stringResource(R.string.player_reason_portal_busy)
 }

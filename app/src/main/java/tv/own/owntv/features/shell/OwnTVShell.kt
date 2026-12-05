@@ -24,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -172,6 +174,8 @@ fun OwnTVShell(
     var restoreFocus by remember { mutableStateOf(false) }
     var restoreTrendingSearchFocus by remember { mutableStateOf(false) }
     var trendingSearchActive by remember { mutableStateOf(false) }
+    // ROOMS-004: the room a Home promotion asked for, handed to the Rooms screen once (it used to be dropped).
+    var pendingRoomId by remember { mutableStateOf<String?>(null) }
     var fullscreenReturnSection by remember { mutableStateOf<MainSection?>(null) }
     // Favorites (navigation Phase B) return paths. Movies/Series details opened from Favorites return to
     // Favorites when closed; the tab the customer was on is kept for that return (and for the player's).
@@ -184,6 +188,8 @@ fun OwnTVShell(
     var shellOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     // Phase 4: the reminder banner, shown wherever the customer is (ReminderDelivery).
     var reminderBanner by remember { mutableStateOf<ReminderBannerState?>(null) }
+    /** BUG-042: a reminder notification was tapped; handled once the shell's reminder actions exist (below). */
+    var reminderTapId by remember { mutableStateOf<Long?>(null) }
 
     val exitMultiscreen = {
         val sec = multiscreenReturnSection ?: MainSection.LIVE_TV
@@ -194,6 +200,7 @@ fun OwnTVShell(
     }
 
     val player = koinInject<OwnTVPlayer>()
+    val keepAwake = koinInject<tv.own.owntv.player.PlaybackKeepAwake>()
     val settingsRepo = koinInject<tv.own.owntv.features.settings.data.SettingsRepository>()
     val miniSizePct by settingsRepo.miniPlayerSizePct.collectAsStateWithLifecycle(initialValue = tv.own.owntv.player.MiniPlayerSize.DEFAULT)
     val miniPosName by settingsRepo.miniPlayerPosition.collectAsStateWithLifecycle(initialValue = tv.own.owntv.player.MiniPlayerPosition.DEFAULT.name)
@@ -266,6 +273,32 @@ fun OwnTVShell(
     val liveOnExo by liveVm.liveOnExo.collectAsStateWithLifecycle()
     val catchupActive by liveVm.catchupActive.collectAsStateWithLifecycle()
     val vodExoActive by player.exoActiveState.collectAsStateWithLifecycle()
+
+    // BUG-016: trailers are drawn here, above the video layer, and the mini player or audio bar is paused while one
+    // is open (resumed afterwards only if the trailer paused it; see TrailerPlayerHold).
+    val trailerHost = remember { tv.own.owntv.ui.components.TrailerHost() }
+    val trailerHold = remember { tv.own.owntv.ui.components.TrailerPlayerHold() }
+    val trailerOpen = trailerHost.current != null
+    val behind = playerMode == PlayerMode.MINI || playerMode == PlayerMode.AUDIO
+    // Remote keys reach the player through the media session, so the session must know it is covered. Set before the
+    // pause below runs, and cleared when the trailer closes, the player is closed or opened, or the shell goes away.
+    val playerCovered = trailerOpen && behind
+    androidx.compose.runtime.DisposableEffect(playbackSession, playerCovered) {
+        playbackSession.coveredByTrailer = playerCovered
+        onDispose { playbackSession.coveredByTrailer = false }
+    }
+    LaunchedEffect(trailerOpen, behind, liveOnExo) {
+        val engine: tv.own.owntv.player.PlaybackEngine = if (liveOnExo) liveVm.previewEngine else mpvEngine
+        val apply = { playing: Boolean ->
+            when (trailerHold.onChange(trailerOpen, behind, engine, playing)) {
+                tv.own.owntv.ui.components.TrailerPlayerHold.Action.PAUSE,
+                tv.own.owntv.ui.components.TrailerPlayerHold.Action.RESUME -> engine.togglePlayPause()
+                tv.own.owntv.ui.components.TrailerPlayerHold.Action.NONE -> Unit
+            }
+        }
+        // A player that was still connecting when the trailer opened starts playing later: pause it then (once per trailer).
+        if (trailerOpen) engine.isPlaying.collect { apply(it) } else apply(engine.isPlaying.value)
+    }
 
     LaunchedEffect(liveOnExo, playerMode, guideSession) {
         // The Guide's live preview is audible, so it keeps audio focus and the media session too.
@@ -347,6 +380,8 @@ fun OwnTVShell(
     }
     val expandPlayer = { resumeVideo(); restoreFocus = false; playerMode = PlayerMode.FULLSCREEN }
     val exitPlayer = exit@{
+        // Playback reliability: the customer is leaving the player — no keep-awake handoff grace for what stops now.
+        keepAwake.deliberateStop()
         movieVm.saveProgressNow()
         seriesVm.saveEpisodeProgressNow()
         resumeVideo()
@@ -425,6 +460,17 @@ fun OwnTVShell(
         Unit
     }
 
+    // Phase 10N: a profile change stopped all playback; close whatever was showing it, the Guide's preview too.
+    val profileStops by liveVm.profileStops.collectAsStateWithLifecycle()
+    val seenProfileStops = remember { mutableIntStateOf(profileStops) }
+    LaunchedEffect(profileStops) {
+        if (profileStops != seenProfileStops.intValue) {
+            seenProfileStops.intValue = profileStops
+            if (playerMode != PlayerMode.NONE) exitPlayer()
+            guideSession = GuidePlayback.NONE
+        }
+    }
+
     LaunchedEffect(Unit) { tv.own.owntv.Perf.stamp("shell-composed"); runCatching { sidebarFocus.requestFocus() } }
 
     LaunchedEffect(pendingDeepLink, activeProfileId) {
@@ -436,17 +482,21 @@ fun OwnTVShell(
                 onSelectSection(MainSection.LIVE_TV)
                 onDeepLinkConsumed()
             }
+            is LauncherDeepLink.Reminder -> {
+                reminderTapId = deepLink.reminderId
+                onDeepLinkConsumed()
+            }
             else -> when (val launch = launcherIntegrationRepository.resolveLaunch(pid, deepLink)) {
                 is LauncherLaunch.Movie -> {
                     onSelectSection(MainSection.MOVIES)
                     movieVm.play(launch.movie, launch.startPositionMs)
-                    openFullscreen(MainSection.MOVIES)
+                    if (movieVm.opensInApp(launch.movie)) openFullscreen(MainSection.MOVIES) // BUG-014
                     onDeepLinkConsumed()
                 }
                 is LauncherLaunch.Episode -> {
                     onSelectSection(MainSection.SERIES)
                     seriesVm.playEpisodeQueue(launch.show, launch.queue, launch.episode, launch.startPositionMs)
-                    openFullscreen(MainSection.SERIES)
+                    if (seriesVm.opensInApp(launch.episode)) openFullscreen(MainSection.SERIES) // BUG-014
                     onDeepLinkConsumed()
                 }
                 is LauncherLaunch.Live -> {
@@ -486,11 +536,10 @@ fun OwnTVShell(
         // mpv may be the Guide's live picture, which keeps playing there.
         if (GuidePlayback.mayStopMpvOffLive(selectedSection, playerMode != PlayerMode.NONE, guideSession)) player.stop()
         if (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE) homeVm.stopPreview()
-        // Settings never shows the live preview, yet a preview left running when the user came here would
-        // keep its decoder and provider connection behind the settings pages. Stopping frees both; the
-        // instance stays for the next preview. Live TV, Sports and Multiscreen draw this engine, and the mini player keeps playerMode
-        // non-NONE, so none of them is touched.
-        if (selectedSection == MainSection.SETTINGS && playerMode == PlayerMode.NONE) liveVm.stopPreview()
+        // BUG-009: only Live TV, Sports, Multiscreen and the Guide draw the live preview engine. Anywhere else a
+        // preview left running (muted) kept its decoder and provider connection behind the screen — before, only
+        // Settings stopped it. The mini player keeps playerMode non-NONE, so it is never touched.
+        if (LivePreviewSections.mustStopPreview(selectedSection, playerActive = playerMode != PlayerMode.NONE)) liveVm.stopPreview()
     }
 
     LaunchedEffect(selectedSection, playerMode, activeProfileId, activePlaylistId) {
@@ -511,6 +560,21 @@ fun OwnTVShell(
     // full screen and docked in the Guide; elsewhere none, and the last surface offered wins as before.
     val surfaceOwner = GuideVideoDock.owner(fullscreen = playerMode == PlayerMode.FULLSCREEN, docked = guideDocked)
     androidx.compose.runtime.SideEffect { liveVm.previewEngine.setSurfaceOwner(surfaceOwner) }
+
+    // Phase 8A (BUG-003): live tune watchers, pending CH+/CH− tunes and handoffs stop with the activity; the engines
+    // themselves release and restore their streams in MainActivity.onStop/onStart.
+    val liveLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(liveLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> liveVm.onAppBackgrounded()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> liveVm.onAppForegrounded()
+                else -> Unit
+            }
+        }
+        liveLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { liveLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     BackHandler {
         when {
@@ -541,11 +605,14 @@ fun OwnTVShell(
     val isMultiscreenNow by androidx.compose.runtime.rememberUpdatedState(isMultiscreen)
     val playerShownNow by androidx.compose.runtime.rememberUpdatedState(playerMode != PlayerMode.NONE)
     // Tunes a reminder's channel full screen. From Multiscreen only after Watch: the layout is left first.
-    suspend fun tuneReminderChannel(channelId: Long): Boolean {
+    suspend fun tuneReminderChannel(reminder: tv.own.owntv.core.database.entity.ReminderEntity, channelId: Long): Boolean {
         if (isMultiscreenNow) {
             multiscreenReturnSection = null
             onSelectSection(MainSection.LIVE_TV)
         }
+        // BUG-045: checked again immediately before playback — the profile, or its rules, may have changed
+        // while the banner was up or the layout was being left. Anything but the same answer tunes nothing.
+        if (programReminders.tuneChannelId(reminder) != channelId) return false
         val tuned = liveVm.ensurePlayingByIdAsync(channelId)
         if (tuned && !liveVm.externalPlayerOn.value) openFullscreen(MainSection.LIVE_TV)
         return tuned
@@ -569,7 +636,8 @@ fun OwnTVShell(
                 }
             }
             launch {
-                tv.own.owntv.core.notification.ReminderEventBus.autotuneEvents.collect { reminder ->
+                tv.own.owntv.core.notification.ReminderEventBus.autotuneEvents.collect { request ->
+                    val reminder = request.reminder
                     // Only the active profile's reminder, on its own playlist's channel; an orphaned,
                     // ambiguous or other-profile reminder tunes nothing (tuneChannelId is null).
                     val channelId = programReminders.tuneChannelId(reminder)
@@ -579,15 +647,29 @@ fun OwnTVShell(
                         is ReminderDelivery.Start.Tune -> {
                             handledReminders.claim(reminder.channelId, reminder.programStartMs)
                             if (reminderBanner?.matches(reminder) == true) reminderBanner = null
-                            tuneReminderChannel(start.channelId)
+                            // Phase 10G review: the reminder goes only once the channel actually started.
+                            request.accepted.complete(tuneReminderChannel(reminder, start.channelId))
                         }
                         is ReminderDelivery.Start.Confirm -> {
                             if (reminderBanner == null) saveShellFocus(shellContentFocus)
                             reminderBanner = ReminderBannerState(reminder, starting = true)
+                            request.accepted.complete(true) // offered: Watch is the customer's
                         }
-                        ReminderDelivery.Start.Ignore -> Unit
+                        // Already handled (watched from the warning): done. Refused (another profile's, a channel this
+                        // profile may not watch): kept for its own profile.
+                        ReminderDelivery.Start.Ignore -> request.accepted.complete(already)
                     }
                 }
+            }
+            // BUG-041: a tune that came while the app was in the background (nobody listening) was kept; now that the
+            // app is on screen, offer it once with the "starting" banner (Watch tunes, through every check). Never a
+            // tune without the customer: they may have come back for something else. Ended programmes are dropped.
+            launch {
+                val missed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { programReminders.takeMissedTunes() }
+                val offer = missed.firstOrNull { !handledReminders.contains(it.channelId, it.programStartMs) } ?: return@launch
+                if (programReminders.tuneChannelId(offer) == null) return@launch
+                if (reminderBanner == null) saveShellFocus(shellContentFocus)
+                reminderBanner = ReminderBannerState(offer, starting = true)
             }
         }
     }
@@ -606,7 +688,7 @@ fun OwnTVShell(
         scope.launch {
             reminderBanner = null
             val channelId = programReminders.tuneChannelId(reminder)
-            if (channelId != null && handledReminders.claim(reminder.channelId, reminder.programStartMs) && tuneReminderChannel(channelId)) {
+            if (channelId != null && handledReminders.claim(reminder.channelId, reminder.programStartMs) && tuneReminderChannel(reminder, channelId)) {
                 // Watched now: drop the row and its pending tune (same as 4.5.0).
                 programReminders.cancel(reminder.id)
             } else {
@@ -615,12 +697,24 @@ fun OwnTVShell(
         }
     }
 
+    // BUG-042: the tapped reminder tunes through the same path as the banner's Watch (ownership, playlist, Kids and
+    // hidden rules all re-checked now); a reminder already gone (watched, expired) opens the app and nothing else.
+    LaunchedEffect(reminderTapId) {
+        val id = reminderTapId ?: return@LaunchedEffect
+        reminderTapId = null
+        val reminder = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { programReminders.byId(id) } ?: return@LaunchedEffect
+        watchReminder(reminder)
+    }
+
     val sidebarLabel = remember { tv.own.owntv.features.shell.components.SidebarLabelState() }
     val glass = LocalGlass.current
     val shellBase = if (glass.isGlassy(GlassSurface.PANELS) || glass.isGlassy(GlassSurface.SIDEBAR)) Color.Transparent else colors.background
     val shellTopBarHeight = if (playerMode == PlayerMode.AUDIO) Dimens.TopBarHeight else Dimens.TopBarCompactHeight
 
-    CompositionLocalProvider(LocalContentScrolled provides contentScrolled) {
+    CompositionLocalProvider(
+        LocalContentScrolled provides contentScrolled,
+        tv.own.owntv.ui.components.LocalTrailerHost provides trailerHost,
+    ) {
     Box(
         modifier = modifier.fillMaxSize().background(if (isMultiscreen) Color.Black else shellBase)
             // 4.6.0: the docked video view is placed relative to this box (GuideVideoDock).
@@ -712,9 +806,9 @@ fun OwnTVShell(
                                     tv.own.owntv.features.home.ContinueKind.LIVE ->
                                         if (liveVm.ensurePlayingByIdAsync(t.channelId)) openFullscreen(MainSection.LIVE_TV)
                                     tv.own.owntv.features.home.ContinueKind.MOVIE ->
-                                        if (movieVm.playByIdAsync(t.movieId, t.positionMs) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES)
+                                        if (movieVm.playByIdAsync(t.movieId, t.positionMs) && movieVm.opensInAppById(t.movieId)) openFullscreen(MainSection.MOVIES)
                                     tv.own.owntv.features.home.ContinueKind.EPISODE ->
-                                        if (seriesVm.playFromHomeAsync(t.seriesId, t.episodeId, t.positionMs) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES)
+                                        if (seriesVm.playFromHomeAsync(t.seriesId, t.episodeId, t.positionMs) && seriesVm.opensInAppByEpisodeId(t.episodeId)) openFullscreen(MainSection.SERIES)
                                 }
                             }
                         }
@@ -745,7 +839,10 @@ fun OwnTVShell(
                     leadingExtension = Dimens.SidebarWidthCollapsed,
                 )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 0.dp, end = 6.dp, bottom = 6.dp)) {
-                    when {
+                    // Phase 10N: a profile change starts the section over, so no menu, dialog, resume question or
+                    // selection that only the screen remembers stays open with the previous profile's title. Not
+                    // Settings: deleting a profile and restoring a backup run there.
+                    key(if (selectedSection == MainSection.SETTINGS) 0 else profileStops) { when {
                         selectedSection == MainSection.SETTINGS -> SettingsScreen(
                             themeMode = themeMode, uiZoomPercent = uiZoomPercent, onSetZoom = onSetZoom,
                             fontCustomization = fontCustomization, onSetFontCustomization = onSetFontCustomization,
@@ -754,8 +851,8 @@ fun OwnTVShell(
                         )
                         selectedSection == MainSection.HOME -> HomeScreen(
                             vm = homeVm,
-                            onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
-                            onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
+                            onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && movieVm.opensInAppById(id)) openFullscreen(MainSection.MOVIES) } },
+                            onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && seriesVm.opensInAppByEpisodeId(epId)) openFullscreen(MainSection.SERIES) } },
                             onOpenMovie = { movie -> movieVm.openMovieDetails(movie); onSelectSection(MainSection.MOVIES) },
                             onOpenSeries = { series -> seriesVm.openSeries(series); onSelectSection(MainSection.SERIES) },
                             onPlayChannel = { id, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, zap)) openFullscreen(MainSection.LIVE_TV) } },
@@ -764,7 +861,7 @@ fun OwnTVShell(
                                 scope.launch {
                                     when (val current = homeVm.revalidateTrendingItem(selected)) {
                                         is TrendingHomeItem.Movie -> {
-                                            if (movieVm.playByIdAsync(current.movie.id)) { if (!movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } else onUnavailable()
+                                            if (movieVm.playByIdAsync(current.movie.id)) { if (movieVm.opensInApp(current.movie)) openFullscreen(MainSection.MOVIES) } else onUnavailable()
                                         }
                                         is TrendingHomeItem.Series -> { seriesVm.openSeries(current.series); restoreFocus = true; onSelectSection(MainSection.SERIES) }
                                         null -> onUnavailable()
@@ -772,7 +869,7 @@ fun OwnTVShell(
                                 }
                             },
                             onOpenTrendingSearch = { query -> searchVm.setQuery(query); trendingSearchActive = true; onSelectSection(MainSection.SEARCH) },
-                            onOpenRoom = { roomId -> onSelectSection(MainSection.SOCIAL_ROOMS) },
+                            onOpenRoom = { roomId -> pendingRoomId = roomId; onSelectSection(MainSection.SOCIAL_ROOMS) },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             restoreFocus = restoreFocus, restoreTrendingSearchFocus = restoreTrendingSearchFocus,
                             onRestored = { restoreFocus = false; restoreTrendingSearchFocus = false },
@@ -796,8 +893,10 @@ fun OwnTVShell(
                                 favoritesReturn = tv.own.owntv.features.favorites.FavoritesReturn.openedDetails(favoritesReturn, MainSection.MOVIES, returnTo = MainSection.SEARCH)
                                 onSelectSection(MainSection.MOVIES)
                             },
-                            onPlayChannel = { ch -> restoreFocus = false; liveVm.watchFromGuide(ch); zapSource = MainSection.LIVE_TV; homeVm.stopPreview(); if (playerMode != PlayerMode.MINI && !liveVm.externalPlayerOn.value) playerMode = PlayerMode.FULLSCREEN },
+                            onPlayChannel = { ch -> restoreFocus = false; liveVm.watchFromGuide(ch); zapSource = MainSection.LIVE_TV; homeVm.stopPreview(); if (playerMode != PlayerMode.MINI && liveVm.opensInApp(ch)) playerMode = PlayerMode.FULLSCREEN },
                             playMovie = { movie -> movieVm.playWithSavedPosition(movie) },
+                            // BUG-014 follow-up: the Phase 10C route decision (a DRM title always plays in the app).
+                            movieOpensInApp = movieVm::opensInApp,
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT }, returnToHomeOnBack = trendingSearchActive,
                             onReturnToHome = { trendingSearchActive = false; restoreTrendingSearchFocus = true; onSelectSection(MainSection.HOME) },
                             modifier = Modifier.fillMaxSize(),
@@ -871,6 +970,8 @@ fun OwnTVShell(
                             modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }.focusGroup(),
                         )
                         selectedSection == MainSection.SOCIAL_ROOMS -> SocialRoomsScreen(
+                            initialRoomId = pendingRoomId,
+                            onInitialRoomHandled = { pendingRoomId = null },
                             onBack = { runCatching { sidebarFocus.requestFocus() } },
                             modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }.focusGroup(),
                         )
@@ -904,7 +1005,7 @@ fun OwnTVShell(
                             modifier = Modifier.fillMaxSize(),
                         )
                         else -> Box(Modifier.fillMaxSize())
-                    }
+                    } }
                 }
               }
             }
@@ -912,7 +1013,15 @@ fun OwnTVShell(
         }
         SolidAmbientBackdrop(
             glowEnabled = ambientGlowEnabled,
-            pulseEnabled = ambientGlowPulse && shellAnimationLevel != tv.own.owntv.ui.theme.AnimationLevel.OFF,
+            // PERF-011: the pulse is an infinite animation that redraws every frame; behind full-screen video and
+            // Multiscreen nobody sees it, so it only runs while the shell itself is on screen. The static glow and
+            // the customer's settings are unchanged.
+            pulseEnabled = tv.own.owntv.features.shell.components.AmbientPulse.active(
+                pulseSetting = ambientGlowPulse,
+                animationsOff = shellAnimationLevel == tv.own.owntv.ui.theme.AnimationLevel.OFF,
+                fullscreen = playerMode == PlayerMode.FULLSCREEN,
+                multiscreen = isMultiscreen,
+            ),
             modifier = Modifier.fillMaxSize(),
         )
       }
@@ -944,7 +1053,7 @@ fun OwnTVShell(
             },
         ) {
             if (liveOnExo) {
-                tv.own.owntv.player.ExoPreviewSurface(engine = liveVm.previewEngine, modifier = Modifier.fillMaxSize(), keepAwake = true, autoFrameRate = playerMode == PlayerMode.FULLSCREEN && autoFrameRate, role = tv.own.owntv.player.SurfaceOwnership.Role.PLAYER)
+                tv.own.owntv.player.ExoPreviewSurface(engine = liveVm.previewEngine, modifier = Modifier.fillMaxSize(), autoFrameRate = playerMode == PlayerMode.FULLSCREEN && autoFrameRate, role = tv.own.owntv.player.SurfaceOwnership.Role.PLAYER)
             } else {
                 MpvVideoSurface(player = player, modifier = Modifier.fillMaxSize(), autoFrameRate = isFull && autoFrameRate)
             }
@@ -969,6 +1078,7 @@ fun OwnTVShell(
                     else -> null
                 }
                 val isTunedLive = zapSource == MainSection.LIVE_TV && !catchupActive
+                val liveTuneStatus by liveVm.tuneStatus.collectAsStateWithLifecycle()
                 val favToggle: (() -> Unit)? = when {
                     zapSource == MainSection.LIVE_TV -> previewChannel?.let { ch -> { liveVm.toggleFavorite(ch) } }
                     zapSource == MainSection.MOVIES -> playingMovie?.let { m -> { movieVm.toggleFavorite(m) } }
@@ -1017,6 +1127,9 @@ fun OwnTVShell(
                         // any tuned live channel, ExoPlayer or mpv: it no longer reads mpv's isLiveContent, a
                         // plain field Compose never re-reads, which hid the button on mpv channels.
                         onOpenFullGuide = if (GuidePlayback.canOpenGuide(isTunedLive, hasChannel = previewChannel != null) && timeshiftOffset == null) openGuideFromPlayer else null,
+                        // PERF-007 / BUG-010: connecting words and Stalker link failures for a tuned live channel.
+                        tuneStatus = if (isTunedLive) liveTuneStatus else null,
+                        onRetryTune = if (isTunedLive) liveVm::retryTune else null,
                         modifier = Modifier.fillMaxSize(),
                     )
 
@@ -1050,6 +1163,13 @@ fun OwnTVShell(
                 )
             }
         }
+      }
+
+      // BUG-016: a trailer opened by a section, over that section AND the mini player.
+      trailerHost.current?.let { request ->
+          androidx.compose.runtime.key(request.token) {
+              tv.own.owntv.ui.components.TrailerPlayerScreen(videoKey = request.videoKey, onExit = request.onExit)
+          }
       }
 
       // Over everything: the player, any section, Multiscreen (Phase 4), and any open dialog (4.6.0: its own window).

@@ -87,6 +87,12 @@ class SettingsViewModel(
     private val companion: tv.own.owntv.core.companion.CompanionController,
     private val vodEngineStore: tv.own.owntv.core.player.VodEngineStore,
     private val playbackPrefs: tv.own.owntv.core.player.PlaybackPrefsStore,
+    /** STORAGE-005: removes a deleted (or re-addressed) playlist's own guide. */
+    private val guideCleanup: tv.own.owntv.core.epg.GuideStorageCleanup,
+    /** Series audio memory: Settings' "Remembered series audio" count and reset. */
+    private val seriesAudio: tv.own.owntv.core.player.SeriesAudioPrefsStore? = null,
+    /** Phase 10O: "Clear watch history" also drops the automatic re-sync records of that history. */
+    private val userData: tv.own.owntv.core.backup.UserDataResolver? = null,
 ) : ViewModel() {
     companion object {
         private const val TAG = "OwnTVHome"
@@ -148,6 +154,7 @@ class SettingsViewModel(
             if (type == null) {
                 historyDao.clear(pid)
                 progressDao.clearProfile(pid) // also wipe resume positions → empties Home's continue-watching
+                runCatching { userData?.forgetAutomaticWatchState(pid, historyTypes = null, progressTypes = null) }
             } else {
                 historyDao.clearType(pid, type)
                 // Home's Movies/Series continue-watching comes from the resume (progress) table, not history;
@@ -159,6 +166,13 @@ class SettingsViewModel(
                         progressDao.clearProfileType(pid, tv.own.owntv.core.model.MediaType.EPISODE)
                     else -> Unit
                 }
+                // The same rows, among the records waiting for their content after a re-sync (nothing comes back later).
+                val progressType = when (type) {
+                    tv.own.owntv.core.model.MediaType.MOVIE -> tv.own.owntv.core.model.MediaType.MOVIE
+                    tv.own.owntv.core.model.MediaType.SERIES -> tv.own.owntv.core.model.MediaType.EPISODE
+                    else -> null
+                }
+                runCatching { userData?.forgetAutomaticWatchState(pid, historyTypes = setOf(type), progressTypes = setOfNotNull(progressType)) }
             }
             // Rebuild the Android TV home cards so the cleared items also leave the system Continue Watching row.
             runCatching { launcherIntegrationRepository.refreshProfile(pid) }
@@ -167,9 +181,14 @@ class SettingsViewModel(
 
     /** Stored EPG programme count for a source — the row shows it as the EPG status.
      *  Throttled (C2): an EPG sync commits in batches; each batch would otherwise re-run a
-     *  COUNT(*) over the largest table mid-write. */
+     *  COUNT(*) over the largest table mid-write.
+     *  Phase 10O: throttling still ran it after every batch, back to back (12-17 s each on the onn), which kept the
+     *  WAL from restarting until the device was full. The count is now observed only while no bulk guide write
+     *  runs; during one the row keeps the last count it showed. */
     fun epgCount(sourceId: Long): kotlinx.coroutines.flow.Flow<Int> =
-        epgDao.countForSource(sourceId).throttleLatest()
+        epgRepository.guideWritesIdle.flatMapLatest { idle ->
+            if (idle) epgDao.countForSource(sourceId).throttleLatest() else kotlinx.coroutines.flow.emptyFlow()
+        }
 
     /** Content counts (channels/movies/series) for a source — shown on each Playlists row. */
     fun contentCounts(sourceId: Long): kotlinx.coroutines.flow.Flow<SyncCounts> =
@@ -436,6 +455,13 @@ class SettingsViewModel(
     fun clearSavedZoom() { viewModelScope.launch { playbackPrefs.clearZoom() } }
 
     fun clearSavedVolume() { viewModelScope.launch { playbackPrefs.clearVolume() } }
+
+    /** How many series remember an audio language, on every profile (the "Remembered series audio" chip). */
+    val savedSeriesAudioCount: StateFlow<Int> =
+        (seriesAudio?.count ?: kotlinx.coroutines.flow.flowOf(0)).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Forget every series' remembered audio language, on every profile. The preferred audio language stays. */
+    fun clearSavedSeriesAudio() { viewModelScope.launch { seriesAudio?.clearAll() } }
 
     /** Rewind/forward step in a movie or episode, and the separate one for a live archive. */
     val seekStepSec: StateFlow<Int> = settings.seekStepSec
@@ -888,6 +914,10 @@ class SettingsViewModel(
                 preferHls = preferHls,
             )
             sourceRepository.updateSource(updated)
+            // STORAGE-005: a new server or password changes the guide URL; the old feed follows the playlist
+            // instead of failing with the old credentials and being duplicated by the next guide sync.
+            runCatching { guideCleanup.playlistGuideChanged(existing, updated) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "playlist guide follow-up failed", it) }
             settings.setPlaylistAutoRefresh(id, autoRefresh)
             // Apply the "Default playlist" toggle: on → this becomes the active playlist; off → if this was
             // the default, clear it back to All. Leaves another playlist's default untouched.
@@ -990,7 +1020,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             _stalkerTest.value = StalkerTestState.Testing
             _stalkerTest.value = try {
-                if (!connectivity.isOnlineNow()) {
+                if (!connectivity.canAttemptNow()) { // NET-001 review: try unless there is no usable network
                     StalkerTestState.Failed(classifySyncFailure(null, online = false))
                 } else {
                     val session = stalkerAuth.testConnection(
@@ -1120,7 +1150,7 @@ class SettingsViewModel(
             _progress.value = null
             var source: SourceEntity? = null
             try {
-                if (requiresNetwork && !connectivity.isOnlineNow()) {
+                if (requiresNetwork && !connectivity.canAttemptNow()) { // NET-001 review
                     _importState.value = ImportState.Failed(classifySyncFailure(null, online = false))
                     return@launch
                 }
@@ -1231,7 +1261,15 @@ class SettingsViewModel(
                 // NonCancellable: once confirmed, finish the cascade even if the user leaves the
                 // screen mid-delete — an interrupted half-deleted source is worse than a short wait.
                 withContext(NonCancellable) {
-                    sourceRepository.deleteSource(source)
+                    // STORAGE-005: record the playlist's own guide BEFORE its row goes (the ownership check needs
+                    // it); the removal re-checks ownership afterwards, so a failed delete removes nothing.
+                    runCatching { guideCleanup.beforePlaylistDeleted(source) }
+                    try {
+                        sourceRepository.deleteSource(source)
+                    } finally {
+                        runCatching { guideCleanup.processLedger() }
+                            .onFailure { Log.w(TAG, "playlist guide cleanup deferred", it) }
+                    }
                     if (defaultSourceId.value == source.id) settings.setDefaultSource(-1L)
                     refreshActiveTvHome(allowBrowsableRequest = true)
                 }

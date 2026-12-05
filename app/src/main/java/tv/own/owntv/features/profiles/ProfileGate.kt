@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import androidx.tv.material3.MaterialTheme
@@ -53,7 +54,13 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
 
     var pinFor by remember { mutableStateOf<ProfileEntity?>(null) }
     var pinError by remember { mutableStateOf(false) }
+    // BUG-043: the wait left after too many wrong PINs (0 = none). Read again whenever the prompt opens,
+    // so closing and reopening it shows the same wait instead of a fresh prompt.
+    var pinCooldownMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val firstFocus = remember { FocusRequester() }
+    // BUG-046: once an adult profile has a PIN, new profiles are added from that profile's Settings → Profiles.
+    var addBlocked by remember { mutableStateOf(false) }
+    val gateScope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(profiles.isNotEmpty()) {
         if (profiles.isNotEmpty()) runCatching { firstFocus.requestFocus() }
@@ -62,6 +69,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     fun choose(p: ProfileEntity) {
         if (p.pinHash != null) {
             pinError = false
+            pinCooldownMs = vm.pinCooldownMs(p)
             pinFor = p
         } else {
             vm.switchTo(p) { onEnter(p.id) }
@@ -74,6 +82,10 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.profiles_gate_title), style = MaterialTheme.typography.headlineLarge, color = colors.onSurface)
+            if (addBlocked) {
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.profiles_add_from_gate_blocked), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            }
             Spacer(Modifier.height(36.dp))
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -86,18 +98,28 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                         onClick = { choose(p) },
                     )
                 }
-                item { AddTile(onClick = onAddProfile) }
+                item {
+                    AddTile(onClick = {
+                        gateScope.launch { if (vm.mayAddFromGate()) onAddProfile() else addBlocked = true }
+                    })
+                }
             }
         }
     }
 
     pinFor?.let { p ->
         PinDialog(
-            title = if (pinError) stringResource(R.string.profiles_wrong_pin) else stringResource(R.string.profiles_enter_pin, p.name),
+            title = when {
+                pinCooldownMs > 0 -> pinCooldownMessage(pinCooldownMs)
+                pinError -> stringResource(R.string.profiles_wrong_pin)
+                else -> stringResource(R.string.profiles_enter_pin, p.name)
+            },
             onSubmit = { pin ->
-                if (vm.verifyPin(p, pin)) {
-                    vm.switchTo(p) { onEnter(p.id) }
-                } else pinError = true
+                when (val result = vm.verifyPin(p, pin)) {
+                    tv.own.owntv.core.util.PinAttemptLimiter.Result.Accepted -> vm.switchTo(p) { onEnter(p.id) }
+                    is tv.own.owntv.core.util.PinAttemptLimiter.Result.Rejected -> { pinError = true; pinCooldownMs = result.cooldownMs }
+                    is tv.own.owntv.core.util.PinAttemptLimiter.Result.CoolingDown -> pinCooldownMs = result.remainingMs
+                }
             },
             onDismiss = { pinFor = null },
         )

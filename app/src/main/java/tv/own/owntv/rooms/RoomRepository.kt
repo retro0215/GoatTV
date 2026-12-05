@@ -49,6 +49,8 @@ interface RoomRepository {
     suspend fun leaveRoom(roomId: String) {}
     suspend fun checkClaimedRoomAccess(roomId: String): Boolean = false
     fun observeRoomPhonePresence(roomId: String): Flow<Boolean> = emptyFlow()
+    /** ROOMS-005: whether the realtime connection is up right now (the room catches up after a reconnect). */
+    fun realtimeConnected(): Flow<Boolean> = emptyFlow()
 }
 
 @Serializable

@@ -121,17 +121,61 @@ class SportsPreviewController(
         startDwell(event)
     }
 
+    /**
+     * BUG-025 (Phase 10M): the profile changed. Everything that names a channel belongs to the previous profile: the
+     * event video showing it, a match still running, the feeds picked and the failures. The pane goes back to Game
+     * Center (events and scores are not profile content). The focused event may start over under the new profile's
+     * rules, with a fresh dwell. [latest] returns the event's current data (null if it no longer exists).
+     */
+    fun onProfileChanged(latest: (String) -> SportsEvent?) {
+        profileEpoch++
+        cancelVideoWork()
+        selectedFeed.clear()
+        failedVideo.clear()
+        autoVideo = false
+        (_mode.value as? SportsPreviewMode.EventVideo)?.let { _mode.value = SportsPreviewMode.EventGameCenter(it.eventId) }
+        focusedEventId()?.let(latest)?.let(::startDwell)
+    }
+
+    /** Counts profile changes: a match started before the last one is dropped, even if it could not be cancelled. */
+    private var profileEpoch = 0
+
     private fun startDwell(event: SportsEvent) {
-        if (modalOpen || !autoPreviewEligible(event)) return
+        if (!visible || modalOpen || !autoPreviewEligible(event)) return
+        val epoch = profileEpoch
         videoJob = scope.launch {
             dwell()
             val channel = pick(event) ?: return@launch
-            if (!modalOpen && _mode.value == SportsPreviewMode.EventGameCenter(event.id)) {
+            if (epoch == profileEpoch && !modalOpen && _mode.value == SportsPreviewMode.EventGameCenter(event.id)) {
                 autoVideo = true
                 _mode.value = SportsPreviewMode.EventVideo(event.id, channel)
             }
         }
     }
+
+    /**
+     * BUG-022: Sports left the screen (another section, fullscreen, Multiscreen) or the app went to the background.
+     * The Game Center refresh loop and any pending auto-preview stop; the focused event and its cached detail stay,
+     * so [onVisible] resumes exactly where the customer was. Before, this activity-scoped loop kept asking the
+     * backend every refresh interval for as long as the app ran.
+     */
+    fun onHidden() {
+        visible = false
+        detailJob?.cancel()
+        detailJob = null
+        cancelVideoWork()
+    }
+
+    /** Sports is on screen again: the focused event's detail is shown from the session cache and refreshed on
+     *  its normal schedule — one loop, never a duplicate. */
+    fun onVisible() {
+        if (visible) return
+        visible = true
+        val eventId = focusedEventId() ?: return
+        if (detailJob?.isActive != true) loadDetail(eventId)
+    }
+
+    private var visible = true
 
     fun onChannelFocused() {
         focusedEventId()?.let { failedVideo -= it }
@@ -156,9 +200,10 @@ class SportsPreviewController(
         }
         if (!channelsEnabled || event.status != SportsEventStatus.LIVE || focusedEventId() != event.id) return
         cancelVideoWork()
+        val epoch = profileEpoch
         videoJob = scope.launch {
             val channel = pick(event) ?: return@launch
-            if (focusedEventId() != event.id) return@launch
+            if (epoch != profileEpoch || focusedEventId() != event.id) return@launch
             failedVideo -= event.id
             autoVideo = false
             _mode.value = SportsPreviewMode.EventVideo(event.id, channel)
@@ -222,6 +267,7 @@ class SportsPreviewController(
         detailJob?.cancel()
         val cached = detailCache.get(eventId)
         _detail.value = cached?.let { stateFor(it.detail) } ?: GameCenterDetailState.Pending(eventId)
+        if (!visible) return // BUG-022: no request while Sports is off screen; [onVisible] starts it
         detailJob = scope.launch {
             when (val wait = cached?.let { detailCache.millisUntilRefresh(eventId) }) {
                 null -> if (cached == null) detailWait(DETAIL_SETTLE_MS) else return@launch // final/unavailable: nothing to refresh

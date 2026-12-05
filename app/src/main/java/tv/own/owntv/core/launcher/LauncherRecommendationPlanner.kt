@@ -26,6 +26,17 @@ class LauncherRecommendationPlanner(
     private val progressDao: ProgressDao,
     private val categoryDao: CategoryDao,
     private val profileDao: ProfileDao,
+    /**
+     * BUG-036 (Phase 10C): the profile's hidden titles and hidden categories (Customize), so a title hidden there
+     * leaves the launcher's Continue row on the next refresh. Null keeps the previous rules (Kids adult only).
+     */
+    private val customize: tv.own.owntv.core.customize.CustomizationStore? = null,
+    /**
+     * BUG-036: the series keys ([WatchNextSuppression.seriesKey]) this profile removed from its history. Their episode
+     * progress is kept; they are only left out of the row. A read failure leaves out every series (fail closed).
+     * Null keeps the previous rules.
+     */
+    private val removedSeries: (suspend (Long) -> Set<String>)? = null,
 ) {
     companion object {
         private const val WATCH_NEXT_MIN_POSITION_MS = 10_000L
@@ -46,6 +57,13 @@ class LauncherRecommendationPlanner(
 
         val allProgress = progressDao.getAllOnce().filter { it.profileId == profileId }
         val out = ArrayList<LauncherContinuationItem>()
+        // BUG-036: the same profile rules Home uses (Phase 10A); unreadable rules publish nothing (fail closed).
+        val rules = customize?.let { tv.own.owntv.features.home.HomeContentRulesReader(it, profileDao, categoryDao, sourceDao).forProfile(profileId) }
+        if (customize != null && rules == null) return@withContext emptyList()
+        val removed: Set<String>? = removedSeries?.let { read ->
+            try { read(profileId) } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) { null }
+        }
+        val seriesReadable = removedSeries == null || removed != null
 
         for (progress in allProgress) {
             when (progress.mediaType) {
@@ -53,6 +71,7 @@ class LauncherRecommendationPlanner(
                     val movie = movieDao.getById(progress.itemId) ?: continue
                     if (movie.sourceId !in movieSourceIds) continue
                     if (!isCategoryVisibleToProfile(profileId, movie.categoryId)) continue
+                    if (rules != null && !rules.allowsMovie(movie)) continue
                     if (!eligibleForWatchNext(progress.positionMs, progress.durationMs)) continue
                     out += movieItem(movie, progress)
                 }
@@ -69,6 +88,8 @@ class LauncherRecommendationPlanner(
             val show = seriesDao.getSeriesById(episode.seriesId) ?: continue
             if (show.sourceId !in seriesSourceIds) continue
             if (!isCategoryVisibleToProfile(profileId, show.categoryId)) continue
+            if (rules != null && !rules.allowsSeries(show)) continue
+            if (!seriesReadable || (removed != null && WatchNextSuppression.seriesKey(show) in removed)) continue // BUG-036
             val current = latestBySeries[episode.seriesId]
             if (current == null || progress.updatedAt >= current.updatedAt) {
                 latestBySeries[episode.seriesId] = progress

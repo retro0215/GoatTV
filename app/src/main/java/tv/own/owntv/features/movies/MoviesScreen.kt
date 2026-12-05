@@ -96,7 +96,7 @@ import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.components.PosterCard
 import tv.own.owntv.ui.components.ResumeDialog
 import tv.own.owntv.ui.components.SetTmdbNameDialog
-import tv.own.owntv.ui.components.TrailerPlayerScreen
+import tv.own.owntv.ui.components.Trailer
 import tv.own.owntv.ui.components.chNavPaging
 import tv.own.owntv.ui.components.longPressMenuGuard
 import tv.own.owntv.ui.components.dialogPanel
@@ -162,7 +162,8 @@ fun MoviesScreen(
     val movies = vm.movies.collectAsLazyPagingItems()
     val resumeMode by vm.resumeMode.collectAsStateWithLifecycle()
     val externalPlayerOn by vm.externalPlayerOn.collectAsStateWithLifecycle()
-    val goFullscreen: () -> Unit = { if (!externalPlayerOn) onFullscreen() }
+    // BUG-014: open the full-screen player only when the start really plays in the app (a DRM film always does).
+    val goFullscreen: (MovieEntity) -> Unit = { m -> if (vm.opensInApp(m)) onFullscreen() }
 
     val selectedIndex = railItems.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
     val selectedItem = railItems.getOrNull(selectedIndex)
@@ -275,7 +276,7 @@ fun MoviesScreen(
             movie = detailedMovie!!,
             vm = vm,
             onBack = vm::closeMovieDetails,
-            onFullscreen = goFullscreen,
+            onFullscreen = onFullscreen, // BUG-014: the page checks the route itself (opensInApp)
             onPlayTrailer = { trailerVideoKey = it },
         )
     } else {
@@ -458,7 +459,7 @@ fun MoviesScreen(
                             meta = selectedMovieMeta?.takeIf { it.movieId == selectedMovie?.id }?.cache,
                             providerMeta = providerMeta?.takeIf { it.remoteId == selectedMovie?.remoteId },
                             tmdbWins = metadataMode.tmdbWins,
-                            resumePositionMs = selectedProgress?.takeIf { !vm.isMovieCompleted(it) }?.positionMs?.takeIf { it > 0 },
+                            resumePositionMs = selectedProgress?.takeIf { it.itemId == selectedMovie?.id && !vm.isMovieCompleted(it) }?.positionMs?.takeIf { it > 0 },
                             downloadStrip = selectedMovie?.let { m -> downloadStates[m.id]?.let { tv.own.owntv.ui.components.downloadStripFor(listOf(it)) } },
                             onWatchNow = { selectedMovie?.let { vm.openMovieDetails(it) } },
                             onPlayTrailer = { trailerVideoKey = it },
@@ -474,8 +475,8 @@ fun MoviesScreen(
     resumePrompt?.let { (m, pos) ->
         ResumeDialog(
             positionMs = pos,
-            onResume = { resumePrompt = null; vm.play(m, pos); goFullscreen() },
-            onStartOver = { resumePrompt = null; vm.play(m, 0); goFullscreen() },
+            onResume = { resumePrompt = null; vm.play(m, pos); goFullscreen(m) },
+            onStartOver = { resumePrompt = null; vm.play(m, 0); goFullscreen(m) },
             onDismiss = { resumePrompt = null },
         )
     }
@@ -592,7 +593,7 @@ fun MoviesScreen(
     LaunchedEffect(trailerVideoKey) {
         if (trailerVideoKey == null && contextMovieId != null) { withFrameNanos { }; runCatching { contextFocus.requestFocus() } }
     }
-    trailerVideoKey?.let { key -> TrailerPlayerScreen(videoKey = key, onExit = { trailerVideoKey = null }) }
+    trailerVideoKey?.let { key -> Trailer(videoKey = key, onExit = { trailerVideoKey = null }) }
 
     moveState?.let { ms ->
         MoveOrderOverlay(
@@ -715,6 +716,19 @@ private fun MovieDetailsPage(
 
     BackHandler(enabled = !showVersions && crossResume == null) { watchGate.cancel(); onBack() }
 
+    // BUG-011 / BUG-014: Watch follows Settings -> Resume (a finished film starts over), and the full-screen player
+    // opens only for a start that plays in the app.
+    val startScope = androidx.compose.runtime.rememberCoroutineScope()
+    fun start(chosen: MovieEntity, startMs: Long) {
+        vm.play(chosen, startMs)
+        if (vm.opensInApp(chosen)) onFullscreen()
+    }
+    fun follow(chosen: MovieEntity, plan: tv.own.owntv.core.player.ResumeStart.Plan) = when (plan) {
+        is tv.own.owntv.core.player.ResumeStart.Plan.Ask -> crossResume = chosen to plan.positionMs
+        is tv.own.owntv.core.player.ResumeStart.Plan.Play -> start(chosen, plan.startMs)
+    }
+    fun watchDirect() { startScope.launch { follow(movie, vm.startPlan(movie)) } }
+
     LaunchedEffect(movie.id) {
         vm.onMovieFocused(movie)
         vm.loadVersions(movie)
@@ -728,12 +742,12 @@ private fun MovieDetailsPage(
             meta = meta?.takeIf { it.movieId == movie.id }?.cache,
             providerMeta = providerMeta?.takeIf { it.remoteId == movie.remoteId },
             tmdbWins = metadataMode.tmdbWins,
-            resumePositionMs = selectedProgress?.takeIf { !vm.isMovieCompleted(it) }?.positionMs?.takeIf { it > 0 },
+            resumePositionMs = selectedProgress?.takeIf { it.itemId == movie.id && !vm.isMovieCompleted(it) }?.positionMs?.takeIf { it > 0 },
             // One version: exactly as before. Several: Watch asks which one. Still looking: wait.
             onWatchNow = {
                 when (watchGate.press(versions)) {
                     tv.own.owntv.features.versions.WatchAction.CHOOSE -> { pickerOpener = focus; showVersions = true }
-                    tv.own.owntv.features.versions.WatchAction.PLAY_DIRECT -> { vm.play(movie, selectedProgress?.positionMs ?: 0); onFullscreen() }
+                    tv.own.owntv.features.versions.WatchAction.PLAY_DIRECT -> watchDirect()
                     tv.own.owntv.features.versions.WatchAction.WAIT, null -> Unit
                 }
             },
@@ -750,7 +764,7 @@ private fun MovieDetailsPage(
     LaunchedEffect(versions) {
         when (watchGate.onVersions(versions)) {
             tv.own.owntv.features.versions.WatchAction.CHOOSE -> { pickerOpener = focus; showVersions = true }
-            tv.own.owntv.features.versions.WatchAction.PLAY_DIRECT -> { vm.play(movie, selectedProgress?.positionMs ?: 0); onFullscreen() }
+            tv.own.owntv.features.versions.WatchAction.PLAY_DIRECT -> watchDirect()
             tv.own.owntv.features.versions.WatchAction.WAIT, null -> Unit
         }
     }
@@ -766,8 +780,7 @@ private fun MovieDetailsPage(
                     if (offer != null) {
                         crossResume = chosen to offer
                     } else {
-                        vm.play(chosen, plan.startPositionMs)
-                        onFullscreen()
+                        startScope.launch { follow(chosen, vm.startPlanAt(plan.startPositionMs)) }
                     }
                 }
             },
@@ -777,8 +790,8 @@ private fun MovieDetailsPage(
     crossResume?.let { (chosen, position) ->
         ResumeDialog(
             positionMs = position,
-            onResume = { crossResume = null; vm.play(chosen, position); onFullscreen() },
-            onStartOver = { crossResume = null; vm.play(chosen, 0); onFullscreen() },
+            onResume = { crossResume = null; start(chosen, position) },
+            onStartOver = { crossResume = null; start(chosen, 0) },
             onDismiss = { resumeReturn = pickerOpener ?: focus; crossResume = null },
         )
     }
