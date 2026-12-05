@@ -170,7 +170,7 @@ internal object SportsApiParser {
     }
 
     /** Backend order is the ranking — preserved exactly (primary feeds first, 4K/UHD alternates after). */
-    private fun parseChannels(arr: JSONArray?): List<SportsChannelRef> {
+    internal fun parseChannels(arr: JSONArray?): List<SportsChannelRef> {
         if (arr == null) return emptyList()
         val out = ArrayList<SportsChannelRef>(arr.length())
         for (i in 0 until arr.length()) {

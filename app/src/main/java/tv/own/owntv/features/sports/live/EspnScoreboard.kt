@@ -1,0 +1,214 @@
+package tv.own.owntv.features.sports.live
+
+import org.json.JSONObject
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/**
+ * ESPN scoreboard → [NativeSportsMatch] (pure, unit-tested on saved responses). The status rules are a
+ * port of the GoatTV Sports backend's ESPN adapter (`mapStatus`): `status.type.name` first (ESPN reports
+ * STATUS_POSTPONED with state "post"), the coarse `state` only as a fallback. Team events only: exactly
+ * one competition with two team competitors on opposite sides; anything else (fight cards, races) is
+ * skipped. Scores only for live / final / delayed games.
+ *
+ * The output never leaves the device: it feeds [withStatusOverlay] (display only).
+ */
+internal object EspnScoreboard {
+    private const val MAX_BODY_CHARS = 4_000_000
+    private const val MAX_EVENTS = 1_000
+    private const val MAX_TEXT = 120
+
+    /** ESPN site-API path segment and query extras for a GoatTV league id (team leagues the layer maps). */
+    data class LeaguePath(val leagueSlug: String, val sportPath: String, val groups: String?)
+
+    private val PATHS = mapOf(
+        "ncaaf" to LeaguePath("college-football", "football/college-football", "80"), // FBS
+        "ncaab" to LeaguePath("mens-college-basketball", "basketball/mens-college-basketball", "50"), // Division I
+        "nfl" to LeaguePath("nfl", "football/nfl", null),
+        "nba" to LeaguePath("nba", "basketball/nba", null),
+        "wnba" to LeaguePath("wnba", "basketball/wnba", null),
+        "nhl" to LeaguePath("nhl", "hockey/nhl", null),
+        "mlb" to LeaguePath("mlb", "baseball/mlb", null),
+    )
+
+    fun pathFor(goatLeagueId: String): LeaguePath? = PATHS[goatLeagueId]
+
+    val supportedLeagueIds: Set<String> get() = PATHS.keys
+
+    private const val BASE = "https://site.api.espn.com/apis/site/v2/sports/"
+    private val ESPN_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd")
+    private val ESPN_ZONE: ZoneId = ZoneId.of("America/New_York")
+
+    /**
+     * Scoreboard URL for one league over the ESPN (US/Eastern) days covering [fromMs, toMs]. Built only from
+     * the league and the dates: nothing about the user, the device or GoatTV is ever added.
+     */
+    fun url(path: LeaguePath, fromMs: Long, toMs: Long): String {
+        val from = ESPN_DAY.format(Instant.ofEpochMilli(fromMs).atZone(ESPN_ZONE))
+        val to = ESPN_DAY.format(Instant.ofEpochMilli(maxOf(fromMs, toMs)).atZone(ESPN_ZONE))
+        val groups = path.groups?.let { "&groups=$it" }.orEmpty()
+        return BASE + path.sportPath + "/scoreboard?dates=" + from + "-" + to + "&limit=500" + groups
+    }
+
+    /** Parses one scoreboard body; malformed input → empty list (never throws). */
+    fun parse(body: String, path: LeaguePath, fetchedAtMs: Long): List<NativeSportsMatch> {
+        if (body.length > MAX_BODY_CHARS) return emptyList()
+        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        val events = root.optJSONArray("events") ?: return emptyList()
+        val out = ArrayList<NativeSportsMatch>()
+        for (i in 0 until minOf(events.length(), MAX_EVENTS)) {
+            val e = events.optJSONObject(i) ?: continue
+            runCatching { match(e, path, fetchedAtMs) }.getOrNull()?.let(out::add)
+        }
+        return out
+    }
+
+    private fun match(e: JSONObject, path: LeaguePath, fetchedAtMs: Long): NativeSportsMatch? {
+        val id = text(e, "id", 64) ?: return null
+        val competitions = e.optJSONArray("competitions") ?: return null
+        if (competitions.length() != 1) return null
+        val c = competitions.optJSONObject(0) ?: return null
+        val start = parseTime(text(e, "date", 40)) ?: parseTime(text(c, "date", 40)) ?: return null
+        val statusType = c.optJSONObject("status")?.optJSONObject("type") ?: e.optJSONObject("status")?.optJSONObject("type")
+        val state = stateOf(statusType)
+        val competitors = c.optJSONArray("competitors") ?: return null
+        if (competitors.length() != 2) return null
+        var home: Pair<String?, NativeCompetitor>? = null
+        var away: Pair<String?, NativeCompetitor>? = null
+        val scored = state == NativeMatchState.IN || state == NativeMatchState.POST || state == NativeMatchState.DELAYED
+        for (k in 0 until 2) {
+            val o = competitors.optJSONObject(k) ?: return null
+            val type = text(o, "type", 20)
+            if (type != null && type != "team") return null
+            val team = o.optJSONObject("team") ?: return null
+            val name = text(team, "displayName", MAX_TEXT) ?: text(team, "name", MAX_TEXT) ?: return null
+            val competitor = NativeCompetitor(
+                displayName = name,
+                shortDisplayName = text(team, "shortDisplayName", MAX_TEXT) ?: text(team, "name", MAX_TEXT),
+                abbreviation = text(team, "abbreviation", 16),
+                score = if (scored) text(o, "score", 12) else null,
+            )
+            val side = text(team, "id", 32) to competitor
+            when (text(o, "homeAway", 8)) {
+                "home" -> home = side
+                "away" -> away = side
+                else -> return null
+            }
+        }
+        val h = home ?: return null
+        val a = away ?: return null
+        if (h.first != null && h.first == a.first) return null
+        return NativeSportsMatch(
+            providerEventId = id,
+            leagueSlug = path.leagueSlug,
+            startTimeMs = start,
+            state = state,
+            detail = detailOf(statusType, state),
+            home = h.second,
+            away = a.second,
+            updatedAtMs = fetchedAtMs,
+            broadcasts = broadcastsOf(c),
+        )
+    }
+
+    /**
+     * Same rule as the backend's ESPN adapter (`mapBroadcasts`): `geoBroadcasts` (media short name + market),
+     * radio skipped; without geoBroadcasts the flat `broadcasts[].names` with their market. Deduplicated,
+     * at most [NativeSportsMatch.MAX_BROADCASTS]. Empty is valid.
+     */
+    internal fun broadcastsOf(c: JSONObject): List<NativeBroadcast> {
+        val out = ArrayList<NativeBroadcast>()
+        fun add(name: String?, market: String?) {
+            val n = name?.replace(WHITESPACE, " ")?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_BROADCAST_NAME } ?: return
+            if (CONTROL.containsMatchIn(n)) return
+            if (out.none { it.name.equals(n, ignoreCase = true) && it.market == market }) out += NativeBroadcast(n, market)
+        }
+        val geo = c.optJSONArray("geoBroadcasts")
+        if (geo != null && geo.length() > 0) {
+            for (i in 0 until geo.length()) {
+                val g = geo.optJSONObject(i) ?: continue
+                if (g.optJSONObject("type")?.let { text(it, "shortName", 20) }.equals("radio", ignoreCase = true)) continue
+                add(g.optJSONObject("media")?.let { text(it, "shortName", MAX_BROADCAST_NAME) },
+                    marketOf(g.optJSONObject("market")?.let { text(it, "type", 20) }))
+            }
+        } else {
+            val flat = c.optJSONArray("broadcasts")
+            for (i in 0 until (flat?.length() ?: 0)) {
+                val b = flat!!.optJSONObject(i) ?: continue
+                val market = marketOf(b.optJSONObject("market")?.let { text(it, "type", 20) } ?: text(b, "market", 20))
+                val names = b.optJSONArray("names") ?: continue
+                for (k in 0 until names.length()) add(names.opt(k) as? String, market)
+            }
+        }
+        return out.take(NativeSportsMatch.MAX_BROADCASTS)
+    }
+
+    private fun marketOf(raw: String?): String? = when (raw?.lowercase()) {
+        "national" -> "N"
+        "home" -> "H"
+        "away" -> "A"
+        "regional" -> "R"
+        else -> null
+    }
+
+    internal fun stateOf(t: JSONObject?): NativeMatchState {
+        val name = t?.optString("name").orEmpty().uppercase()
+        return when {
+            name in POSTPONED -> NativeMatchState.POSTPONED
+            name in CANCELED -> NativeMatchState.CANCELED
+            name in DELAYED -> NativeMatchState.DELAYED
+            name in FINAL -> NativeMatchState.POST
+            name in LIVE -> NativeMatchState.IN
+            name == "STATUS_SCHEDULED" -> NativeMatchState.PRE
+            else -> when (t?.optString("state")) {
+                "in" -> NativeMatchState.IN
+                "post" -> if (t.has("completed") && !t.optBoolean("completed")) NativeMatchState.DELAYED else NativeMatchState.POST
+                else -> NativeMatchState.PRE
+            }
+        }
+    }
+
+    /** Scheduled: only "TBD" (clients format times themselves); otherwise ESPN's short status ("Q3 4:12"). */
+    private fun detailOf(t: JSONObject?, state: NativeMatchState): String? {
+        if (t == null) return null
+        if (state == NativeMatchState.PRE) {
+            val both = text(t, "detail", MAX_TEXT).orEmpty() + " " + text(t, "shortDetail", MAX_TEXT).orEmpty()
+            return if (TBD.containsMatchIn(both)) "TBD" else null
+        }
+        return text(t, "shortDetail", 60) ?: text(t, "detail", 60) ?: text(t, "description", 60)
+    }
+
+    private fun parseTime(raw: String?): Long? =
+        raw?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+
+    private fun text(o: JSONObject, key: String, max: Int): String? {
+        if (!o.has(key) || o.isNull(key)) return null
+        val v = o.opt(key)
+        val s = when (v) {
+            is String -> v
+            is Number -> v.toString()
+            else -> return null
+        }.trim()
+        return s.takeIf { it.isNotEmpty() && it.length <= max }
+    }
+
+    private val TBD = Regex("\\bTBD\\b", RegexOption.IGNORE_CASE)
+    private const val MAX_BROADCAST_NAME = 64
+    private val WHITESPACE = Regex("\\s+")
+    private val CONTROL = Regex("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]")
+    private val LIVE = setOf(
+        "STATUS_IN_PROGRESS", "STATUS_HALFTIME", "STATUS_END_PERIOD", "STATUS_FIRST_HALF", "STATUS_SECOND_HALF",
+        "STATUS_OVERTIME", "STATUS_SHOOTOUT", "STATUS_END_OF_EXTRATIME", "STATUS_EXTRA_TIME_HALF_TIME",
+        "STATUS_PENALTY_SHOOTOUT", "STATUS_END_OF_REGULATION", "STATUS_END_OF_ROUND",
+    )
+    private val FINAL = setOf(
+        "STATUS_FINAL", "STATUS_FINAL_OT", "STATUS_FULL_TIME", "STATUS_FINAL_PEN", "STATUS_FINAL_AET",
+        "STATUS_FORFEIT", "STATUS_RETIRED",
+    )
+    private val DELAYED = setOf("STATUS_DELAYED", "STATUS_RAIN_DELAY", "STATUS_SUSPENDED")
+    private val POSTPONED = setOf("STATUS_POSTPONED")
+    private val CANCELED = setOf("STATUS_CANCELED", "STATUS_CANCELLED", "STATUS_ABANDONED")
+
+}

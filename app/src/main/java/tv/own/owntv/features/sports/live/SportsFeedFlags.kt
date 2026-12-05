@@ -1,0 +1,134 @@
+package tv.own.owntv.features.sports.live
+
+import android.app.Activity
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Bundle
+import android.util.Log
+import androidx.core.content.edit
+import okhttp3.OkHttpClient
+import tv.own.owntv.BuildConfig
+
+/**
+ * Independent switches for the device-side Sports layer. Three build gates (BuildConfig, set in
+ * app/build.gradle.kts), each also limited to the GoatTV brand:
+ *  - SPORTS_FEED_OVERLAY: live status / scores over backend games ([withStatusOverlay]);
+ *  - SPORTS_FEED_HYBRID: plus device-discovered games (needs the overlay);
+ *  - SPORTS_ESPN_NETWORK: live ESPN requests. FALSE IN EVERY BUILD until the access requirements are
+ *    resolved; there is no runtime way to turn it on.
+ *  - SPORTS_FEED_CHANNEL_MATCH: backend channel match for discovered games (SB-069 Option C; needs hybrid and a
+ *    branded build). FALSE IN EVERY BUILD until activation is approved.
+ * Shipped values: all false in every brand's debug/release; GoatTV Test (`tutorialTest`) sets overlay +
+ * hybrid only, so with the network gate off its feed is [SportsStatusFeed.Disabled] (nothing changes).
+ *
+ * Rollback: a runtime kill switch ([SportsFeedSwitch], debuggable builds only) can turn the overlay or
+ * hybrid mode OFF, never on beyond the build gate; the next Sports refresh reloads /home without any
+ * device-side data. Setting the build gates false removes the layer from the wiring entirely.
+ */
+object SportsFeedFlags {
+    private val goat: Boolean get() = BuildConfig.SPORTS_CHANNEL_BRAND == "goat"
+
+    val overlayBuild: Boolean get() = BuildConfig.SPORTS_FEED_OVERLAY && goat
+    val hybridBuild: Boolean get() = overlayBuild && BuildConfig.SPORTS_FEED_HYBRID
+    val networkBuild: Boolean get() = overlayBuild && BuildConfig.SPORTS_ESPN_NETWORK
+    val matchBuild: Boolean get() = hybridBuild && BuildConfig.SPORTS_FEED_CHANNEL_MATCH && SportsChannelFeature.ENABLED
+
+    @Volatile
+    internal var switch: SportsFeedSwitch? = null
+
+    fun overlay(): Boolean = overlayBuild && switch?.overlayKilled() != true
+    fun hybrid(): Boolean = hybridBuild && overlay() && switch?.hybridKilled() != true
+    fun network(): Boolean = networkBuild && overlay()
+    fun channelMatch(): Boolean = matchBuild && hybrid() && switch?.matchKilled() != true
+}
+
+/**
+ * Runtime kill switch storage (SharedPreferences; honoured only in debuggable builds). Holds the
+ * preferences, never a Context, so the process-wide reference in [SportsFeedFlags] cannot leak one.
+ */
+class SportsFeedSwitch(context: Context, private val debuggable: Boolean = BuildConfig.DEBUG) {
+    private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun overlayKilled(): Boolean = debuggable && prefs.getBoolean(KEY_OVERLAY_OFF, false)
+    fun hybridKilled(): Boolean = debuggable && prefs.getBoolean(KEY_HYBRID_OFF, false)
+    fun matchKilled(): Boolean = debuggable && prefs.getBoolean(KEY_MATCH_OFF, false)
+
+    fun set(overlayOn: Boolean?, hybridOn: Boolean?, matchOn: Boolean? = null) {
+        if (!debuggable) return
+        prefs.edit {
+            overlayOn?.let { putBoolean(KEY_OVERLAY_OFF, !it) }
+            hybridOn?.let { putBoolean(KEY_HYBRID_OFF, !it) }
+            matchOn?.let { putBoolean(KEY_MATCH_OFF, !it) }
+        }
+    }
+
+    private companion object {
+        const val FILE = "sports_feed_switch"
+        const val KEY_OVERLAY_OFF = "overlay_off"
+        const val KEY_HYBRID_OFF = "hybrid_off"
+        const val KEY_MATCH_OFF = "match_off"
+    }
+}
+
+/**
+ * adb kill switch for GoatTV Test (declared only in the tutorialTest manifest):
+ *   adb shell am start -n <appId>/tv.own.owntv.features.sports.live.SportsFeedSwitchActivity --ez overlay false
+ *   adb shell am start -n <appId>/tv.own.owntv.features.sports.live.SportsFeedSwitchActivity --ez hybrid false
+ *   adb shell am start -n <appId>/tv.own.owntv.features.sports.live.SportsFeedSwitchActivity --ez match false
+ * (`true` lifts the kill again, up to the build gate). Writes the switch and finishes; no UI.
+ */
+class SportsFeedSwitchActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val i = intent
+        val overlay = if (i?.hasExtra("overlay") == true) i.getBooleanExtra("overlay", true) else null
+        val hybrid = if (i?.hasExtra("hybrid") == true) i.getBooleanExtra("hybrid", true) else null
+        val match = if (i?.hasExtra("match") == true) i.getBooleanExtra("match", true) else null
+        SportsFeedSwitch(applicationContext).set(overlay, hybrid, match)
+        Log.i(TAG, "switch overlay=" + SportsFeedFlags.overlay() + " hybrid=" + SportsFeedFlags.hybrid() + " match=" + SportsFeedFlags.channelMatch())
+        finish()
+    }
+
+    private companion object {
+        const val TAG = "SportsFeed"
+    }
+}
+
+/** Builds the Sports API the store reads: the backend API itself unless a build gate enables the layer. */
+object SportsFeedWiring {
+    internal fun api(
+        base: SportsApi,
+        sharedClient: OkHttpClient,
+        context: Context,
+        /** The backend channel match ([SportsApiClient.channelMatch]); used only when its build gate is on. */
+        channelMatch: (suspend (String) -> SportsApiResult<List<SportsChannelMatch.Answer>>)? = null,
+    ): SportsApi {
+        if (!SportsFeedFlags.overlayBuild) return base // every customer build: the unchanged backend path
+        SportsFeedFlags.switch = SportsFeedSwitch(context)
+        return decorate(base, feedFor(sharedClient), linkerFor(channelMatch))
+    }
+
+    /** The channel-match linker only when its build gate is on (never at present); otherwise nothing is sent. */
+    internal fun linkerFor(channelMatch: (suspend (String) -> SportsApiResult<List<SportsChannelMatch.Answer>>)?): SportsDiscoveryLinker =
+        if (SportsFeedFlags.matchBuild && channelMatch != null) BackendChannelMatchLinker(channelMatch) else SportsDiscoveryLinker.None
+
+    /** The feed: live ESPN only when the network gate is on (never at present), otherwise none. */
+    internal fun feedFor(sharedClient: OkHttpClient): SportsStatusFeed =
+        if (SportsFeedFlags.networkBuild) {
+            EspnSportsStatusFeed(
+                transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME)),
+                networkAllowed = SportsFeedFlags::network,
+            )
+        } else {
+            SportsStatusFeed.Disabled
+        }
+
+    internal fun decorate(base: SportsApi, feed: SportsStatusFeed, linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None): SportsApi =
+        base.withStatusOverlay(
+            feed = feed,
+            enabled = SportsFeedFlags::overlay,
+            discover = SportsFeedFlags::hybrid,
+            linker = linker,
+            linking = SportsFeedFlags::channelMatch,
+        )
+}

@@ -1,0 +1,245 @@
+package tv.own.owntv.features.sports.live
+
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.abs
+
+/**
+ * Client side of SB-069 Option C, `GET /sports/channels/match?brand=&q=` (contract v1,
+ * plans/SB-069-option-C-api-contract-2026-12-05.md). Pure and unit-tested; [BackendChannelMatchLinker] does the I/O.
+ *
+ * Sent per game: league, start, TBD flag, both team names (+ abbreviation) and the listed broadcast names/markets.
+ * Never sent: provider ids, scores, device, profile, playlist or user data. The brand is the build's own
+ * `?brand=` ([SportsApiClient]), so channels come from this brand's catalog only.
+ *
+ * A game the backend would refuse (outside its start window, overlong or control-character text, same teams) is
+ * never sent, because one bad game makes the whole request fail.
+ */
+internal object SportsChannelMatch {
+    const val MAX_PER_REQUEST = 10
+    const val MAX_Q_LENGTH = 1800
+    /** Two games this close share no channel (backend CONCURRENT_WINDOW_MINUTES). */
+    const val CONCURRENT_WINDOW_MS = 150 * 60_000L
+    const val MIN_CONFIDENCE = 75
+    const val MAX_CHANNELS = 10
+
+    /** Backend window is now − 6 h … now + 14 d; a margin keeps clock skew from failing a request. */
+    private const val PAST_MS = 5 * 3_600_000L
+    private const val FUTURE_MS = 13 * 86_400_000L
+    private const val MAX_NAME = 80
+    private const val MAX_ABBR = 12
+    private const val MAX_BROADCAST_NAME = 64
+
+    /** Reasons the backend may return for a candidate; the network-derived ones are guarded across requests. */
+    val BROADCAST_REASONS: Set<String> = setOf("manual", "network_exact", "network_alias", "rsn", "team_rsn")
+    val ACCEPTED_REASONS: Set<String> = BROADCAST_REASONS + "event_channel"
+
+    private val CONTROL = Regex("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]")
+    private val WHITESPACE = Regex("\\s+")
+    private val MARKETS = setOf("N", "H", "A", "R")
+
+    /** One parsed answer, in request order. */
+    sealed interface Answer {
+        data class Matched(val channels: List<SportsChannelRef>) : Answer
+        data class Stored(val event: SportsEvent) : Answer
+        data object NoChannels : Answer
+        /** unknown_team / ambiguous_team / placeholder. */
+        data object Unresolvable : Answer
+        /** unavailable, or a status this app does not know: ask again later. */
+        data object Unavailable : Answer
+    }
+
+    /** The request item for [c] (compact JSON, deterministic), or null when it must not be sent. */
+    fun item(c: SportsLinkCandidate, now: Long): String? {
+        val m = c.match
+        if (c.event.leagueId !in NativeLeagueMap.supportedLeagueIds) return null
+        if (m.startTimeMs < now - PAST_MS || m.startTimeMs > now + FUTURE_MS) return null
+        val home = team(m.home) ?: return null
+        val away = team(m.away) ?: return null
+        if (SportsStatusOverlay.norm(home.first) == SportsStatusOverlay.norm(away.first)) return null
+        val tbd = m.state == NativeMatchState.PRE && m.detail == "TBD"
+        val b = ArrayList<String>()
+        val seen = HashSet<String>()
+        for (x in m.broadcasts) {
+            val name = clean(x.name, MAX_BROADCAST_NAME) ?: continue
+            val market = x.market?.takeIf { it in MARKETS }
+            if (!seen.add(name.lowercase() + "|" + market)) continue
+            b += if (market == null) q(name) else "[" + q(name) + "," + q(market) + "]"
+            if (b.size == NativeSportsMatch.MAX_BROADCASTS) break
+        }
+        // Written by hand: fixed key order on every org.json implementation, so the same games give the same q.
+        return "{\"l\":" + q(c.event.leagueId) + ",\"s\":" + q(SportsApiClient.isoUtc(m.startTimeMs)) +
+            ",\"t\":" + (if (tbd) 1 else 0) + ",\"h\":" + teamJson(home) + ",\"a\":" + teamJson(away) +
+            ",\"b\":[" + b.joinToString(",") + "]}"
+    }
+
+    /**
+     * Requests for [items] (candidate → item): one league per request, games in start order, at most
+     * [MAX_PER_REQUEST] and [MAX_Q_LENGTH] each. Same games → same requests (CDN-cacheable).
+     */
+    fun batches(items: List<Pair<SportsLinkCandidate, String>>): List<List<Pair<SportsLinkCandidate, String>>> {
+        val out = ArrayList<List<Pair<SportsLinkCandidate, String>>>()
+        for ((_, games) in items.groupBy { it.first.event.leagueId }.toSortedMap()) {
+            var batch = ArrayList<Pair<SportsLinkCandidate, String>>()
+            for (g in games.sortedWith(compareBy({ it.first.match.startTimeMs }, { it.first.event.id }))) {
+                if (encodedLength(listOf(g)) > MAX_Q_LENGTH) continue
+                if (batch.size == MAX_PER_REQUEST || encodedLength(batch + g) > MAX_Q_LENGTH) {
+                    out += batch
+                    batch = ArrayList()
+                }
+                batch += g
+            }
+            if (batch.isNotEmpty()) out += batch
+        }
+        return out
+    }
+
+    fun encode(items: List<String>): String = base64Url(("[" + items.joinToString(",") + "]").toByteArray(Charsets.UTF_8))
+
+    private fun encodedLength(batch: List<Pair<SportsLinkCandidate, String>>): Int {
+        val bytes = 2 + batch.sumOf { it.second.toByteArray(Charsets.UTF_8).size } + maxOf(0, batch.size - 1)
+        return (bytes * 4 + 2) / 3
+    }
+
+    /** `{"results":[…]}` → answers in request order; null when the body is not that shape. */
+    fun parseResults(body: String): List<Answer>? {
+        val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val arr = root.optJSONArray("results") ?: return null
+        return List(arr.length()) { i -> answer(arr.optJSONObject(i)) }
+    }
+
+    private fun answer(o: JSONObject?): Answer = when (o?.optString("status")) {
+        "matched" -> channels(o.optJSONArray("channels")).let { if (it.isEmpty()) Answer.NoChannels else Answer.Matched(it) }
+        "stored" -> o.optJSONObject("event")?.let { SportsApiParser.parseEvent(it) }?.let { Answer.Stored(it) } ?: Answer.Unavailable
+        "no_channels" -> Answer.NoChannels
+        "unknown_team", "ambiguous_team", "placeholder" -> Answer.Unresolvable
+        else -> Answer.Unavailable
+    }
+
+    /** Backend ranking kept; anything outside the contract (reason, confidence, missing remote id, duplicates) dropped. */
+    private fun channels(arr: JSONArray?): List<SportsChannelRef> =
+        SportsApiParser.parseChannels(arr)
+            .filter { it.reason in ACCEPTED_REASONS && it.confidence >= MIN_CONFIDENCE && it.remoteId.isNotBlank() }
+            .distinctBy { it.channelId }
+            .take(MAX_CHANNELS)
+
+    /**
+     * Cross-request concurrency guard (contract rule 3, extended to every game on screen): a channel that another
+     * game starting less than [CONCURRENT_WINDOW_MS] apart also lists cannot be attributed safely, so it is removed
+     * from every device-discovered game. Backend games ([others] and non-`dev_` entries) keep their channels.
+     */
+    fun withoutConflicts(events: List<SportsEvent>, others: Collection<SportsEvent>): List<SportsEvent> {
+        if (events.none { SportsHybridDiscovery.isDeviceEventId(it.id) && it.channels.isNotEmpty() }) return events
+        val ids = events.mapTo(HashSet()) { it.id }
+        val all = events + others.filter { it.id !in ids }
+        return events.map { e ->
+            if (!SportsHybridDiscovery.isDeviceEventId(e.id) || e.channels.isEmpty()) return@map e
+            val kept = e.channels.filter { ref ->
+                all.none { o ->
+                    o.id != e.id && abs(o.startTimeMs - e.startTimeMs) < CONCURRENT_WINDOW_MS &&
+                        o.channels.any { it.channelId == ref.channelId || it.remoteId == ref.remoteId }
+                }
+            }
+            if (kept.size == e.channels.size) e else e.copy(channels = kept)
+        }
+    }
+
+    private fun team(c: NativeCompetitor): Pair<String, String?>? {
+        val name = clean(c.displayName, MAX_NAME) ?: return null
+        return name to c.abbreviation?.let { clean(it, MAX_ABBR) }
+    }
+
+    private fun teamJson(t: Pair<String, String?>): String = "[" + q(t.first) + (t.second?.let { "," + q(it) } ?: "") + "]"
+
+    private fun q(s: String): String = JSONObject.quote(s)
+
+    private fun clean(raw: String, max: Int): String? {
+        val s = raw.replace(WHITESPACE, " ").trim()
+        return s.takeIf { it.isNotEmpty() && it.length <= max && !CONTROL.containsMatchIn(it) }
+    }
+
+    private const val B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+    /** RFC 4648 base64url without padding (java.util.Base64 needs API 26; minSdk is 24). */
+    internal fun base64Url(bytes: ByteArray): String {
+        val sb = StringBuilder((bytes.size * 4 + 2) / 3)
+        var i = 0
+        while (i < bytes.size) {
+            val b0 = bytes[i].toInt() and 0xff
+            val b1 = if (i + 1 < bytes.size) bytes[i + 1].toInt() and 0xff else -1
+            val b2 = if (i + 2 < bytes.size) bytes[i + 2].toInt() and 0xff else -1
+            sb.append(B64[b0 shr 2])
+            sb.append(B64[((b0 and 0x03) shl 4) or (if (b1 < 0) 0 else b1 shr 4)])
+            if (b1 >= 0) sb.append(B64[((b1 and 0x0f) shl 2) or (if (b2 < 0) 0 else b2 shr 6)])
+            if (b2 >= 0) sb.append(B64[b2 and 0x3f])
+            i += 3
+        }
+        return sb.toString()
+    }
+}
+
+/**
+ * [SportsDiscoveryLinker] over the backend channel match. Failure handling (contract v1):
+ *  - 404 (feature off on the backend) → no requests for 30 min;
+ *  - 429 → no requests for max(Retry-After, 5 min); 5xx / network / timeout / malformed → 5 min;
+ *  - 400 → those games are answered [SportsLinkAnswer.Unresolvable] (the overlay does not ask again for 30 min);
+ *  - at most [MAX_REQUESTS_PER_MINUTE] requests a minute (the backend allows 6 per client), remaining leagues
+ *    wait for the next refresh.
+ * Games that cannot be sent are [SportsLinkAnswer.Unresolvable]. A `stored` answer is returned as is; the overlay
+ * re-validates it ([SportsHybridDiscovery.acceptsLink]).
+ */
+internal class BackendChannelMatchLinker(
+    private val request: suspend (q: String) -> SportsApiResult<List<SportsChannelMatch.Answer>>,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : SportsDiscoveryLinker {
+    private var blockedUntilMs = Long.MIN_VALUE
+    private val sent = ArrayDeque<Long>()
+
+    /** Exposed for tests and logs. */
+    val blockedUntil: Long get() = blockedUntilMs
+
+    override suspend fun link(candidates: List<SportsLinkCandidate>): Map<String, SportsLinkAnswer> {
+        val now = clock()
+        if (now < blockedUntilMs) return emptyMap()
+        val out = HashMap<String, SportsLinkAnswer>()
+        val items = ArrayList<Pair<SportsLinkCandidate, String>>()
+        for (c in candidates) {
+            val item = SportsChannelMatch.item(c, now)
+            if (item == null) out[c.event.id] = SportsLinkAnswer.Unresolvable else items += c to item
+        }
+        for (batch in SportsChannelMatch.batches(items)) {
+            while (sent.isNotEmpty() && now - sent.first() >= 60_000L) sent.removeFirst()
+            if (sent.size >= MAX_REQUESTS_PER_MINUTE) break
+            sent.addLast(now)
+            when (val r = request(SportsChannelMatch.encode(batch.map { it.second }))) {
+                is SportsApiResult.Success -> {
+                    if (r.value.size != batch.size) { block(now, RETRY_MS); break }
+                    batch.forEachIndexed { i, (c, _) -> toLink(r.value[i])?.let { out[c.event.id] = it } }
+                }
+                is SportsApiResult.RateLimited -> { block(now, maxOf(RETRY_MS, r.retryAfterSeconds * 1000)); break }
+                is SportsApiResult.Rejected ->
+                    if (r.code == 404) { block(now, FEATURE_OFF_MS); break } else batch.forEach { out[it.first.event.id] = SportsLinkAnswer.Unresolvable }
+                is SportsApiResult.Unavailable -> { block(now, RETRY_MS); break }
+            }
+        }
+        return out
+    }
+
+    private fun block(now: Long, forMs: Long) {
+        blockedUntilMs = now + forMs
+    }
+
+    private fun toLink(a: SportsChannelMatch.Answer): SportsLinkAnswer? = when (a) {
+        is SportsChannelMatch.Answer.Matched -> SportsLinkAnswer.Channels(a.channels)
+        is SportsChannelMatch.Answer.Stored -> SportsLinkAnswer.Stored(a.event)
+        SportsChannelMatch.Answer.NoChannels -> SportsLinkAnswer.Channels(emptyList())
+        SportsChannelMatch.Answer.Unresolvable -> SportsLinkAnswer.Unresolvable
+        SportsChannelMatch.Answer.Unavailable -> null
+    }
+
+    companion object {
+        const val MAX_REQUESTS_PER_MINUTE = 4
+        const val RETRY_MS = 5 * 60_000L
+        const val FEATURE_OFF_MS = 30 * 60_000L
+    }
+}

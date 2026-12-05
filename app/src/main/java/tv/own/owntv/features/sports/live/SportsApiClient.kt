@@ -57,6 +57,16 @@ class SportsApiClient(
     internal suspend fun gameCenter(eventId: String): SportsApiResult<GameCenterResponseDto> =
         getCancellable("/sports/events/" + URLEncoder.encode(eventId, "UTF-8") + "/game-center") { GameCenterApi.parse(it, eventId) }
 
+    /**
+     * SB-069 Option C channel match (`/sports/channels/match?brand=&q=`) for device-discovered games. [q] is built by
+     * [SportsChannelMatch] (base64url; league, start, team names, broadcast names only). Unbranded builds never ask.
+     * Cancellable, like Game Center; the query is never logged.
+     */
+    internal suspend fun channelMatch(q: String): SportsApiResult<List<SportsChannelMatch.Answer>> {
+        val b = SportsChannelFeature.brandOrNull(brand) ?: return SportsApiResult.Rejected(400, null)
+        return getCancellable(channelMatchPath(b, q), SportsChannelMatch::parseResults)
+    }
+
     private fun request(path: String): Request = Request.Builder()
         .url(baseUrl.trimEnd('/') + path)
         .header("Accept", "application/json")
@@ -120,6 +130,9 @@ class SportsApiClient(
         private const val TAG = "SportsApi"
 
         internal fun homePath(brand: String?): String = withBrand("/sports/home", brand)
+
+        internal fun channelMatchPath(brand: String, q: String): String =
+            "/sports/channels/match?brand=" + URLEncoder.encode(brand, "UTF-8") + "&q=" + URLEncoder.encode(q, "UTF-8")
 
         internal fun sincePath(cursor: String, brand: String?): String =
             withBrand("/sports/events?since=" + URLEncoder.encode(cursor, "UTF-8"), brand)

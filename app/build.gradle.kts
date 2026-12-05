@@ -237,6 +237,14 @@ android {
         // Sports event channels (Phase C2): the brand sent as ?brand= to the Sports API. Empty = this
         // build never requests channel data (only flavors with a curated channel index set it).
         buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"\"")
+        // Device-side Sports layer (features/sports/live/SportsFeedFlags.kt), GoatTV brand only. All off here;
+        // the tutorialTest build type (GoatTV Test) turns on overlay + hybrid. SPORTS_ESPN_NETWORK (live ESPN
+        // requests) stays false in every build until the access requirements are resolved, and so does
+        // SPORTS_FEED_CHANNEL_MATCH (SB-069 Option C backend channel match for discovered games) until approved.
+        buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "false")
+        buildConfigField("boolean", "SPORTS_FEED_HYBRID", "false")
+        buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "false")
+        buildConfigField("boolean", "SPORTS_FEED_CHANNEL_MATCH", "false")
         // Diagnostic Center speed test: the ONE place the public test-file host is set (no credentials —
         // the objects are public). Production Cloudflare R2 custom domain; ping.bin and speedtest.bin are
         // derived from it (SpeedTestEndpoint). Never shown to customers or included in reports.
@@ -433,6 +441,9 @@ android {
             val isolatedUrl = tutorialsStagingUrl.ifEmpty { "https://isolated-test-build.invalid" }
             val isolatedKey = tutorialsStagingKey.ifEmpty { "isolated-test-build" }
             buildConfigField("boolean", "ISOLATED_TEST_BUILD", "true")
+            // GoatTV Test: device-side Sports layer wired (GoatTV brand only); live ESPN network stays off.
+            buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "true")
+            buildConfigField("boolean", "SPORTS_FEED_HYBRID", "true")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "false")
             buildConfigField("String", "SUPABASE_URL", "\"${isolatedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
             buildConfigField("String", "SUPABASE_ANON_KEY", "\"${isolatedKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")

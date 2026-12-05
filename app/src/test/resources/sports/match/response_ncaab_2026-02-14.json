@@ -1,0 +1,8 @@
+{"results":[
+  {"status":"unknown_team"},
+  {"status":"no_channels"},
+  {"status":"matched","channels":[
+    {"channelId":"sch_summit_league_01","remoteId":"61001","epgChannelId":null,"name":"US: Summit League Network","category":"USA | College Sports","logoUrl":null,"networkKey":"summit-league-network","confidence":90,"reason":"network_exact"},
+    {"channelId":"sch_midco_plus_01","remoteId":"61002","epgChannelId":"MidcoSportsPlus.us","name":"US: Midco Sports Plus HD","category":"USA | College Sports","logoUrl":null,"networkKey":"midco-sports-plus","confidence":90,"reason":"network_exact"}
+  ]}
+]}

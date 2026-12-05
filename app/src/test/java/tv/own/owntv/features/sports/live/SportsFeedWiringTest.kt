@@ -1,0 +1,171 @@
+package tv.own.owntv.features.sports.live
+
+import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.Instant
+
+/**
+ * Wiring, flags, rollback and the "never uploaded / never shared" guarantees, plus the whole device path on
+ * SAVED ESPN responses: feed → overlay/hybrid → store → presentation. No network.
+ */
+class SportsFeedWiringTest {
+
+    private fun saved(name: String): String =
+        requireNotNull(javaClass.classLoader!!.getResource("sports/espn/$name.json")) { name }.readText()
+
+    // ---- flags + wiring --------------------------------------------------------------------------
+
+    @Test fun customerBuildsGetTheUnchangedBackendApi() {
+        // Unit tests run the standard <brand> debug variants: every gate is off there.
+        assertFalse(SportsFeedFlags.overlayBuild); assertFalse(SportsFeedFlags.hybridBuild); assertFalse(SportsFeedFlags.networkBuild)
+        assertFalse(SportsNativeOverlayFeature.ENABLED); assertFalse(SportsHybridFeature.ENABLED)
+        val base = object : SportsApi {
+            override suspend fun home() = error("unused")
+            override suspend fun eventsSince(cursor: String) = error("unused")
+            override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long) = error("unused")
+        }
+        assertSame(base, SportsFeedWiring.api(base, OkHttpClient(), mockk(relaxed = true)))
+        assertSame(SportsStatusFeed.Disabled, SportsFeedWiring.feedFor(OkHttpClient()))
+        // No channel-match linker either, even with a backend call at hand: nothing device-side is sent.
+        assertFalse(SportsFeedFlags.matchBuild); assertFalse(SportsFeedFlags.channelMatch())
+        assertSame(SportsDiscoveryLinker.None, SportsFeedWiring.linkerFor { error("must not be called") })
+        assertSame(base, SportsFeedWiring.api(base, OkHttpClient(), mockk(relaxed = true)) { error("must not be called") })
+    }
+
+    @Test fun liveEspnNetworkGateIsOffInEveryBuildDefinition() {
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue(gradle.contains("buildConfigField(\"boolean\", \"SPORTS_ESPN_NETWORK\", \"false\")"))
+        assertFalse(Regex("SPORTS_ESPN_NETWORK\",\\s*\"true\"").containsMatchIn(gradle))
+        // Only the GoatTV Test build type turns the (network-less) layer on.
+        assertEquals(1, Regex("SPORTS_FEED_OVERLAY\",\\s*\"true\"").findAll(gradle).count())
+        assertEquals(1, Regex("SPORTS_FEED_HYBRID\",\\s*\"true\"").findAll(gradle).count())
+        val tutorialTest = gradle.substringAfter("create(\"tutorialTest\")").substringBefore("\n        }")
+        assertTrue(tutorialTest.contains("SPORTS_FEED_OVERLAY\", \"true\""))
+        // The backend channel match (SB-069 Option C) is off in every build until activation is approved.
+        assertTrue(gradle.contains("buildConfigField(\"boolean\", \"SPORTS_FEED_CHANNEL_MATCH\", \"false\")"))
+        assertFalse(Regex("SPORTS_FEED_CHANNEL_MATCH\",\\s*\"true\"").containsMatchIn(gradle))
+    }
+
+    @Test fun killSwitchIsInertOutsideDebuggableBuilds() {
+        val sw = SportsFeedSwitch(mockk(relaxed = true), debuggable = false)
+        assertFalse(sw.overlayKilled()); assertFalse(sw.hybridKilled()); assertFalse(sw.matchKilled())
+        sw.set(overlayOn = false, hybridOn = false, matchOn = false) // ignored
+    }
+
+    // ---- never uploaded, never shared ---------------------------------------------------------------
+
+    @Test fun deviceSideTypesStayInsideTheSportsLivePackage() {
+        val root = File("src/main/java")
+        val tokens = listOf("NativeSportsMatch", "SportsStatusFeed", "EspnSportsStatusFeed", "EspnScoreboard", "EspnTransport", "NativeCompetitor")
+        val offenders = root.walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .filter { f -> tokens.any { f.readText().contains(it) } }
+            .map { it.invariantSeparatorsPath }
+            .filterNot { it.contains("/features/sports/live/") }
+            .toList()
+        assertEquals(emptyList<String>(), offenders)
+        // The backend client never sees them.
+        val client = File(root, "tv/own/owntv/features/sports/live/SportsApiClient.kt").readText()
+        assertTrue(tokens.none { client.contains(it) })
+        // The only reference from outside the package is the DI wiring.
+        val wiringUsers = root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.readText().contains("SportsFeedWiring") }
+            .map { it.invariantSeparatorsPath }.filterNot { it.contains("/features/sports/live/") }.toList()
+        assertEquals(listOf("src/main/java/tv/own/owntv/di/DataModule.kt"), wiringUsers.map { it.substringAfter("app/") })
+    }
+
+    private class RecordingApi(var events: List<SportsEvent>) : SportsApi {
+        val calls = mutableListOf<String>()
+        val issuedCursors = mutableSetOf<String>()
+        private var n = 0
+        val leagues = listOf(SportsLeague("ncaab", "NCAA Men's Basketball", "NCAAB", 1, "basketball", "team"))
+        override suspend fun home(): SportsApiResult<SportsHomePayload> {
+            calls += "home"
+            val c = "c${n++}"; issuedCursors += c
+            return SportsApiResult.Success(SportsHomePayload(0, c, leagues, events.map { it.id }, events))
+        }
+        override suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload> {
+            calls += "since:$cursor"
+            val c = "c${n++}"; issuedCursors += c
+            return SportsApiResult.Success(SportsEventsPayload(c, emptyList()))
+        }
+        override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long): SportsApiResult<SportsEventsPayload> {
+            calls += "sport:$sport"
+            return SportsApiResult.Success(SportsEventsPayload("x", emptyList()))
+        }
+    }
+
+    // ---- the whole device path on saved responses ---------------------------------------------------
+
+    private val now0 = Instant.parse("2026-02-14T23:00:00Z").toEpochMilli()
+
+    private fun channel(id: String) = SportsChannelRef(id, "r$id", null, "ESPN2 $id", "USA | Sports", null, "espn2", 95, "network_exact")
+
+    private val osuBackend = SportsEvent(
+        id = "evt_osu0000000000001", leagueId = "ncaab", title = null,
+        away = SportsTeam("ncaab.virginia", "Virginia Cavaliers", "Virginia", "UVA", null, null),
+        home = SportsTeam("ncaab.ohio-state", "Ohio State Buckeyes", "Ohio State", "OSU", null, null),
+        startTimeMs = Instant.parse("2026-02-15T01:00:00Z").toEpochMilli(), status = SportsEventStatus.SCHEDULED,
+        statusDetail = null, venueName = null, priority = 80, broadcasts = emptyList(), updatedAtMs = now0 - 86_400_000L,
+        channels = listOf(channel("1"), channel("2")),
+    )
+
+    /** Saved NCAAB slate with the Ohio State game turned live (DERIVED; the saved slate is all finals). */
+    private fun liveSlate(): String {
+        val root = JSONObject(saved("scoreboard_ncaab_2026-02-14"))
+        val e = root.getJSONArray("events").getJSONObject(0)
+        val type = JSONObject().put("name", "STATUS_IN_PROGRESS").put("state", "in").put("shortDetail", "8:41 - 2nd").put("completed", false)
+        e.getJSONObject("status").put("type", type)
+        e.getJSONArray("competitions").getJSONObject(0).optJSONObject("status")?.put("type", type)
+        return root.toString()
+    }
+
+    @Test fun savedEspnSlateDrivesBackendAndDiscoveredGamesWithoutUploading() = runBlocking {
+        val api = RecordingApi(listOf(osuBackend))
+        var now = now0
+        val feed = EspnSportsStatusFeed(EspnTransport { EspnHttpResponse(200, null, liveSlate()) }, networkAllowed = { true }, clock = { now })
+        val store = SportsLiveStore(api.withStatusOverlay(feed, enabled = { true }, clock = { now }, discover = { true }), clock = { now })
+        store.refresh()
+        now += 60_000
+        store.refresh()
+
+        val slate = (store.state.value as SportsLiveState.Content).slate
+        // Backend game: live score/status from the device feed; id and channels untouched → Watch / Select / Multiscreen.
+        val osu = slate.eventsById.getValue(osuBackend.id)
+        assertEquals(SportsEventStatus.LIVE, osu.status); assertEquals("8:41 - 2nd", osu.statusDetail)
+        assertEquals("66", osu.home!!.score); assertEquals("70", osu.away!!.score)
+        assertEquals(osuBackend.channels, osu.channels)
+        val actions = SportsEventPresentation.detailActions(osu, channelsEnabled = true)
+        assertTrue(SportsEventAction.WATCH in actions && SportsEventAction.SELECT_CHANNEL in actions && SportsEventAction.ADD_TO_MULTISCREEN in actions)
+
+        // Games the backend lacks: shown, non-playable (no verified channels → Close only), no Game Center id.
+        val discovered = slate.eventsById.values.filter { SportsHybridDiscovery.isDeviceEventId(it.id) }
+        assertEquals(3, discovered.size)
+        assertTrue(discovered.all { it.channels.isEmpty() && SportsEventPresentation.detailActions(it, channelsEnabled = true) == listOf(SportsEventAction.CLOSE) })
+        assertTrue(discovered.none { GameCenterApi.EVENT_ID.matches(it.id) })
+        assertEquals(SportsEventStatus.POSTPONED, discovered.first { it.home?.name == "South Carolina State Bulldogs" }.status)
+        assertTrue(slate.popularIds.none { SportsHybridDiscovery.isDeviceEventId(it) })
+
+        // Nothing device-side went to the backend: only its own calls, with its own cursors.
+        assertTrue(api.calls.all { it == "home" || it.startsWith("since:") })
+        assertTrue(api.calls.filter { it.startsWith("since:") }.all { it.removePrefix("since:") in api.issuedCursors })
+    }
+
+    @Test fun refusedDeviceFallsBackToTheBackendSlate() = runBlocking {
+        val api = RecordingApi(listOf(osuBackend))
+        var now = now0
+        val feed = EspnSportsStatusFeed(EspnTransport { EspnHttpResponse(403, null, "") }, networkAllowed = { true }, clock = { now })
+        val store = SportsLiveStore(api.withStatusOverlay(feed, enabled = { true }, clock = { now }, discover = { true }), clock = { now })
+        store.refresh()
+        val slate = (store.state.value as SportsLiveState.Content).slate
+        assertEquals(listOf(osuBackend), slate.eventsById.values.toList())
+        assertTrue(feed.refused)
+        assertFalse((store.state.value as SportsLiveState.Content).stale)
+    }
+}
