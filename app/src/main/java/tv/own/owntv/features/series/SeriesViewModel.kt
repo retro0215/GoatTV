@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import tv.own.owntv.core.catalog.VodSortBeforeMove
@@ -67,8 +66,10 @@ import tv.own.owntv.core.download.DownloadManager
 import tv.own.owntv.core.repository.SeriesRepository
 import tv.own.owntv.core.storage.StorageAccess
 import tv.own.owntv.features.live.LiveKey
-import tv.own.owntv.features.live.parseLiveKey
-import tv.own.owntv.features.live.serialize
+import tv.own.owntv.features.live.SectionSelection
+import tv.own.owntv.features.live.effectiveKey
+import tv.own.owntv.features.live.hiddenRowsInScope
+import tv.own.owntv.features.live.visibleCount
 import tv.own.owntv.features.customize.MoveTarget
 import tv.own.owntv.features.live.LiveRailItem
 import tv.own.owntv.core.profiles.ProfileTransitions
@@ -285,7 +286,10 @@ class SeriesViewModel(
     }
 
     private val _selected = MutableStateFlow<LiveKey>(LiveKey.All)
-    val selectedKey: StateFlow<LiveKey> = _selected.asStateFlow()
+
+
+    /** Phase 10O Stage 6A: per-profile save/restore of the selection; created last (see the final init). */
+    private lateinit var selection: SectionSelection
 
     // Bumped after a favourite/history mutation so the pager rebuilds its (manual, non-reactive)
     // PagingSource. Without this, unfavouriting on the Favorites category leaves the removed series in
@@ -544,6 +548,15 @@ class SeriesViewModel(
         }
         .stateIn(viewModelScope, whileShown, defaultRail)
 
+    /**
+     * Phase 10O Stage 6A (CHILD-FOLDER-COUNT-001): the key the screen shows, lists and counts — the selection only
+     * while the active profile may open it (see [effectiveKey]) and its rail lists it, else All. Label, list and count
+     * therefore always describe the same, authorized category.
+     */
+    val selectedKey: StateFlow<LiveKey> = combine(_selected, rules, railItems) { key, r, rail ->
+        effectiveKey(key, r).let { e -> if ((e is LiveKey.Folder || e is LiveKey.Custom) && rail.none { it.key == e }) LiveKey.All else e }
+    }.stateIn(viewModelScope, whileShown, LiveKey.All)
+
     val series: Flow<PagingData<SeriesEntity>> = combine(
         _selected, rules, _search.map { it.trim() }.debounce(300).distinctUntilChanged(), effectiveSort, _listRefresh,
     ) { key, rules, query, sort, refresh -> Args(key, rules, query, sort, refresh) }
@@ -554,11 +567,13 @@ class SeriesViewModel(
             val rules = args.rules ?: return@currentPages flowOf()
             val sort = args.sort ?: return@currentPages flowOf() // default sort not known yet: list nothing, no flash
             val c = Ctx(rules.profileId, rules.sourceIds)
+            // Phase 10O Stage 6A: a folder or custom category the active profile may not open is never queried.
+            val key = effectiveKey(args.key, rules)
             // Hidden items/categories are filtered on each fresh PagingData inside the pager chain —
             // a customization change re-creates the pager (same pattern as Live TV).
             Pager(PagingConfig(pageSize = 60, prefetchDistance = 30, initialLoadSize = 90, maxSize = 300)) {
                 // Phase 9C: a grid holds its refresh during a sync only while no category is hidden (see pagingSource).
-                pagingSource(args.key, c, args.query, sort, coalesceDuringSync = rules.hiddenCategoryIds.isEmpty())
+                pagingSource(key, c, args.query, sort, coalesceDuringSync = rules.hiddenCategoryIds.isEmpty())
             }.flow.map { paging ->
                 val cust = rules.customizations
                 val movedFrom = cust.movedFromOrigin
@@ -568,7 +583,7 @@ class SeriesViewModel(
                         (s.categoryId == null || s.categoryId !in rules.hiddenCategoryIds) &&
                         // Moved-out items leave ONLY their origin folder (they stay in All/search).
                         (movedFrom[CustomizeKeys.series(s)]?.let { origin ->
-                            args.key !is LiveKey.Folder || origin != folderContextKeys.value[args.key.id]
+                            key !is LiveKey.Folder || origin != folderContextKeys.value[key.id]
                         } ?: true)
                 }.map { s ->
                     // Bulk-renamed titles (Customize items screen) show here like Live TV does.
@@ -586,11 +601,11 @@ class SeriesViewModel(
         val refresh: Int,
     )
 
-    val count: StateFlow<Int> = combine(_selected, rules) { key, rules -> key to rules }
+    val count: StateFlow<Int> = combine(selectedKey, rules) { key, rules -> key to rules }
         .currentOnly(owner = { it.second?.profileId }, none = 0) { (key, rules) ->
             if (rules == null) flowOf(0)
             // C2: cap live COUNT re-runs during bulk sync
-            else countFlow(key, Ctx(rules.profileId, rules.sourceIds), rules.hiddenCategoryIds).throttleLatest()
+            else countFlow(effectiveKey(key, rules), rules).throttleLatest()
         }
         .stateIn(viewModelScope, whileShown, 0)
 
@@ -673,7 +688,7 @@ class SeriesViewModel(
         }
     }
 
-    fun select(key: LiveKey) { _selected.value = key }
+    fun select(key: LiveKey) { if (::selection.isInitialized) selection.choose(key) else _selected.value = key }
     fun setSearchQuery(query: String) { _search.value = query }
     fun onSeriesFocused(s: SeriesEntity) { _selectedSeries.value = s }
 
@@ -866,6 +881,8 @@ class SeriesViewModel(
         _selectedSeries.value = null
         _moveState.value = null
         subtitleController.clear()
+        // Phase 10O Stage 6A: nothing the previous profile selected stays selected; the next one gets its own.
+        if (::selection.isInitialized) selection.onProfileChange() else _selected.value = LiveKey.All
     }
 
     init {
@@ -1763,44 +1780,62 @@ class SeriesViewModel(
         }
     }
 
-    private fun countFlow(key: LiveKey, c: Ctx, hiddenCats: Set<Long>): Flow<Int> {
+    /**
+     * Phase 10O Stage 6A (FAV-COUNT-HIDDEN-001): the rail count, with the same filters as the list — the profile's
+     * playlists, its hidden (and for Kids adult) categories, its hidden titles and, for a folder, titles moved out.
+     */
+    private fun countFlow(key: LiveKey, rules: SectionRules): Flow<Int> {
+        val c = Ctx(rules.profileId, rules.sourceIds)
         val ids = c.sourceIds.ifEmpty { listOf(-1L) }
+        val hiddenCats = rules.hiddenCategoryIds.toList()
+        val byKey: suspend (List<String>) -> List<tv.own.owntv.core.database.dao.HiddenKeyRow> = { keys -> seriesDao.rowsByCustomizeKey(ids, keys) }
         return when (key) {
-            LiveKey.All, LiveKey.Catchup ->
-                if (hiddenCats.isEmpty()) seriesDao.countAll(ids)
-                else seriesDao.countAllExcluding(ids, hiddenCats.toList())
-            LiveKey.Favorites -> seriesDao.countFavorites(c.profileId, ids)
-            LiveKey.History -> seriesDao.countHistory(c.profileId, ids)
-            is LiveKey.Custom -> customCategoryDao.countMembers(c.profileId, MediaType.SERIES, key.id, ids)
-            is LiveKey.Folder -> seriesDao.countByCategory(key.id)
+            LiveKey.All, LiveKey.Catchup -> visibleCount(
+                if (hiddenCats.isEmpty()) seriesDao.countAll(ids) else seriesDao.countAllExcluding(ids, hiddenCats),
+            ) { hiddenRowsInScope(rules, emptyList(), byKey) { { true } } }
+            LiveKey.Favorites -> visibleCount(seriesDao.countFavoritesExcluding(c.profileId, ids, hiddenCats)) {
+                hiddenRowsInScope(rules, emptyList(), byKey) {
+                    val favs = favoriteDao.observeFavoriteIds(c.profileId, MediaType.SERIES).first().toSet()
+                    return@hiddenRowsInScope { row -> row.id in favs }
+                }
+            }
+            LiveKey.History -> visibleCount(seriesDao.countHistoryExcluding(c.profileId, ids, hiddenCats)) {
+                hiddenRowsInScope(rules, emptyList(), byKey) {
+                    val watched = historyDao.itemIdsOnce(c.profileId, MediaType.SERIES).toSet()
+                    return@hiddenRowsInScope { row -> row.id in watched }
+                }
+            }
+            is LiveKey.Custom -> visibleCount(customCategoryDao.countMembersExcluding(c.profileId, MediaType.SERIES, key.id, ids, hiddenCats)) {
+                hiddenRowsInScope(rules, emptyList(), byKey) {
+                    val members = customCategoryDao.itemIds(c.profileId, MediaType.SERIES, key.id).toSet()
+                    return@hiddenRowsInScope { row -> row.id in members }
+                }
+            }
+            is LiveKey.Folder -> {
+                val folderContext = folderContextKeys.value[key.id]
+                val movedOut = folderContext?.let { ctxKey -> rules.customizations.movedFromOrigin.filterValues { it == ctxKey }.keys }.orEmpty()
+                visibleCount(seriesDao.countByCategory(key.id)) {
+                    hiddenRowsInScope(rules, movedOut, byKey) { { row -> row.categoryId == key.id } }
+                }
+            }
         }
     }
 
     // Remember the last selected category (Settings → Browsing & lists → "Remember last category —
-    // Series", on by default). Declared LAST in the class so railItems is already assigned when this
-    // init runs. Mirrors LiveViewModel's identical block.
+    // Series", on by default), per profile (Phase 10O Stage 6A, see SectionSelection). Declared LAST in the class so
+    // railItems is already assigned when this init runs. Mirrors LiveViewModel and MovieViewModel.
     init {
-        // Persist on change, debounced — the rail fires select() on focus as you scroll it.
-        viewModelScope.launch {
-            _selected.drop(1).debounce(800).distinctUntilChanged()
-                .collect { settings.setLastSeriesCategory(it.serialize()) }
-        }
-        // Restore once at startup, and only while still on the default (never yank a user who already
-        // navigated). A saved folder is honoured only once it exists in this profile's rail.
-        viewModelScope.launch {
-            if (!settings.rememberCategorySeries.first()) return@launch
-            val saved = parseLiveKey(settings.lastSeriesCategory.first()) ?: return@launch
-            // A saved Folder/Custom is honoured only while it still exists in this profile's rail —
-            // a deleted custom category or a re-synced-away folder must not resurrect on restart.
-            if (saved is LiveKey.Folder || saved is LiveKey.Custom) {
-                val ok = kotlinx.coroutines.withTimeoutOrNull(5_000) {
-                    railItems.first { list -> list.any { it.key == saved } }
-                } != null
-                if (ok && _selected.value == LiveKey.All) _selected.value = saved
-            } else if (_selected.value == LiveKey.All) {
-                _selected.value = saved
-            }
-        }
+        selection = SectionSelection(
+            scope = viewModelScope,
+            section = MediaType.SERIES,
+            selected = _selected,
+            settings = settings,
+            transitions = transitions,
+            rules = rules,
+            railItems = { railItems },
+            remember = settings.rememberCategorySeries,
+        )
+        selection.start()
     }
 
     private companion object {

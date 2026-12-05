@@ -306,7 +306,10 @@ private fun SeriesGrid(
     }
 
     val panelShares = rememberPanelShares(PanelSection.SERIES, settingsVm)
-    val selectedIndex = railItems.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+    // Phase 10O Stage 6A: a key missing from this rail is shown as All (what the list and count then are), never as
+    // whatever entry happens to come first.
+    val selectedIndex = railItems.indexOfFirst { it.key == selectedKey }.takeIf { it >= 0 }
+        ?: railItems.indexOfFirst { it.key == LiveKey.All }.coerceAtLeast(0)
     val selectedItem = railItems.getOrNull(selectedIndex)
     val selectedLabel = selectedItem?.displayLabel(R.string.content_category_all_series) ?: stringResource(R.string.content_category_all_series)
 

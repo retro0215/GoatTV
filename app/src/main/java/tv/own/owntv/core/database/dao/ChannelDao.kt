@@ -427,6 +427,42 @@ interface ChannelDao {
         sourceIds: List<Long>,
         limit: Int,
     ): Flow<List<ChannelWithWatchedAt>>
+
+    // --- Phase 10O Stage 6A (FAV-COUNT-HIDDEN-001): counts that leave out what the list leaves out. ---
+
+    /** Rows of the given playlists whose Customize key is one of [keys] (at most [CustomizeKeySql.CHUNK] per call). */
+    @Query(
+        "SELECT id, sourceId, remoteId, name, categoryId FROM channels WHERE sourceId IN (:sourceIds) " +
+            "AND (CAST(sourceId AS TEXT) || ':' || COALESCE(remoteId, name)) IN (:keys)",
+    )
+    suspend fun rowsByCustomizeKey(sourceIds: List<Long>, keys: List<String>): List<HiddenKeyRow>
+
+    /** Favorites count without the items of [excludedCategoryIds] (hidden, and for Kids adult, categories). */
+    @Query(
+        "SELECT COUNT(*) FROM favorites f INNER JOIN channels x ON x.id = f.itemId " +
+            "WHERE f.profileId = :profileId AND f.mediaType = 'LIVE' AND x.sourceId IN (:sourceIds) " +
+            "AND (x.categoryId IS NULL OR x.categoryId NOT IN (:excludedCategoryIds))",
+    )
+    fun countFavoritesExcluding(profileId: Long, sourceIds: List<Long>, excludedCategoryIds: List<Long>): Flow<Int>
+
+    /** History count without the items of [excludedCategoryIds]. */
+    @Query(
+        "SELECT COUNT(*) FROM watch_history h INNER JOIN channels x ON x.id = h.itemId " +
+            "WHERE h.profileId = :profileId AND h.mediaType = 'LIVE' AND x.sourceId IN (:sourceIds) " +
+            "AND (x.categoryId IS NULL OR x.categoryId NOT IN (:excludedCategoryIds))",
+    )
+    fun countHistoryExcluding(profileId: Long, sourceIds: List<Long>, excludedCategoryIds: List<Long>): Flow<Int>
+
+    /** The Catch-up rail count without the channels of [excludedCategoryIds] (hidden / Kids-adult categories). */
+    @Query(
+        "SELECT COUNT(*) FROM channels WHERE sourceId IN (:sourceIds) AND catchup = 1 " +
+            "AND (categoryId IS NULL OR categoryId NOT IN (:excludedCategoryIds))",
+    )
+    fun observeCatchupCountExcluding(sourceIds: List<Long>, excludedCategoryIds: List<Long>): Flow<Int>
+
+    /** Which of [ids] advertise catch-up. */
+    @Query("SELECT id FROM channels WHERE id IN (:ids) AND catchup = 1")
+    suspend fun catchupIdsAmong(ids: List<Long>): List<Long>
 }
 
 /** One TV Guide channel candidate: its id and its normalized guide key ([ChannelDao.guideCandidates]). */

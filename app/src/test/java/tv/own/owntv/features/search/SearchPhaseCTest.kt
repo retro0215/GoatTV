@@ -165,7 +165,7 @@ class SearchPhaseCTest {
         every { settings.activeProfileId } returns flowOf(1L)
         val defaultSource = MutableStateFlow(10L)
         every { settings.defaultSourceId } returns defaultSource // the active playlist is source 10
-        every { settings.recentSearches } returns flowOf(emptyList())
+        every { settings.recentSearches(any()) } returns flowOf(emptyList())
         every { settings.externalPlayerMovies } returns flowOf(false)
         val sourceDao = mockk<tv.own.owntv.core.database.dao.SourceDao>(relaxed = true)
         every { sourceDao.observeForProfile(1L) } returns flowOf(listOf(src10, src11))

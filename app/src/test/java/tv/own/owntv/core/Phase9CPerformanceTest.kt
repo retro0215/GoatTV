@@ -259,7 +259,9 @@ class Phase9CPerformanceTest {
             val text = source(vm)
             // The effective sort is nullable until decided (default Date added / Playlist): the pager waits for it.
             assertTrue(vm, text.contains("val sort = args.sort ?: return@currentPages flowOf()"))
-            assertTrue(vm, text.contains("pagingSource(args.key, c, args.query, sort, coalesceDuringSync = rules.hiddenCategoryIds.isEmpty())"))
+            // Phase 10O Stage 6A: the list runs on the authorized key (effectiveKey), never on the raw selection.
+            assertTrue(vm, text.contains("val key = effectiveKey(args.key, rules)"))
+            assertTrue(vm, text.contains("pagingSource(key, c, args.query, sort, coalesceDuringSync = rules.hiddenCategoryIds.isEmpty())"))
             assertTrue(vm, text.contains("if (coalesceDuringSync) tv.own.owntv.core.database.SyncCoalescedPagingSource(source) else source"))
             // Hidden and Kids-restricted categories rebuild the pager themselves, with no wait.
             assertTrue(vm, text.contains("_selected, rules, _search"))

@@ -265,7 +265,7 @@ class ProfileTransitionStartsTest : ProfileTransitionFixture() {
         every { settings.rememberLastLive } returns kotlinx.coroutines.flow.flowOf(true)
         for ((profile, channel) in listOf(PARENT to adultCh, KIDS to bbc, KIDS to adultCh, PARENT to foreignCh)) {
             activeProfile.value = profile
-            every { settings.lastLiveChannelId } returns kotlinx.coroutines.flow.flowOf(channel.id)
+            io.mockk.coEvery { settings.lastLiveChannel(any(), any()) } returns channel.id
             val vm = liveVm()
             answer(profile)
             val allowed = (profile == PARENT && channel == adultCh) || channel == bbc

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -235,6 +236,12 @@ class SearchViewModel(
             var last: Ctx? = null
             ctx.collect { c ->
                 if (last != null && last != c) _tab.value = SearchTab.LIVE
+                // Phase 10O Stage 6A: another profile starts with an empty Search — not the previous profile's
+                // query (its results are already dropped, see [results]) or its launcher intent.
+                if (last != null && last?.profileId != c.profileId) {
+                    _query.value = ""
+                    _intent.value = null
+                }
                 last = c
             }
         }
@@ -248,14 +255,36 @@ class SearchViewModel(
 
     // --- Batch 5: empty-state launcher (recent search terms + Continue / Unwatched / Channels) ---
 
-    /** Persisted recent search terms (most-recent first). */
-    val recentSearches: StateFlow<List<String>> = settings.recentSearches
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /**
+     * The active profile's own recent search terms (most-recent first). Phase 10O Stage 6A (SEARCH-RECENT-SHARED-001):
+     * one list per profile; another profile's list is never shown, also not for a moment after a switch. A non-Kids
+     * profile adopts the device-wide list an older version kept (see [SettingsRepository.adoptLegacyRecentSearches]).
+     */
+    val recentSearches: StateFlow<List<String>> = ctx.map { it.profileId }.distinctUntilChanged()
+        .currentOnly(owner = { it }, none = emptyList()) { pid ->
+            if (pid < 0) flowOf(emptyList())
+            else flow {
+                if (profileDao.getById(pid)?.isKids == false) settings.adoptLegacyRecentSearches(pid)
+                emitAll(settings.recentSearches(pid))
+            }
+        }
+        .stateIn(viewModelScope, whileShown, emptyList())
 
-    fun clearRecentSearches() { viewModelScope.launch { settings.clearRecentSearches() } }
+    /** Clears the shown profile's recents only. */
+    fun clearRecentSearches() {
+        val pid = ctx.value.profileId
+        viewModelScope.launch { if (profileDao.existingProfileIdOrNull(pid) != null) settings.clearRecentSearches(pid) }
+    }
 
-    /** Save the current query into recents — called when the user actually opens a result. */
-    fun rememberCurrentQuery() { viewModelScope.launch { settings.addRecentSearch(_query.value) } }
+    /**
+     * Save the current query into recents — called when the user actually opens a result. The profile and the query
+     * are taken when it is pressed, so a switch right after never files it under the next profile.
+     */
+    fun rememberCurrentQuery() {
+        val pid = ctx.value.profileId
+        val q = _query.value
+        viewModelScope.launch { if (profileDao.existingProfileIdOrNull(pid) != null) settings.addRecentSearch(pid, q) }
+    }
 
     private val _intent = MutableStateFlow<SearchIntent?>(null)
     val intent: StateFlow<SearchIntent?> = _intent.asStateFlow()

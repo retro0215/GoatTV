@@ -119,6 +119,8 @@ abstract class ProfileTransitionFixture {
 
     /** [profile]'s playlists have loaded. */
     protected fun answer(profile: Long) { playlistsOf(profile).tryEmit(Result.success(listOf(source()))); settle() }
+    /** [profile]'s playlists ([ids], not only playlist 1) have loaded. */
+    protected fun answerPlaylists(profile: Long, vararg ids: Long) { playlistsOf(profile).tryEmit(Result.success(ids.map { source(it) })); settle() }
     /** Playlists load again for view models made from now on. */
     protected fun forgetAnswers() = playlists.clear()
     protected fun fail(profile: Long) { playlistsOf(profile).tryEmit(Result.failure(java.io.IOException("unreadable"))); settle() }
@@ -171,7 +173,7 @@ abstract class ProfileTransitionFixture {
         every { settings.rememberLastLive } returns flowOf(false)
         every { settings.externalPlayerMovies } returns flowOf(false)
         every { settings.externalPlayerSeries } returns flowOf(false)
-        every { settings.recentSearches } returns flowOf(emptyList())
+        every { settings.recentSearches(any()) } returns flowOf(emptyList())
 
         fun profile(id: Long) = if (id in profiles) ProfileEntity(id = id, name = "P$id", avatarColor = 0, isKids = id != PARENT) else null
         every { profileDao.observeById(any()) } answers { flowOf(profile(firstArg())) }
@@ -274,7 +276,7 @@ abstract class ProfileTransitionFixture {
         }
     }
 
-    private fun <T : Any> page(all: List<T>, sourceIds: List<Long>, sourceId: (T) -> Long) = object : PagingSource<Int, T>() {
+    protected fun <T : Any> page(all: List<T>, sourceIds: List<Long>, sourceId: (T) -> Long) = object : PagingSource<Int, T>() {
         override fun getRefreshKey(state: PagingState<Int, T>): Int? = null
         override suspend fun load(params: LoadParams<Int>): LoadResult<Int, T> =
             LoadResult.Page(all.filter { sourceId(it) in sourceIds }, null, null)

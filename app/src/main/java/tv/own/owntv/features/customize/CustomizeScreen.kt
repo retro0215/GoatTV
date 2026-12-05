@@ -137,6 +137,27 @@ private fun CustomizeContent(vm: CustomizeViewModel, onBack: () -> Unit, modifie
     val chNavDownSkip by settingsVm.chNavDownSkip.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    // Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): on a Kids profile the Customize lock is set, changed or removed
+    // only after a parent enters their profile PIN (the view model checks again before it saves).
+    var parentGateFor by remember { mutableStateOf<PinEdit?>(null) }
+    var parentPinError by remember { mutableStateOf(false) }
+    var parentCooldownMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val noParentPinContext = androidx.compose.ui.platform.LocalContext.current
+    val noParentPinMessage = stringResource(R.string.settings_customize_parent_pin_needed)
+    fun openPinEdit(mode: PinEdit, start: () -> Unit) {
+        scope.launch {
+            when (vm.pinLockAccess()) {
+                CustomizeViewModel.PinLockAccess.OPEN -> { start(); editingPin = mode }
+                CustomizeViewModel.PinLockAccess.PARENT_PIN -> {
+                    parentPinError = false
+                    parentCooldownMs = vm.parentPinCooldownMs()
+                    parentGateFor = mode
+                }
+                CustomizeViewModel.PinLockAccess.NO_PARENT_PIN ->
+                    android.widget.Toast.makeText(noParentPinContext, noParentPinMessage, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var listPaneFocused by remember { mutableStateOf(false) }
     // Index (within `rows`) of the category row that currently holds focus — the paging anchor.
     var focusedCatIndex by remember { mutableIntStateOf(0) }
@@ -281,7 +302,7 @@ private fun CustomizeContent(vm: CustomizeViewModel, onBack: () -> Unit, modifie
                     stringResource(R.string.settings_customize_set_pin),
                     onClick = {
                         dialogReturn = pinFocus
-                        firstPin = ""; confirmPinStage = false; pinMismatch = false; editingPin = PinEdit.SET
+                        openPinEdit(PinEdit.SET) { firstPin = ""; confirmPinStage = false; pinMismatch = false }
                     },
                     modifier = Modifier.focusRequester(pinFocus),
                 )
@@ -290,7 +311,7 @@ private fun CustomizeContent(vm: CustomizeViewModel, onBack: () -> Unit, modifie
                     stringResource(R.string.settings_customize_change_pin),
                     onClick = {
                         dialogReturn = pinFocus
-                        firstPin = ""; confirmPinStage = false; pinMismatch = false; editingPin = PinEdit.CHANGE
+                        openPinEdit(PinEdit.CHANGE) { firstPin = ""; confirmPinStage = false; pinMismatch = false }
                     },
                     style = OwnTVButtonStyle.SECONDARY,
                     modifier = Modifier.focusRequester(pinFocus),
@@ -298,7 +319,7 @@ private fun CustomizeContent(vm: CustomizeViewModel, onBack: () -> Unit, modifie
                 Spacer(Modifier.width(10.dp))
                 OwnTVButton(
                     stringResource(R.string.settings_customize_remove_lock),
-                    onClick = { dialogReturn = removePinFocus; editingPin = PinEdit.REMOVE },
+                    onClick = { dialogReturn = removePinFocus; openPinEdit(PinEdit.REMOVE) {} },
                     style = OwnTVButtonStyle.SECONDARY,
                     modifier = Modifier.focusRequester(removePinFocus),
                 )
@@ -560,6 +581,30 @@ private fun CustomizeContent(vm: CustomizeViewModel, onBack: () -> Unit, modifie
     // Bulk rename (issue #86): choice popup, rule builder, review, restore-confirm, refusal.
     // Its popups restore D-pad focus to the row that opened the flow when the whole flow closes.
     BulkRenameFlow(vm.bulk, returnFocus = dialogReturn)
+
+    parentGateFor?.let { mode ->
+        key("parent", parentPinError, parentCooldownMs) {
+            PinDialog(
+                title = if (parentCooldownMs > 0) tv.own.owntv.features.profiles.pinCooldownMessage(parentCooldownMs)
+                    else stringResource(if (parentPinError) R.string.settings_customize_wrong_pin else R.string.settings_customize_parent_pin_title),
+                onSubmit = { entered ->
+                    scope.launch {
+                        when (val result = vm.unlockWithParentPin(entered)) {
+                            tv.own.owntv.core.util.PinAttemptLimiter.Result.Accepted -> {
+                                parentGateFor = null
+                                firstPin = ""; confirmPinStage = false; pinMismatch = false
+                                editingPin = mode
+                            }
+                            is tv.own.owntv.core.util.PinAttemptLimiter.Result.Rejected -> { parentPinError = true; parentCooldownMs = result.cooldownMs }
+                            is tv.own.owntv.core.util.PinAttemptLimiter.Result.CoolingDown -> parentCooldownMs = result.remainingMs
+                        }
+                    }
+                },
+                onDismiss = { parentGateFor = null },
+                compact = true,
+            )
+        }
+    }
 
     editingPin?.let { mode ->
         when (mode) {

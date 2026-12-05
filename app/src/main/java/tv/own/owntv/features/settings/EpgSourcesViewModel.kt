@@ -30,7 +30,20 @@ class EpgSourcesViewModel(
     private val epgDao: tv.own.owntv.core.database.dao.EpgDao,
     private val channelDao: tv.own.owntv.core.database.dao.ChannelDao,
     private val epgSyncScheduler: EpgSyncScheduler,
+    private val profileDao: tv.own.owntv.core.database.dao.ProfileDao,
 ) : ViewModel() {
+    // Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): guide feeds are shared by every profile, so every change is
+    // parent-only, checked here right before it runs (whatever the screen shows).
+    private val parentAccess = tv.own.owntv.core.content.ParentAccessGuard(profileDao, settings.activeProfileId)
+    private val _parentOnlyDenied = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    val parentOnlyDenied: kotlinx.coroutines.flow.SharedFlow<Unit> = _parentOnlyDenied
+
+    /** What the screen may offer (the handlers check again). */
+    suspend fun mayEdit(): Boolean = parentAccess.check(tv.own.owntv.core.content.ParentAccessGuard.Action.GUIDE_FEEDS) == tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed
+
+    private fun parentOnly(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) = viewModelScope.launch {
+        if (parentAccess.authorize(tv.own.owntv.core.content.ParentAccessGuard.Action.GUIDE_FEEDS) == tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed) block() else _parentOnlyDenied.tryEmit(Unit)
+    }
 
     /** An existing playlist's EPG feed, offered as a one-tap "fill from playlist" option. */
     data class PlaylistEpg(val name: String, val url: String)
@@ -43,7 +56,7 @@ class EpgSourcesViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun setAutoRefresh(source: EpgSource, mode: EpgAutoRefresh) {
-        viewModelScope.launch { settings.setEpgAutoRefresh(source.id, mode) }
+        parentOnly { settings.setEpgAutoRefresh(source.id, mode) }
     }
 
     /** EPG sources whose own `<icon src>` logos replace the playlist's channel logos. */
@@ -51,11 +64,11 @@ class EpgSourcesViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     fun setUseLogos(source: EpgSource, enabled: Boolean) {
-        viewModelScope.launch { settings.setEpgUseLogos(source.id, enabled) }
+        parentOnly { settings.setEpgUseLogos(source.id, enabled) }
     }
 
     fun add(name: String, url: String, userAgent: String? = null, autoRefresh: EpgAutoRefresh = tv.own.owntv.core.epg.EpgAutoRefreshPolicy.DEFAULT, useLogos: Boolean = false) {
-        viewModelScope.launch {
+        parentOnly {
             val source = store.add(name, url, userAgent)
             settings.setEpgAutoRefresh(source.id, autoRefresh)
             if (useLogos) settings.setEpgUseLogos(source.id, true)
@@ -64,14 +77,14 @@ class EpgSourcesViewModel(
     }
 
     fun resync(source: EpgSource) {
-        viewModelScope.launch {
+        parentOnly {
             val base = epgDao.countForSources(listOf(source.id))
             epgSyncScheduler.enqueueSync(source.id, "manual_resync", base)
         }
     }
 
     fun update(source: EpgSource, name: String, url: String, userAgent: String?) {
-        viewModelScope.launch {
+        parentOnly {
             val updated = source.copy(name = name.trim().ifBlank { source.name }, url = url.trim(), userAgent = userAgent?.trim()?.takeIf { it.isNotBlank() })
             store.update(updated)
             val base = epgDao.countForSources(listOf(updated.id))
@@ -86,7 +99,7 @@ class EpgSourcesViewModel(
 
     fun delete(source: EpgSource) {
         if (source.id in _deletingIds.value) return
-        viewModelScope.launch {
+        parentOnly {
             epgSyncScheduler.cancelSync(source.id)
             _deletingIds.value = _deletingIds.value + source.id
             try {
@@ -107,7 +120,7 @@ class EpgSourcesViewModel(
     fun observeSync(sourceId: Long): Flow<EpgSyncState> = epgSyncScheduler.observeSync(sourceId)
 
     fun cancelSync(source: EpgSource) {
-        epgSyncScheduler.cancelSync(source.id)
+        parentOnly { epgSyncScheduler.cancelSync(source.id) }
     }
 
     /** A source's status line: guide channels, stored programmes, and how many of the profile's

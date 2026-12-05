@@ -125,10 +125,37 @@ class CustomizeViewModel(
     fun pinLockCooldownMs(): Long =
         pinLimiter.remainingCooldownMs(tv.own.owntv.core.util.PinAttemptLimiter.customizeKey(pinLock.value.profileId))
 
-    /** Set (or with null: remove) the PIN lock for this profile. */
+    // --- Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): on a Kids profile the Customize lock is a parent's. ---
+    private val parentAccess = tv.own.owntv.core.content.ParentAccessGuard(profileDao, settings.activeProfileId, pinLimiter)
+
+    /** Whether setting/changing/removing the lock is open now, needs a parent's PIN first, or cannot be done here. */
+    enum class PinLockAccess { OPEN, PARENT_PIN, NO_PARENT_PIN }
+
+    suspend fun pinLockAccess(): PinLockAccess = when (val d = parentAccess.check(tv.own.owntv.core.content.ParentAccessGuard.Action.CUSTOMIZE_PIN)) {
+        tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed -> PinLockAccess.OPEN
+        is tv.own.owntv.core.content.ParentAccessGuard.Decision.Denied -> if (d.reason == tv.own.owntv.core.content.ParentAccessGuard.Denial.PARENT_PIN_REQUIRED) PinLockAccess.PARENT_PIN else PinLockAccess.NO_PARENT_PIN
+    }
+
+    /** A parent enters their profile PIN on a Kids profile: allows one change of this lock. */
+    suspend fun unlockWithParentPin(pin: String): tv.own.owntv.core.util.PinAttemptLimiter.Result =
+        when (val r = parentAccess.unlockWithParentPin(tv.own.owntv.core.content.ParentAccessGuard.Action.CUSTOMIZE_PIN, pin)) {
+            tv.own.owntv.core.content.ParentAccessGuard.UnlockResult.Unlocked -> tv.own.owntv.core.util.PinAttemptLimiter.Result.Accepted
+            is tv.own.owntv.core.content.ParentAccessGuard.UnlockResult.Refused -> r.pin
+            is tv.own.owntv.core.content.ParentAccessGuard.UnlockResult.NotAvailable -> tv.own.owntv.core.util.PinAttemptLimiter.Result.Rejected(0L)
+        }
+
+    suspend fun parentPinCooldownMs(): Long = parentAccess.parentPinCooldownMs()
+
+    /**
+     * Set (or with null: remove) the PIN lock for this profile. On a Kids profile only right after a parent entered
+     * their PIN ([unlockWithParentPin]); the check is made here, whatever the screen did.
+     */
     fun setPin(pin: String?) {
         val pid = editableProfile() ?: return
-        viewModelScope.launch { settings.setCustomizePin(pid, pin) }
+        viewModelScope.launch {
+            if (parentAccess.authorize(tv.own.owntv.core.content.ParentAccessGuard.Action.CUSTOMIZE_PIN) != tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed) return@launch
+            settings.setCustomizePin(pid, pin)
+        }
     }
 
     private val _section = MutableStateFlow(MediaType.LIVE)

@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -254,7 +255,9 @@ class LiveViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _selected = MutableStateFlow<LiveKey>(LiveKey.All)
-    val selectedKey: StateFlow<LiveKey> = _selected.asStateFlow()
+
+    /** Phase 10O Stage 6A: per-profile save/restore of the selection (created in the init after [railItems]). */
+    private lateinit var selection: SectionSelection
 
     private val _search = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _search.asStateFlow()
@@ -461,6 +464,16 @@ class LiveViewModel(
         }
         .stateIn(viewModelScope, whileShown, defaultRail)
 
+
+    /**
+     * Phase 10O Stage 6A (CHILD-FOLDER-COUNT-001): the key the screen shows, lists and counts — the selection only
+     * while the active profile may open it (see [effectiveKey]) and its rail lists it, else All. Label, list and count
+     * therefore always describe the same, authorized category.
+     */
+    val selectedKey: StateFlow<LiveKey> = combine(_selected, rules, railItems) { key, r, rail ->
+        effectiveKey(key, r).let { e -> if ((e is LiveKey.Folder || e is LiveKey.Custom) && rail.none { it.key == e }) LiveKey.All else e }
+    }.stateIn(viewModelScope, whileShown, LiveKey.All)
+
     val channels: Flow<PagingData<ChannelEntity>> = combine(
         _selected,
         rules,
@@ -470,9 +483,11 @@ class LiveViewModel(
         // Rebuild the pager when a folder gains/loses manual order (C3): the fast-path plain
         // PagingSource doesn't observe content_order, so the switch must recreate it.
         .combine(orderedContexts) { args, _ -> args }
-        .currentPages(owner = { it.rules?.profileId }) { (key, rules, query, sort) ->
+        .currentPages(owner = { it.rules?.profileId }) { (chosenKey, rules, query, sort) ->
             if (rules == null) return@currentPages flowOf()
             val c = Ctx(rules.profileId, rules.sourceIds)
+            // Phase 10O Stage 6A: a folder or custom category the active profile may not open is never queried.
+            val key = effectiveKey(chosenKey, rules)
             // Customizations are applied to each fresh PagingData inside the pager chain — a PagingData
             // that the UI already collected must never be re-transformed (Paging forbids re-collection,
             // which is why hiding a channel used to crash). A customization change re-creates the pager.
@@ -561,11 +576,11 @@ class LiveViewModel(
         return epgReader.availableEpgChannels(channelName, query, ctx.value.sourceIds)
     }
 
-    val count: StateFlow<Int> = combine(_selected, rules) { key, rules -> key to rules }
+    val count: StateFlow<Int> = combine(selectedKey, rules) { key, rules -> key to rules }
         .currentOnly(owner = { it.second?.profileId }, none = 0) { (key, rules) ->
             if (rules == null) flowOf(0)
             // C2: cap live COUNT re-runs during bulk sync
-            else countFlow(key, Ctx(rules.profileId, rules.sourceIds), rules.hiddenCategoryIds).throttleLatest()
+            else countFlow(effectiveKey(key, rules), rules).throttleLatest()
         }
         .stateIn(viewModelScope, whileShown, 0)
 
@@ -587,7 +602,7 @@ class LiveViewModel(
             .map { ch -> rules.customizations.itemNames[CustomizeKeys.channel(ch)]?.let { ch.copy(name = it) } ?: ch }
 
     fun select(key: LiveKey) {
-        _selected.value = key
+        if (::selection.isInitialized) selection.choose(key) else _selected.value = key
     }
 
     fun selectCategory(categoryId: Long) {
@@ -595,43 +610,40 @@ class LiveViewModel(
     }
 
     init {
-        // Persist the selected category (debounced — the rail fires select() on focus as you scroll).
-        viewModelScope.launch {
-            _selected.drop(1).debounce(800).distinctUntilChanged().collect { settings.setLastLiveCategory(it.serialize()) }
-        }
-        // Restore it once at startup — but only while still on the default (don't yank a user who already
-        // navigated). A saved folder is honoured only once it actually exists in this profile's rail.
-        // Gated by "Remember last category — Live TV" (Settings → Browsing & lists), on by default.
-        viewModelScope.launch {
-            if (!settings.rememberCategoryLive.first()) return@launch
-            val saved = parseLiveKey(settings.lastLiveCategory.first()) ?: return@launch
-            // A saved Folder/Custom is honoured only while it still exists in this profile's rail —
-            // a deleted custom category or a re-synced-away folder must not resurrect on restart.
-            if (saved is LiveKey.Folder || saved is LiveKey.Custom) {
-                val ok = kotlinx.coroutines.withTimeoutOrNull(5_000) {
-                    railItems.first { list -> list.any { it.key == saved } }
-                } != null
-                if (ok && _selected.value == LiveKey.All) _selected.value = saved
-            } else if (_selected.value == LiveKey.All) {
-                _selected.value = saved
-            }
-        }
+        // Remember the selected category per profile (Phase 10O Stage 6A, see SectionSelection). Gated by
+        // "Remember last category — Live TV" (Settings → Browsing & lists), on by default.
+        selection = SectionSelection(
+            scope = viewModelScope,
+            section = MediaType.LIVE,
+            selected = _selected,
+            settings = settings,
+            transitions = transitions,
+            rules = rules,
+            railItems = { railItems },
+            remember = settings.rememberCategoryLive,
+        )
+        selection.start()
         // Persist the last focused/interacted channel (debounced), and restore it once at startup so opening
         // Live TV lands focus back on it. Restore leaves the preview disarmed (no auto-preview on launch).
         // The restore is gated by the "Remember last item — Live TV" setting so users who want each category
         // to start at the top don't also get yanked to a saved channel on re-entry. The category restore
         // above is a separate toggle ("Remember last category — Live TV").
+        // Phase 10O Stage 6A (PROFILE-BROWSE-ISOLATION-001): per profile, and the profile is taken with the channel —
+        // before the debounce — so a channel focused just before a switch is never remembered for the next profile.
         viewModelScope.launch {
-            _previewChannel.drop(1).filterNotNull().map { it.id }.debounce(800).distinctUntilChanged()
-                .collect { settings.setLastLiveChannelId(it) }
+            _previewChannel.drop(1).filterNotNull().mapNotNull { ch -> rules.value?.profileId?.let { it to ch.id } }
+                .debounce(800).distinctUntilChanged()
+                .collect { (pid, id) -> settings.setLastLiveChannel(pid, id) }
         }
         viewModelScope.launch {
             if (!settings.rememberLastLive.first()) return@launch
-            val savedId = settings.lastLiveChannelId.first()
+            val epoch = transitions.epoch
+            val pid = settings.activeProfileId.first()
+            if (pid < 0) return@launch
+            val own = kotlinx.coroutines.withTimeoutOrNull(15_000) { rules.first { it?.profileId == pid } } ?: return@launch
+            val savedId = settings.lastLiveChannel(pid, adoptLegacy = !own.isKids)
             if (savedId > 0 && _previewChannel.value == null) {
-                // The remembered channel is the device's, not the profile's: shown only if this profile may see it.
-                val epoch = transitions.epoch
-                rules.first { it != null }
+                // Shown only if this profile may still see it (playlists, hidden items/categories, Kids rules).
                 channelDao.getById(savedId)?.let {
                     if (epoch == transitions.epoch && _previewChannel.value == null && mayShow(it)) _previewChannel.value = it
                 }
@@ -1098,7 +1110,7 @@ class LiveViewModel(
         zapList = list
         _zapChannels.value = list
         _canZap.value = list.size > 1
-        val key = _selected.value
+        val key = effectiveKey(_selected.value, rules.value)
         zapCategoryId = (key as? LiveKey.Folder)?.id
         zapArmed = true
         _zapListTitle.value = railItems.value.firstOrNull { it.key == key }?.title
@@ -2582,6 +2594,8 @@ class LiveViewModel(
         _zapListKey.value = null
         _canZap.value = false
         _showCategoryBrowser.value = false
+        // Phase 10O Stage 6A: nothing the previous profile selected stays selected; the next one gets its own.
+        if (::selection.isInitialized) selection.onProfileChange() else _selected.value = LiveKey.All
         _profileStops.value++
     }
 
@@ -2719,8 +2733,13 @@ class LiveViewModel(
         }
     }
 
-    private fun countFlow(key: LiveKey, c: Ctx, hiddenCats: Set<Long>): Flow<Int> =
-        liveCountFlow(key, c.profileId, c.sourceIds, hiddenCats, channelDao, customCategoryDao)
+    private fun countFlow(key: LiveKey, rules: SectionRules): Flow<Int> =
+        liveCountFlow(
+            key, rules, channelDao, customCategoryDao,
+            favoriteIds = { favoriteDao.observeFavoriteIds(rules.profileId, MediaType.LIVE).first().toSet() },
+            historyIds = { historyDao.itemIdsOnce(rules.profileId, MediaType.LIVE).toSet() },
+            folderContextKey = { id -> folderContextKeys.value[id] },
+        )
 
     private companion object {
         const val ENGINE_TAG = "LiveEngine"

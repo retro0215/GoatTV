@@ -207,6 +207,7 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         BackupError.READ -> R.string.settings_backup_read_error
                         BackupError.IMPORT -> R.string.settings_backup_import_error
                         BackupError.RESTORE_NOT_ALLOWED -> R.string.settings_backup_restore_not_allowed
+                        BackupError.EXPORT_NOT_ALLOWED -> R.string.settings_parent_only
                     },
                 ),
                 style = MaterialTheme.typography.bodyLarge, color = Color(0xFFEF4444),

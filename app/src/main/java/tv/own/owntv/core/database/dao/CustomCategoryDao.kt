@@ -209,6 +209,19 @@ interface CustomCategoryDao : ContextRows {
     )
     fun countMembers(profileId: Long, type: MediaType, contextKey: String, sourceIds: List<Long>): Flow<Int>
 
+    /** Phase 10O Stage 6A: [countMembers] without the items of [excludedCategoryIds] (hidden / Kids-adult categories). */
+    @Query(
+        "SELECT COUNT(*) FROM custom_category_members m " +
+            "LEFT JOIN channels c ON m.mediaType = 'LIVE' AND m.itemId = c.id " +
+            "LEFT JOIN movies mv ON m.mediaType = 'MOVIE' AND m.itemId = mv.id " +
+            "LEFT JOIN series s ON m.mediaType = 'SERIES' AND m.itemId = s.id " +
+            "WHERE m.profileId = :profileId AND m.mediaType = :type AND m.contextKey = :contextKey " +
+            "AND COALESCE(c.sourceId, mv.sourceId, s.sourceId) IN (:sourceIds) " +
+            "AND (COALESCE(c.categoryId, mv.categoryId, s.categoryId) IS NULL " +
+            "OR COALESCE(c.categoryId, mv.categoryId, s.categoryId) NOT IN (:excludedCategoryIds))",
+    )
+    fun countMembersExcluding(profileId: Long, type: MediaType, contextKey: String, sourceIds: List<Long>, excludedCategoryIds: List<Long>): Flow<Int>
+
     /** Content ids in one custom category. The Guide already holds its bounded channel window in
      *  memory, so this small projection lets it apply a custom-category filter without another
      *  content-table load. */

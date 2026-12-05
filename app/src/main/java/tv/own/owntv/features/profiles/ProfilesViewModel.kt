@@ -165,6 +165,8 @@ class ProfilesViewModel(
             // Deleting a profile permanently erases its stored OpenSubtitles login (subtitle plan §5.5).
             openSubtitlesAccounts.eraseFor(profile.id)
             settings.setStartupChannel(profile.id, null)
+            // Phase 10O Stage 6A: its last categories, last channel and recent searches go with it.
+            settings.clearBrowseState(profile.id)
             // STORAGE-004: the cascade removes the profile's download rows; their files go too, except one another
             // profile still uses. Recorded first, so a crash here is finished by the next storage maintenance.
             val stopped = downloadCleanup.beforeProfileDeleted(profile.id)

@@ -259,6 +259,7 @@ abstract class UserDataRelinkHarness {
         }
         override fun count(profileId: Long, type: MediaType): Flow<Int> = TODO()
         override suspend fun mostRecentItemId(profileId: Long, type: MediaType): Long? = TODO()
+        override suspend fun itemIdsOnce(profileId: Long, type: MediaType): List<Long> = TODO()
         override fun observeMostRecent(profileId: Long): Flow<WatchHistoryEntity?> = TODO()
         override suspend fun getAllOnce(): List<WatchHistoryEntity> = TODO()
         override suspend fun purgeOrphans() = TODO()
@@ -387,6 +388,7 @@ abstract class UserDataRelinkHarness {
         override fun pagingMovies(profileId: Long, contextKey: String, sourceIds: List<Long>) = TODO()
         override fun pagingSeries(profileId: Long, contextKey: String, sourceIds: List<Long>) = TODO()
         override fun countMembers(profileId: Long, type: MediaType, contextKey: String, sourceIds: List<Long>): Flow<Int> = TODO()
+        override fun countMembersExcluding(profileId: Long, type: MediaType, contextKey: String, sourceIds: List<Long>, excludedCategoryIds: List<Long>): Flow<Int> = TODO()
         override suspend fun itemIds(profileId: Long, type: MediaType, contextKey: String): List<Long> = TODO()
         override suspend fun snapshotChannels(profileId: Long, contextKey: String, sourceIds: List<Long>, limit: Int) = TODO()
         override suspend fun snapshotMovies(profileId: Long, contextKey: String, sourceIds: List<Long>, limit: Int) = TODO()

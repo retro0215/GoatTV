@@ -346,4 +346,29 @@ interface MovieDao {
         qualityRank: Int,
         advertisedCapabilities: String?,
     )
+
+    // --- Phase 10O Stage 6A (FAV-COUNT-HIDDEN-001): counts that leave out what the list leaves out. ---
+
+    /** Rows of the given playlists whose Customize key is one of [keys] (at most [CustomizeKeySql.CHUNK] per call). */
+    @Query(
+        "SELECT id, sourceId, remoteId, name, categoryId FROM movies WHERE sourceId IN (:sourceIds) " +
+            "AND (CAST(sourceId AS TEXT) || ':' || COALESCE(remoteId, name)) IN (:keys)",
+    )
+    suspend fun rowsByCustomizeKey(sourceIds: List<Long>, keys: List<String>): List<HiddenKeyRow>
+
+    /** Favorites count without the items of [excludedCategoryIds] (hidden, and for Kids adult, categories). */
+    @Query(
+        "SELECT COUNT(*) FROM favorites f INNER JOIN movies x ON x.id = f.itemId " +
+            "WHERE f.profileId = :profileId AND f.mediaType = 'MOVIE' AND x.sourceId IN (:sourceIds) " +
+            "AND (x.categoryId IS NULL OR x.categoryId NOT IN (:excludedCategoryIds))",
+    )
+    fun countFavoritesExcluding(profileId: Long, sourceIds: List<Long>, excludedCategoryIds: List<Long>): Flow<Int>
+
+    /** History count without the items of [excludedCategoryIds]. */
+    @Query(
+        "SELECT COUNT(*) FROM watch_history h INNER JOIN movies x ON x.id = h.itemId " +
+            "WHERE h.profileId = :profileId AND h.mediaType = 'MOVIE' AND x.sourceId IN (:sourceIds) " +
+            "AND (x.categoryId IS NULL OR x.categoryId NOT IN (:excludedCategoryIds))",
+    )
+    fun countHistoryExcluding(profileId: Long, sourceIds: List<Long>, excludedCategoryIds: List<Long>): Flow<Int>
 }

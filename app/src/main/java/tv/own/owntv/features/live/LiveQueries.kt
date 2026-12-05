@@ -9,6 +9,7 @@ import tv.own.owntv.core.database.dao.CustomCategoryDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.ContentOrderEntity
 import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.profiles.SectionRules
 import tv.own.owntv.features.settings.data.SettingsRepository
 
 /**
@@ -62,22 +63,52 @@ internal fun livePagingSource(
 }
 
 /** The live row count for one rail selection. */
+/**
+ * Phase 10O Stage 6A (FAV-COUNT-HIDDEN-001): the Live TV rail count, with the same filters as the list — the profile's
+ * playlists, its hidden (and for Kids adult) categories, its hidden channels and, for a folder, channels moved out.
+ * [key] must already be the effective key (see [effectiveKey]); [folderContextKey] is the folder's customization key.
+ */
 internal fun liveCountFlow(
     key: LiveKey,
-    profileId: Long,
-    sourceIds: List<Long>,
-    hiddenCats: Set<Long>,
+    rules: SectionRules,
     channelDao: ChannelDao,
     customCategoryDao: CustomCategoryDao,
+    favoriteIds: suspend () -> Set<Long>,
+    historyIds: suspend () -> Set<Long>,
+    folderContextKey: (Long) -> String?,
 ): Flow<Int> {
-    val ids = sourceIds.ifEmpty { listOf(-1L) }
+    val profileId = rules.profileId
+    val ids = rules.sourceIds.ifEmpty { listOf(-1L) }
+    val hiddenCats = rules.hiddenCategoryIds.toList()
+    val byKey: suspend (List<String>) -> List<tv.own.owntv.core.database.dao.HiddenKeyRow> = { keys -> channelDao.rowsByCustomizeKey(ids, keys) }
     return when (key) {
-        LiveKey.All -> if (hiddenCats.isEmpty()) channelDao.countAll(ids) else channelDao.countAllExcluding(ids, hiddenCats.toList())
-        LiveKey.Favorites -> channelDao.countFavorites(profileId, ids)
-        LiveKey.History -> channelDao.countHistory(profileId, ids)
-        LiveKey.Catchup -> channelDao.observeCatchupCount(ids)
-        is LiveKey.Custom -> customCategoryDao.countMembers(profileId, MediaType.LIVE, key.id, ids)
-        is LiveKey.Folder -> channelDao.countByCategory(key.id)
+        LiveKey.All -> visibleCount(if (hiddenCats.isEmpty()) channelDao.countAll(ids) else channelDao.countAllExcluding(ids, hiddenCats)) {
+            hiddenRowsInScope(rules, emptyList(), byKey) { { true } }
+        }
+        LiveKey.Favorites -> visibleCount(channelDao.countFavoritesExcluding(profileId, ids, hiddenCats)) {
+            hiddenRowsInScope(rules, emptyList(), byKey) { val favs = favoriteIds(); return@hiddenRowsInScope { row -> row.id in favs } }
+        }
+        LiveKey.History -> visibleCount(channelDao.countHistoryExcluding(profileId, ids, hiddenCats)) {
+            hiddenRowsInScope(rules, emptyList(), byKey) { val seen = historyIds(); return@hiddenRowsInScope { row -> row.id in seen } }
+        }
+        LiveKey.Catchup -> visibleCount(channelDao.observeCatchupCountExcluding(ids, hiddenCats)) {
+            hiddenRowsInScope(rules, emptyList(), byKey) { rows ->
+                val archived = channelDao.catchupIdsAmong(rows.map { it.id }).toSet()
+                return@hiddenRowsInScope { row -> row.id in archived }
+            }
+        }
+        is LiveKey.Custom -> visibleCount(customCategoryDao.countMembersExcluding(profileId, MediaType.LIVE, key.id, ids, hiddenCats)) {
+            hiddenRowsInScope(rules, emptyList(), byKey) {
+                val members = customCategoryDao.itemIds(profileId, MediaType.LIVE, key.id).toSet()
+                return@hiddenRowsInScope { row -> row.id in members }
+            }
+        }
+        is LiveKey.Folder -> {
+            val movedOut = folderContextKey(key.id)?.let { ctxKey -> rules.customizations.movedFromOrigin.filterValues { it == ctxKey }.keys }.orEmpty()
+            visibleCount(channelDao.countByCategory(key.id)) {
+                hiddenRowsInScope(rules, movedOut, byKey) { { row -> row.categoryId == key.id } }
+            }
+        }
     }
 }
 

@@ -287,7 +287,9 @@ class CustomizeProfileTransitionTest : ProfileTransitionFixture() {
         switchTo(KIDS)
         assertEquals(emptyList<String>(), each())
         answer(KIDS)
-        assertEquals("the parent's hidden channel is not Kids' to show", listOf("pin 2", "new categories 2", "create 2"), each())
+        // Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): a Kids profile sets its Customize lock only after a parent's
+        // profile PIN (see ParentAccessGuardTest); no parent here has one, so the lock is not saved.
+        assertEquals("the parent's hidden channel is not Kids' to show", listOf("new categories 2", "create 2"), each())
         assertEquals(listOf("hide item 2"), writes({ vm.unhideChannel(CustomizeKeys.channel(bbc)) }))
     }
 

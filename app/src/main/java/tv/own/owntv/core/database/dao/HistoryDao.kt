@@ -12,6 +12,10 @@ import tv.own.owntv.core.model.MediaType
 /** Write side of watch history; the recently-watched content rows live in the content DAOs (joins). */
 @Dao
 interface HistoryDao : KeyedRows {
+    /** Phase 10O Stage 6A: this profile's watched item ids of [type] (for rail counts that leave hidden titles out). */
+    @Query("SELECT itemId FROM watch_history WHERE profileId = :profileId AND mediaType = :type")
+    suspend fun itemIdsOnce(profileId: Long, type: tv.own.owntv.core.model.MediaType): List<Long>
+
     /**
      * One row per (profile, type, item): sets `watchedAt` on the existing row, or adds the row. Phase 10O: it used to
      * be `INSERT OR REPLACE`, a delete plus an insert that gave the row a new id on every watch.

@@ -1166,6 +1166,10 @@ Choose Balanced if a channel becomes unreliable.</string>
     <!-- Translators: Status text when the Customize screen is PIN-locked. -->
     <string name="settings_customize_pin_locked">This screen is PIN-locked.</string>
     <!-- Translators: Error text on the Customize PIN entry screen. -->
+    <!-- Translators: Title of the PIN box a parent fills in on a Kids profile before its Customize lock can be set, changed or removed. -->
+    <string name="settings_customize_parent_pin_title">Parent\'s profile PIN</string>
+    <!-- Translators: Notice on a Kids profile when no parent profile has a PIN, so the Customize lock cannot be changed here. -->
+    <string name="settings_customize_parent_pin_needed">Ask a parent: their profile needs a PIN before this lock can be changed.</string>
     <string name="settings_customize_wrong_pin">Wrong PIN — try again</string>
     <!-- Translators: Heading on the Customize PIN entry screen. -->
     <string name="settings_customize_enter_pin">Enter PIN</string>
@@ -1565,6 +1569,8 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <!-- Translators: Error text when backup import fails. -->
     <string name="settings_backup_import_error">Import failed.</string>
     <!-- Translators: Shown when a backup restore is refused because it was started from a Kids profile (a restore can change profiles). -->
+    <!-- Translators: Short notice shown when a Kids profile tries a setting that changes things for every profile (playlists, guide feeds, global resets, network). -->
+    <string name="settings_parent_only">Only a parent\'s profile can change this.</string>
     <string name="settings_backup_restore_not_allowed">Backups can only be restored from a parent\'s profile.</string>
     <!-- Translators: Warning when the backup contains an unsupported language. -->
     <string name="settings_backup_invalid_locale">This backup contained an unsupported app language. The restore succeeded, but your current language was kept.</string>

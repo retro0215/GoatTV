@@ -94,6 +94,24 @@ class SettingsViewModel(
     /** Phase 10O: "Clear watch history" also drops the automatic re-sync records of that history. */
     private val userData: tv.own.owntv.core.backup.UserDataResolver? = null,
 ) : ViewModel() {
+
+    // --- Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): shared/administrative actions are parent-only. ---
+    // Every such handler below asks the guard right before it changes anything (rows hidden on a Kids profile are
+    // only a convenience). A refusal is announced on [parentOnlyDenied] so the Settings host can say why.
+    private val parentAccess = tv.own.owntv.core.content.ParentAccessGuard(profileDao, settings.activeProfileId)
+    private val _parentOnlyDenied = kotlinx.coroutines.flow.MutableSharedFlow<tv.own.owntv.core.content.ParentAccessGuard.Action>(extraBufferCapacity = 32)
+    val parentOnlyDenied: kotlinx.coroutines.flow.SharedFlow<tv.own.owntv.core.content.ParentAccessGuard.Action> = _parentOnlyDenied
+
+    /** What a screen may offer (nothing is used up; the handler checks again). */
+    suspend fun mayAdminister(action: tv.own.owntv.core.content.ParentAccessGuard.Action): Boolean =
+        parentAccess.check(action) == tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed
+
+    /** Runs [block] only when the active profile may perform [action]; otherwise announces the refusal. */
+    private fun parentOnly(action: tv.own.owntv.core.content.ParentAccessGuard.Action, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) =
+        viewModelScope.launch {
+            if (parentAccess.authorize(action) == tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed) block()
+            else _parentOnlyDenied.tryEmit(action)
+        }
     companion object {
         private const val TAG = "OwnTVHome"
 
@@ -139,7 +157,7 @@ class SettingsViewModel(
 
     fun syncPendingEpg() {
         val src = pendingEpgSource ?: return
-        viewModelScope.launch { runSemiAutoEpgSync(src, epgRepository, epgSourceStore) { _epgSync.value = it } }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GUIDE_FEEDS) { runSemiAutoEpgSync(src, epgRepository, epgSourceStore) { _epgSync.value = it } }
     }
 
     /** Skip (from the prompt) or acknowledge (after Done) — either way, close the EPG flow. */
@@ -271,7 +289,7 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     fun setDownloadRoot(path: String) {
-        viewModelScope.launch { settings.setDownloadRoot(path) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setDownloadRoot(path) }
     }
 
     /** The source marked as default/active (shown in the sidebar). */
@@ -279,7 +297,7 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, -1L)
 
     fun setDefaultSource(id: Long) {
-        viewModelScope.launch { settings.setDefaultSource(id) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) { settings.setDefaultSource(id) }
     }
 
     val livePreviewEnabled: StateFlow<Boolean> = settings.livePreviewEnabled
@@ -373,18 +391,18 @@ class SettingsViewModel(
 
     /** Nudge the global EPG offset by [deltaMinutes] (the picker's − / + steps), clamped to range. */
     fun adjustEpgOffset(deltaMinutes: Int) {
-        viewModelScope.launch { settings.setEpgOffsetMinutes(epgOffsetMinutes.value + deltaMinutes) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GUIDE_FEEDS) { settings.setEpgOffsetMinutes(epgOffsetMinutes.value + deltaMinutes) }
     }
 
     fun setEpgOffsetMinutes(minutes: Int) {
-        viewModelScope.launch { settings.setEpgOffsetMinutes(minutes) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GUIDE_FEEDS) { settings.setEpgOffsetMinutes(minutes) }
     }
 
     val androidTvHomeEnabled: StateFlow<Boolean> = settings.androidTvHomeEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     fun setAndroidTvHomeEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) {
             Log.d(TAG, "setAndroidTvHomeEnabled enabled=$enabled")
             settings.setAndroidTvHomeEnabled(enabled)
             if (enabled) {
@@ -437,7 +455,7 @@ class SettingsViewModel(
     /** Forget every per-item engine pin, so everything follows the "Movies & Series player" setting
      *  again. Also the escape hatch for pins older builds wrote automatically after a decode failure —
      *  those are stored identically to the user's own, so they can only be cleared wholesale. */
-    fun clearVodEnginePins() { viewModelScope.launch { vodEngineStore.clearAll() } }
+    fun clearVodEnginePins() { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_RESET) { vodEngineStore.clearAll() } }
 
     /** Volume every item starts at, before any per-item value the player remembered. */
     val defaultVolume: StateFlow<Int> = settings.defaultVolume.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 100)
@@ -452,16 +470,16 @@ class SettingsViewModel(
     val savedVolumeCount: StateFlow<Int> =
         playbackPrefs.observeVolumeCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    fun clearSavedZoom() { viewModelScope.launch { playbackPrefs.clearZoom() } }
+    fun clearSavedZoom() { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_RESET) { playbackPrefs.clearZoom() } }
 
-    fun clearSavedVolume() { viewModelScope.launch { playbackPrefs.clearVolume() } }
+    fun clearSavedVolume() { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_RESET) { playbackPrefs.clearVolume() } }
 
     /** How many series remember an audio language, on every profile (the "Remembered series audio" chip). */
     val savedSeriesAudioCount: StateFlow<Int> =
         (seriesAudio?.count ?: kotlinx.coroutines.flow.flowOf(0)).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** Forget every series' remembered audio language, on every profile. The preferred audio language stays. */
-    fun clearSavedSeriesAudio() { viewModelScope.launch { seriesAudio?.clearAll() } }
+    fun clearSavedSeriesAudio() { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_RESET) { seriesAudio?.clearAll() } }
 
     /** Rewind/forward step in a movie or episode, and the separate one for a live archive. */
     val seekStepSec: StateFlow<Int> = settings.seekStepSec
@@ -491,12 +509,12 @@ class SettingsViewModel(
     val externalPlayerSeries: StateFlow<Boolean> = settings.externalPlayerSeries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setExternalPlayer(section: SettingsRepository.ExternalPlayerSection, enabled: Boolean) {
-        viewModelScope.launch { settings.setExternalPlayer(section, enabled) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setExternalPlayer(section, enabled) }
     }
 
     val updateCheckOnStart: StateFlow<Boolean> =
         settings.updateCheckOnStart.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-    fun setUpdateCheckOnStart(enabled: Boolean) { viewModelScope.launch { settings.setUpdateCheckOnStart(enabled) } }
+    fun setUpdateCheckOnStart(enabled: Boolean) { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setUpdateCheckOnStart(enabled) } }
 
     val resumeLastChannel: StateFlow<Boolean> =
         settings.resumeLastChannel.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -785,7 +803,7 @@ class SettingsViewModel(
 
     /** Per-playlist override of the above. `-1` = follow the global value. */
     fun setSourcePreroll(sourceId: Long, secs: Int) {
-        viewModelScope.launch { sourceDao.updateLivePreroll(sourceId, secs) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) { sourceDao.updateLivePreroll(sourceId, secs) }
     }
 
     val animationLevel: StateFlow<tv.own.owntv.ui.theme.AnimationLevel> =
@@ -854,11 +872,11 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun setPlaylistAutoRefresh(sourceId: Long, mode: PlaylistAutoRefresh) {
-        viewModelScope.launch { settings.setPlaylistAutoRefresh(sourceId, mode) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) { settings.setPlaylistAutoRefresh(sourceId, mode) }
     }
 
     fun setEpgAutoRefresh(sourceId: Long, mode: EpgAutoRefresh) {
-        viewModelScope.launch { settings.setEpgAutoRefresh(sourceId, mode) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GUIDE_FEEDS) { settings.setEpgAutoRefresh(sourceId, mode) }
     }
 
     /**
@@ -886,8 +904,8 @@ class SettingsViewModel(
         syncSeries: Boolean = true,
         preferHls: Boolean = false,
     ) {
-        viewModelScope.launch {
-            val existing = sourceDao.getById(id) ?: return@launch
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
+            val existing = sourceDao.getById(id) ?: return@parentOnly
             // A Stalker edit re-canonicalizes the MAC; a garbled edit keeps the stored one. On
             // MAC/URL change the cached portal session is stale — drop it so the next call re-handshakes.
             val newMac = tv.own.owntv.core.stalker.StalkerClient.canonicalizeMac(mac) ?: existing.mac
@@ -943,7 +961,7 @@ class SettingsViewModel(
     }
 
     fun togglePreferHls(sourceId: Long, preferHls: Boolean) {
-        viewModelScope.launch {
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
             sourceDao.updatePreferHls(sourceId, preferHls)
         }
     }
@@ -1146,6 +1164,12 @@ class SettingsViewModel(
     ) {
         importJob?.cancel()
         val job = viewModelScope.launch {
+            // Phase 10O Stage 6A: adding a playlist (Xtream, Stalker, M3U) is parent-only.
+            if (parentAccess.authorize(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) != tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed) {
+                _importState.value = ImportState.Idle
+                _parentOnlyDenied.tryEmit(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS)
+                return@launch
+            }
             _importState.value = ImportState.Running
             _progress.value = null
             var source: SourceEntity? = null
@@ -1225,7 +1249,7 @@ class SettingsViewModel(
      */
     fun resync(source: SourceEntity, clean: Boolean = false) {
         Log.d(TAG, "resync enqueue sourceId=${source.id} clean=$clean")
-        viewModelScope.launch {
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
             val counts = importFinalizer.contentCounts(source.id)
             catalogSyncScheduler.enqueueSync(
                 source.id,
@@ -1238,8 +1262,10 @@ class SettingsViewModel(
     }
 
     fun cancelResync(source: SourceEntity) {
-        Log.d(TAG, "resync cancel sourceId=${source.id}")
-        catalogSyncScheduler.cancelSync(source.id)
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
+            Log.d(TAG, "resync cancel sourceId=${source.id}")
+            catalogSyncScheduler.cancelSync(source.id)
+        }
     }
 
     fun getLastSyncStats(sourceId: Long): tv.own.owntv.core.sync.SyncRunStats? =
@@ -1252,7 +1278,7 @@ class SettingsViewModel(
 
     fun delete(source: SourceEntity) {
         if (source.id in _deletingSourceIds.value) return
-        viewModelScope.launch {
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
             Log.d(TAG, "delete sourceId=${source.id}")
             _deletingSourceIds.value = _deletingSourceIds.value + source.id
             try {
@@ -1323,7 +1349,7 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun saveProxy(enabled: Boolean, host: String, port: Int, username: String, password: String) {
-        viewModelScope.launch { settings.saveProxy(enabled, host, port, username, password) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.saveProxy(enabled, host, port, username, password) }
     }
 
     sealed interface ProxyTestState {
@@ -1403,7 +1429,7 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.network.DnsConfig())
 
     fun saveDns(enabled: Boolean, host: String, port: Int, dohUrl: String) {
-        viewModelScope.launch { settings.saveDns(enabled, host, port, dohUrl) }
+        parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.saveDns(enabled, host, port, dohUrl) }
     }
 
     sealed interface DnsTestState {
@@ -1495,23 +1521,23 @@ class SettingsViewModel(
 
     val metadataMode: StateFlow<tv.own.owntv.core.metadata.MetadataMode> =
         settings.metadataMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.metadata.MetadataMode.PROVIDER_PLUS_TMDB)
-    fun setMetadataMode(mode: tv.own.owntv.core.metadata.MetadataMode) { viewModelScope.launch { settings.setMetadataMode(mode) } }
+    fun setMetadataMode(mode: tv.own.owntv.core.metadata.MetadataMode) { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setMetadataMode(mode) } }
 
     val tmdbApiKey: StateFlow<String> =
         settings.tmdbApiKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
-    fun setTmdbApiKey(key: String) { viewModelScope.launch { settings.setTmdbApiKey(key) } }
+    fun setTmdbApiKey(key: String) { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setTmdbApiKey(key) } }
 
     val metadataServerUrl: StateFlow<String> =
         settings.metadataServerUrl.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
-    fun setMetadataServerUrl(url: String) { viewModelScope.launch { settings.setMetadataServerUrl(url) } }
+    fun setMetadataServerUrl(url: String) { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setMetadataServerUrl(url) } }
 
     val openSubtitlesApiKey: StateFlow<String> = settings.openSubtitlesApiKey
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
-    fun setOpenSubtitlesApiKey(key: String) { viewModelScope.launch { settings.setOpenSubtitlesApiKey(key) } }
+    fun setOpenSubtitlesApiKey(key: String) { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setOpenSubtitlesApiKey(key) } }
 
     val openSubtitlesServerUrl: StateFlow<String> = settings.openSubtitlesServerUrl
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
-    fun setOpenSubtitlesServerUrl(url: String) { viewModelScope.launch { settings.setOpenSubtitlesServerUrl(url) } }
+    fun setOpenSubtitlesServerUrl(url: String) { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) { settings.setOpenSubtitlesServerUrl(url) } }
 
     /** TMDB content language ("" = TMDB default en-US, "auto" = device locale, else an ISO 639-1 code). */
     val metadataLanguage: StateFlow<String> =

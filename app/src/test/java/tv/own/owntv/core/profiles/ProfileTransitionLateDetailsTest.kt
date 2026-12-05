@@ -135,7 +135,7 @@ class ProfileTransitionLateDetailsTest : ProfileTransitionFixture() {
 
     @Test fun `the channel remembered from the last visit`() {
         every { settings.rememberLastLive } returns flowOf(true)
-        every { settings.lastLiveChannelId } returns flowOf(bbc.id)
+        coEvery { settings.lastLiveChannel(any(), any()) } returns bbc.id
         for (switched in listOf(false, true)) {
             val slow = gate()
             var held = false

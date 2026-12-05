@@ -364,7 +364,10 @@ class ProfileTransitionTest : ProfileTransitionFixture() {
         assertEquals(listOf("BBC", "Adult channel"), shown())
         switchTo(KIDS)
         assertEquals(emptyList<String>(), shown())
-        answer(KIDS); elapse(SEARCH_DEBOUNCE)
+        // Phase 10O Stage 6A: the next profile starts with an empty query, not the previous profile's.
+        assertEquals("", vm.query.value)
+        answer(KIDS)
+        vm.setQuery("bb"); elapse(SEARCH_DEBOUNCE)
         assertEquals(listOf("BBC"), shown())
     }
 

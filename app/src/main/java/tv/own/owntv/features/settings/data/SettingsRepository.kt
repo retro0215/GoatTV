@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import tv.own.owntv.core.i18n.LocaleStore
+import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.features.home.HomeConfig
 import tv.own.owntv.player.SurroundMode
 import tv.own.owntv.core.util.Pin
@@ -366,10 +367,74 @@ class SettingsRepository(
         val GLASS_PRESET = stringPreferencesKey("glass_preset")
     }
 
-    // --- Live TV: remember the last focused channel so reopening lands focus back on it ---
-    val lastLiveChannelId: Flow<Long> = prefsFlow { it[Keys.LAST_LIVE_CHANNEL] ?: -1L }
-    suspend fun setLastLiveChannelId(id: Long) {
-        context.dataStore.edit { it[Keys.LAST_LIVE_CHANNEL] = id }
+    // --- Phase 10O Stage 6A (PROFILE-BROWSE-ISOLATION-001): browsing state belongs to a profile. ---
+    // The last category of Live TV / Movies / Series, the last focused Live channel and the recent searches used to
+    // be one device-wide value each, so a profile opened on (or could read) whatever another profile left behind.
+    // Each is now stored per profile ("…_<profileId>"). The old device-wide value is "adopted" by the first non-Kids
+    // profile that reads it (moved, in one DataStore edit, and then deleted); a Kids profile never adopts it and never
+    // deletes it, so an adult who opens the app later still gets their place back. Nothing is copied into several
+    // profiles. Older app versions read the removed device-wide key as "nothing saved", which is safe after a downgrade.
+
+    private fun lastCategoryKey(section: MediaType, profileId: Long) =
+        stringPreferencesKey("last_${sectionKeyName(section)}_category_$profileId")
+
+    private fun legacyLastCategoryKey(section: MediaType) = when (section) {
+        MediaType.MOVIE -> Keys.LAST_MOVIES_CATEGORY
+        MediaType.SERIES -> Keys.LAST_SERIES_CATEGORY
+        else -> Keys.LAST_LIVE_CATEGORY
+    }
+
+    private fun sectionKeyName(section: MediaType) = when (section) {
+        MediaType.MOVIE -> "movies"
+        MediaType.SERIES -> "series"
+        else -> "live"
+    }
+
+    private fun lastLiveChannelKey(profileId: Long) =
+        androidx.datastore.preferences.core.longPreferencesKey("last_live_channel_$profileId")
+
+    private fun recentSearchesKey(profileId: Long) = stringPreferencesKey("recent_searches_$profileId")
+
+    /**
+     * [profileId]'s saved category for [section] ("" = none). With [adoptLegacy] (only for a non-Kids profile) a
+     * device-wide value saved by an older version is moved to this profile first, when it has none of its own.
+     */
+    suspend fun lastCategory(section: MediaType, profileId: Long, adoptLegacy: Boolean): String {
+        if (profileId < 0) return ""
+        var value = ""
+        context.dataStore.edit { prefs ->
+            value = BrowseStateMigration.category(prefs, lastCategoryKey(section, profileId), legacyLastCategoryKey(section), adoptLegacy)
+        }
+        return value
+    }
+
+    suspend fun setLastCategory(section: MediaType, profileId: Long, key: String) {
+        if (profileId < 0) return
+        context.dataStore.edit { it[lastCategoryKey(section, profileId)] = key }
+    }
+
+    /** [profileId]'s last focused Live channel (-1 = none); [adoptLegacy] as for [lastCategory]. */
+    suspend fun lastLiveChannel(profileId: Long, adoptLegacy: Boolean): Long {
+        if (profileId < 0) return -1L
+        var value = -1L
+        context.dataStore.edit { prefs ->
+            value = BrowseStateMigration.channel(prefs, lastLiveChannelKey(profileId), Keys.LAST_LIVE_CHANNEL, adoptLegacy)
+        }
+        return value
+    }
+
+    suspend fun setLastLiveChannel(profileId: Long, channelId: Long) {
+        if (profileId < 0) return
+        context.dataStore.edit { it[lastLiveChannelKey(profileId)] = channelId }
+    }
+
+    /** Removes everything [clearBrowseState] covers for a deleted profile. */
+    suspend fun clearBrowseState(profileId: Long) {
+        context.dataStore.edit { prefs ->
+            listOf(MediaType.LIVE, MediaType.MOVIE, MediaType.SERIES).forEach { prefs.remove(lastCategoryKey(it, profileId)) }
+            prefs.remove(lastLiveChannelKey(profileId))
+            prefs.remove(recentSearchesKey(profileId))
+        }
     }
 
     // --- Startup: per-profile landing (v4.0.0). Falls back to the legacy global resume toggle for existing
@@ -447,21 +512,6 @@ class SettingsRepository(
         context.dataStore.edit { it[Keys.RESUME_LAST_CHANNEL] = enabled }
     }
 
-    // --- Remember the last selected category so reopening a section lands where you left off.
-    //     Written by each section's view model (debounced), read once on restore. ---
-    val lastLiveCategory: Flow<String> = prefsFlow { it[Keys.LAST_LIVE_CATEGORY] ?: "" }
-    suspend fun setLastLiveCategory(key: String) {
-        context.dataStore.edit { it[Keys.LAST_LIVE_CATEGORY] = key }
-    }
-    val lastMoviesCategory: Flow<String> = prefsFlow { it[Keys.LAST_MOVIES_CATEGORY] ?: "" }
-    suspend fun setLastMoviesCategory(key: String) {
-        context.dataStore.edit { it[Keys.LAST_MOVIES_CATEGORY] = key }
-    }
-    val lastSeriesCategory: Flow<String> = prefsFlow { it[Keys.LAST_SERIES_CATEGORY] ?: "" }
-    suspend fun setLastSeriesCategory(key: String) {
-        context.dataStore.edit { it[Keys.LAST_SERIES_CATEGORY] = key }
-    }
-
     // --- Per-section "remember last CATEGORY" (default ON each — Live TV's long-standing behaviour,
     //     now also available for Movies/Series). OFF = the section always opens on All. ---
     val rememberCategoryLive: Flow<Boolean> = prefsFlow { it[Keys.REMEMBER_CAT_LIVE] ?: true }
@@ -493,25 +543,34 @@ class SettingsRepository(
         context.dataStore.edit { it[Keys.REMEMBER_LAST_SERIES] = enabled }
     }
 
-    // --- Search: recent search terms (most-recent first, capped). Stored as one newline-joined string
-    //     so no schema/table is needed; blank entries are ignored on read. ---
-    val recentSearches: Flow<List<String>> = prefsFlow { prefs ->
-        prefs[Keys.RECENT_SEARCHES]?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+    // --- Search: recent search terms (most-recent first, capped), per profile (Phase 10O Stage 6A,
+    //     SEARCH-RECENT-SHARED-001). Stored as one newline-joined string so no schema/table is needed; blank entries
+    //     are ignored on read. ---
+    fun recentSearches(profileId: Long): Flow<List<String>> = prefsFlow { prefs ->
+        if (profileId < 0) emptyList() else BrowseStateMigration.split(prefs[recentSearchesKey(profileId)])
     }
 
-    /** Push a query to the top of the recents (case-insensitive dedup), capped at 12 entries. */
-    suspend fun addRecentSearch(query: String) {
-        val q = query.trim()
-        if (q.length < 2) return
+    /**
+     * The device-wide list an older version kept goes to the first non-Kids profile that opens Search (never to a
+     * Kids profile, never to more than one profile), merged after that profile's own terms. Call only for non-Kids.
+     */
+    suspend fun adoptLegacyRecentSearches(profileId: Long) {
+        if (profileId < 0) return
         context.dataStore.edit { prefs ->
-            val current = prefs[Keys.RECENT_SEARCHES]?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-            val next = (listOf(q) + current.filterNot { it.equals(q, ignoreCase = true) }).take(12)
-            prefs[Keys.RECENT_SEARCHES] = next.joinToString("\n")
+            BrowseStateMigration.recents(prefs, recentSearchesKey(profileId), Keys.RECENT_SEARCHES, RECENT_SEARCHES_MAX)
         }
     }
 
-    suspend fun clearRecentSearches() {
-        context.dataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
+    /** Push a query to the top of [profileId]'s recents (case-insensitive dedup), capped at 12 entries. */
+    suspend fun addRecentSearch(profileId: Long, query: String) {
+        if (query.trim().length < 2 || profileId < 0) return
+        context.dataStore.edit { prefs -> BrowseStateMigration.pushRecent(prefs, recentSearchesKey(profileId), query, RECENT_SEARCHES_MAX) }
+    }
+
+    /** Clears [profileId]'s recents only; other profiles keep theirs. */
+    suspend fun clearRecentSearches(profileId: Long) {
+        if (profileId < 0) return
+        context.dataStore.edit { it.remove(recentSearchesKey(profileId)) }
     }
 
     // --- Appearance: animation level (perf control for low-end boxes) ---
@@ -1883,7 +1942,7 @@ class SettingsRepository(
         Keys.PREF_AUDIO_LANG, Keys.PREF_SUB_LANG, Keys.SUB_SEARCH_LANGS, Keys.SORT_LIVE, Keys.SORT_GUIDE, Keys.SORT_MOVIES,
         Keys.SORT_SERIES, Keys.RESUME_MODE, Keys.CATCHUP_TZ, Keys.CATCHUP_PLAYER, Keys.ANIMATION_LEVEL, Keys.VOD_VIEW_MODE,
         Keys.EPISODE_VIEW_MODE,
-        Keys.WEATHER_LOCATION, Keys.RECENT_SEARCHES,
+        Keys.WEATHER_LOCATION,
         // Global proxy — non-secret fields only. The proxy password (Keys.PROXY_PASS) is NEVER part of
         // this whitelist; it is handled separately by BackupManager (encrypted or omitted).
         Keys.PROXY_HOST, Keys.PROXY_USER,
@@ -1958,11 +2017,23 @@ class SettingsRepository(
     private fun isPortableCategoryKey(value: String): Boolean =
         value == "ALL" || value == "FAV" || value == "HIST" || value.startsWith("CUSTOM:")
 
-    suspend fun exportSettings(): org.json.JSONObject {
+    /**
+     * [browseOwner]: the non-Kids profile whose own last categories and recent searches travel (Phase 10O Stage 6A:
+     * they are per profile now). They keep the old field names, so any version can read them; a restore writes them
+     * as an unclaimed device-wide value that the next non-Kids profile to open the section adopts (see [lastCategory]).
+     * Null: only a value no profile has adopted yet travels.
+     */
+    suspend fun exportSettings(browseOwner: Long? = null): org.json.JSONObject {
         val p = context.dataStore.data.first()
         return org.json.JSONObject().apply {
             backupStringKeys.forEach { k -> p[k]?.let { put(k.name, it) } }
-            backupLastCategoryKeys.forEach { k -> p[k]?.takeIf(::isPortableCategoryKey)?.let { put(k.name, it) } }
+            listOf(MediaType.LIVE, MediaType.MOVIE, MediaType.SERIES).forEach { section ->
+                val legacy = legacyLastCategoryKey(section)
+                val value = browseOwner?.let { p[lastCategoryKey(section, it)] } ?: p[legacy]
+                value?.takeIf(::isPortableCategoryKey)?.let { put(legacy.name, it) }
+            }
+            val recents = (browseOwner?.let { p[recentSearchesKey(it)] } ?: p[Keys.RECENT_SEARCHES])?.takeIf { it.isNotBlank() }
+            recents?.let { put(Keys.RECENT_SEARCHES.name, it) }
             backupStringSetKeys.forEach { k -> p[k]?.let { put(k.name, org.json.JSONArray(it)) } }
             backupIntKeys.forEach { k -> p[k]?.let { put(k.name, it) } }
             backupBoolKeys.forEach { k -> p[k]?.let { put(k.name, it) } }
@@ -1983,6 +2054,8 @@ class SettingsRepository(
             backupLastCategoryKeys.forEach { k ->
                 if (o.has(k.name)) o.getString(k.name).takeIf(::isPortableCategoryKey)?.let { prefs[k] = it }
             }
+            // Restored as the unclaimed device-wide list: the next non-Kids profile to open Search adopts it.
+            if (o.has(Keys.RECENT_SEARCHES.name)) o.optString(Keys.RECENT_SEARCHES.name).takeIf { it.isNotBlank() }?.let { prefs[Keys.RECENT_SEARCHES] = it }
             backupStringSetKeys.forEach { k ->
                 if (o.has(k.name)) prefs[k] = o.getJSONArray(k.name).let { arr -> buildSet { for (i in 0 until arr.length()) add(arr.getString(i)) } }
             }
@@ -2049,6 +2122,9 @@ class SettingsRepository(
 
         /** Backup payload field name for the UI locale tag (read from / written to [LocaleStore]). */
         const val UI_LANGUAGE_KEY = "ui_language"
+
+        /** How many recent search terms a profile keeps. */
+        const val RECENT_SEARCHES_MAX = 12
     }
 
     // --- Backup: per-profile startup landing (dynamic "startup_mode_<id>" keys) ---

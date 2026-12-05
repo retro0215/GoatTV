@@ -72,6 +72,14 @@ import tv.own.owntv.ui.components.displayText
 @Composable
 fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnAdd: Boolean = false) {
     val vm: EpgSourcesViewModel = koinViewModel()
+    // Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): a refused change on a Kids profile says why.
+    val parentOnlyContext = androidx.compose.ui.platform.LocalContext.current
+    val parentOnlyMessage = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.settings_parent_only)
+    androidx.compose.runtime.LaunchedEffect(vm) {
+        vm.parentOnlyDenied.collect {
+            android.widget.Toast.makeText(parentOnlyContext, parentOnlyMessage, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     val sources by vm.sources.collectAsStateWithLifecycle()
     val autoRefreshMap by vm.autoRefresh.collectAsStateWithLifecycle()
     val useLogosIds by vm.useLogos.collectAsStateWithLifecycle()

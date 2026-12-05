@@ -158,7 +158,10 @@ class BackupManager(
                     put("userData", filtered)
                 }
                 if (Section.SETTINGS in sections) {
-                    val s = settings.exportSettings() // non-secret keys, incl. proxy host/port/user/enabled
+                    // Phase 10O Stage 6A: last categories and recent searches are per profile; the active profile's
+                    // travel when it is a ticked non-Kids profile (never a Kids profile's or an unticked one's).
+                    val browseOwner = settings.activeProfileId.first().takeIf { id -> profiles.any { it.id == id && !it.isKids } }
+                    val s = settings.exportSettings(browseOwner) // non-secret keys, incl. proxy host/port/user/enabled
                     // SEC-001: without a passphrase, a link-shaped setting (e.g. a self-hosted server URL) that
                     // carries a login stays out.
                     if (seal == null) BackupSecrets.sanitizeSettings(s)

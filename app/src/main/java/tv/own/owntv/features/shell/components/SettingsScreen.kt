@@ -266,6 +266,14 @@ fun SettingsScreen(
     }
     val settingsVm: SettingsViewModel = koinViewModel()
     val languageVm: LanguageSettingsViewModel = koinViewModel()
+    // Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): a parent-only action refused on a Kids profile says why.
+    val parentOnlyContext = androidx.compose.ui.platform.LocalContext.current
+    val parentOnlyMessage = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.settings_parent_only)
+    LaunchedEffect(settingsVm) {
+        settingsVm.parentOnlyDenied.collect {
+            android.widget.Toast.makeText(parentOnlyContext, parentOnlyMessage, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     val currentLocaleTag by languageVm.currentTag.collectAsStateWithLifecycle()
     val languageChip = languageChipText(currentLocaleTag)
     val downloadRoot by settingsVm.downloadRoot.collectAsStateWithLifecycle()

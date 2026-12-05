@@ -12,7 +12,7 @@ import java.io.File
 
 /** Phase 12 — drives Backup & Restore (selective export/import to a JSON file). */
 enum class DoneKind { EXPORTED, RESTORED }
-enum class BackupError { EXPORT, READ, IMPORT, RESTORE_NOT_ALLOWED }
+enum class BackupError { EXPORT, READ, IMPORT, RESTORE_NOT_ALLOWED, EXPORT_NOT_ALLOWED }
 
 class BackupViewModel(
     private val backup: BackupManager,
@@ -21,6 +21,11 @@ class BackupViewModel(
     private val companion: tv.own.owntv.core.companion.CompanionController,
     private val pinLimiter: tv.own.owntv.core.util.PinAttemptLimiter,
 ) : ViewModel() {
+    // Phase 10O Stage 6A (KIDS-SETTINGS-ACCESS-001): an export carries every ticked profile's data and playlist
+    // accounts, so it is parent-only (restores were already, see ProfileManagementGuard.mayRestore).
+    private val parentAccess = tv.own.owntv.core.content.ParentAccessGuard(profileDao, settings.activeProfileId)
+
+    private suspend fun mayExport(): Boolean = parentAccess.authorize(tv.own.owntv.core.content.ParentAccessGuard.Action.BACKUP) == tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed
 
     // ---- Remote restore: another device uploads a backup JSON to the TV over the LAN companion server. ----
     /** Server lifecycle (Idle / Starting / Listening with PIN+QR / Failed) for the remote-restore panel. */
@@ -38,6 +43,10 @@ class BackupViewModel(
      *  to download. On failure the base screen shows the error; on success the remote panel shows PIN+QR. */
     fun exportRemote(sections: Set<BackupManager.Section>, backupPassword: String?, profileIds: Set<Long>) {
         viewModelScope.launch {
+            if (!mayExport()) {
+                _state.value = State.Error(BackupError.EXPORT_NOT_ALLOWED)
+                return@launch
+            }
             _state.value = State.Working
             backup.export(companion.backupExportDir, sections, backupPassword, profileIds).fold(
                 onSuccess = { path ->
@@ -128,6 +137,10 @@ class BackupViewModel(
      *  [profileIds] are the PIN-authorized profiles from the picker step. */
     fun export(folder: File, sections: Set<BackupManager.Section>, backupPassword: String?, profileIds: Set<Long>) {
         viewModelScope.launch {
+            if (!mayExport()) {
+                _state.value = State.Error(BackupError.EXPORT_NOT_ALLOWED)
+                return@launch
+            }
             _state.value = State.Working
             backup.export(folder, sections, backupPassword, profileIds).fold(
                 onSuccess = {
