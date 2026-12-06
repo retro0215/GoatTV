@@ -54,6 +54,28 @@ object SportsBrowseRestoration {
         val byKey = keys.indexOf(target.itemKey)
         return if (byKey >= 0) byKey else target.index.coerceIn(0, keys.lastIndex)
     }
+
+    /**
+     * AND-UX-2: a refresh changed a row's cards while one of its cards had focus (e.g. the game went LIVE or
+     * Final and re-sorted). Returns the index focus must move to: the same game by id where it now sits; if
+     * it left the row, the nearest card at its old position. Null when nothing needs doing: the row did not
+     * have focus, the game kept its place, or the row is now empty. Sorting itself is never changed.
+     */
+    fun followIndex(last: SportsFocusTarget?, rowFocused: Boolean, keys: List<Any>): Int? {
+        if (!rowFocused || last == null || keys.isEmpty()) return null
+        val byKey = keys.indexOf(last.itemKey)
+        if (byKey == last.index) return null
+        return if (byKey >= 0) byKey else last.index.coerceIn(0, keys.lastIndex)
+    }
+}
+
+/** Per-row focus memory for [SportsRowFocusFollow]: plain fields, read during composition without recomposing. */
+class SportsRowFocusMemo {
+    /** The row (any of its cards) holds focus. */
+    var rowFocused: Boolean = false
+
+    /** The card that last had focus in this row, with its index then. */
+    var last: SportsFocusTarget? = null
 }
 
 /**
@@ -108,6 +130,28 @@ fun rememberSportsRowState(restorer: SportsBrowseRestorer?, rowKey: String, keys
         }
     }
     return listState
+}
+
+/**
+ * AND-UX-2: keeps focus on the same game when a refresh reorders or removes cards in the focused row. Decided
+ * in composition with the new [keys], before the moved card is laid out (and possibly dropped) elsewhere, so
+ * focus never falls back to the side menu. Rows that do not hold focus are untouched.
+ */
+@Composable
+fun SportsRowFocusFollow(
+    memo: SportsRowFocusMemo,
+    keys: List<Any>,
+    listState: LazyListState,
+    requesters: Map<Any, FocusRequester>,
+) {
+    val index = remember(keys) { SportsBrowseRestoration.followIndex(memo.last, memo.rowFocused, keys) } ?: return
+    androidx.compose.runtime.LaunchedEffect(keys) {
+        // The card may already hold focus (no focus event follows): record where it is now.
+        memo.last = memo.last?.copy(itemKey = keys[index], index = index)
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
+        androidx.compose.runtime.withFrameNanos { } // the card is composed and attached at its new place
+        runCatching { requesters[keys[index]]?.requestFocus() }
+    }
 }
 
 /**

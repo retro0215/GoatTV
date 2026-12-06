@@ -101,6 +101,9 @@ fun SportsEventRow(
     val listState = rememberSportsRowState(restorer, rowKey, keys)
     val requesters = remember(rowKey) { HashMap<Any, FocusRequester>() }
     SportsRowFocusRestore(restorer, rowKey, keys, listState, requesters)
+    // AND-UX-2: a focused game that re-sorts (LIVE / Final) keeps focus; it never drops to the side menu.
+    val focusMemo = remember(rowKey) { SportsRowFocusMemo() }
+    SportsRowFocusFollow(focusMemo, keys, listState, requesters)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SportsRowHeader(
             title = section.title,
@@ -110,7 +113,10 @@ fun SportsEventRow(
         )
         LazyRow(
             state = listState,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onFocused() },
+            modifier = Modifier.fillMaxWidth().onFocusChanged {
+                focusMemo.rowFocused = it.hasFocus
+                if (it.hasFocus) onFocused()
+            },
             // Vertical room for the focus scale + glow, so the focused card is never clipped.
             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -124,6 +130,7 @@ fun SportsEventRow(
                     .focusRequester(requester)
                     .onFocusChanged {
                         if (it.hasFocus) {
+                            focusMemo.last = SportsFocusTarget(rowKey, event.id, index)
                             restorer?.onItemFocused(rowKey, event.id, index)
                             onEventFocused(event)
                         }

@@ -74,6 +74,58 @@ class SportsBrowseRestorationTest {
         assertNull(restorer.targetFor("channels:NFL"))
     }
 
+    // AND-UX-2: a focused game re-sorts after a refresh (LIVE -> Final goes to the end, upcoming -> LIVE moves up).
+    @Test
+    fun `focused game going Final follows the same game to its new place`() {
+        val last = SportsFocusTarget("events:league:ncaab", "evt_osu", index = 1)
+        val before = listOf("evt_pv", "evt_osu", "evt_az") + (1..40).map { "evt_s$it" }
+        val after = before - "evt_osu" + "evt_osu" // Final sorts last in a long row
+        assertEquals(after.lastIndex, SportsBrowseRestoration.followIndex(last, rowFocused = true, keys = after))
+    }
+
+    @Test
+    fun `focused game going LIVE moves earlier and focus follows`() {
+        val last = SportsFocusTarget("events:league:nfl", "evt_d", index = 3)
+        assertEquals(0, SportsBrowseRestoration.followIndex(last, true, listOf("evt_d", "evt_a", "evt_b", "evt_c", "evt_e")))
+    }
+
+    @Test
+    fun `game kept its place - focus is not touched`() {
+        val last = SportsFocusTarget("events:league:nfl", "evt_c", index = 2)
+        assertNull(SportsBrowseRestoration.followIndex(last, true, events))
+        // Only other cards changed (same index for the focused one): nothing to do either.
+        assertNull(SportsBrowseRestoration.followIndex(last, true, listOf("evt_x", "evt_b", "evt_c", "evt_y")))
+    }
+
+    @Test
+    fun `focused game left the row - nearest card at its old position, never the side menu`() {
+        val last = SportsFocusTarget("events:league:nfl", "evt_gone", index = 3)
+        assertEquals(3, SportsBrowseRestoration.followIndex(last, true, events))
+        assertEquals(1, SportsBrowseRestoration.followIndex(last, true, listOf("evt_a", "evt_b"))) // clamped
+        assertNull(SportsBrowseRestoration.followIndex(last, true, emptyList()))
+    }
+
+    @Test
+    fun `rows without focus and rows never focused are left alone`() {
+        val last = SportsFocusTarget("events:league:nfl", "evt_d", index = 3)
+        val reordered = listOf("evt_d", "evt_a", "evt_b", "evt_c", "evt_e")
+        assertNull(SportsBrowseRestoration.followIndex(last, rowFocused = false, keys = reordered))
+        assertNull(SportsBrowseRestoration.followIndex(null, rowFocused = true, keys = reordered))
+    }
+
+    @Test
+    fun `every event row is wired to follow its focused game`() {
+        val src = listOf("src/main/java", "app/src/main/java")
+            .map { java.io.File(it, "tv/own/owntv/features/sports/live/SportsEventUi.kt") }
+            .first { it.exists() }.readText()
+        val row = src.substringAfter("fun SportsEventRow(").substringBefore("fun SportsRowHeader(")
+        assertTrue(row.contains("SportsRowFocusFollow(focusMemo, keys, listState, requesters)"))
+        assertTrue(row.contains("focusMemo.rowFocused = it.hasFocus"))
+        assertTrue(row.contains("focusMemo.last = SportsFocusTarget(rowKey, event.id, index)"))
+        // Sorting is untouched: rows are still keyed and ordered by the slate, not by focus.
+        assertTrue(row.contains("itemsIndexed(section.events, key = { _, e -> e.id })"))
+    }
+
     @Test
     fun `focus is recorded by stable identity, clear resets everything`() {
         val state = SportsBrowseState()
