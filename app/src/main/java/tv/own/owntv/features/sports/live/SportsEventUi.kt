@@ -578,12 +578,25 @@ fun SportsEventDetails(
     val colors = OwnTVTheme.colors
     val firstAction = remember { FocusRequester() }
     val detail = gameCenter?.takeIf { it.eventId == event.id && it.availability == GameCenterAvailability.AVAILABLE }
+    val statsAction = remember { FocusRequester() }
     var showStats by androidx.compose.runtime.saveable.rememberSaveable(event.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var backFromStats by androidx.compose.runtime.saveable.rememberSaveable(event.id) { androidx.compose.runtime.mutableStateOf(false) }
     if (showStats && detail != null && event.isTeamEvent) {
-        SportsGameStatsPanel(event, detail, onDismiss = { showStats = false })
+        SportsGameStatsPanel(event, detail, onDismiss = { showStats = false; backFromStats = true })
         return
     }
-    LaunchedEffect(Unit) { runCatching { firstAction.requestFocus() } }
+    // The actions arrive after local channel verification (Close alone until then), and the focused Close leaves
+    // with that change: focus fell through to the sidebar behind the dialog (device check 6 Dec). Whenever the
+    // first action changes and the dialog does not hold focus, focus goes to it (or back to Game stats when
+    // returning from that panel); a viewer already moving inside the dialog is never pulled back.
+    var focusInside by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(actions.firstOrNull()) {
+        androidx.compose.runtime.withFrameNanos { } // the new action row is placed first
+        if (focusInside) return@LaunchedEffect
+        val toStats = backFromStats && runCatching { statsAction.requestFocus() }.isSuccess
+        backFromStats = false
+        if (!toStats) runCatching { firstAction.requestFocus() }
+    }
     BackHandler { onDismiss() }
     val kind = SportsEventPresentation.visualKind(league, event.leagueId)
     val awayAccent = rememberTeamAccent(event.away?.logoUrl)
@@ -591,7 +604,8 @@ fun SportsEventDetails(
     val sep = stringResource(R.string.sports_list_separator)
 
     Box(
-        modifier = Modifier.fillMaxSize().modalScrim().trapAllFocusExit().focusGroup().longPressMenuGuard(),
+        modifier = Modifier.fillMaxSize().modalScrim().trapAllFocusExit().onFocusChanged { focusInside = it.hasFocus }.focusGroup()
+            .longPressMenuGuard(),
         contentAlignment = Alignment.Center,
     ) {
         Column(modifier = Modifier.dialogPanel(width = 780.dp, corner = 24.dp, padding = 0.dp)) {
@@ -685,6 +699,7 @@ fun SportsEventDetails(
                             icon = OwnTVIcon.INFO,
                             label = stringResource(R.string.sports_gc_game_stats),
                             onClick = { showStats = true },
+                            modifier = Modifier.focusRequester(statsAction),
                         )
                     }
                     actions.forEachIndexed { index, action ->

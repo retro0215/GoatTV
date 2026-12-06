@@ -208,4 +208,26 @@ class EspnSummaryTest {
         val shortLabels = detail("nfl", reshaped { val l = it.getJSONArray("labels"); l.remove(l.length() - 1) })
         assertTrue(shortLabels.playerGroups.filter { it.label == "Passing" }.all { g -> GameCenterPresentation.boxRows(g).isEmpty() })
     }
+
+    @Test fun missingOrPartialStatLinesAreHiddenNeverShiftedOrZeroFilled() {
+        val j = JSONObject(saved("nfl"))
+        val team = j.getJSONObject("boxscore").getJSONArray("players").getJSONObject(0)
+        val groups = team.getJSONArray("statistics")
+        val rushing = (0 until groups.length()).map { groups.getJSONObject(it) }.first { it.optString("name") == "rushing" }
+        val athletes = rushing.getJSONArray("athletes")
+        val n = rushing.getJSONArray("labels").length()
+        val full = athletes.getJSONObject(0)
+        athletes.put(JSONObject().put("athlete", JSONObject(full.getJSONObject("athlete").toString()).put("displayName", "No Stats")))
+        athletes.put(JSONObject().put("athlete", JSONObject(full.getJSONObject("athlete").toString()).put("displayName", "Short Line"))
+            .put("stats", JSONArray(listOf("1"))))
+        athletes.put(JSONObject().put("athlete", JSONObject(full.getJSONObject("athlete").toString()).put("displayName", "All Null"))
+            .put("stats", JSONArray().apply { repeat(n) { put(JSONObject.NULL) } }))
+        val group = detail("nfl", j.toString()).playerGroups.first { g -> g.label == "Rushing" && g.rows.any { it.athleteName == "No Stats" } }
+        val shown = GameCenterPresentation.boxRows(group)
+        // No line, a short line and an all-null line: none shown, nothing shifted into other columns or zero-filled.
+        assertEquals(listOf(false, false, false), listOf("No Stats", "Short Line", "All Null").map { n -> shown.any { it.athleteName == n } })
+        assertTrue(shown.isNotEmpty())
+        assertTrue(shown.all { r -> r.values.size == group.columns.size })
+        assertEquals(group.columns.size, n)
+    }
 }

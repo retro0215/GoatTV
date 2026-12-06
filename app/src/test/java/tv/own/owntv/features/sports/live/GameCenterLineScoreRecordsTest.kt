@@ -206,4 +206,18 @@ class GameCenterLineScoreRecordsTest {
         assertTrue(ui.contains("Modifier.fillMaxWidth().focusRequester(holder).focusable()"))
         assertFalse(ui.contains("mutableStateOf(tabs.firstOrNull()"))
     }
+
+    @Test fun gameDetailsReseatsFocusWhenItsActionsArriveAfterOpening() {
+        // Device check 6 Dec: details opened with Close alone (channels still being verified); the focused Close
+        // left when Watch / Select channel arrived, and focus fell to the sidebar behind the dialog.
+        assertEquals(listOf(SportsEventAction.CLOSE), SportsEventPresentation.detailActions(0, true))
+        assertEquals(SportsEventAction.WATCH, SportsEventPresentation.detailActions(2, true).first())
+        val ui = java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsEventUi.kt")
+            .let { if (it.exists()) it else java.io.File("app/" + it.path) }.readText()
+        val details = ui.substring(ui.indexOf("fun SportsEventDetails("))
+        assertTrue(details.contains("LaunchedEffect(actions.firstOrNull())"))
+        assertTrue(details.contains("if (focusInside) return@LaunchedEffect"))
+        assertTrue(details.contains(".trapAllFocusExit().onFocusChanged { focusInside = it.hasFocus }.focusGroup()"))
+        assertFalse(details.substring(0, details.indexOf("BackHandler")).contains("LaunchedEffect(Unit) { runCatching { firstAction.requestFocus() } }"))
+    }
 }
