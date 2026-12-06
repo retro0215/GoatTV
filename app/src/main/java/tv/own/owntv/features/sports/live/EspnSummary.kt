@@ -359,8 +359,6 @@ internal object EspnSummary {
         "pitching" to "Pitching", "players" to "Players",
     )
 
->>>>
-
     private fun boxScoreOf(j: JSONObject, sideOf: (String?) -> String?): Map<GameCenterSide, List<GameCenterResponseDto.BoxGroupDto>> {
         val out = LinkedHashMap<GameCenterSide, List<GameCenterResponseDto.BoxGroupDto>>()
         for (team in j.optJSONObject("boxscore")?.optJSONArray("players").objects()) {
