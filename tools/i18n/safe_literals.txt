@@ -1316,6 +1316,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	3rd Down
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	4th Down
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	AVAILABLE
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	AVG
 3	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Assists
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Assists per Game
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Batting
@@ -1323,6 +1324,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Blocked Shots
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Blocks
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Bottom
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	C/ATT
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Comp/Att
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Defense
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	E
@@ -1347,6 +1349,7 @@
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Hits
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Home Runs
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Home Runs Allowed
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	INT
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Interceptions
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Kick Returns
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Kicking
@@ -1368,14 +1371,18 @@
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Punt Returns
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Punting
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Q$it
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	QBR
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	QBRating
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	RBI
 4	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	RBIs
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	RTG
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Rebounds
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Rebounds per Game
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Receiving
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Red Zone
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Rushing
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Rushing Yards
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	SACKS
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	SEASON
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	SO
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Sacks
@@ -1385,6 +1392,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Steals
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Stolen Bases
 3	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Strikeouts
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	TD
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Tackles
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Takeaways
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Top
@@ -1394,7 +1402,9 @@
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Walks
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Walks Allowed
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	Wins
+1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	YDS
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	^\\d{1,15}$
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	adjQBR
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	assists
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	assistsLeaders
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	assistsPerGame
@@ -1409,13 +1419,14 @@
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	blockedShots
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	blocks
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	box $groupKey keys=${keys.size} unaligned=$unaligned/${rows.size}
-1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	box $groupKey skipped keys=${keys.size} labels=${labels.size}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	box $groupKey skipped keys=${keys.size} labels=${stated.size}
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	boxscore
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	clock
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	competitions
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	competitors
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	completionAttempts
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	completions
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	completions/passingAttempts
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	current
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	defenses
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	defensive
@@ -1458,7 +1469,7 @@
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	homeRunsAllowed
 8	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	id
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	in
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	interceptions
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	interceptions
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	keys
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	kickReturns
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	kicking
@@ -1484,7 +1495,8 @@
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	onThird
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	outs
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	passing
-2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	passingYards
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	passingTouchdowns
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	passingYards
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	penalties
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	penaltyMinutes
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	period
@@ -1519,6 +1531,7 @@
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	rushing
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	rushingYards
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	sacks
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	sacks-sackYardsLost
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	sacksYardsLost
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	scoringPlay
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	scoringPlays
@@ -1557,6 +1570,7 @@
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	walks
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	wins
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	wnba
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	yardsPerPassAttempt
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/GameCenterApi.kt	.0
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/GameCenterApi.kt	AVAILABLE
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/GameCenterApi.kt	FINAL

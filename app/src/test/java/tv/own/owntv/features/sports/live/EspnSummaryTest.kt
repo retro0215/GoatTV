@@ -186,4 +186,29 @@ class EspnSummaryTest {
         assertNull(EspnSummary.url("nba", ""))
         assertNull(EspnSummary.url("epl", "1"))
     }
+
+    @Test fun aPassingGroupWithShortLabelsIsLabelledFromItsKeys() {
+        // Live NFL (device check 6 Dec): passing states 8 keys but 7 labels; the group was dropped.
+        fun shortened(extraKey: String?): String {
+            val j = JSONObject(saved("nfl"))
+            for (team in j.getJSONObject("boxscore").getJSONArray("players").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }) {
+                val stats = team.getJSONArray("statistics")
+                for (i in 0 until stats.length()) {
+                    val g = stats.getJSONObject(i)
+                    if (g.optString("name") != "passing") continue
+                    val labels = g.getJSONArray("labels")
+                    labels.remove(labels.length() - 1)
+                    if (extraKey != null) g.getJSONArray("keys").put(0, extraKey)
+                }
+            }
+            return j.toString()
+        }
+        val d = detail("nfl", shortened(null))
+        val passing = d.playerGroups.filter { it.label == "Passing" }
+        assertEquals(2, passing.size)
+        assertEquals(listOf("C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "QBR", "RTG"), passing[0].columns)
+        assertTrue(passing.all { g -> GameCenterPresentation.boxRows(g).isNotEmpty() })
+        // A key this version does not know: the columns cannot be named, so the group stays out (nothing guessed).
+        assertTrue(detail("nfl", shortened("someNewStat")).playerGroups.none { it.label == "Passing" })
+    }
 }
