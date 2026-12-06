@@ -234,6 +234,50 @@ class SportsStatusOverlayTest {
         assertEquals(2, api.homeCalls)
     }
 
+    @Test fun switchingOnAfterAnOffHomeActivatesWithoutRestartOffOnOffOn() = runBlocking {
+        // Seen live 6 Dec 2026: /home loaded while the remote grant was off, grant arrived later, nothing happened
+        // until the app was restarted. Now the next refresh reloads /home and the layer starts.
+        val e = event("evt_sec000000000001")
+        val api = FakeApi(listOf(e))
+        val feed = FakeFeed(listOf(match()))
+        var on = false
+        var now = t0
+        val store = SportsLiveStore(api.withStatusOverlay(feed, { on }, { now }), clock = { now })
+        store.refresh()
+        assertEquals(SportsEventStatus.SCHEDULED, slateEvent(store, e.id).status)
+        assertEquals(0, feed.calls)
+
+        on = true // grant arrives
+        now += 2 * 60_000
+        store.refresh() // delta sees ON after an OFF /home → Rejected → the store reloads /home with the layer on
+        assertEquals(SportsEventStatus.LIVE, slateEvent(store, e.id).status)
+        assertEquals(2, api.homeCalls)
+        val callsAfterOn = feed.calls
+        assertTrue(callsAfterOn >= 1)
+
+        now += 60_000
+        store.refresh() // already on: a plain delta, no further reload, one feed read for this one refresh at most
+        assertEquals(2, api.homeCalls)
+        assertTrue(feed.calls - callsAfterOn <= 1)
+        assertEquals(SportsEventStatus.LIVE, slateEvent(store, e.id).status)
+
+        on = false // remote disable: rolled back in the same refresh, as before
+        now += 60_000
+        store.refresh()
+        assertEquals(SportsEventStatus.SCHEDULED, slateEvent(store, e.id).status)
+        assertEquals(3, api.homeCalls)
+        val callsWhileOff = feed.calls
+        now += 60_000
+        store.refresh()
+        assertEquals(callsWhileOff, feed.calls) // off: the feed is never read
+
+        on = true // and on again
+        now += 60_000
+        store.refresh()
+        assertEquals(SportsEventStatus.LIVE, slateEvent(store, e.id).status)
+        assertEquals(4, api.homeCalls)
+    }
+
     @Test fun apiUpdateNewerThanFeedWins() = runBlocking {
         val e = event("evt_sec000000000001")
         val api = FakeApi(listOf(e))

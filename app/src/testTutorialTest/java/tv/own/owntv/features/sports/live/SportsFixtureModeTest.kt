@@ -44,7 +44,7 @@ class SportsFixtureModeTest {
 
     private fun parsedAt(now: Long, league: String = "ncaab"): List<NativeSportsMatch> {
         val path = EspnScoreboard.pathFor(league)!!
-        return EspnScoreboard.parse(script().body(EspnScoreboard.url(path, now - hour, now + hour), now, backendEvents), path, now)
+        return EspnScoreboard.parse(script().body(EspnScoreboard.url(path, EspnScoreboard.espnDay(now)), now, backendEvents), path, now)
     }
 
     // ---- scoreboard script through the real parser -------------------------------------------------------

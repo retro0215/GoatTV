@@ -2,6 +2,7 @@ package tv.own.owntv.features.sports.live
 
 import org.json.JSONObject
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -42,14 +43,29 @@ internal object EspnScoreboard {
     private val ESPN_ZONE: ZoneId = ZoneId.of("America/New_York")
 
     /**
-     * Scoreboard URL for one league over the ESPN (US/Eastern) days covering [fromMs, toMs]. Built only from
-     * the league and the dates: nothing about the user, the device or GoatTV is ever added.
+     * Scoreboard URL for one league and ONE ESPN (US/Eastern) day. ESPN answers HTTP 400 ("Failed to get events
+     * endpoint.") to date ranges (`dates=YYYYMMDD-YYYYMMDD`), so like the backend's ESPN client this asks day by day,
+     * with only `dates` and the league's `groups`. Nothing about the user, the device or GoatTV is ever added.
      */
-    fun url(path: LeaguePath, fromMs: Long, toMs: Long): String {
-        val from = ESPN_DAY.format(Instant.ofEpochMilli(fromMs).atZone(ESPN_ZONE))
-        val to = ESPN_DAY.format(Instant.ofEpochMilli(maxOf(fromMs, toMs)).atZone(ESPN_ZONE))
+    fun url(path: LeaguePath, day: LocalDate): String {
         val groups = path.groups?.let { "&groups=$it" }.orEmpty()
-        return BASE + path.sportPath + "/scoreboard?dates=" + from + "-" + to + "&limit=500" + groups
+        return BASE + path.sportPath + "/scoreboard?dates=" + ESPN_DAY.format(day) + groups
+    }
+
+    /** The ESPN (US/Eastern) calendar day containing [ms]. */
+    fun espnDay(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ESPN_ZONE).toLocalDate()
+
+    /**
+     * ESPN days the device asks for: yesterday, today and tomorrow (US/Eastern, DST-aware) that overlap
+     * [fromMs, toMs], in request priority order: today first, then yesterday (late games / finals), then tomorrow.
+     */
+    fun daysFor(fromMs: Long, toMs: Long, nowMs: Long): List<LocalDate> {
+        val today = espnDay(nowMs)
+        return listOf(today, today.minusDays(1), today.plusDays(1)).filter { d ->
+            val start = d.atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
+            val end = d.plusDays(1).atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
+            start <= toMs && end > fromMs
+        }
     }
 
     /** Parses one scoreboard body; malformed input → empty list (never throws). */

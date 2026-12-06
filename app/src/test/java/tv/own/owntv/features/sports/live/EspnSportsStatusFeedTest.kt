@@ -55,11 +55,11 @@ class EspnSportsStatusFeedTest {
         allowed = false // remote kill switch / gate off
         now += 1_000
         assertEquals(emptyList<NativeSportsMatch>(), f.matches(setOf("ncaab"), from, to)) // cached ESPN data not served
-        assertEquals(1, t.urls.size)
-        allowed = true // back on: the cache was dropped, so data only comes from a new request (after MIN_INTERVAL_MS)
+        assertEquals(2, t.urls.size) // one request per ESPN day: today and tomorrow (the window starts at 00:00 ET today)
+        allowed = true // back on: the cache was dropped, so data only comes from new requests
         now += EspnSportsStatusFeed.MIN_INTERVAL_MS
-        assertEquals(4, f.matches(setOf("ncaab"), from, to).size)
-        assertEquals(2, t.urls.size)
+        assertEquals(4, f.matches(setOf("ncaab"), from, to).size) // same games on every day's answer: kept once
+        assertEquals(4, t.urls.size)
     }
 
     @Test fun parsesFiltersToTheWindowAndCachesPerLeague() = runBlocking {
@@ -68,14 +68,18 @@ class EspnSportsStatusFeedTest {
         val f = feed(t, { now })
         val first = f.matches(setOf("ncaab", "epl"), from, to) // epl: not an ESPN-layer league → never requested
         assertEquals(4, first.size)
-        assertEquals(1, t.urls.size)
-        assertTrue(t.urls.single().contains("/basketball/mens-college-basketball/scoreboard?dates="))
+        assertEquals(
+            listOf("20260214", "20260215").map {
+                "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=$it&groups=50"
+            },
+            t.urls,
+        )
         now += 10_000
         assertEquals(4, f.matches(setOf("ncaab"), from, to).size)
-        assertEquals(1, t.urls.size) // within MIN_INTERVAL_MS: served from the local cache
+        assertEquals(2, t.urls.size) // within MIN_INTERVAL_MS: served from the local cache
         now += EspnSportsStatusFeed.MIN_INTERVAL_MS
         f.matches(setOf("ncaab"), from, to)
-        assertEquals(2, t.urls.size)
+        assertEquals(4, t.urls.size)
         // Outside the requested window → filtered out.
         assertTrue(f.matches(setOf("ncaab"), from + 10 * 86_400_000L, to + 10 * 86_400_000L).isEmpty())
     }
@@ -121,7 +125,7 @@ class EspnSportsStatusFeedTest {
         }
         val ms = feed(t, { slateDay }).matches(setOf("ncaab", "nfl", "nba"), from, to)
         assertEquals(setOf("mens-college-basketball"), ms.map { it.leagueSlug }.toSet())
-        assertEquals(3, t.urls.size)
+        assertEquals(6, t.urls.size) // 3 leagues x 2 days (today, tomorrow)
     }
 
     @Test fun updatedTimeMovesOnlyWhenTheGameChanges() = runBlocking {
@@ -157,7 +161,7 @@ class EspnSportsStatusFeedTest {
             .build()
         val ua = OkHttpEspnTransport.userAgent("GoatTV", "4.6.2")
         val transport = OkHttpEspnTransport(shared, ua)
-        val url = EspnScoreboard.url(EspnScoreboard.pathFor("mlb")!!, from, to)
+        val url = EspnScoreboard.url(EspnScoreboard.pathFor("mlb")!!, java.time.LocalDate.of(2026, 2, 14))
         val r = transport.get(url)
         assertEquals(200, r.code)
         val req = captured!!
@@ -165,7 +169,7 @@ class EspnSportsStatusFeedTest {
         assertEquals(setOf("User-Agent", "Accept"), req.headers.names())
         assertEquals(url, req.url.toString())
         assertEquals("site.api.espn.com", req.url.host)
-        assertEquals(setOf("dates", "limit"), req.url.queryParameterNames)
+        assertEquals(setOf("dates"), req.url.queryParameterNames)
         assertFalse(req.header("User-Agent")!!.contains("Mozilla") || req.header("User-Agent")!!.contains("VLC"))
     }
 }

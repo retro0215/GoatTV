@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 /** One HTTP answer (status, Retry-After seconds, body). */
@@ -28,8 +29,11 @@ fun interface EspnTransport {
  *    to the GoatTV backend, shared with other devices or customers, or logged beyond counts;
  *  - [networkAllowed] is checked before every request; when false no request is made at all.
  *
- * Failure handling: per league, the last good answer is reused for [LAST_GOOD_MS]; a league is not
- * re-requested within [MIN_INTERVAL_MS]; HTTP 429 backs off (Retry-After, at least [MIN_BACKOFF_MS]);
+ * Requests: one per league and ESPN (US/Eastern) day -- yesterday, today, tomorrow ([EspnScoreboard.daysFor]);
+ * each day has its own adaptive interval, so only a day with a live game is polled at the live rate.
+ *
+ * Failure handling: per league-day, the last good answer is reused for its polling interval plus
+ * [LAST_GOOD_MS]; a league-day is not re-requested within [MIN_INTERVAL_MS]; HTTP 429 backs off (Retry-After, at least [MIN_BACKOFF_MS]);
  * HTTP 401/403 stops ALL requests for the rest of the process (fail closed: backend-only data, no retry
  * from anywhere else). When every requested league fails with nothing cached, it throws, and the overlay
  * keeps showing backend data.
@@ -49,8 +53,10 @@ class EspnSportsStatusFeed(
 ) : SportsStatusFeed {
     private val mutex = Mutex()
     private class LeagueCache(val atMs: Long, val matches: List<NativeSportsMatch>)
-    private val cache = HashMap<String, LeagueCache>()
-    private val lastAttemptMs = HashMap<String, Long>()
+    /** One cache entry / attempt time per league and ESPN day (yyyy-MM-dd, US/Eastern). */
+    private data class Key(val league: String, val day: String)
+    private val cache = HashMap<Key, LeagueCache>()
+    private val lastAttemptMs = HashMap<Key, Long>()
     /** providerEventId → (content key, first time that content was seen): stable updatedAt per real change. */
     private val seen = LinkedHashMap<String, Pair<String, Long>>()
     private var backoffUntilMs = 0L
@@ -67,36 +73,56 @@ class EspnSportsStatusFeed(
         if (!networkAllowed()) {
             // Switched off (remote kill switch / gate): no request, and no earlier ESPN data is served either.
             cache.clear()
+            lastAttemptMs.clear()
             return@withLock emptyList()
         }
-        val out = ArrayList<NativeSportsMatch>()
-        var anyUsable = false
+        // One request = one league x one ESPN day (ESPN rejects date ranges). Today first, then yesterday, tomorrow.
+        val days = EspnScoreboard.daysFor(fromMs, toMs, now)
+        if (days.isEmpty()) return@withLock emptyList() // window outside yesterday..tomorrow: nothing to ask
+        prune(days.mapTo(HashSet()) { it.toString() })
         val focus = inView()
         val onScreen = visible() // Sports not on screen: serve what we have, ask nothing
-        // The league being watched asks first, so it gets the budget when it is short.
-        for (league in wanted.sortedBy { it !in focus }) {
-            val fresh = if (onScreen) fetchLeague(league, league in focus, fromMs, toMs, now) else null
-            val usable = fresh ?: cache[league]?.takeIf { now - it.atMs in 0..LAST_GOOD_MS }?.matches
+        // The league being watched asks first, so it gets the budget when it is short; within a league, today first.
+        val units = wanted.sortedBy { it !in focus }.flatMap { league -> days.map { league to it } }
+        val byId = LinkedHashMap<String, Pair<Long, NativeSportsMatch>>()
+        var anyUsable = false
+        for ((league, day) in units) {
+            val key = Key(league, day.toString())
+            val inViewNow = league in focus
+            val fresh = if (onScreen) fetchDay(key, league, day, inViewNow, now) else null
+            val cached = cache[key]
+            val usable = fresh ?: cached?.takeIf { now - it.atMs in 0..(interval(it.matches, inViewNow, now) + LAST_GOOD_MS) }?.matches
             if (usable != null) {
                 anyUsable = true
-                out += usable.filter { it.startTimeMs in fromMs..toMs }
+                val at = if (fresh != null) now else cached!!.atMs
+                // The same game on two ESPN days (rare: listed across midnight) is kept once: the newer answer wins.
+                for (m in usable) if (m.startTimeMs in fromMs..toMs) {
+                    val prev = byId[m.providerEventId]
+                    if (prev == null || prev.first < at) byId[m.providerEventId] = at to m // tie: today (asked first) wins
+                }
             }
         }
         if (!anyUsable) throw IOException("espn feed unavailable")
-        out
+        byId.values.map { it.second }
     }
 
-    /** Fresh matches for [league], or null (not requested now, refused, backing off, or failed). */
-    private suspend fun fetchLeague(league: String, inView: Boolean, fromMs: Long, toMs: Long, now: Long): List<NativeSportsMatch>? {
+    /** Drops cached days that are no longer yesterday / today / tomorrow (day rollover at Eastern midnight). */
+    private fun prune(currentDays: Set<String>) {
+        cache.keys.retainAll { it.day in currentDays }
+        lastAttemptMs.keys.retainAll { it.day in currentDays }
+    }
+
+    /** Fresh matches for one [league] and ESPN [day], or null (not requested now, refused, backing off, or failed). */
+    private suspend fun fetchDay(key: Key, league: String, day: LocalDate, inView: Boolean, now: Long): List<NativeSportsMatch>? {
         if (refused || now < backoffUntilMs || !networkAllowed()) return null
-        val last = lastAttemptMs[league]
-        val due = maxOf(MIN_INTERVAL_MS, interval(cache[league]?.matches, inView, now))
+        val last = lastAttemptMs[key]
+        val due = maxOf(MIN_INTERVAL_MS, interval(cache[key]?.matches, inView, now))
         if (last != null && now - last in 0 until due) return null
         val path = EspnScoreboard.pathFor(league) ?: return null
-        if (!budget.tryTake(now)) return null
-        lastAttemptMs[league] = now
+        if (!budget.tryTake(now)) return null // every single day request counts against the device budget
+        lastAttemptMs[key] = now
         val response = try {
-            transport.get(EspnScoreboard.url(path, fromMs, toMs))
+            transport.get(EspnScoreboard.url(path, day))
         } catch (c: CancellationException) {
             throw c
         } catch (_: Exception) {
@@ -114,7 +140,7 @@ class EspnSportsStatusFeed(
             response.code !in 200..299 -> return null
         }
         val parsed = EspnScoreboard.parse(response.body, path, now).map { stableUpdatedAt(it) }
-        cache[league] = LeagueCache(now, parsed)
+        cache[key] = LeagueCache(now, parsed)
         return parsed
     }
 

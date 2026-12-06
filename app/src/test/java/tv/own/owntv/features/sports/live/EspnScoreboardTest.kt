@@ -2,10 +2,12 @@ package tv.own.owntv.features.sports.live
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 
 /** ESPN scoreboard parsing on SAVED responses (test resources). No network. */
 class EspnScoreboardTest {
@@ -98,19 +100,69 @@ class EspnScoreboardTest {
         assertTrue(EspnScoreboard.parse(root.toString(), ncaab, fetched).isEmpty())
     }
 
-    @Test fun urlCarriesOnlyLeagueAndEasternDates() {
-        val from = Instant.parse("2026-12-06T03:00:00Z").toEpochMilli() // 5 Dec, 22:00 ET
-        val to = Instant.parse("2026-12-08T05:00:00Z").toEpochMilli()   // 8 Dec, 00:00 ET
+    @Test fun urlAsksForOneEasternDayWithOnlyDatesAndGroups() {
+        // ESPN answers 400 "Failed to get events endpoint." to dates=YYYYMMDD-YYYYMMDD ranges (seen live 6 Dec 2026).
         assertEquals(
-            "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20261205-20261208&limit=500&groups=50",
-            EspnScoreboard.url(ncaab, from, to),
+            "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20261205&groups=50",
+            EspnScoreboard.url(ncaab, LocalDate.of(2026, 12, 5)),
         )
         assertEquals(
-            "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=20261205-20261208&limit=500&groups=80",
-            EspnScoreboard.url(EspnScoreboard.pathFor("ncaaf")!!, from, to),
+            "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=20261206&groups=80",
+            EspnScoreboard.url(EspnScoreboard.pathFor("ncaaf")!!, LocalDate.of(2026, 12, 6)),
         )
+        val nfl = EspnScoreboard.url(EspnScoreboard.pathFor("nfl")!!, LocalDate.of(2027, 1, 3))
+        assertEquals("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20270103", nfl)
+        for (id in EspnScoreboard.supportedLeagueIds) {
+            val u = EspnScoreboard.url(EspnScoreboard.pathFor(id)!!, LocalDate.of(2026, 12, 6))
+            assertTrue(u, Regex("""scoreboard\?dates=\d{8}(&groups=\d+)?$""").containsMatchIn(u))
+            assertFalse(u, u.contains("-2026") || u.contains("limit="))
+        }
         assertNull(EspnScoreboard.pathFor("epl")) // soccer and fights are not part of the layer
         assertEquals(NativeLeagueMap.supportedLeagueIds, EspnScoreboard.supportedLeagueIds)
         for (id in EspnScoreboard.supportedLeagueIds) assertEquals(id, NativeLeagueMap.goatLeagueId(EspnScoreboard.pathFor(id)!!.leagueSlug))
+    }
+
+    // ---- ESPN days: US/Eastern, midnight rollover, daylight saving ---------------------------------
+
+    private fun ms(iso: String) = Instant.parse(iso).toEpochMilli()
+    private val wide = 7 * 86_400_000L
+
+    @Test fun daysAreTodayYesterdayTomorrowInEasternTime() {
+        val now = ms("2026-12-06T09:45:00Z") // 04:45 ET, Sunday 6 Dec
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 7)),
+            EspnScoreboard.daysFor(now - wide, now + wide, now),
+        )
+        // 03:00 UTC on 7 Dec is still 6 Dec in New York.
+        assertEquals(LocalDate.of(2026, 12, 6), EspnScoreboard.espnDay(ms("2026-12-07T03:00:00Z")))
+        // Only days overlapping the window are asked for.
+        assertEquals(listOf(LocalDate.of(2026, 12, 6)), EspnScoreboard.daysFor(now - 3_600_000L, now + 3_600_000L, now))
+    }
+
+    @Test fun midnightEasternRollsTheDays() {
+        val before = ms("2026-12-07T04:59:59Z") // 23:59:59 ET, 6 Dec (EST = UTC-5)
+        val after = ms("2026-12-07T05:00:00Z")  // 00:00:00 ET, 7 Dec
+        assertEquals(LocalDate.of(2026, 12, 6), EspnScoreboard.daysFor(before - wide, before + wide, before).first())
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 8)),
+            EspnScoreboard.daysFor(after - wide, after + wide, after),
+        )
+    }
+
+    @Test fun daylightSavingChangesUseTheRealEasternDayBoundaries() {
+        // Spring forward: 8 Mar 2026 starts 05:00Z (EST), 9 Mar starts 04:00Z (EDT).
+        assertEquals(LocalDate.of(2026, 3, 8), EspnScoreboard.espnDay(ms("2026-03-09T03:59:59Z")))
+        assertEquals(LocalDate.of(2026, 3, 9), EspnScoreboard.espnDay(ms("2026-03-09T04:00:00Z")))
+        val spring = ms("2026-03-08T12:00:00Z")
+        // A window ending 1 s before 9 Mar (EDT) starts excludes tomorrow; at the boundary it is included.
+        assertEquals(
+            listOf(LocalDate.of(2026, 3, 8), LocalDate.of(2026, 3, 7)),
+            EspnScoreboard.daysFor(spring - wide, ms("2026-03-09T03:59:59Z"), spring),
+        )
+        assertEquals(3, EspnScoreboard.daysFor(spring - wide, ms("2026-03-09T04:00:00Z"), spring).size)
+        // Fall back: 1 Nov 2026 is 25 h long (04:00Z .. 05:00Z next day).
+        assertEquals(LocalDate.of(2026, 11, 1), EspnScoreboard.espnDay(ms("2026-11-02T04:59:59Z")))
+        assertEquals(LocalDate.of(2026, 11, 2), EspnScoreboard.espnDay(ms("2026-11-02T05:00:00Z")))
+        assertEquals(LocalDate.of(2026, 10, 31), EspnScoreboard.espnDay(ms("2026-11-01T03:59:59Z")))
     }
 }

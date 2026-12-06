@@ -190,6 +190,12 @@ internal class StatusOverlaySportsApi(
     private var lastFeedLeagues: Set<String> = emptySet()
     /** A rollback / removal is owed: every delta answers Rejected until a /home reload succeeds. */
     private var reloadNeeded = false
+    /**
+     * Whether the last successful /home was loaded with the layer ON. A /home loaded while OFF sets nothing up
+     * (no leagues, no API events), so when the layer turns ON later (remote grant arriving) the next delta asks
+     * for a /home reload, which initialises it: no app restart, and still one refresh loop (the store's).
+     */
+    private var homeLoadedOn = false
 
     override suspend fun home(): SportsApiResult<SportsHomePayload> {
         val r = base.home()
@@ -197,7 +203,8 @@ internal class StatusOverlaySportsApi(
         return mutex.withLock {
             apiEvents.clear(); emitted.clear(); supplemental.clear(); loadedUntil.clear()
             reloadNeeded = false
-            if (!enabled()) { overlayActive = false; resetHybrid(); return@withLock r }
+            homeLoadedOn = enabled()
+            if (!homeLoadedOn) { overlayActive = false; resetHybrid(); return@withLock r }
             val now = clock()
             val hybrid = discover()
             if (!hybrid) resetHybrid()
@@ -242,6 +249,8 @@ internal class StatusOverlaySportsApi(
             // (the store reloads /home on Rejected); no device data is served again.
             if (!on && (overlayActive || supplemental.isNotEmpty())) reloadNeeded = true
             if (on && !hybrid && supplemental.isNotEmpty()) reloadNeeded = true
+            // Switched ON since /home was loaded OFF: reload /home in this same refresh to set the layer up.
+            if (on && !homeLoadedOn) reloadNeeded = true
             if (reloadNeeded && !hybrid) resetHybrid()
             reloadNeeded
         }

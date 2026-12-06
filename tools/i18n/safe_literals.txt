@@ -1181,8 +1181,6 @@
 1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	profile playlists unavailable — Sports channels stay hidden
 2	empty	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	\0
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	&groups=$it
-1	uri	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	&limit=500
-1	uri	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	-
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	/scoreboard?dates=
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	50
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	80
