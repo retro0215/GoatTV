@@ -161,7 +161,11 @@ val dataModule = module {
     factory {
         tv.own.owntv.features.sports.live.SportsGameCenterConfig.create(
             resolver = get(),
-            production = tv.own.owntv.features.sports.live.GameCenterApiSource(get<tv.own.owntv.features.sports.live.SportsApiClient>()),
+            // GoatTV Test under the device-feed grant adds its own ESPN summary of the opened game (customers: unchanged).
+            production = tv.own.owntv.features.sports.live.SportsFeedWiring.gameCenter(
+                tv.own.owntv.features.sports.live.GameCenterApiSource(get<tv.own.owntv.features.sports.live.SportsApiClient>()),
+                get(),
+            ),
         )
     }
     // Per-content TMDB name overrides (plan §11.2 U5b): DataStore side-store, no Room schema change.

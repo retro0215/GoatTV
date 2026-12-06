@@ -121,12 +121,14 @@ internal object GameCenterApi {
             else -> GameCenterAvailability.UNAVAILABLE // includes values this app version doesn't know
         }
         val refreshMs = dto.refreshAfterSeconds?.coerceIn(MIN_REFRESH_SECONDS, MAX_REFRESH_SECONDS)?.times(1000)
+        val phase = phaseOf(dto.phase)
         if (availability != GameCenterAvailability.AVAILABLE) {
-            return GameCenterDetail(dto.eventId, availability, refreshAfterMs = refreshMs)
+            return GameCenterDetail(dto.eventId, availability, refreshAfterMs = refreshMs, phase = phase)
         }
         return GameCenterDetail(
             eventId = dto.eventId,
             availability = availability,
+            phase = phase,
             stale = dto.stale,
             refreshAfterMs = refreshMs,
             live = dto.situation?.let(::situation),
@@ -138,6 +140,15 @@ internal object GameCenterApi {
             },
             scoring = dto.scoring.map { GameCenterScoringPlay(it.period, it.clock, side(it.side), it.text) },
         )
+    }
+
+    /** `gameCenter.phase` (PREGAME, LIVE, FINAL, OTHER); null when absent or unknown to this version. */
+    fun phaseOf(raw: String?): GameCenterPhase? = when (raw) {
+        "PREGAME" -> GameCenterPhase.UPCOMING
+        "LIVE" -> GameCenterPhase.LIVE
+        "FINAL" -> GameCenterPhase.FINAL
+        "OTHER" -> GameCenterPhase.INTERRUPTED
+        else -> null
     }
 
     /** Backend order is "most useful first"; MLB errors live in the line-score extras (R-H-E). */

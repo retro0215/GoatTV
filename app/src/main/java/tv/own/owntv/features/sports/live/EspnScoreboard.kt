@@ -38,7 +38,7 @@ internal object EspnScoreboard {
 
     val supportedLeagueIds: Set<String> get() = PATHS.keys
 
-    private const val BASE = "https://site.api.espn.com/apis/site/v2/sports/"
+    internal const val BASE = "https://site.api.espn.com/apis/site/v2/sports/"
     private val ESPN_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd")
     private val ESPN_ZONE: ZoneId = ZoneId.of("America/New_York")
 

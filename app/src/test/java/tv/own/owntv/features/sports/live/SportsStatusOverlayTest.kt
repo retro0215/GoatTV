@@ -295,4 +295,20 @@ class SportsStatusOverlayTest {
 
     private fun slateEvent(store: SportsLiveStore, id: String): SportsEvent =
         (store.state.value as SportsLiveState.Content).slate.eventsById.getValue(id)
+
+    // ---- which ESPN game each event is (device Game Center) ------------------------------------------------
+
+    @Test fun pairedAndDiscoveredEventsReportTheirEspnGame() = runBlocking {
+        val api = FakeApi(listOf(event("evt_sec000000000001")))
+        val other = match(
+            home = NativeCompetitor("Texas Longhorns", "Texas", "TEX", null), away = NativeCompetitor("Ohio State Buckeyes", "Ohio State", "OSU", null),
+        ).copy(providerEventId = "402")
+        val refs = HashMap<String, NativeSportsMatch>()
+        val wrapped = api.withStatusOverlay(FakeFeed(listOf(match(), other)), { true }, { t0 }, discover = { true }, onRef = { id, m -> refs[id] = m })
+        val home = (wrapped.home() as SportsApiResult.Success).value
+        assertEquals("401", refs["evt_sec000000000001"]?.providerEventId) // the paired backend event
+        val discovered = home.events.single { SportsHybridDiscovery.isDeviceEventId(it.id) }
+        assertEquals("402", refs[discovered.id]?.providerEventId) // the device-discovered game
+        assertEquals(2, refs.size)
+    }
 }

@@ -156,7 +156,9 @@ fun SportsApi.withStatusOverlay(
     linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None,
     /** Runtime switch for [linker] (channel match); off → discovered games lose linked data on the next refresh. */
     linking: () -> Boolean = { true },
-): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues)
+    /** Told which ESPN game each emitted event is (on-demand Game Center summaries). */
+    onRef: (eventId: String, match: NativeSportsMatch) -> Unit = { _, _ -> },
+): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef)
 
 const val FEED_MIN_INTERVAL_MS = 15_000L
 const val FEED_MAX_STALE_MS = 10 * 60_000L
@@ -171,6 +173,8 @@ internal class StatusOverlaySportsApi(
     private val linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None,
     private val linking: () -> Boolean = { true },
     private val onActiveLeagues: (Set<String>) -> Unit = {},
+    /** Told which ESPN game each emitted event is (paired backend events, discovered and linked games). */
+    private val onRef: (eventId: String, match: NativeSportsMatch) -> Unit = { _, _ -> },
 ) : SportsApi {
     private val mutex = Mutex()
     /** Last API version of each event (window-pruned), and what we last emitted for it. */
@@ -299,6 +303,7 @@ internal class StatusOverlaySportsApi(
     private suspend fun overlaid(events: List<SportsEvent>, hybrid: Boolean): List<SportsEvent> {
         if (events.none { it.leagueId in NativeLeagueMap.supportedLeagueIds }) return events
         val matches = feedMatches(clock(), events.map { it.leagueId }) ?: return events
+        SportsStatusOverlay.pair(events, matches).forEach { (id, m) -> onRef(id, m) }
         val out = SportsStatusOverlay.overlay(events, matches, withSchedule = hybrid)
         if (out.indices.any { out[it] !== events[it] }) overlayActive = true
         return out
@@ -351,11 +356,12 @@ internal class StatusOverlaySportsApi(
             }
         }
         return found.mapNotNull { d ->
+            onRef(d.event.id, d.match)
             // An answer for an earlier start / teams / broadcasts is not applied (the game is asked again).
             when (val a = links[d.event.id]?.takeIf { it.key == linkKey(d.match) }?.answer) {
                 is SportsLinkAnswer.Stored ->
                     if (a.event.id in apiEvents) null // the backend already returned it itself
-                    else SportsStatusOverlay.apply(a.event, d.match, withSchedule = true) ?: a.event
+                    else (SportsStatusOverlay.apply(a.event, d.match, withSchedule = true) ?: a.event).also { onRef(it.id, d.match) }
                 // Same dev_ id; refs are verified locally (SportsChannelResolver) before anything is offered.
                 is SportsLinkAnswer.Channels -> if (a.refs.isEmpty()) d.event else d.event.copy(channels = a.refs)
                 SportsLinkAnswer.Unresolvable, null -> d.event

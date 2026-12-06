@@ -131,24 +131,49 @@ object SportsFeedWiring {
     internal fun linkerFor(channelMatch: (suspend (String) -> SportsApiResult<List<SportsChannelMatch.Answer>>)?): SportsDiscoveryLinker =
         if (SportsFeedFlags.matchBuild && channelMatch != null) BackendChannelMatchLinker(channelMatch) else SportsDiscoveryLinker.None
 
+    /** One ESPN connection for the process: scoreboard feed and Game Center summaries share it (network gate only). */
+    private class Espn(val transport: OkHttpEspnTransport, val access: EspnAccess, val summaries: EspnSummaryClient)
+
+    @Volatile
+    private var espn: Espn? = null
+
+    @Synchronized
+    private fun espn(sharedClient: OkHttpClient): Espn = espn ?: run {
+        val transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME))
+        SportsDeviceFeedRemote.onDisabled(transport::cancelAll) // kill switch off: abandon calls in flight
+        // One budget for every device ESPN request (scoreboard days and summaries), one refusal / back-off state.
+        val access = EspnAccess(budget = EspnRequestBudget(perMinute = 6, burst = 3))
+        val summaries = EspnSummaryClient(transport, access, networkAllowed = SportsFeedFlags::network)
+        SportsDeviceFeedRemote.onDisabled { SportsEspnRefs.clear(); summaries.clear() } // no device data kept once off
+        Espn(transport, access, summaries).also { espn = it }
+    }
+
     /** The feed: live ESPN only when the network gate is on (never at present), otherwise none. */
     internal fun feedFor(sharedClient: OkHttpClient): SportsStatusFeed =
         if (SportsFeedFlags.networkBuild) {
-            val transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME))
-            SportsDeviceFeedRemote.onDisabled(transport::cancelAll) // kill switch off: abandon calls in flight
+            val e = espn(sharedClient)
             EspnSportsStatusFeed(
-                transport = transport,
+                transport = e.transport,
                 networkAllowed = SportsFeedFlags::network,
                 interval = EspnPollingPolicy::intervalMs, // adaptive: live/soon/later/quiet x in view or not
                 inView = { SportsFeedFocus.leagues },
                 visible = { SportsFeedFocus.visible }, // no request while Sports is not on screen
-                budget = EspnRequestBudget(perMinute = 6, burst = 3),
                 active = { SportsFeedFocus.activeLeagues }, // off-season leagues: hourly discovery only
                 onPopulating = { SportsFeedFocus.populating = it },
+                access = e.access,
             )
         } else {
             SportsStatusFeed.Disabled
         }
+
+    /**
+     * Game Center: the backend [production] source, plus this device's own ESPN summary for the opened game when
+     * the backend has none, a stale one or one behind the scoreboard (network gate + remote grant only). Every
+     * customer build (network gate off) gets [production] itself.
+     */
+    fun gameCenter(production: GameCenterDetailSource, sharedClient: OkHttpClient): GameCenterDetailSource =
+        if (!SportsFeedFlags.networkBuild) production
+        else DeviceSummaryGameCenterSource(production, espn(sharedClient).summaries, enabled = SportsFeedFlags::network)
 
     internal fun decorate(base: SportsApi, feed: SportsStatusFeed, linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None): SportsApi =
         base.withStatusOverlay(
@@ -158,6 +183,7 @@ object SportsFeedWiring {
             linker = linker,
             linking = SportsFeedFlags::channelMatch,
             onActiveLeagues = { SportsFeedFocus.activeLeagues = it },
+            onRef = { id, m -> if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m) },
         )
 
     /** The store refreshes every 30 s while the live feed fills (GoatTV Test under a grant only; never customers). */

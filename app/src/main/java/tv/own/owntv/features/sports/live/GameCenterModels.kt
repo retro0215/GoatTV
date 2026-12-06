@@ -27,6 +27,8 @@ data class GameCenterDetail(
     /** Box score groups for Game Details (not shown in the preview). */
     val playerGroups: List<GameCenterPlayerGroup> = emptyList(),
     val scoring: List<GameCenterScoringPlay> = emptyList(),
+    /** The state the snapshot describes (null when not stated); used to never prefer an older snapshot. */
+    val phase: GameCenterPhase? = null,
 )
 
 /** The backend's `gameCenter.availability`, exactly. */
