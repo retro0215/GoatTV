@@ -1,8 +1,10 @@
 package tv.own.owntv.features.sports.live
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.TreeSet
 import kotlin.math.abs
@@ -25,9 +27,13 @@ object SportsStatusOverlay {
     const val START_TOLERANCE_MS = 3 * 3_600_000L
     private const val MAX_DETAIL = 32
 
-    fun overlay(events: List<SportsEvent>, matches: List<NativeSportsMatch>, withSchedule: Boolean = false): List<SportsEvent> {
+    fun overlay(
+        events: List<SportsEvent>,
+        matches: List<NativeSportsMatch>,
+        withSchedule: Boolean = false,
+        pairs: Map<String, NativeSportsMatch> = pair(events, matches),
+    ): List<SportsEvent> {
         if (events.isEmpty() || matches.isEmpty()) return events
-        val pairs = pair(events, matches)
         if (pairs.isEmpty()) return events
         return events.map { e -> pairs[e.id]?.let { apply(e, it, withSchedule) } ?: e }
     }
@@ -35,12 +41,12 @@ object SportsStatusOverlay {
     /** GoatTV event id → its uniquely paired native match. */
     internal fun pair(events: List<SportsEvent>, matches: List<NativeSportsMatch>): Map<String, NativeSportsMatch> {
         val candidates = events.filter { it.isTeamEvent && it.fight == null && it.leagueId in NativeLeagueMap.supportedLeagueIds }
+            .groupBy { it.leagueId }
         val byEvent = HashMap<String, MutableList<NativeSportsMatch>>()
         val byMatch = HashMap<NativeSportsMatch, MutableList<String>>()
         for (m in matches) {
             val league = NativeLeagueMap.goatLeagueId(m.leagueSlug) ?: continue
-            for (e in candidates) {
-                if (e.leagueId != league) continue
+            for (e in candidates[league].orEmpty()) {
                 if (abs(e.startTimeMs - m.startTimeMs) > START_TOLERANCE_MS) continue
                 if (!sameTeam(e.home!!, m.home) || !sameTeam(e.away!!, m.away)) continue
                 byEvent.getOrPut(e.id) { mutableListOf() }.add(m)
@@ -90,7 +96,16 @@ object SportsStatusOverlay {
 
     internal fun cleanDetail(raw: String?): String? = raw?.trim()?.take(MAX_DETAIL)?.takeIf { it.isNotEmpty() }
 
-    internal fun norm(s: String?): String = s.orEmpty().lowercase().replace(Regex("[^a-z0-9]"), "")
+    /**
+     * Lower-case letters and digits only. A plain character filter: the regex this replaced was compiled on every
+     * call, and pairing compares every API event with every feed game (device ANRs, 6 Dec 2026).
+     */
+    internal fun norm(s: String?): String {
+        if (s.isNullOrEmpty()) return ""
+        val out = StringBuilder(s.length)
+        for (ch in s.lowercase()) if (ch in 'a'..'z' || ch in '0'..'9') out.append(ch)
+        return out.toString()
+    }
 
     internal fun sameTeam(t: SportsTeam, c: NativeCompetitor): Boolean =
         teamIdentity(t.name, t.shortName, t.abbreviation, c.displayName, c.shortDisplayName, c.abbreviation) == TeamIdentity.SAME
@@ -303,8 +318,12 @@ internal class StatusOverlaySportsApi(
     private suspend fun overlaid(events: List<SportsEvent>, hybrid: Boolean): List<SportsEvent> {
         if (events.none { it.leagueId in NativeLeagueMap.supportedLeagueIds }) return events
         val matches = feedMatches(clock(), events.map { it.leagueId }) ?: return events
-        SportsStatusOverlay.pair(events, matches).forEach { (id, m) -> onRef(id, m) }
-        val out = SportsStatusOverlay.overlay(events, matches, withSchedule = hybrid)
+        // Pairing is CPU work over every event × game: never on the caller's (main) thread, and done once.
+        val (pairs, out) = withContext(Dispatchers.Default) {
+            val p = SportsStatusOverlay.pair(events, matches)
+            p to SportsStatusOverlay.overlay(events, matches, withSchedule = hybrid, pairs = p)
+        }
+        pairs.forEach { (id, m) -> onRef(id, m) }
         if (out.indices.any { out[it] !== events[it] }) overlayActive = true
         return out
     }
@@ -317,7 +336,8 @@ internal class StatusOverlaySportsApi(
         val matches = feedMatches(now, emptyList()) ?: return null
         val from = now - SportsSlateLogic.HOME_PAST_MS
         val windows = loadedUntil.filterKeys { only == null || it in only }.mapValues { (_, until) -> from..until }
-        val found = SportsHybridDiscovery.discover(apiEvents.values, matches, windows)
+        val known = apiEvents.values.toList()
+        val found = withContext(Dispatchers.Default) { SportsHybridDiscovery.discover(known, matches, windows) }
         val out = SportsChannelMatch.withoutConflicts(linked(found, now).distinctBy { it.id }, apiEvents.values)
         if (out.isNotEmpty()) overlayActive = true
         return out

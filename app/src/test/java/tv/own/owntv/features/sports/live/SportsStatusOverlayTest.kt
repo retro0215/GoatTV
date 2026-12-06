@@ -311,4 +311,33 @@ class SportsStatusOverlayTest {
         assertEquals("402", refs[discovered.id]?.providerEventId) // the device-discovered game
         assertEquals(2, refs.size)
     }
+
+    @Test fun normKeepsLowercaseLettersAndDigitsOnly() {
+        assertEquals("texasamaggies", SportsStatusOverlay.norm("Texas A&M Aggies"))
+        assertEquals("stjohnsredstorm", SportsStatusOverlay.norm("St. John's Red Storm"))
+        assertEquals("49ers", SportsStatusOverlay.norm(" 49ers "))
+        assertEquals("sanjosstate", SportsStatusOverlay.norm("San José State")) // accents dropped, as before
+        assertEquals("", SportsStatusOverlay.norm(null))
+        assertEquals("", SportsStatusOverlay.norm("--"))
+    }
+
+    @Test fun pairingAFullSlateIsFastAndOffTheMainThread() {
+        // Device ANRs 6 Dec 2026: pairing ran on the main thread and compiled a regex per name comparison.
+        val events = (0 until 400).map { i ->
+            event("evt_$i", home = team("ncaab.h$i", "Home Team $i", "Home $i", "H$i"), away = team("ncaab.a$i", "Away Team $i", "Away $i", "A$i"), league = "ncaab")
+        }
+        val matches = (0 until 400).map { i ->
+            match(slug = "mens-college-basketball", home = NativeCompetitor("Home Team $i", "Home $i", "H$i", "1"), away = NativeCompetitor("Away Team $i", "Away $i", "A$i", "2"))
+        }
+        val t = System.nanoTime()
+        val pairs = SportsStatusOverlay.pair(events, matches)
+        val ms = (System.nanoTime() - t) / 1_000_000
+        assertEquals(400, pairs.size)
+        assertTrue("pairing took $ms ms", ms < 1_500)
+        val src = java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt")
+            .let { if (it.exists()) it else java.io.File("app/" + it.path) }.readText()
+        assertTrue(src.contains("withContext(Dispatchers.Default) {\n            val p = SportsStatusOverlay.pair(events, matches)"))
+        assertTrue(src.contains("withContext(Dispatchers.Default) { SportsHybridDiscovery.discover("))
+        assertFalse(src.contains("Regex(\"[^a-z0-9]\")"))
+    }
 }
