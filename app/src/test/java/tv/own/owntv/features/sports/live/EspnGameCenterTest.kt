@@ -1,5 +1,7 @@
 package tv.own.owntv.features.sports.live
 
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -40,7 +42,7 @@ class EspnGameCenterTest {
     private val ref = SportsEspnRefs.Ref("nba", "401909452", NativeMatchState.POST, now - 3 * 3_600_000L)
 
     private fun client(t: EspnTransport, access: EspnAccess = EspnAccess(EspnRequestBudget(6, 3))) =
-        EspnSummaryClient(t, access, { allowed }, { now })
+        EspnSummaryClient(t, access, { allowed }, { now }, settle = {})
 
     @Before fun setUp() = SportsEspnRefs.clear()
     @After fun tearDown() = SportsEspnRefs.clear()
@@ -217,8 +219,50 @@ class EspnGameCenterTest {
     @Test fun whenNoSummaryCanBeHadTheBackendAnswerStands() = runBlocking {
         val pending = backendDetail(null, availability = GameCenterAvailability.PENDING)
         val t = Espn(code = 500) { "" }
-        assertEquals(pending, source(Backend(pending), t).fetch(evt))
+        // Not refused, not backing off: the backend answer stands and the device asks again in 30 s.
+        assertEquals(GameCenterFetch.Loaded(pending.detail.copy(refreshAfterMs = 30_000L)), source(Backend(pending), t).fetch(evt))
         assertTrue(source(Backend(pending), Espn(code = 500) { "" }).fetch(dev) is GameCenterFetch.Failed)
+    }
+
+    @Test fun aBudgetShortSummaryIsAskedAgainIn30sNotOnTheBackendsSchedule() = runBlocking {
+        // Device check 6 Dec: a stale PREGAME snapshot of a live game carried a 120 s hint, so the device summary
+        // waited two minutes after a budget miss; a final's snapshot without a hint was never asked again.
+        val access = EspnAccess(EspnRequestBudget(6, 3))
+        val t = Espn { saved("nba") }
+        for (hint in listOf(120_000L, null)) {
+            val behind = GameCenterFetch.Loaded(GameCenterDetail(evt, GameCenterAvailability.AVAILABLE, phase = GameCenterPhase.UPCOMING, refreshAfterMs = hint))
+            repeat(3) { access.budget.tryTake(now) } // the scoreboard spent the burst
+            val s = DeviceSummaryGameCenterSource(Backend(behind), client(t, access), { true }, { ref }, { now })
+            val got = s.fetch(evt) as GameCenterFetch.Loaded
+            assertEquals(GameCenterPhase.UPCOMING, got.detail.phase)
+            assertEquals(30_000L, got.detail.refreshAfterMs)
+        }
+        assertTrue(t.urls.isEmpty())
+    }
+
+    @Test fun afterARefusalTheBackendScheduleIsKept() = runBlocking {
+        val access = EspnAccess(EspnRequestBudget(6, 3))
+        access.onStatus(403, null, now, EspnSportsStatusFeed.MIN_BACKOFF_MS)
+        val behind = GameCenterFetch.Loaded(GameCenterDetail(evt, GameCenterAvailability.AVAILABLE, phase = GameCenterPhase.UPCOMING, refreshAfterMs = 120_000L))
+        val t = Espn { saved("nba") }
+        val got = DeviceSummaryGameCenterSource(Backend(behind), client(t, access), { true }, { ref }, { now }).fetch(evt) as GameCenterFetch.Loaded
+        assertEquals(120_000L, got.detail.refreshAfterMs)
+        assertTrue(t.urls.isEmpty())
+    }
+
+    @Test fun aCardOnlyPassedOverSpendsNoRequestAndNoToken() = runBlocking {
+        val access = EspnAccess(EspnRequestBudget(6, 3))
+        val t = Espn { saved("nba") }
+        val c = EspnSummaryClient(t, access, { true }, { now }, settle = { kotlinx.coroutines.delay(60_000) })
+        val job = launch { c.summary(ref, evt) }
+        kotlinx.coroutines.yield()
+        job.cancelAndJoin() // focus moved on during the settle
+        assertTrue(t.urls.isEmpty())
+        assertEquals(0, c.requests)
+        repeat(3) { assertTrue(access.budget.tryTake(now)) } // the whole burst is still there
+        // and a Game Center that stays open is asked as usual
+        val open = EspnSummaryClient(t, EspnAccess(EspnRequestBudget(6, 3)), { true }, { now }, settle = {})
+        assertTrue(open.summary(ref, evt) is EspnSummaryClient.Result.Got)
     }
 
     @Test fun withoutTheGrantOrAPairedGameItIsExactlyTheBackend() = runBlocking {
@@ -233,7 +277,7 @@ class EspnGameCenterTest {
     @Test fun aLiveSummaryThatCouldNotBeRefreshedIsMarkedDelayed() = runBlocking {
         val access = EspnAccess(EspnRequestBudget(6, 3))
         val t = Espn { withState("in", "STATUS_IN_PROGRESS") }
-        val s = DeviceSummaryGameCenterSource(Backend(GameCenterFetch.Failed()), EspnSummaryClient(t, access, { true }, { now }), { true },
+        val s = DeviceSummaryGameCenterSource(Backend(GameCenterFetch.Failed()), EspnSummaryClient(t, access, { true }, { now }, settle = {}), { true },
             { ref.copy(state = NativeMatchState.IN) }, { now })
         assertFalse((s.fetch(evt) as GameCenterFetch.Loaded).detail.stale)
         now += 100_000

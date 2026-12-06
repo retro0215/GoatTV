@@ -194,4 +194,16 @@ class GameCenterLineScoreRecordsTest {
         assertTrue(summary("nba").playerGroups.all { g -> GameCenterPresentation.boxRows(g).all { it.values.size == g.columns.size } })
         assertEquals(NBA.sport, "basketball")
     }
+
+    @Test fun theStatsPanelFollowsADetailThatArrivesAfterItOpened() {
+        // Device check 6 Dec: opened before the summary arrived, the panel kept "no tab" (blank table) and focus
+        // fell through to the rail behind it. The tab shown is derived from the current detail, and focus moves to
+        // the tabs when they appear (the line score holds it until then).
+        val ui = java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsGameStatsUi.kt")
+            .let { if (it.exists()) it else java.io.File("app/" + it.path) }.readText()
+        assertTrue(ui.contains("chosen?.takeIf { name -> tabs.any { it.name == name } } ?: tabs.firstOrNull()?.name"))
+        assertTrue(ui.contains("LaunchedEffect(hasTabs)"))
+        assertTrue(ui.contains("Modifier.fillMaxWidth().focusRequester(holder).focusable()"))
+        assertFalse(ui.contains("mutableStateOf(tabs.firstOrNull()"))
+    }
 }

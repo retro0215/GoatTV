@@ -1,5 +1,6 @@
 package tv.own.owntv.features.sports.live
 
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,6 +16,8 @@ import org.json.JSONObject
  * No provider ids, URLs or headshots leave this file: players carry names only.
  */
 internal object EspnSummary {
+    private const val TAG = "SportsGameCenter"
+
 
     enum class Sport { FOOTBALL, BASKETBALL, HOCKEY, BASEBALL }
 
@@ -368,15 +371,22 @@ internal object EspnSummary {
             for (g in team.optJSONArray("statistics").objects()) {
                 val keys = g.optJSONArray("keys").strings()
                 val labels = g.optJSONArray("labels").strings()
-                if (keys.isEmpty() || labels.size != keys.size) continue
                 val groupKey = g.str("name", 32) ?: g.str("type", 32) ?: "players"
+                if (keys.isEmpty() || labels.size != keys.size) {
+                    Log.d(TAG, "box $groupKey skipped keys=${keys.size} labels=${labels.size}")
+                    continue
+                }
+                var unaligned = 0
                 val rows = g.optJSONArray("athletes").objects().mapNotNull { a ->
                     val name = playerName(a.optJSONObject("athlete")) ?: return@mapNotNull null
                     val stats = a.optJSONArray("stats")
                     val values: List<String?> = (0 until (stats?.length() ?: 0)).map { stats!!.strAt(it, 12) }
+                    if (values.isNotEmpty() && values.size != keys.size) unaligned++
                     // A player who did not play has no stat line: the row stays, with no values (never zeros).
                     Pair(name, if (values.size == keys.size) values else emptyList<String?>())
                 }
+                // Shape only (group name and sizes), never names or values: why a group shows no lines.
+                if (unaligned > 0) Log.d(TAG, "box $groupKey keys=${keys.size} unaligned=$unaligned/${rows.size}")
                 if (rows.isEmpty()) continue
                 groups += GameCenterResponseDto.BoxGroupDto(GROUP_LABELS[groupKey] ?: groupKey, labels, rows)
             }

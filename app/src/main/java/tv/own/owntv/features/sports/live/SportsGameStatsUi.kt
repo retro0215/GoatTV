@@ -97,10 +97,14 @@ internal fun SportsGameStatsPanel(event: SportsEvent, detail: GameCenterDetail, 
         if (detail.playerGroups.any { it.side == GameCenterSide.HOME && GameCenterPresentation.boxRows(it).isNotEmpty() }) add(StatsTab.HOME)
         if (detail.scoring.isNotEmpty()) add(StatsTab.SCORING)
     }
-    var selected by rememberSaveable { mutableStateOf(tabs.firstOrNull()?.name) }
+    // The detail keeps refreshing while the panel is open (a summary can arrive after it opened): the tab shown is
+    // the chosen one while it still exists, else the first; focus moves to the tabs as soon as there are any.
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = chosen?.takeIf { name -> tabs.any { it.name == name } } ?: tabs.firstOrNull()?.name
+    val hasTabs = tabs.isNotEmpty()
     val firstTab = remember { FocusRequester() }
-    val area = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { if (tabs.isNotEmpty()) firstTab.requestFocus() else area.requestFocus() } }
+    val holder = remember { FocusRequester() }
+    LaunchedEffect(hasTabs) { runCatching { if (hasTabs) firstTab.requestFocus() else holder.requestFocus() } }
 
     Box(
         modifier = Modifier.fillMaxSize().modalScrim().trapAllFocusExit().focusGroup().longPressMenuGuard(),
@@ -120,8 +124,11 @@ internal fun SportsGameStatsPanel(event: SportsEvent, detail: GameCenterDetail, 
                 )
                 if (detail.stale) Text(stringResource(R.string.sports_gc_stale), style = MaterialTheme.typography.labelMedium, color = CardTextMuted)
             }
-            detail.lineScore?.let { GameLineScoreTable(event, it, compact = false, modifier = Modifier.fillMaxWidth()) }
-            if (tabs.isNotEmpty()) {
+            // Without tabs the table itself holds focus, so the D-pad never reaches the screen behind the panel.
+            Box(modifier = if (hasTabs) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().focusRequester(holder).focusable()) {
+                detail.lineScore?.let { GameLineScoreTable(event, it, compact = false, modifier = Modifier.fillMaxWidth()) }
+            }
+            if (hasTabs) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     tabs.forEachIndexed { i, tab ->
                         val label = when (tab) {
@@ -129,10 +136,10 @@ internal fun SportsGameStatsPanel(event: SportsEvent, detail: GameCenterDetail, 
                             StatsTab.HOME -> event.home?.name.orEmpty()
                             StatsTab.SCORING -> stringResource(R.string.sports_gc_scoring)
                         }
-                        TabChip(label, selected == tab.name, onClick = { selected = tab.name }, modifier = if (i == 0) Modifier.focusRequester(firstTab) else Modifier)
+                        TabChip(label, selected == tab.name, onClick = { chosen = tab.name }, modifier = if (i == 0) Modifier.focusRequester(firstTab) else Modifier)
                     }
                 }
-                ScrollArea(Modifier.fillMaxWidth().height(300.dp).focusRequester(area), key = selected) {
+                ScrollArea(Modifier.fillMaxWidth().height(300.dp), key = selected) {
                     when (selected) {
                         StatsTab.AWAY.name -> BoxScore(detail.playerGroups.filter { it.side == GameCenterSide.AWAY })
                         StatsTab.HOME.name -> BoxScore(detail.playerGroups.filter { it.side == GameCenterSide.HOME })
