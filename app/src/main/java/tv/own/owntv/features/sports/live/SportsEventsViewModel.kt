@@ -213,6 +213,8 @@ class SportsEventsViewModel(
                 }
                 // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
                 store.refreshNowIfFailing()
+                // GoatTV Test device feed not filled yet: ask now, so the league in view appears first and quickly.
+                store.refreshSoonIfFilling()
                 // ...and the moment the network returns while it is failing (a change only; not the current value).
                 launch {
                     connectivity.isOnline

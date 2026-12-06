@@ -143,6 +143,8 @@ object SportsFeedWiring {
                 inView = { SportsFeedFocus.leagues },
                 visible = { SportsFeedFocus.visible }, // no request while Sports is not on screen
                 budget = EspnRequestBudget(perMinute = 6, burst = 3),
+                active = { SportsFeedFocus.activeLeagues }, // off-season leagues: hourly discovery only
+                onPopulating = { SportsFeedFocus.populating = it },
             )
         } else {
             SportsStatusFeed.Disabled
@@ -155,5 +157,9 @@ object SportsFeedWiring {
             discover = SportsFeedFlags::hybrid,
             linker = linker,
             linking = SportsFeedFlags::channelMatch,
+            onActiveLeagues = { SportsFeedFocus.activeLeagues = it },
         )
+
+    /** The store refreshes every 30 s while the live feed fills (GoatTV Test under a grant only; never customers). */
+    fun fastRefresh(): Boolean = SportsFeedFlags.network() && SportsFeedFocus.populating
 }

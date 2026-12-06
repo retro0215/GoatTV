@@ -8,11 +8,17 @@ package tv.own.owntv.features.sports.live
 object SportsFeedFocus {
     @Volatile var visible: Boolean = false
     @Volatile var leagues: Set<String> = emptySet()
+    /** Leagues with backend games in the loaded window (set by the overlay); null until the first /home. */
+    @Volatile var activeLeagues: Set<String>? = null
+    /** The feed still has active league-days it has never asked (set by the feed): the store refreshes faster. */
+    @Volatile var populating: Boolean = true
 
     /** Tests only. */
     internal fun reset() {
         visible = false
         leagues = emptySet()
+        activeLeagues = null
+        populating = true
     }
 }
 
@@ -58,6 +64,34 @@ object EspnPollingPolicy {
 }
 
 /**
+ * Everything every device ESPN request shares (scoreboard feed and Game Center summaries): the one [budget]
+ * (6 a minute), the refusal stop (401/403: nothing more for the rest of the process) and the 429 back-off.
+ */
+class EspnAccess(val budget: EspnRequestBudget = EspnRequestBudget.Unlimited) {
+    @Volatile var refused: Boolean = false
+        private set
+    @Volatile var backoffUntilMs: Long = 0L
+        private set
+    /** Last time an open Game Center asked for a summary: the scoreboard then leaves it one token. */
+    @Volatile private var detailWantedAtMs: Long = Long.MIN_VALUE
+
+    fun blocked(now: Long): Boolean = refused || now < backoffUntilMs
+
+    /** Records an answer's status: 401/403 refuse for good, 429 backs off (Retry-After, at least [minBackoffMs]). */
+    fun onStatus(code: Int, retryAfterSeconds: Long?, now: Long, minBackoffMs: Long) {
+        when (code) {
+            401, 403 -> refused = true
+            429 -> backoffUntilMs = now + maxOf(minBackoffMs, (retryAfterSeconds ?: 0L) * 1000)
+        }
+    }
+
+    fun detailWanted(now: Long) { detailWantedAtMs = now }
+
+    /** Tokens the scoreboard must leave for an open Game Center (one, while one asked within the last minute). */
+    fun scoreboardKeep(now: Long): Int = if (detailWantedAtMs != Long.MIN_VALUE && now - detailWantedAtMs in 0 until 60_000L) 1 else 0
+}
+
+/**
  * Device request budget for the ESPN feed: a token bucket, [perMinute] tokens a minute, at most [burst] saved.
  * A request beyond it waits for the next refresh that finds a token (in-view leagues are asked first).
  */
@@ -70,12 +104,13 @@ class EspnRequestBudget(
     private var credit = burst * TOKEN
     private var lastMs = Long.MIN_VALUE
 
+    /** Takes one token; [keep] tokens must remain afterwards (a token held back for an open Game Center). */
     @Synchronized
-    fun tryTake(now: Long): Boolean {
+    fun tryTake(now: Long, keep: Int = 0): Boolean {
         if (unlimited) return true
         if (lastMs != Long.MIN_VALUE && now > lastMs) credit = minOf(burst * TOKEN, credit + (now - lastMs) * perMinute)
         if (lastMs == Long.MIN_VALUE || now > lastMs) lastMs = now
-        if (credit < TOKEN) return false
+        if (credit < (1 + keep.coerceAtLeast(0)) * TOKEN) return false
         credit -= TOKEN
         return true
     }

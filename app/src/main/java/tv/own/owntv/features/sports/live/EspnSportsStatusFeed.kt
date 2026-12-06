@@ -50,6 +50,15 @@ class EspnSportsStatusFeed(
     private val inView: () -> Set<String> = { emptySet() },
     private val visible: () -> Boolean = { true },
     private val budget: EspnRequestBudget = EspnRequestBudget.Unlimited,
+    /**
+     * Leagues with backend games in the loaded window (null = unknown: every league counts as active). An inactive
+     * league (off season) is asked last and at most every [INACTIVE_INTERVAL_MS] (new-game discovery only).
+     */
+    private val active: () -> Set<String>? = { null },
+    /** Told after every refresh whether an active league-day has never been asked yet (initial population). */
+    private val onPopulating: (Boolean) -> Unit = {},
+    /** Shared with Game Center summaries: budget, refusal and back-off (default: this feed's own, over [budget]). */
+    private val access: EspnAccess = EspnAccess(budget),
 ) : SportsStatusFeed {
     private val mutex = Mutex()
     private class LeagueCache(val atMs: Long, val matches: List<NativeSportsMatch>)
@@ -59,12 +68,8 @@ class EspnSportsStatusFeed(
     private val lastAttemptMs = HashMap<Key, Long>()
     /** providerEventId → (content key, first time that content was seen): stable updatedAt per real change. */
     private val seen = LinkedHashMap<String, Pair<String, Long>>()
-    private var backoffUntilMs = 0L
-
-    /** True once ESPN refused this device (401/403): no further requests in this process. */
-    @Volatile
-    var refused: Boolean = false
-        private set
+    /** True once ESPN refused this device (401/403): no further requests in this process (shared with summaries). */
+    val refused: Boolean get() = access.refused
 
     override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long): List<NativeSportsMatch> = mutex.withLock {
         val now = clock()
@@ -81,15 +86,18 @@ class EspnSportsStatusFeed(
         if (days.isEmpty()) return@withLock emptyList() // window outside yesterday..tomorrow: nothing to ask
         prune(days.mapTo(HashSet()) { it.toString() })
         val focus = inView()
+        val activeLeagues = active()
+        val isActive = { league: String -> activeLeagues == null || league in activeLeagues }
         val onScreen = visible() // Sports not on screen: serve what we have, ask nothing
-        // The league being watched asks first, so it gets the budget when it is short; within a league, today first.
-        val units = wanted.sortedBy { it !in focus }.flatMap { league -> days.map { league to it } }
+        // Request order when the budget is short (it is shared by every league-day): see [priority].
+        val units = wanted.flatMap { league -> days.mapIndexed { rank, day -> Triple(league, day, rank) } }
+            .sortedWith(compareBy({ (league, day, _) -> priority(Key(league, day.toString()), league in focus, isActive(league), now) }, { it.third }, { it.first }))
         val byId = LinkedHashMap<String, Pair<Long, NativeSportsMatch>>()
         var anyUsable = false
-        for ((league, day) in units) {
+        for ((league, day, _) in units) {
             val key = Key(league, day.toString())
             val inViewNow = league in focus
-            val fresh = if (onScreen) fetchDay(key, league, day, inViewNow, now) else null
+            val fresh = if (onScreen) fetchDay(key, league, day, inViewNow, isActive(league), now) else null
             val cached = cache[key]
             val usable = fresh ?: cached?.takeIf { now - it.atMs in 0..(interval(it.matches, inViewNow, now) + LAST_GOOD_MS) }?.matches
             if (usable != null) {
@@ -102,9 +110,31 @@ class EspnSportsStatusFeed(
                 }
             }
         }
+        // Initial population: an active league-day never asked yet (and nothing stopping us from asking).
+        onPopulating(!access.blocked(now) && units.any { (league, day, _) -> isActive(league) && Key(league, day.toString()) !in lastAttemptMs })
         if (!anyUsable) throw IOException("espn feed unavailable")
         byId.values.map { it.second }
     }
+
+    /**
+     * Who gets the budget first: 0 the league in view; 1 a day with a live / starting-soon game; 2 an active league
+     * none of whose days was asked yet (no league is starved while another re-polls); 3 the rest of the active
+     * leagues (today, then yesterday, then tomorrow); 4 inactive leagues.
+     */
+    private fun priority(key: Key, inView: Boolean, active: Boolean, now: Long): Int {
+        val cached = cache[key]?.matches
+        return when {
+            inView -> 0
+            cached != null && cached.any { hot(it, now) } -> 1
+            active && lastAttemptMs.keys.none { it.league == key.league } -> 2
+            active -> 3
+            else -> 4
+        }
+    }
+
+    private fun hot(m: NativeSportsMatch, now: Long): Boolean =
+        m.state == NativeMatchState.IN || m.state == NativeMatchState.DELAYED ||
+            (m.state == NativeMatchState.PRE && m.startTimeMs - now <= SOON_MS && now - m.startTimeMs < HOT_MAX_AGE_MS)
 
     /** Drops cached days that are no longer yesterday / today / tomorrow (day rollover at Eastern midnight). */
     private fun prune(currentDays: Set<String>) {
@@ -113,13 +143,14 @@ class EspnSportsStatusFeed(
     }
 
     /** Fresh matches for one [league] and ESPN [day], or null (not requested now, refused, backing off, or failed). */
-    private suspend fun fetchDay(key: Key, league: String, day: LocalDate, inView: Boolean, now: Long): List<NativeSportsMatch>? {
-        if (refused || now < backoffUntilMs || !networkAllowed()) return null
+    private suspend fun fetchDay(key: Key, league: String, day: LocalDate, inView: Boolean, active: Boolean, now: Long): List<NativeSportsMatch>? {
+        if (access.blocked(now) || !networkAllowed()) return null
         val last = lastAttemptMs[key]
-        val due = maxOf(MIN_INTERVAL_MS, interval(cache[key]?.matches, inView, now))
+        val due = maxOf(MIN_INTERVAL_MS, interval(cache[key]?.matches, inView, now), if (active || inView) 0L else INACTIVE_INTERVAL_MS)
         if (last != null && now - last in 0 until due) return null
         val path = EspnScoreboard.pathFor(league) ?: return null
-        if (!budget.tryTake(now)) return null // every single day request counts against the device budget
+        // Every single day request counts against the shared device budget (one token left for an open Game Center).
+        if (!access.budget.tryTake(now, keep = access.scoreboardKeep(now))) return null
         lastAttemptMs[key] = now
         val response = try {
             transport.get(EspnScoreboard.url(path, day))
@@ -128,17 +159,8 @@ class EspnSportsStatusFeed(
         } catch (_: Exception) {
             return null
         }
-        when {
-            response.code == 401 || response.code == 403 -> {
-                refused = true
-                return null
-            }
-            response.code == 429 -> {
-                backoffUntilMs = now + maxOf(MIN_BACKOFF_MS, (response.retryAfterSeconds ?: 0L) * 1000)
-                return null
-            }
-            response.code !in 200..299 -> return null
-        }
+        access.onStatus(response.code, response.retryAfterSeconds, now, MIN_BACKOFF_MS)
+        if (response.code !in 200..299) return null
         val parsed = EspnScoreboard.parse(response.body, path, now).map { stableUpdatedAt(it) }
         cache[key] = LeagueCache(now, parsed)
         return parsed
@@ -157,6 +179,10 @@ class EspnSportsStatusFeed(
         const val MIN_INTERVAL_MS = 20_000L
         const val LAST_GOOD_MS = 10 * 60_000L
         const val MIN_BACKOFF_MS = 5 * 60_000L
+        /** A league with no backend games in the window: discovery only, once an hour. */
+        const val INACTIVE_INTERVAL_MS = 60 * 60_000L
+        private const val SOON_MS = 30 * 60_000L
+        private const val HOT_MAX_AGE_MS = 8 * 3_600_000L
         private const val MAX_SEEN = 5_000
     }
 }

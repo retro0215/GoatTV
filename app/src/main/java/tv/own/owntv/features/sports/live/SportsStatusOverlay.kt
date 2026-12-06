@@ -151,10 +151,12 @@ fun SportsApi.withStatusOverlay(
     clock: () -> Long = System::currentTimeMillis,
     feedTimeoutMs: Long = 5_000,
     discover: () -> Boolean = { SportsHybridFeature.ENABLED },
+    /** Told the supported leagues with backend games in the loaded window, before each feed read (polling priority). */
+    onActiveLeagues: (Set<String>) -> Unit = {},
     linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None,
     /** Runtime switch for [linker] (channel match); off → discovered games lose linked data on the next refresh. */
     linking: () -> Boolean = { true },
-): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking)
+): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues)
 
 const val FEED_MIN_INTERVAL_MS = 15_000L
 const val FEED_MAX_STALE_MS = 10 * 60_000L
@@ -168,6 +170,7 @@ internal class StatusOverlaySportsApi(
     private val discover: () -> Boolean = { false },
     private val linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None,
     private val linking: () -> Boolean = { true },
+    private val onActiveLeagues: (Set<String>) -> Unit = {},
 ) : SportsApi {
     private val mutex = Mutex()
     /** Last API version of each event (window-pruned), and what we last emitted for it. */
@@ -369,6 +372,7 @@ internal class StatusOverlaySportsApi(
         val ids: Set<String> = (leagues.map { it.id } + extraLeagues)
             .filterTo(TreeSet()) { it in NativeLeagueMap.supportedLeagueIds }
         if (ids.isEmpty()) return null
+        onActiveLeagues(apiEvents.values.mapNotNullTo(HashSet()) { e -> e.leagueId.takeIf { it in NativeLeagueMap.supportedLeagueIds } })
         val c = cache?.takeIf { it.leagues.containsAll(ids) }
         if (c != null && now - c.atMs in 0 until FEED_MIN_INTERVAL_MS) return c.matches
         // Recently failed for these leagues: do not hammer the feed; fall back to the last good answer.

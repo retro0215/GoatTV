@@ -191,4 +191,74 @@ class EspnPollingPolicyTest {
         assertTrue(vm.contains("SportsFeedFocus.visible = true") && vm.contains("SportsFeedFocus.visible = false"))
         assertTrue(vm.indexOf("SportsFeedFocus.visible = false") > vm.indexOf("} finally {"))
     }
+
+    // ---- fair priority across leagues (Phase A) -------------------------------------------------------------
+
+    private val seven = setOf("ncaaf", "ncaab", "nfl", "nba", "wnba", "nhl", "mlb")
+    private fun leagueOf(url: String) = EspnScoreboard.supportedLeagueIds.first { EspnScoreboard.url(EspnScoreboard.pathFor(it)!!, java.time.LocalDate.of(2026, 1, 1)).substringBefore("?") == url.substringBefore("?") }
+
+    @Test fun viewedLeagueFirstThenEveryActiveLeagueBeforeAnyInactiveOne() = runBlocking {
+        var clock = ms("2026-12-06T10:30:00Z") // 05:30 ET: today, yesterday and tomorrow in the window
+        val t = Counting { board() }
+        var populating = true
+        val active = setOf("ncaaf", "ncaab", "nfl", "nba", "nhl") // wnba, mlb: off season (no backend games)
+        val f = EspnSportsStatusFeed(t, { true }, { clock }, EspnPollingPolicy::intervalMs, { setOf("nhl") }, { true },
+            EspnRequestBudget(6, 3), active = { active }, onPopulating = { populating = it })
+        val asked = mutableListOf<String>()
+        repeat(8) { // a refresh every 30 s (the store's fast cadence while filling)
+            val before = t.urls.size
+            runCatching { f.matches(seven, clock - 21 * hour, clock + 51 * hour) }
+            asked += t.urls.drop(before).map(::leagueOf)
+            clock += 30_000
+        }
+        assertEquals(listOf("nhl", "nhl", "nhl"), asked.take(3)) // the league in view first
+        val firstInactive = asked.indexOfFirst { it == "wnba" || it == "mlb" }
+        val activeDone = asked.indexOfLast { it in active }
+        assertTrue("inactive leagues only after every active league-day: $asked", firstInactive == -1 || firstInactive > activeDone)
+        assertEquals(15, asked.count { it in active }) // 5 leagues x 3 days within 4 minutes (8 refreshes x 3)
+        assertTrue(asked.size <= 3 + 6 * 4)
+        assertFalse(populating) // every active league-day asked once
+    }
+
+    @Test fun populatingStaysOnUntilEveryActiveLeagueDayWasAsked() = runBlocking {
+        val clock = ms("2026-12-06T10:30:00Z")
+        val t = Counting { board() }
+        var populating: Boolean? = null
+        val f = EspnSportsStatusFeed(t, { true }, { clock }, EspnPollingPolicy::intervalMs, { emptySet() }, { true },
+            EspnRequestBudget(6, 3), active = { setOf("nba", "nhl") }, onPopulating = { populating = it })
+        runCatching { f.matches(setOf("nba", "nhl"), clock - 21 * hour, clock + 51 * hour) }
+        assertEquals(3, t.urls.size)
+        assertEquals(true, populating) // 3 of 6 active league-days asked
+    }
+
+    @Test fun inactiveLeaguesAreAskedAtMostHourly() = runBlocking {
+        var clock = ms("2026-12-06T10:30:00Z")
+        val t = Counting { board() }
+        val f = EspnSportsStatusFeed(t, { true }, { clock }, EspnPollingPolicy::intervalMs, { emptySet() }, { true },
+            EspnRequestBudget.Unlimited, active = { emptySet() })
+        f.matches(setOf("mlb"), clock - 21 * hour, clock + 51 * hour)
+        assertEquals(3, t.urls.size) // discovery: each day once
+        repeat(10) { clock += 5 * min; f.matches(setOf("mlb"), clock - 21 * hour, clock + 51 * hour) } // 50 minutes
+        assertEquals(3, t.urls.size)
+        clock += 11 * min
+        f.matches(setOf("mlb"), clock - 21 * hour, clock + 51 * hour)
+        assertTrue(t.urls.size > 3)
+    }
+
+    @Test fun aLiveDayIsRefreshedBeforeANeverFetchedOneWhenTheBudgetIsShort() = runBlocking {
+        var clock = ms("2026-12-06T20:00:00Z")
+        val t = Counting { url ->
+            if ("nba" in url && day(url) == "20261206") board(arrayOf("1", "2026-12-06T19:30Z", "STATUS_IN_PROGRESS", "in", "50")) else board()
+        }
+        val budget = EspnRequestBudget(6, 3)
+        val f = EspnSportsStatusFeed(t, { true }, { clock }, EspnPollingPolicy::intervalMs, { emptySet() }, { true }, budget, active = { null })
+        runCatching { f.matches(setOf("nba"), clock - 21 * hour, clock + 51 * hour) } // nba: 3 days, live today
+        clock += 2 * min // live (not in view) is due every 2 min; a new league appears; budget refilled to 3
+        repeat(2) { budget.tryTake(clock) } // only ONE token left this refresh
+        val before = t.urls.size
+        runCatching { f.matches(setOf("nba", "nhl"), clock - 21 * hour, clock + 51 * hour) }
+        val now = t.urls.drop(before)
+        assertEquals(1, now.size)
+        assertTrue(now.single().contains("basketball/nba") && day(now.single()) == "20261206") // the live day wins
+    }
 }

@@ -165,4 +165,38 @@ class EspnScoreboardTest {
         assertEquals(LocalDate.of(2026, 11, 2), EspnScoreboard.espnDay(ms("2026-11-02T05:00:00Z")))
         assertEquals(LocalDate.of(2026, 10, 31), EspnScoreboard.espnDay(ms("2026-11-01T03:59:59Z")))
     }
+
+    // ---- every supported league, real ESPN answers (6 Dec 2026, one day each, the device's own request form) ----
+
+    private fun board(league: String, day: String) = EspnScoreboard.parse(saved("board_${league}_$day"), EspnScoreboard.pathFor(league)!!, 0L)
+
+    @Test fun everySupportedLeagueParsesItsRealScoreboard() {
+        val expected = mapOf(
+            ("ncaaf" to "20261205") to 5, ("ncaab" to "20261207") to 20, ("nfl" to "20261207") to 1, ("nba" to "20261205") to 2,
+            ("nhl" to "20261207") to 4, ("wnba" to "20261205") to 0, ("mlb" to "20261205") to 0,
+        )
+        assertEquals(EspnScoreboard.supportedLeagueIds, expected.keys.map { it.first }.toSet())
+        for ((k, n) in expected) {
+            val ms = board(k.first, k.second)
+            assertEquals("${k.first} ${k.second}", n, ms.size)
+            for (m in ms) {
+                assertEquals(EspnScoreboard.pathFor(k.first)!!.leagueSlug, m.leagueSlug)
+                assertEquals(k.first, NativeLeagueMap.goatLeagueId(m.leagueSlug))
+                assertTrue(m.providerEventId.matches(Regex("\\d+")))
+                assertTrue(m.home.displayName.isNotBlank() && m.away.displayName.isNotBlank())
+            }
+        }
+    }
+
+    @Test fun realFinalsCarryScoresAndScheduledGamesDoNot() {
+        val nba = board("nba", "20261205")
+        assertTrue(nba.all { it.state == NativeMatchState.POST })
+        val bos = nba.single { it.away.abbreviation == "BOS" }
+        assertEquals("117" to "103", bos.away.score to bos.home.score)
+        val ncaaf = board("ncaaf", "20261205")
+        assertTrue(ncaaf.all { it.state == NativeMatchState.POST && it.home.score != null && it.away.score != null })
+        val nhl = board("nhl", "20261207")
+        assertTrue(nhl.all { it.state == NativeMatchState.PRE && it.home.score == null && it.away.score == null })
+        assertTrue(board("ncaab", "20261207").all { it.broadcasts.isNotEmpty() || it.state == NativeMatchState.PRE })
+    }
 }
