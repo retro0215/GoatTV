@@ -187,28 +187,25 @@ class EspnSummaryTest {
         assertNull(EspnSummary.url("epl", "1"))
     }
 
-    @Test fun aPassingGroupWithShortLabelsIsLabelledFromItsKeys() {
-        // Live NFL (device check 6 Dec): passing states 8 keys but 7 labels; the group was dropped.
-        fun shortened(extraKey: String?): String {
+    @Test fun boxColumnsFollowTheStatedLabelsNotTheKeys() {
+        // Live NFL (device check 6 Dec): passing states one key more than its labels and each player's values;
+        // the whole group was dropped. Columns follow the labels; a row is kept only when its values line up.
+        fun reshaped(edit: (JSONObject) -> Unit): String {
             val j = JSONObject(saved("nfl"))
-            for (team in j.getJSONObject("boxscore").getJSONArray("players").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }) {
-                val stats = team.getJSONArray("statistics")
-                for (i in 0 until stats.length()) {
-                    val g = stats.getJSONObject(i)
-                    if (g.optString("name") != "passing") continue
-                    val labels = g.getJSONArray("labels")
-                    labels.remove(labels.length() - 1)
-                    if (extraKey != null) g.getJSONArray("keys").put(0, extraKey)
-                }
+            val teams = j.getJSONObject("boxscore").getJSONArray("players")
+            for (t in 0 until teams.length()) {
+                val stats = teams.getJSONObject(t).getJSONArray("statistics")
+                for (i in 0 until stats.length()) stats.getJSONObject(i).takeIf { it.optString("name") == "passing" }?.let(edit)
             }
             return j.toString()
         }
-        val d = detail("nfl", shortened(null))
-        val passing = d.playerGroups.filter { it.label == "Passing" }
+        val extraKey = detail("nfl", reshaped { it.getJSONArray("keys").put("someNewStat") })
+        val passing = extraKey.playerGroups.filter { it.label == "Passing" }
         assertEquals(2, passing.size)
         assertEquals(listOf("C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "QBR", "RTG"), passing[0].columns)
         assertTrue(passing.all { g -> GameCenterPresentation.boxRows(g).isNotEmpty() })
-        // A key this version does not know: the columns cannot be named, so the group stays out (nothing guessed).
-        assertTrue(detail("nfl", shortened("someNewStat")).playerGroups.none { it.label == "Passing" })
+        // Values that do not line up with the labels: no line is shown for them (nothing shifted or guessed).
+        val shortLabels = detail("nfl", reshaped { val l = it.getJSONArray("labels"); l.remove(l.length() - 1) })
+        assertTrue(shortLabels.playerGroups.filter { it.label == "Passing" }.all { g -> GameCenterPresentation.boxRows(g).isEmpty() })
     }
 }

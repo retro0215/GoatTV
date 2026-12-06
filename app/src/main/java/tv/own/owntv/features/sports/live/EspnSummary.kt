@@ -359,12 +359,7 @@ internal object EspnSummary {
         "pitching" to "Pitching", "players" to "Players",
     )
 
-    /** ESPN's own column labels for the passing keys (from its final summaries), for a group whose labels are short. */
-    private val KEY_LABELS = mapOf(
-        "completions/passingAttempts" to "C/ATT", "passingYards" to "YDS", "yardsPerPassAttempt" to "AVG",
-        "passingTouchdowns" to "TD", "interceptions" to "INT", "sacks-sackYardsLost" to "SACKS", "adjQBR" to "QBR",
-        "QBRating" to "RTG",
-    )
+>>>>
 
     private fun boxScoreOf(j: JSONObject, sideOf: (String?) -> String?): Map<GameCenterSide, List<GameCenterResponseDto.BoxGroupDto>> {
         val out = LinkedHashMap<GameCenterSide, List<GameCenterResponseDto.BoxGroupDto>>()
@@ -376,27 +371,22 @@ internal object EspnSummary {
             }
             val groups = ArrayList<GameCenterResponseDto.BoxGroupDto>()
             for (g in team.optJSONArray("statistics").objects()) {
-                val keys = g.optJSONArray("keys").strings()
-                val stated = g.optJSONArray("labels").strings()
+                // The labels name the values: live football passing states 8 keys but 7 labels and 7 values per
+                // player (device check 6 Dec), so columns and row alignment follow the labels, never the keys.
+                val labels = g.optJSONArray("labels").strings()
                 val groupKey = g.str("name", 32) ?: g.str("type", 32) ?: "players"
-                // Live football passing states 8 keys but 7 labels (device check 6 Dec): the labels cannot be lined
-                // up by position, so each column is labelled from its key when every key is a known one.
-                val labels = if (stated.size == keys.size) stated else keys.map { KEY_LABELS[it] }.takeIf { l -> l.all { it != null } }?.map { it!! }
-                if (keys.isEmpty() || labels == null) {
-                    Log.d(TAG, "box $groupKey skipped keys=${keys.size} labels=${stated.size}")
-                    continue
-                }
+                if (labels.isEmpty()) continue
                 var unaligned = 0
                 val rows = g.optJSONArray("athletes").objects().mapNotNull { a ->
                     val name = playerName(a.optJSONObject("athlete")) ?: return@mapNotNull null
                     val stats = a.optJSONArray("stats")
                     val values: List<String?> = (0 until (stats?.length() ?: 0)).map { stats!!.strAt(it, 12) }
-                    if (values.isNotEmpty() && values.size != keys.size) unaligned++
+                    if (values.isNotEmpty() && values.size != labels.size) unaligned++
                     // A player who did not play has no stat line: the row stays, with no values (never zeros).
-                    Pair(name, if (values.size == keys.size) values else emptyList<String?>())
+                    Pair(name, if (values.size == labels.size) values else emptyList<String?>())
                 }
                 // Shape only (group name and sizes), never names or values: why a group shows no lines.
-                if (unaligned > 0) Log.d(TAG, "box $groupKey keys=${keys.size} unaligned=$unaligned/${rows.size}")
+                if (unaligned > 0) Log.d(TAG, "box $groupKey labels=${labels.size} unaligned=$unaligned/${rows.size}")
                 if (rows.isEmpty()) continue
                 groups += GameCenterResponseDto.BoxGroupDto(GROUP_LABELS[groupKey] ?: groupKey, labels, rows)
             }
