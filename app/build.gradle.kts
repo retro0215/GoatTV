@@ -444,9 +444,13 @@ android {
             val isolatedUrl = tutorialsStagingUrl.ifEmpty { "https://isolated-test-build.invalid" }
             val isolatedKey = tutorialsStagingKey.ifEmpty { "isolated-test-build" }
             buildConfigField("boolean", "ISOLATED_TEST_BUILD", "true")
-            // GoatTV Test: device-side Sports layer wired (GoatTV brand only); live ESPN network stays off.
+            // GoatTV Test: device-side Sports layer wired (GoatTV brand only). Live ESPN requests and real Option C
+            // channel match are BUILT IN here only, and still OFF at runtime until the backend grants them
+            // (SPORTS_DEVICE_FEED=on -> `deviceFeed` on /sports/home + /sports/events; fail closed, 2-min grant).
             buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "true")
             buildConfigField("boolean", "SPORTS_FEED_HYBRID", "true")
+            buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "true")
+            buildConfigField("boolean", "SPORTS_FEED_CHANNEL_MATCH", "true")
             // Fixture mode code and assets exist only in src/tutorialTest; default OFF (adb switch).
             buildConfigField("boolean", "SPORTS_FEED_FIXTURES", "true")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "false")

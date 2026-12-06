@@ -209,8 +209,12 @@ class SportsHybridDiscoveryTest {
 
     @Test fun hybridIsOffByDefaultEvenWithTheOverlayOn() = runBlocking {
         if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest") {
-            // GoatTV Test is the one build that turns hybrid on (gradle definitions are checked in SportsFeedWiringTest).
-            assertTrue(SportsHybridFeature.ENABLED)
+            // GoatTV Test builds hybrid in (gradle definitions are checked in SportsFeedWiringTest), but with live
+            // networking built in it runs only under a backend grant (remote kill switch): none here -> off.
+            SportsDeviceFeedRemote.reset()
+            assertFalse(SportsHybridFeature.ENABLED)
+            SportsDeviceFeedRemote.update(SportsDeviceFeedGrant(120_000))
+            try { assertTrue(SportsHybridFeature.ENABLED) } finally { SportsDeviceFeedRemote.reset() }
             return@runBlocking
         }
         val api = FakeApi(listOf(backendEvent()))

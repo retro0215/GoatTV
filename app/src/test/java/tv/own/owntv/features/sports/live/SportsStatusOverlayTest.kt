@@ -183,8 +183,13 @@ class SportsStatusOverlayTest {
         val home = (wrapped.home() as SportsApiResult.Success).value
         assertEquals(api.events, home.events)
         assertEquals(0, feed.calls)
-        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest") assertTrue(SportsNativeOverlayFeature.ENABLED) // GoatTV Test: on by design
-        else assertFalse(SportsNativeOverlayFeature.ENABLED) // shipped default
+        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest") {
+            // GoatTV Test: built in, but only under a backend grant (remote kill switch)
+            SportsDeviceFeedRemote.reset()
+            assertFalse(SportsNativeOverlayFeature.ENABLED)
+            SportsDeviceFeedRemote.update(SportsDeviceFeedGrant(120_000))
+            try { assertTrue(SportsNativeOverlayFeature.ENABLED) } finally { SportsDeviceFeedRemote.reset() }
+        } else assertFalse(SportsNativeOverlayFeature.ENABLED) // shipped default
     }
 
     @Test fun feedFailureOrTimeoutReturnsTheApiResultUntouched() = runBlocking {
