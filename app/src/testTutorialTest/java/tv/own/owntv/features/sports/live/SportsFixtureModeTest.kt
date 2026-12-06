@@ -153,10 +153,40 @@ class SportsFixtureModeTest {
         val out = (wrapped.home() as SportsApiResult.Success).value.events
         val osu = out.single { it.home?.name == "Ohio State Buckeyes" }
         val colts = out.single { it.home?.name == "Washington Commanders" && SportsHybridDiscovery.isDeviceEventId(it.id) }
-        assertEquals(listOf("901", "902"), osu.channels.map { it.channelId })
-        assertEquals(listOf("903", "904"), colts.channels.map { it.channelId })
+        assertEquals(listOf("901", "902"), osu.channels.map { it.channelId }) // two refs: Select channel
+        assertEquals(listOf("903"), colts.channels.map { it.channelId }) // one ref: Watch, single channel
         assertTrue(osu.channels.none { c -> colts.channels.any { it.channelId == c.channelId || it.remoteId == c.remoteId } })
         assertTrue((osu.channels + colts.channels).none { it.channelId == "905" }) // listed by a backend game nearby
+    }
+
+    @Test fun alwaysOnBroadcastChannelsAreLentBeforeEventChannels() = runBlocking {
+        // Device finding (6 Dec): every donor was a per-event soccer channel, dark until its match, so playback
+        // could not be shown. Broadcast refs (network_exact etc.) are now lent first; event channels only after.
+        val now = epoch + 3 * min
+        val ev = { id: String -> channel(id).copy(reason = "event_channel", networkKey = null, name = "Event $id") }
+        val early = backend("evt_fixturetest00021", team("Gonzaga Bulldogs", "Gonzaga", "GONZ"), team("Baylor Bears", "Baylor", "BAY"), epoch + 6 * hour, listOf(ev("801"), ev("802"), ev("803")))
+        val late = backend("evt_fixturetest00022", team("Kansas Jayhawks", "Kansas", "KU"), team("Iowa State Cyclones", "Iowa State", "ISU"), epoch + 20 * hour, listOf(channel("911"), channel("912"), channel("913")))
+        val nflTeam = { n: String -> team(n, n, n.take(3).uppercase()) }
+        val nflGame = backend("evt_fixturetest00023", nflTeam("Dallas Cowboys"), nflTeam("New York Giants"), epoch + 11 * hour).copy(leagueId = "nfl")
+        val events = listOf(duke, uk, early, late, nflGame)
+        val api = object : SportsApi {
+            override suspend fun home() = SportsApiResult.Success(SportsHomePayload(0, "c0",
+                leagues + SportsLeague("nfl", "NFL", "NFL", 2, "football", "team"), events.map { it.id }, events))
+            override suspend fun eventsSince(cursor: String) = SportsApiResult.Success(SportsEventsPayload("c1", emptyList()))
+            override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long) = SportsApiResult.Success(SportsEventsPayload("x", emptyList()))
+        }
+        val s = script()
+        val match = SportsFixtureChannelMatch(s, { SportsFixtureChannelMatch.Failure.NONE })
+        val transport = EspnTransport { url -> EspnHttpResponse(200, null, s.body(url, now, events)) }
+        val wrapped = api.withStatusOverlay(
+            EspnSportsStatusFeed(transport, { true }, { now }), enabled = { true }, clock = { now }, discover = { true },
+            linker = BackendChannelMatchLinker({ q -> match.answer(q, events) }, { now }), linking = { true },
+        )
+        val out = (wrapped.home() as SportsApiResult.Success).value.events
+        val osu = out.single { it.home?.name == "Ohio State Buckeyes" }
+        val colts = out.single { it.home?.name == "Washington Commanders" && SportsHybridDiscovery.isDeviceEventId(it.id) }
+        assertEquals(listOf("911", "912"), osu.channels.map { it.channelId })
+        assertEquals(listOf("913"), colts.channels.map { it.channelId })
     }
 
     @Test fun failuresRespectRetryLimitsAndCooldowns() = runBlocking {

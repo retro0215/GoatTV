@@ -90,6 +90,9 @@ internal class SportsFixtureChannelMatch(
      * ([SportsChannelMatch.withoutConflicts]) keeps them: refs from backend games >= [DONOR_MIN_GAP_MS] away,
      * none that any backend game within the guard window lists, unique by channel id AND remote id, and each
      * MATCHED fixture game gets its own disjoint slice ([slot]) so two matched games never share a channel.
+     * Always-on broadcast channels come first (per-event channels are dark outside their own event, so they
+     * cannot prove playback); the first matched game gets [SLOT_SIZES][0] refs (Select channel), the second one
+     * ref (Watch with a single channel).
      */
     private fun donorChannels(startMs: Long, backend: List<SportsEvent>, slot: Int): JSONArray {
         val out = JSONArray()
@@ -108,7 +111,10 @@ internal class SportsFixtureChannelMatch(
                 pool += c
             }
         }
-        for (c in pool.drop(slot * MAX_DONOR_CHANNELS).take(MAX_DONOR_CHANNELS)) {
+        val ordered = pool.filter { it.reason in SportsChannelMatch.BROADCAST_REASONS } +
+            pool.filterNot { it.reason in SportsChannelMatch.BROADCAST_REASONS }
+        val from = (0 until slot).sumOf { slotSize(it) }
+        for (c in ordered.drop(from).take(slotSize(slot))) {
             out.put(
                 JSONObject().put("channelId", c.channelId).put("remoteId", c.remoteId).put("name", c.name)
                     .put("epgChannelId", c.epgChannelId).put("category", c.category).put("logoUrl", c.logoUrl)
@@ -122,6 +128,9 @@ internal class SportsFixtureChannelMatch(
     companion object {
         const val DONOR_MIN_GAP_MS = 3 * 3_600_000L
         const val MAX_DONOR_CHANNELS = 2
+        /** Refs per MATCHED game, in plan order: 2 (Select channel), then 1 (Watch, single channel). */
+        val SLOT_SIZES = intArrayOf(2, 1)
+        fun slotSize(slot: Int): Int = SLOT_SIZES.getOrElse(slot) { MAX_DONOR_CHANNELS }
         const val TIMEOUT_DELAY_MS = 3_000L
 
         /** base64url JSON array → items, or null when [q] is not the app's own encoding. */
