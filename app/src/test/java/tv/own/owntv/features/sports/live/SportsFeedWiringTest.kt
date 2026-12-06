@@ -109,6 +109,8 @@ class SportsFeedWiringTest {
     }
 
     private class RecordingApi(var events: List<SportsEvent>) : SportsApi {
+        /** Remote kill-switch grant carried by every answer (backend SPORTS_DEVICE_FEED). */
+        var grant: SportsDeviceFeedGrant? = null
         val calls = mutableListOf<String>()
         val issuedCursors = mutableSetOf<String>()
         private var n = 0
@@ -116,12 +118,12 @@ class SportsFeedWiringTest {
         override suspend fun home(): SportsApiResult<SportsHomePayload> {
             calls += "home"
             val c = "c${n++}"; issuedCursors += c
-            return SportsApiResult.Success(SportsHomePayload(0, c, leagues, events.map { it.id }, events))
+            return SportsApiResult.Success(SportsHomePayload(0, c, leagues, events.map { it.id }, events, grant))
         }
         override suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload> {
             calls += "since:$cursor"
             val c = "c${n++}"; issuedCursors += c
-            return SportsApiResult.Success(SportsEventsPayload(c, emptyList()))
+            return SportsApiResult.Success(SportsEventsPayload(c, emptyList(), grant))
         }
         override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long): SportsApiResult<SportsEventsPayload> {
             calls += "sport:$sport"
@@ -195,5 +197,84 @@ class SportsFeedWiringTest {
         assertEquals(listOf(osuBackend), slate.eventsById.values.toList())
         assertTrue(feed.refused)
         assertFalse((store.state.value as SportsLiveState.Content).stale)
+    }
+
+    // ---- remote kill switch end to end (backend answer -> grant -> overlay / feed) -------------------------
+
+    private class Granted(val api: RecordingApi, val store: SportsLiveStore, val espnCalls: () -> Int)
+
+    private fun granted(clock: () -> Long): Granted {
+        val api = RecordingApi(listOf(osuBackend))
+        var calls = 0
+        val feed = EspnSportsStatusFeed(
+            EspnTransport { calls++; EspnHttpResponse(200, null, liveSlate()) },
+            networkAllowed = SportsDeviceFeedRemote::allowed, clock = clock,
+        )
+        val layer = DeviceFeedGrantRecorder(api).withStatusOverlay(
+            feed, enabled = SportsDeviceFeedRemote::allowed, clock = clock, discover = SportsDeviceFeedRemote::allowed,
+        )
+        return Granted(api, SportsLiveStore(layer, clock = clock), { calls })
+    }
+
+    private fun Granted.slate() = (store.state.value as SportsLiveState.Content).slate
+
+    @Test fun killSwitchOffRollsBackToBackendDataInTheSameRefreshAndStopsEspn() = runBlocking {
+        var now = now0
+        var mono = 0L
+        SportsDeviceFeedRemote.reset { mono }
+        try {
+            val g = granted { now }
+            g.api.grant = SportsDeviceFeedGrant(120_000)
+            g.store.refresh()
+            assertEquals(SportsEventStatus.LIVE, g.slate().eventsById.getValue(osuBackend.id).status) // device score shown
+            assertEquals(3, g.slate().eventsById.keys.count { SportsHybridDiscovery.isDeviceEventId(it) })
+            val espnBefore = g.espnCalls()
+
+            g.api.grant = null // the server turns SPORTS_DEVICE_FEED off
+            now += 60_000; mono += 60_000
+            g.store.refresh()
+            // the delta answer said off -> the same refresh reloaded /home: backend data only, no discovered game
+            assertEquals(listOf("since:c0", "home"), g.api.calls.takeLast(2))
+            assertEquals(osuBackend.status, g.slate().eventsById.getValue(osuBackend.id).status)
+            assertEquals(listOf(osuBackend.id), g.slate().eventsById.keys.toList())
+            assertEquals(espnBefore, g.espnCalls()) // no ESPN request after the off answer
+
+            now += 60_000; mono += 60_000
+            g.store.refresh()
+            assertEquals(espnBefore, g.espnCalls())
+        } finally {
+            SportsDeviceFeedRemote.reset()
+        }
+    }
+
+    @Test fun noGrantYetMeansNoDeviceLayerAndNoEspnRequest() = runBlocking {
+        var mono = 0L
+        SportsDeviceFeedRemote.reset { mono }
+        try {
+            val g = granted { now0 }
+            g.store.refresh() // a server without the field (or off)
+            assertEquals(listOf(osuBackend), g.slate().eventsById.values.toList())
+            assertEquals(0, g.espnCalls())
+        } finally {
+            SportsDeviceFeedRemote.reset()
+        }
+    }
+
+    @Test fun anExpiredGrantRenewedByTheNextAnswerKeepsTheCheapDeltaRefresh() = runBlocking {
+        var now = now0
+        var mono = 0L
+        SportsDeviceFeedRemote.reset { mono }
+        try {
+            val g = granted { now }
+            g.api.grant = SportsDeviceFeedGrant(120_000)
+            g.store.refresh()
+            now += 5 * 60_000; mono += 5 * 60_000 // idle refresh gap > grant lifetime
+            assertFalse(SportsDeviceFeedRemote.allowed())
+            g.store.refresh()
+            assertTrue(g.api.calls.last().startsWith("since:")) // renewed by the delta answer itself: no forced /home
+            assertEquals(SportsEventStatus.LIVE, g.slate().eventsById.getValue(osuBackend.id).status)
+        } finally {
+            SportsDeviceFeedRemote.reset()
+        }
     }
 }

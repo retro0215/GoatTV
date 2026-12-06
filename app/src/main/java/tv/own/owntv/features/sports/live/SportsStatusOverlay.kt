@@ -229,19 +229,24 @@ internal class StatusOverlaySportsApi(
     }
 
     override suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload> {
+        // A rollback already owed: /home first (kept until it succeeds).
+        if (mutex.withLock { if (reloadNeeded && !discover()) resetHybrid(); reloadNeeded }) return SportsApiResult.Rejected(409, null)
+        // Ask the backend FIRST: its answer carries the current remote kill-switch grant, so the on/off decision
+        // below (and any device request after it) always uses the latest server decision.
+        val r = base.eventsSince(cursor)
+        if (r !is SportsApiResult.Success) return r
         val on = enabled()
         val hybrid = on && discover()
         val mustReload = mutex.withLock {
-            // Switched off while something device-side is on screen → roll back via /home (kept until it succeeds).
+            // Switched off while something device-side is on screen → roll back via /home in this same refresh
+            // (the store reloads /home on Rejected); no device data is served again.
             if (!on && (overlayActive || supplemental.isNotEmpty())) reloadNeeded = true
             if (on && !hybrid && supplemental.isNotEmpty()) reloadNeeded = true
             if (reloadNeeded && !hybrid) resetHybrid()
             reloadNeeded
         }
         if (mustReload) return SportsApiResult.Rejected(409, null)
-        if (!on) return base.eventsSince(cursor)
-        val r = base.eventsSince(cursor)
-        if (r !is SportsApiResult.Success) return r
+        if (!on) return r
         return mutex.withLock {
             val now = clock()
             val incoming = process(r.value.events, hybrid)

@@ -36,7 +36,12 @@ object SportsFeedFlags {
     @Volatile
     internal var switch: SportsFeedSwitch? = null
 
-    fun overlay(): Boolean = overlayBuild && switch?.overlayKilled() != true
+    /**
+     * In a build with live networking, the whole device layer also needs the remote grant ([SportsDeviceFeedRemote]):
+     * off = no device-derived score, status or discovered game on screen. Fixture mode (GoatTV Test) is local.
+     */
+    fun overlay(): Boolean = overlayBuild && switch?.overlayKilled() != true &&
+        (!networkBuild || fixtures() || SportsDeviceFeedRemote.allowed())
     fun hybrid(): Boolean = hybridBuild && overlay() && switch?.hybridKilled() != true
     /** Live ESPN requests: build gate AND the remote kill switch's current grant ([SportsDeviceFeedRemote]). */
     fun network(): Boolean = networkBuild && overlay() && SportsDeviceFeedRemote.allowed()

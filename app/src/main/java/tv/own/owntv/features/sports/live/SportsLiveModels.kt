@@ -166,6 +166,8 @@ data class SportsHomePayload(
 data class SportsEventsPayload(
     val cursor: String,
     val events: List<SportsEvent>,
+    /** Remote kill switch grant, also carried by every events answer ([SportsDeviceFeedRemote]). */
+    val deviceFeed: SportsDeviceFeedGrant? = null,
 )
 
 /**
