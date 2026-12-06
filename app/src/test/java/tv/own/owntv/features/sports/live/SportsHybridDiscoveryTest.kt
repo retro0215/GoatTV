@@ -208,6 +208,11 @@ class SportsHybridDiscoveryTest {
     private fun texasGames(store: SportsLiveStore) = events(store).filter { it.home?.name == "Texas Longhorns" }
 
     @Test fun hybridIsOffByDefaultEvenWithTheOverlayOn() = runBlocking {
+        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest") {
+            // GoatTV Test is the one build that turns hybrid on (gradle definitions are checked in SportsFeedWiringTest).
+            assertTrue(SportsHybridFeature.ENABLED)
+            return@runBlocking
+        }
         val api = FakeApi(listOf(backendEvent()))
         val feed = FakeFeed(listOf(match()))
         val home = (api.withStatusOverlay(feed, { true }, { t0 }).home() as SportsApiResult.Success).value

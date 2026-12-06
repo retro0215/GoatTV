@@ -177,11 +177,14 @@ class SportsStatusOverlayTest {
     @Test fun disabledIsTheExistingPathAndNeverCallsTheFeed() = runBlocking {
         val api = FakeApi(listOf(event("evt_sec000000000001")))
         val feed = FakeFeed(listOf(match()))
-        val wrapped = api.withStatusOverlay(feed, enabled = { false }, clock = { t0 })
+        // Discovery off explicitly: this is the overlay-disabled path (customer default is off anyway; GoatTV Test
+        // turns hybrid on by design, which would legitimately read the feed for discovery).
+        val wrapped = api.withStatusOverlay(feed, enabled = { false }, clock = { t0 }, discover = { false })
         val home = (wrapped.home() as SportsApiResult.Success).value
         assertEquals(api.events, home.events)
         assertEquals(0, feed.calls)
-        assertFalse(SportsNativeOverlayFeature.ENABLED) // shipped default
+        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest") assertTrue(SportsNativeOverlayFeature.ENABLED) // GoatTV Test: on by design
+        else assertFalse(SportsNativeOverlayFeature.ENABLED) // shipped default
     }
 
     @Test fun feedFailureOrTimeoutReturnsTheApiResultUntouched() = runBlocking {

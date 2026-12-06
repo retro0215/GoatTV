@@ -24,6 +24,13 @@ class SportsFeedWiringTest {
     // ---- flags + wiring --------------------------------------------------------------------------
 
     @Test fun customerBuildsGetTheUnchangedBackendApi() {
+        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest") {
+            // GoatTV Test (not a customer build): overlay + hybrid on, live ESPN network and channel match still off.
+            assertTrue(SportsFeedFlags.overlayBuild); assertTrue(SportsFeedFlags.hybridBuild)
+            assertFalse(SportsFeedFlags.networkBuild); assertFalse(SportsFeedFlags.matchBuild)
+            assertFalse(SportsFeedFlags.channelMatch()) // no fixture installed in unit tests
+            return
+        }
         // Unit tests run the standard <brand> debug variants: every gate is off there.
         assertFalse(SportsFeedFlags.overlayBuild); assertFalse(SportsFeedFlags.hybridBuild); assertFalse(SportsFeedFlags.networkBuild)
         assertFalse(SportsNativeOverlayFeature.ENABLED); assertFalse(SportsHybridFeature.ENABLED)
