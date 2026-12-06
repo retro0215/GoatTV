@@ -65,7 +65,7 @@ internal class SportsFixtureChannelMatch(
             results.put(
                 when (script.scenarioFor(home)) {
                     SportsFixtureScript.Scenario.MATCHED -> {
-                        val refs = donorChannels(startMs, backend)
+                        val refs = donorChannels(startMs, backend, script.matchedSlot(home))
                         if (refs.length() == 0) JSONObject().put("status", "no_channels")
                         else JSONObject().put("status", "matched").put("channels", refs)
                     }
@@ -85,21 +85,36 @@ internal class SportsFixtureChannelMatch(
         return JSONObject().put("results", results).toString()
     }
 
-    private fun donorChannels(startMs: Long, backend: List<SportsEvent>): JSONArray {
+    /**
+     * Real channel refs for a MATCHED fixture game, chosen so the app's own concurrency guard
+     * ([SportsChannelMatch.withoutConflicts]) keeps them: refs from backend games >= [DONOR_MIN_GAP_MS] away,
+     * none that any backend game within the guard window lists, unique by channel id AND remote id, and each
+     * MATCHED fixture game gets its own disjoint slice ([slot]) so two matched games never share a channel.
+     */
+    private fun donorChannels(startMs: Long, backend: List<SportsEvent>, slot: Int): JSONArray {
         val out = JSONArray()
-        val seen = HashSet<String>()
-        for (e in backend.sortedBy { it.startTimeMs }) {
+        if (slot < 0) return out
+        val near = backend.filter { abs(it.startTimeMs - startMs) < SportsChannelMatch.CONCURRENT_WINDOW_MS }
+        val busyIds = near.flatMapTo(HashSet()) { e -> e.channels.map { it.channelId } }
+        val busyRemotes = near.flatMapTo(HashSet()) { e -> e.channels.map { it.remoteId } }
+        val ids = HashSet<String>()
+        val remotes = HashSet<String>()
+        val pool = ArrayList<SportsChannelRef>()
+        for (e in backend.sortedWith(compareBy({ it.startTimeMs }, { it.id }))) {
             if (abs(e.startTimeMs - startMs) < DONOR_MIN_GAP_MS) continue
             for (c in e.channels) {
-                if (c.remoteId.isBlank() || !seen.add(c.channelId)) continue
-                out.put(
-                    JSONObject().put("channelId", c.channelId).put("remoteId", c.remoteId).put("name", c.name)
-                        .put("epgChannelId", c.epgChannelId).put("category", c.category).put("logoUrl", c.logoUrl)
-                        .put("networkKey", c.networkKey).put("confidence", maxOf(c.confidence, 80))
-                        .put("reason", if (c.reason in SportsChannelMatch.ACCEPTED_REASONS) c.reason else "network_exact"),
-                )
-                if (out.length() == MAX_DONOR_CHANNELS) return out
+                if (c.remoteId.isBlank() || c.channelId in busyIds || c.remoteId in busyRemotes) continue
+                if (!ids.add(c.channelId) || !remotes.add(c.remoteId)) continue
+                pool += c
             }
+        }
+        for (c in pool.drop(slot * MAX_DONOR_CHANNELS).take(MAX_DONOR_CHANNELS)) {
+            out.put(
+                JSONObject().put("channelId", c.channelId).put("remoteId", c.remoteId).put("name", c.name)
+                    .put("epgChannelId", c.epgChannelId).put("category", c.category).put("logoUrl", c.logoUrl)
+                    .put("networkKey", c.networkKey).put("confidence", maxOf(c.confidence, 80))
+                    .put("reason", if (c.reason in SportsChannelMatch.ACCEPTED_REASONS) c.reason else "network_exact"),
+            )
         }
         return out
     }

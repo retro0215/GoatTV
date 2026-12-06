@@ -48,6 +48,11 @@ internal class SportsFixtureScript(
         PLANS.firstOrNull { p -> homeNames[p.sourceId]?.equals(homeName.trim(), ignoreCase = true) == true }?.scenario
             ?: Scenario.NO_CHANNELS
 
+    /** 0-based index of this game among the MATCHED plans (its own donor-channel slice), or -1. */
+    fun matchedSlot(homeName: String): Int =
+        PLANS.filter { it.scenario == Scenario.MATCHED }
+            .indexOfFirst { p -> homeNames[p.sourceId]?.equals(homeName.trim(), ignoreCase = true) == true }
+
     private val homeNames: Map<String, String> by lazy {
         val out = HashMap<String, String>()
         for ((_, body) in boards) {
