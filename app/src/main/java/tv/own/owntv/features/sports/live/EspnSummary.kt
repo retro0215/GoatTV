@@ -85,12 +85,51 @@ internal object EspnSummary {
             lineScoreExtras = extras,
             boxScore = if (phase == Phase.PREGAME) emptyMap() else boxScoreOf(j, sideOf),
             scoring = if (phase == Phase.PREGAME) emptyList() else scoringOf(sport, j, sideOf),
+            lineScore = if (played) lineScoreOf(leagueId, competitor("away"), competitor("home")) else null,
+            awayRecord = EspnScoreboard.recordOf(competitor("away").optJSONArray("record")),
+            homeRecord = EspnScoreboard.recordOf(competitor("home").optJSONArray("record")),
         )
         Converted(dto, phase)
     }.getOrNull()
 
     const val LIVE_REFRESH_SECONDS = 30L
     const val PREGAME_REFRESH_SECONDS = 600L
+
+    // ---- line score ----------------------------------------------------------------------------------------
+
+    private fun lineScoreOf(leagueId: String, away: JSONObject, home: JSONObject): GameCenterResponseDto.LineScoreDto? {
+        val a = EspnScoreboard.lineScoresOf(away.optJSONArray("linescores"))
+        val h = EspnScoreboard.lineScoresOf(home.optJSONArray("linescores"))
+        val n = maxOf(a.size, h.size)
+        if (n == 0) return null
+        val labels = lineLabels(leagueId, n) ?: return null
+        return GameCenterResponseDto.LineScoreDto(labels, List(n) { a.getOrNull(it) }, List(n) { h.getOrNull(it) })
+    }
+
+    /**
+     * Column labels as the backend names them: regulation periods "1".."n" (baseball every inning), then "OT",
+     * "2OT"â€¦ (hockey: "OT", then "SO"). Regulation: 9 innings, 3 hockey periods, 2 college basketball halves, else 4.
+     */
+    fun lineLabels(leagueId: String, count: Int): List<String>? {
+        val sport = sportOf(leagueId) ?: return null
+        val regulation = when {
+            sport == Sport.BASEBALL -> 9
+            sport == Sport.HOCKEY -> 3
+            leagueId == "ncaab" -> 2
+            else -> 4
+        }
+        return List(count) { i ->
+            if (i < regulation || sport == Sport.BASEBALL) (i + 1).toString()
+            else {
+                val ot = i - regulation + 1
+                when {
+                    sport == Sport.HOCKEY && ot >= 2 -> "SO"
+                    ot == 1 -> "OT"
+                    else -> "${ot}OT"
+                }
+            }
+        }
+    }
 
     // ---- status --------------------------------------------------------------------------------------------
 

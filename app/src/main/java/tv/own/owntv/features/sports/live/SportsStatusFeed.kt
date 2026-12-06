@@ -40,6 +40,10 @@ data class NativeCompetitor(
     val shortDisplayName: String?,
     val abbreviation: String?,
     val score: String?,
+    /** Overall win-loss record as the feed states it ("15-8", "17-10-1"); null when not stated. */
+    val record: String? = null,
+    /** Points per period as stated (played games only); empty when not stated. */
+    val lineScores: List<String?> = emptyList(),
 )
 
 /**

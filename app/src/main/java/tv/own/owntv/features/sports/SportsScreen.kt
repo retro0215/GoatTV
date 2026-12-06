@@ -432,10 +432,13 @@ fun SportsScreen(
                     if (channelAccess == null) value = emptyList() // BUG-025: not the previous profile's actions meanwhile
                     value = eventsVm.verifiedChannels(selectedEvent)
                 }
+                // The focused card's Game Center detail (records, Game stats); only used when it is this event's.
+                val gcState by eventsVm.gameCenterDetail.collectAsStateWithLifecycle()
                 SportsEventDetails(
                     event = selectedEvent,
                     league = selectedLeague,
                     onDismiss = { eventsVm.closeEvent() },
+                    gameCenter = (gcState as? tv.own.owntv.features.sports.live.GameCenterDetailState.Ready)?.detail,
                     actions = tv.own.owntv.features.sports.live.SportsEventPresentation.detailActions(verified.size, eventsVm.eventChannelsEnabled),
                     onAction = { action ->
                         when (action) {

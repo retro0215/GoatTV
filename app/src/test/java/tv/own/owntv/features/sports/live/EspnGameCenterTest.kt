@@ -184,7 +184,7 @@ class EspnGameCenterTest {
     @Test fun aGoodBackendSnapshotIsKeptAndESPNIsNotAsked() = runBlocking {
         val b = Backend(backendDetail(GameCenterPhase.FINAL))
         val t = Espn { saved("nba") }
-        assertSame(b.answer, source(b, t).fetch(evt))
+        assertEquals(b.answer, source(b, t).fetch(evt))
         assertTrue(t.urls.isEmpty())
     }
 
@@ -217,7 +217,7 @@ class EspnGameCenterTest {
     @Test fun whenNoSummaryCanBeHadTheBackendAnswerStands() = runBlocking {
         val pending = backendDetail(null, availability = GameCenterAvailability.PENDING)
         val t = Espn(code = 500) { "" }
-        assertSame(pending, source(Backend(pending), t).fetch(evt))
+        assertEquals(pending, source(Backend(pending), t).fetch(evt))
         assertTrue(source(Backend(pending), Espn(code = 500) { "" }).fetch(dev) is GameCenterFetch.Failed)
     }
 

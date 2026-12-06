@@ -11,7 +11,17 @@ import kotlin.coroutines.cancellation.CancellationException
  * and cleared when the remote grant goes off.
  */
 object SportsEspnRefs {
-    data class Ref(val leagueId: String, val providerEventId: String, val state: NativeMatchState, val startTimeMs: Long)
+    data class Ref(
+        val leagueId: String,
+        val providerEventId: String,
+        val state: NativeMatchState,
+        val startTimeMs: Long,
+        /** From the latest scoreboard answer: records and period scores, each only when stated. */
+        val awayRecord: String? = null,
+        val homeRecord: String? = null,
+        val awayLine: List<String?> = emptyList(),
+        val homeLine: List<String?> = emptyList(),
+    )
 
     private const val MAX = 600
     private val refs = object : LinkedHashMap<String, Ref>(64, 0.75f, true) {
@@ -21,7 +31,7 @@ object SportsEspnRefs {
     @Synchronized
     fun record(eventId: String, m: NativeSportsMatch) {
         val league = NativeLeagueMap.goatLeagueId(m.leagueSlug) ?: return
-        refs[eventId] = Ref(league, m.providerEventId, m.state, m.startTimeMs)
+        refs[eventId] = Ref(league, m.providerEventId, m.state, m.startTimeMs, m.away.record, m.home.record, m.away.lineScores, m.home.lineScores)
     }
 
     @Synchronized
@@ -161,20 +171,42 @@ internal class DeviceSummaryGameCenterSource(
         val fromBackend = if (GameCenterApi.EVENT_ID.matches(eventId)) backend.fetch(eventId) else null
         val b = (fromBackend as? GameCenterFetch.Loaded)?.detail
         val known = SportsEspnRefs.rank(ref.state)
-        if (b != null && b.availability == GameCenterAvailability.AVAILABLE && !b.stale && phaseRank(b.phase) >= known) return fromBackend
+        if (b != null && b.availability == GameCenterAvailability.AVAILABLE && !b.stale && phaseRank(b.phase) >= known) {
+            return GameCenterFetch.Loaded(withScoreboard(b, ref))
+        }
         return when (val d = summaries.summary(ref, eventId)) {
             is EspnSummaryClient.Result.Got -> {
                 val detail = GameCenterApi.toDomain(d.summary.dto)
                 val lateLive = d.summary.phase == EspnSummary.Phase.LIVE && clock() - d.fetchedAtMs > STALE_LIVE_MS
                 // A backend snapshot of a later state than the device summary (rare) wins: never older over newer.
                 if (b != null && b.availability == GameCenterAvailability.AVAILABLE && phaseRank(b.phase) > phaseRank(detail.phase)) {
-                    fromBackend
+                    GameCenterFetch.Loaded(withScoreboard(b, ref))
                 } else {
-                    GameCenterFetch.Loaded(if (lateLive) detail.copy(stale = true) else detail)
+                    GameCenterFetch.Loaded(withScoreboard(if (lateLive) detail.copy(stale = true) else detail, ref))
                 }
             }
-            EspnSummaryClient.Result.None -> fromBackend ?: GameCenterFetch.Failed(NO_SUMMARY_RETRY_MS)
+            EspnSummaryClient.Result.None -> (b?.let { GameCenterFetch.Loaded(withScoreboard(it, ref)) } ?: fromBackend) ?: GameCenterFetch.Failed(NO_SUMMARY_RETRY_MS)
         }
+    }
+
+    /**
+     * Records and period scores from the latest scoreboard where the detail lacks them (the backend contract has no
+     * records; its line score can be older than the scoreboard's). Only for an AVAILABLE detail; nothing invented.
+     */
+    private fun withScoreboard(d: GameCenterDetail, ref: SportsEspnRefs.Ref): GameCenterDetail {
+        if (d.availability != GameCenterAvailability.AVAILABLE) return d
+        val played = ref.state == NativeMatchState.IN || ref.state == NativeMatchState.POST || ref.state == NativeMatchState.DELAYED
+        val n = maxOf(ref.awayLine.size, ref.homeLine.size)
+        val scoreboardLine = if (played && n > 0) {
+            EspnSummary.lineLabels(ref.leagueId, n)?.let { GameCenterLineScore.of(it, List(n) { i -> ref.awayLine.getOrNull(i) }, List(n) { i -> ref.homeLine.getOrNull(i) }) }
+        } else null
+        // The scoreboard's line wins over the detail's when it has more periods (it is polled more often).
+        val line = when {
+            d.lineScore == null -> scoreboardLine
+            scoreboardLine != null && scoreboardLine.labels.size > d.lineScore.labels.size -> scoreboardLine
+            else -> d.lineScore
+        }
+        return d.copy(lineScore = line, awayRecord = d.awayRecord ?: ref.awayRecord, homeRecord = d.homeRecord ?: ref.homeRecord)
     }
 
     private fun phaseRank(p: GameCenterPhase?): Int = when (p) {

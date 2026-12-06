@@ -60,7 +60,9 @@ class GameCenterApiTest {
         val e = event("ncaaf_live_possession")
         val p = GameCenterPresentation.preview(e, ncaaf, GameCenterDetailState.Ready(e.id, map("ncaaf_live_possession")))
         assertEquals(GameCenterPhase.LIVE, p.phase)
-        assertEquals(3, p.teamStats.size)
+        // Phase C: the backend's own period line (Q1-Q3 so far) leads the glance, so one comparison fewer.
+        assertEquals(listOf("1", "2", "3"), p.lineScore?.labels)
+        assertEquals(2, p.teamStats.size)
         assertTrue(p.teamStats.all { !it.away.isNullOrBlank() && !it.home.isNullOrBlank() })
         assertEquals(3, p.leaders.size)
         assertNotNull(p.possession)
@@ -81,7 +83,8 @@ class GameCenterApiTest {
         assertNull(live.balls)
         val e = event("nhl_live")
         val p = GameCenterPresentation.preview(e, nhl, GameCenterDetailState.Ready(e.id, d))
-        assertEquals(listOf("shots", "powerPlay", "faceoffPct"), p.teamStats.map { it.key })
+        assertEquals(listOf("shots", "powerPlay"), p.teamStats.map { it.key }) // beside the period line
+        assertEquals(GameCenterLineScore(listOf("1", "2", "3"), listOf("3", "2", "0"), listOf("0", "1", "1")), p.lineScore)
         assertEquals(listOf("goals", "assists", "points"), p.leaders.map { it.key })
         assertNull(p.possession)
     }
@@ -90,7 +93,8 @@ class GameCenterApiTest {
     fun `AVAILABLE live WNBA - basketball glance stats by GoatTV key, missing pieces collapse`() {
         val e = event("wnba_live")
         val p = GameCenterPresentation.preview(e, wnba, GameCenterDetailState.Ready(e.id, map("wnba_live")))
-        assertEquals(listOf("fieldGoalPct", "rebounds", "assists"), p.teamStats.map { it.key })
+        assertEquals(listOf("fieldGoalPct", "rebounds"), p.teamStats.map { it.key }) // beside the period line
+        assertEquals(listOf("1", "2"), p.lineScore?.labels)
         assertEquals(listOf("points", "assists", "rebounds"), p.leaders.map { it.key })
         assertNull(p.downDistance)
         assertNull(p.possession)

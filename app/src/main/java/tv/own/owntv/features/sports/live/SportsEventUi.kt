@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -571,9 +572,17 @@ fun SportsEventDetails(
     /** From [SportsEventPresentation.detailActions] over LOCALLY verified channels (Close only otherwise). */
     actions: List<SportsEventAction> = SportsEventPresentation.detailActions(event),
     onAction: (SportsEventAction) -> Unit = {},
+    /** This event's Game Center detail when loaded (records, and the Game stats panel); null = none. */
+    gameCenter: GameCenterDetail? = null,
 ) {
     val colors = OwnTVTheme.colors
     val firstAction = remember { FocusRequester() }
+    val detail = gameCenter?.takeIf { it.eventId == event.id && it.availability == GameCenterAvailability.AVAILABLE }
+    var showStats by androidx.compose.runtime.saveable.rememberSaveable(event.id) { androidx.compose.runtime.mutableStateOf(false) }
+    if (showStats && detail != null && event.isTeamEvent) {
+        SportsGameStatsPanel(event, detail, onDismiss = { showStats = false })
+        return
+    }
     LaunchedEffect(Unit) { runCatching { firstAction.requestFocus() } }
     BackHandler { onDismiss() }
     val kind = SportsEventPresentation.visualKind(league, event.leagueId)
@@ -611,9 +620,9 @@ fun SportsEventDetails(
                     }
                     if (event.isTeamEvent) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            DetailTeam(event.away!!, Modifier.weight(1f))
+                            DetailTeam(event.away!!, detail?.awayRecord, Modifier.weight(1f))
                             MatchupCenter(event, compact = false, modifier = Modifier.widthIn(min = 120.dp))
-                            DetailTeam(event.home!!, Modifier.weight(1f))
+                            DetailTeam(event.home!!, detail?.homeRecord, Modifier.weight(1f))
                         }
                     } else {
                         EventHeadline(event, maxLines = 2, large = true)
@@ -670,6 +679,14 @@ fun SportsEventDetails(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                 ) {
+                    // Box score, period scores and scoring plays: only when this game's detail has any of them.
+                    if (event.isTeamEvent && GameCenterPresentation.hasGameStats(detail)) {
+                        DetailActionButton(
+                            icon = OwnTVIcon.INFO,
+                            label = stringResource(R.string.sports_gc_game_stats),
+                            onClick = { showStats = true },
+                        )
+                    }
                     actions.forEachIndexed { index, action ->
                         val focusModifier = if (index == 0) Modifier.focusRequester(firstAction) else Modifier
                         when (action) {
@@ -706,7 +723,7 @@ fun SportsEventDetails(
 }
 
 @Composable
-private fun DetailTeam(team: SportsTeam, modifier: Modifier) {
+private fun DetailTeam(team: SportsTeam, record: String?, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TeamLogo(team, size = 92.dp)
         Text(
@@ -718,6 +735,7 @@ private fun DetailTeam(team: SportsTeam, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
+        record?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = CardTextMuted, maxLines = 1, textAlign = TextAlign.Center) }
     }
 }
 

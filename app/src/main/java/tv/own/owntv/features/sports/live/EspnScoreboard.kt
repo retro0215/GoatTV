@@ -1,5 +1,6 @@
 package tv.own.owntv.features.sports.live
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
@@ -105,6 +106,8 @@ internal object EspnScoreboard {
                 shortDisplayName = text(team, "shortDisplayName", MAX_TEXT) ?: text(team, "name", MAX_TEXT),
                 abbreviation = text(team, "abbreviation", 16),
                 score = if (scored) text(o, "score", 12) else null,
+                record = recordOf(o.optJSONArray("records")),
+                lineScores = if (scored) lineScoresOf(o.optJSONArray("linescores")) else emptyList(),
             )
             val side = text(team, "id", 32) to competitor
             when (text(o, "homeAway", 8)) {
@@ -198,6 +201,29 @@ internal object EspnScoreboard {
 
     private fun parseTime(raw: String?): Long? =
         raw?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+
+    private val RECORD = Regex("^\\d{1,3}(-\\d{1,3}){1,2}$")
+    private val PERIOD_SCORE = Regex("^\\d{1,3}$")
+
+    /** The overall ("total") record, e.g. "15-8" or "17-10-1"; anything else is not shown. */
+    internal fun recordOf(records: JSONArray?): String? {
+        if (records == null) return null
+        val all = (0 until records.length()).mapNotNull { records.optJSONObject(it) }
+        val total = all.firstOrNull { text(it, "type", 16) == "total" } ?: all.firstOrNull { text(it, "name", 16) == "overall" } ?: return null
+        return text(total, "summary", 12)?.takeIf { RECORD.matches(it) }
+    }
+
+    /** Period scores in order; a period without a plain number (not played yet, "X") is null. At most 12. */
+    internal fun lineScoresOf(lines: JSONArray?): List<String?> {
+        if (lines == null) return emptyList()
+        return (0 until minOf(lines.length(), MAX_PERIODS)).map { i ->
+            val l = lines.optJSONObject(i)
+            l?.let { text(it, "displayValue", 4) ?: (it.opt("value") as? Number)?.toDouble()?.takeIf { v -> v >= 0 && v == Math.floor(v) }?.toLong()?.toString() }
+                ?.takeIf { PERIOD_SCORE.matches(it) }
+        }
+    }
+
+    private const val MAX_PERIODS = 12
 
     private fun text(o: JSONObject, key: String, max: Int): String? {
         if (!o.has(key) || o.isNull(key)) return null
