@@ -39,7 +39,10 @@ object SportsFeedFlags {
     fun overlay(): Boolean = overlayBuild && switch?.overlayKilled() != true
     fun hybrid(): Boolean = hybridBuild && overlay() && switch?.hybridKilled() != true
     fun network(): Boolean = networkBuild && overlay()
-    fun channelMatch(): Boolean = matchBuild && hybrid() && switch?.matchKilled() != true
+    fun channelMatch(): Boolean = (matchBuild || fixtures()) && hybrid() && switch?.matchKilled() != true
+
+    /** GoatTV Test fixture mode is on (always false outside tutorialTest; see [SportsFeedFixtureMode]). */
+    fun fixtures(): Boolean = BuildConfig.SPORTS_FEED_FIXTURES && SportsFeedFixtureMode.active() != null
 }
 
 /**
@@ -105,7 +108,14 @@ object SportsFeedWiring {
     ): SportsApi {
         if (!SportsFeedFlags.overlayBuild) return base // every customer build: the unchanged backend path
         SportsFeedFlags.switch = SportsFeedSwitch(context)
-        return decorate(base, feedFor(sharedClient), linkerFor(channelMatch))
+        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(base, feedFor(sharedClient), linkerFor(channelMatch))
+        // GoatTV Test only: fixture mode can replace the feed and the channel match at runtime (default off).
+        val recorded = RecordingSportsApi(base)
+        return decorate(
+            recorded,
+            FixtureSwitchingFeed(feedFor(sharedClient), recorded::lastEvents),
+            FixtureSwitchingLinker(linkerFor(channelMatch), recorded::lastEvents),
+        )
     }
 
     /** The channel-match linker only when its build gate is on (never at present); otherwise nothing is sent. */

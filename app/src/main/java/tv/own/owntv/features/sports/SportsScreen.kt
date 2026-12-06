@@ -54,6 +54,7 @@ import tv.own.owntv.core.epg.displayLogoUrl
 import tv.own.owntv.features.live.LiveViewModel
 import tv.own.owntv.features.multiscreen.MultiscreenViewModel
 import tv.own.owntv.features.sports.live.SportsEvent
+import tv.own.owntv.features.sports.live.SportsFeedFixtureMode
 import tv.own.owntv.features.sports.live.SportsEventDetails
 import tv.own.owntv.features.sports.live.SportsEventRow
 import tv.own.owntv.features.sports.live.SportsBrowseRestorer
@@ -230,13 +231,31 @@ fun SportsScreen(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
             // --- STICKY / FIXED TOP AREA ---
-            Text(
-                text = stringResource(R.string.common_nav_sports).uppercase(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.common_nav_sports).uppercase(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                // GoatTV Test fixture mode marker (null in every other build; label text lives in src/tutorialTest).
+                val fixtureLabel = remember(eventsState) { SportsFeedFixtureMode.active()?.label }
+                if (fixtureLabel != null) {
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = fixtureLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black,
+                        modifier = Modifier
+                            .padding(bottom = 12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFFFC107))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
 
             Box(
                 modifier = Modifier

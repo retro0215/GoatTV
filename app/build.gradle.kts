@@ -245,6 +245,9 @@ android {
         buildConfigField("boolean", "SPORTS_FEED_HYBRID", "false")
         buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "false")
         buildConfigField("boolean", "SPORTS_FEED_CHANNEL_MATCH", "false")
+        // Sports fixture mode (saved ESPN scoreboards + mocked Option C answers, src/tutorialTest only): false in
+        // every build type except tutorialTest, where it is still OFF until switched on over adb.
+        buildConfigField("boolean", "SPORTS_FEED_FIXTURES", "false")
         // Diagnostic Center speed test: the ONE place the public test-file host is set (no credentials —
         // the objects are public). Production Cloudflare R2 custom domain; ping.bin and speedtest.bin are
         // derived from it (SpeedTestEndpoint). Never shown to customers or included in reports.
@@ -444,6 +447,8 @@ android {
             // GoatTV Test: device-side Sports layer wired (GoatTV brand only); live ESPN network stays off.
             buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "true")
             buildConfigField("boolean", "SPORTS_FEED_HYBRID", "true")
+            // Fixture mode code and assets exist only in src/tutorialTest; default OFF (adb switch).
+            buildConfigField("boolean", "SPORTS_FEED_FIXTURES", "true")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "false")
             buildConfigField("String", "SUPABASE_URL", "\"${isolatedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
             buildConfigField("String", "SUPABASE_ANON_KEY", "\"${isolatedKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")

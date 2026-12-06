@@ -54,6 +54,27 @@ class SportsFeedWiringTest {
         assertFalse(Regex("SPORTS_FEED_CHANNEL_MATCH\",\\s*\"true\"").containsMatchIn(gradle))
     }
 
+    @Test fun fixtureModeExistsOnlyInTheGoatTvTestBuild() {
+        // Gate: false by default, true only in tutorialTest; customer variants (these tests) never see fixtures.
+        val gradle = File("build.gradle.kts").readText()
+        assertTrue(gradle.contains("buildConfigField(\"boolean\", \"SPORTS_FEED_FIXTURES\", \"false\")"))
+        assertEquals(1, Regex("SPORTS_FEED_FIXTURES\",\\s*\"true\"").findAll(gradle).count())
+        val tutorialTest = gradle.substringAfter("create(\"tutorialTest\")").substringBefore("\n        }")
+        assertTrue(tutorialTest.contains("SPORTS_FEED_FIXTURES\", \"true\""))
+        // Runtime half: in customer variants the hook is never consulted, even if something installed it.
+        // (This suite also runs for the GoatTV Test variant, where the gate is on by design.)
+        if (!tv.own.owntv.BuildConfig.SPORTS_FEED_FIXTURES) {
+            assertFalse(SportsFeedFlags.fixtures())
+            SportsFeedFixtureMode.installed = { error("must not be consulted in a customer build") }
+            try { assertEquals(null, SportsFeedFixtureMode.active()) } finally { SportsFeedFixtureMode.installed = null }
+        }
+        // Implementation and data live only in src/tutorialTest: nothing in main, debug or release source sets.
+        val tokens = listOf("SportsFixtureScript", "SportsFixtureChannelMatch", "SportsFixtureInstaller", "SportsFixturesActivity", "sports-fixtures")
+        val shipped = listOf("src/main", "src/debug", "src/release").map(::File).filter { it.exists() }
+            .flatMap { it.walkTopDown().filter { f -> f.isFile }.toList() }
+        assertEquals(emptyList<String>(), shipped.filter { f -> f.name.startsWith("scoreboard_") || tokens.any { f.readText().contains(it) } }.map { it.path })
+    }
+
     @Test fun killSwitchIsInertOutsideDebuggableBuilds() {
         val sw = SportsFeedSwitch(mockk(relaxed = true), debuggable = false)
         assertFalse(sw.overlayKilled()); assertFalse(sw.hybridKilled()); assertFalse(sw.matchKilled())

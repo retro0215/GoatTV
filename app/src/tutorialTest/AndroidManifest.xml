@@ -31,6 +31,19 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Sports fixture mode (GoatTV Test only, default OFF): adb-toggled; saved scoreboards + mocked
+             channel-match answers, no live ESPN, nothing sent to the backend. Never in a customer APK. -->
+        <activity
+            android:name="tv.own.owntv.features.sports.live.SportsFixturesActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <provider
+            android:name="tv.own.owntv.features.sports.live.SportsFixtureInstaller"
+            android:authorities="${applicationId}.sportsfeedfixtures"
+            android:exported="false" />
+
         <!-- exported="true" restates the main manifest: the test APK must stay launchable (MAIN/LAUNCHER).
              Only the owntv:// VIEW filter is removed, so no other app can deep-link into the test build. -->
         <activity
