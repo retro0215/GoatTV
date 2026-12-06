@@ -136,7 +136,14 @@ object SportsFeedWiring {
         if (SportsFeedFlags.networkBuild) {
             val transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME))
             SportsDeviceFeedRemote.onDisabled(transport::cancelAll) // kill switch off: abandon calls in flight
-            EspnSportsStatusFeed(transport = transport, networkAllowed = SportsFeedFlags::network)
+            EspnSportsStatusFeed(
+                transport = transport,
+                networkAllowed = SportsFeedFlags::network,
+                interval = EspnPollingPolicy::intervalMs, // adaptive: live/soon/later/quiet x in view or not
+                inView = { SportsFeedFocus.leagues },
+                visible = { SportsFeedFocus.visible }, // no request while Sports is not on screen
+                budget = EspnRequestBudget(perMinute = 6, burst = 3),
+            )
         } else {
             SportsStatusFeed.Disabled
         }

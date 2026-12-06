@@ -196,8 +196,21 @@ class SportsEventsViewModel(
         // BUG-022: the Game Center loop now follows the same window as the slate loop (Sports composed AND the app
         // started): it stops when this is cancelled and resumes when it runs again.
         preview.onVisible()
+        SportsFeedFocus.visible = true
         try {
             kotlinx.coroutines.coroutineScope {
+                // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view".
+                launch {
+                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state) { mode, selected, slateState ->
+                        val byId = (slateState as? SportsLiveState.Content)?.slate?.eventsById.orEmpty()
+                        val focused = when (mode) {
+                            is SportsPreviewMode.EventGameCenter -> mode.eventId
+                            is SportsPreviewMode.EventVideo -> mode.eventId
+                            SportsPreviewMode.ChannelVideo -> null
+                        }
+                        listOfNotNull(focused, selected).mapNotNullTo(HashSet()) { byId[it]?.leagueId }
+                    }.collect { SportsFeedFocus.leagues = it }
+                }
                 // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
                 store.refreshNowIfFailing()
                 // ...and the moment the network returns while it is failing (a change only; not the current value).
@@ -220,6 +233,8 @@ class SportsEventsViewModel(
             }
         } finally {
             preview.onHidden()
+            SportsFeedFocus.visible = false
+            SportsFeedFocus.leagues = emptySet()
         }
     }
 

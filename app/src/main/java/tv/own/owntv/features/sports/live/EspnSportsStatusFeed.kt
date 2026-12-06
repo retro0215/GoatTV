@@ -38,6 +38,14 @@ class EspnSportsStatusFeed(
     private val transport: EspnTransport,
     private val networkAllowed: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
+    /**
+     * Adaptive polling (production wiring passes [EspnPollingPolicy.intervalMs], [SportsFeedFocus] and a 6/min
+     * [EspnRequestBudget]); the defaults keep the fixed [MIN_INTERVAL_MS] behaviour.
+     */
+    private val interval: (matches: List<NativeSportsMatch>?, inView: Boolean, now: Long) -> Long = { _, _, _ -> MIN_INTERVAL_MS },
+    private val inView: () -> Set<String> = { emptySet() },
+    private val visible: () -> Boolean = { true },
+    private val budget: EspnRequestBudget = EspnRequestBudget.Unlimited,
 ) : SportsStatusFeed {
     private val mutex = Mutex()
     private class LeagueCache(val atMs: Long, val matches: List<NativeSportsMatch>)
@@ -63,8 +71,11 @@ class EspnSportsStatusFeed(
         }
         val out = ArrayList<NativeSportsMatch>()
         var anyUsable = false
-        for (league in wanted) {
-            val fresh = fetchLeague(league, fromMs, toMs, now)
+        val focus = inView()
+        val onScreen = visible() // Sports not on screen: serve what we have, ask nothing
+        // The league being watched asks first, so it gets the budget when it is short.
+        for (league in wanted.sortedBy { it !in focus }) {
+            val fresh = if (onScreen) fetchLeague(league, league in focus, fromMs, toMs, now) else null
             val usable = fresh ?: cache[league]?.takeIf { now - it.atMs in 0..LAST_GOOD_MS }?.matches
             if (usable != null) {
                 anyUsable = true
@@ -76,11 +87,13 @@ class EspnSportsStatusFeed(
     }
 
     /** Fresh matches for [league], or null (not requested now, refused, backing off, or failed). */
-    private suspend fun fetchLeague(league: String, fromMs: Long, toMs: Long, now: Long): List<NativeSportsMatch>? {
+    private suspend fun fetchLeague(league: String, inView: Boolean, fromMs: Long, toMs: Long, now: Long): List<NativeSportsMatch>? {
         if (refused || now < backoffUntilMs || !networkAllowed()) return null
         val last = lastAttemptMs[league]
-        if (last != null && now - last in 0 until MIN_INTERVAL_MS) return null
+        val due = maxOf(MIN_INTERVAL_MS, interval(cache[league]?.matches, inView, now))
+        if (last != null && now - last in 0 until due) return null
         val path = EspnScoreboard.pathFor(league) ?: return null
+        if (!budget.tryTake(now)) return null
         lastAttemptMs[league] = now
         val response = try {
             transport.get(EspnScoreboard.url(path, fromMs, toMs))
