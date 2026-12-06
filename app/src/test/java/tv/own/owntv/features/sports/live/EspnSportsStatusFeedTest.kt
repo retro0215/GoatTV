@@ -42,8 +42,24 @@ class EspnSportsStatusFeedTest {
 
     @Test fun networkGateOffMeansNoRequestAtAll() = runBlocking {
         val t = FakeTransport { fail("no request may be made"); error("") }
-        assertNull(feed(t, { slateDay }, allowed = { false }).tryMatches(setOf("ncaab", "ncaaf")))
+        assertEquals(emptyList<NativeSportsMatch>(), feed(t, { slateDay }, allowed = { false }).tryMatches(setOf("ncaab", "ncaaf")))
         assertTrue(t.urls.isEmpty())
+    }
+
+    @Test fun switchingOffDropsEarlierEspnDataAndMakesNoRequest() = runBlocking {
+        val t = FakeTransport { ok(saved("scoreboard_ncaab_2026-02-14")) }
+        var allowed = true
+        var now = slateDay
+        val f = feed(t, { now }, allowed = { allowed })
+        assertEquals(4, f.matches(setOf("ncaab"), from, to).size)
+        allowed = false // remote kill switch / gate off
+        now += 1_000
+        assertEquals(emptyList<NativeSportsMatch>(), f.matches(setOf("ncaab"), from, to)) // cached ESPN data not served
+        assertEquals(1, t.urls.size)
+        allowed = true // back on: the cache was dropped, so data only comes from a new request (after MIN_INTERVAL_MS)
+        now += EspnSportsStatusFeed.MIN_INTERVAL_MS
+        assertEquals(4, f.matches(setOf("ncaab"), from, to).size)
+        assertEquals(2, t.urls.size)
     }
 
     @Test fun parsesFiltersToTheWindowAndCachesPerLeague() = runBlocking {

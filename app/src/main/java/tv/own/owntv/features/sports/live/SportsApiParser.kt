@@ -20,8 +20,23 @@ internal object SportsApiParser {
             leagues = parseLeagues(root.optJSONArray("leagues")),
             popular = root.optJSONArray("popular").strings(),
             events = events,
+            deviceFeed = parseDeviceFeed(root),
         )
     }.getOrNull()
+
+    /**
+     * `deviceFeed` of /sports/home: a grant only for exactly `{"enabled": true, "expiresAt": <ISO>}` with a lifetime
+     * (expiresAt - generatedAt, both server clock) in (0, [SportsDeviceFeedRemote.MAX_LIFETIME_MS]]. Anything else,
+     * including a missing field, a string "true" or an expired grant, is OFF (null).
+     */
+    internal fun parseDeviceFeed(root: JSONObject): SportsDeviceFeedGrant? {
+        val o = root.optJSONObject("deviceFeed") ?: return null
+        if (o.opt("enabled") != true) return null
+        val generated = parseIsoUtcMs(root.optStringOrNull("generatedAt")) ?: return null
+        val expires = parseIsoUtcMs(o.optStringOrNull("expiresAt")) ?: return null
+        val lifetime = expires - generated
+        return if (lifetime > 0 && lifetime <= SportsDeviceFeedRemote.MAX_LIFETIME_MS) SportsDeviceFeedGrant(lifetime) else null
+    }
 
     fun parseEventsPage(body: String): SportsEventsPayload? = runCatching {
         val root = JSONObject(body)

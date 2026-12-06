@@ -38,8 +38,10 @@ object SportsFeedFlags {
 
     fun overlay(): Boolean = overlayBuild && switch?.overlayKilled() != true
     fun hybrid(): Boolean = hybridBuild && overlay() && switch?.hybridKilled() != true
-    fun network(): Boolean = networkBuild && overlay()
-    fun channelMatch(): Boolean = (matchBuild || fixtures()) && hybrid() && switch?.matchKilled() != true
+    /** Live ESPN requests: build gate AND the remote kill switch's current grant ([SportsDeviceFeedRemote]). */
+    fun network(): Boolean = networkBuild && overlay() && SportsDeviceFeedRemote.allowed()
+    /** Real backend matching also needs the remote grant; GoatTV Test fixture mode is local and unaffected. */
+    fun channelMatch(): Boolean = ((matchBuild && SportsDeviceFeedRemote.allowed()) || fixtures()) && hybrid() && switch?.matchKilled() != true
 
     /** GoatTV Test fixture mode is on (always false outside tutorialTest; see [SportsFeedFixtureMode]). */
     fun fixtures(): Boolean = BuildConfig.SPORTS_FEED_FIXTURES && SportsFeedFixtureMode.active() != null
@@ -108,9 +110,11 @@ object SportsFeedWiring {
     ): SportsApi {
         if (!SportsFeedFlags.overlayBuild) return base // every customer build: the unchanged backend path
         SportsFeedFlags.switch = SportsFeedSwitch(context)
-        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(base, feedFor(sharedClient), linkerFor(channelMatch))
+        // Remote kill switch: every successful /sports/home answer carries the current grant (fail closed).
+        val granted = DeviceFeedGrantRecorder(base)
+        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(granted, feedFor(sharedClient), linkerFor(channelMatch))
         // GoatTV Test only: fixture mode can replace the feed and the channel match at runtime (default off).
-        val recorded = RecordingSportsApi(base)
+        val recorded = RecordingSportsApi(granted)
         return decorate(
             recorded,
             FixtureSwitchingFeed(feedFor(sharedClient), recorded::lastEvents),
@@ -125,10 +129,9 @@ object SportsFeedWiring {
     /** The feed: live ESPN only when the network gate is on (never at present), otherwise none. */
     internal fun feedFor(sharedClient: OkHttpClient): SportsStatusFeed =
         if (SportsFeedFlags.networkBuild) {
-            EspnSportsStatusFeed(
-                transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME)),
-                networkAllowed = SportsFeedFlags::network,
-            )
+            val transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME))
+            SportsDeviceFeedRemote.onDisabled(transport::cancelAll) // kill switch off: abandon calls in flight
+            EspnSportsStatusFeed(transport = transport, networkAllowed = SportsFeedFlags::network)
         } else {
             SportsStatusFeed.Disabled
         }

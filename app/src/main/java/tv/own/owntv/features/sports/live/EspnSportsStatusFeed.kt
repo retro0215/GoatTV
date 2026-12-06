@@ -56,6 +56,11 @@ class EspnSportsStatusFeed(
         val now = clock()
         val wanted = leagueIds.filter { EspnScoreboard.pathFor(it) != null }.sorted()
         if (wanted.isEmpty()) return@withLock emptyList()
+        if (!networkAllowed()) {
+            // Switched off (remote kill switch / gate): no request, and no earlier ESPN data is served either.
+            cache.clear()
+            return@withLock emptyList()
+        }
         val out = ArrayList<NativeSportsMatch>()
         var anyUsable = false
         for (league in wanted) {
@@ -136,12 +141,27 @@ class OkHttpEspnTransport(sharedClient: OkHttpClient, private val userAgent: Str
         .get()
         .build()
 
+    private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
+
     override suspend fun get(url: String): EspnHttpResponse = withContext(Dispatchers.IO) {
-        http.newCall(request(url)).execute().use { r ->
-            val body = if (r.isSuccessful) r.body.string() else ""
-            EspnHttpResponse(r.code, r.header("Retry-After")?.trim()?.toLongOrNull(), body)
+        val call = http.newCall(request(url))
+        inFlight += call
+        try {
+            call.execute().use { r ->
+                val body = if (r.isSuccessful) r.body.string() else ""
+                EspnHttpResponse(r.code, r.header("Retry-After")?.trim()?.toLongOrNull(), body)
+            }
+        } finally {
+            inFlight -= call
         }
     }
+
+    /** Cancels every request in flight (the caller sees an IOException, treated as a failed league). */
+    fun cancelAll() {
+        inFlight.toList().forEach { it.cancel() }
+    }
+
+    internal val inFlightCount: Int get() = inFlight.size
 
     companion object {
         /** "<Brand>/<version> (Android; sports scores)": identifies the app, nothing about the user. */

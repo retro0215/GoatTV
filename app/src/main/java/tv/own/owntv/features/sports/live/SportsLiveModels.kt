@@ -158,6 +158,8 @@ data class SportsHomePayload(
     val leagues: List<SportsLeague>,
     val popular: List<String>,
     val events: List<SportsEvent>,
+    /** Remote kill switch grant (`deviceFeed`); null = off, missing or invalid ([SportsDeviceFeedRemote]). */
+    val deviceFeed: SportsDeviceFeedGrant? = null,
 )
 
 /** GET /sports/events[?since=] */
