@@ -217,6 +217,8 @@ class GameCenterLineScoreRecordsTest {
         val details = ui.substring(ui.indexOf("fun SportsEventDetails("))
         assertTrue(details.contains("LaunchedEffect(actions.firstOrNull())"))
         assertTrue(details.contains("if (focusInside) return@LaunchedEffect"))
+        // Five buttons do not fit one line: the action row wraps instead of squeezing Close away.
+        assertTrue(details.contains("FlowRow(\n                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),"))
         assertTrue(details.contains(".trapAllFocusExit().onFocusChanged { focusInside = it.hasFocus }.focusGroup()"))
         assertFalse(details.substring(0, details.indexOf("BackHandler")).contains("LaunchedEffect(Unit) { runCatching { firstAction.requestFocus() } }"))
     }

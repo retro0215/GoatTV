@@ -689,9 +689,12 @@ fun SportsEventDetails(
                     }
                 }
 
-                Row(
+                // Wraps: Game stats + Watch + Select channel + Add to Multiscreen + Close do not fit one line, and a
+                // plain Row squeezed Close to an empty sliver (device check 6 Dec).
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Box score, period scores and scoring plays: only when this game's detail has any of them.
                     if (event.isTeamEvent && GameCenterPresentation.hasGameStats(detail)) {
