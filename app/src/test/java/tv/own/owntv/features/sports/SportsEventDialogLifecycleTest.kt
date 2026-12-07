@@ -183,6 +183,11 @@ class SportsEventDialogLifecycleTest {
         assertTrue(screen.contains("if (SportsBrowseRestoration.returnToOpener(opener, listed)) {"))
         assertTrue(screen.contains("restorer.returnTarget = opener"))
         assertTrue(src("live/SportsEventUi.kt").contains("SportsRowFocusReturn(restorer, rowKey, keys, listState, requesters)"))
+        // Device-found: clearing the target first recomposed the effect away and cancelled it before focusing.
+        val ret = src("live/SportsBrowseRestoration.kt").substringAfter("fun SportsRowFocusReturn(").substringBefore("fun SportsRowFocusRestore(")
+        assertTrue("the effect stays composed", ret.contains("LaunchedEffect(target) {") && !ret.contains("rowKey } ?: return"))
+        assertTrue("target cleared only when the effect ends", ret.indexOf("finally {") in 1 until ret.indexOf("restorer.returnTarget = null"))
+        assertTrue(ret.indexOf("requestFocus()") < ret.indexOf("restorer.returnTarget = null"))
         val vmSrc = src("live/SportsEventsViewModel.kt")
         assertTrue("every slate change reconciles the dialogs", vmSrc.contains("viewModelScope.launch { state.collect { closeOrphanedModals() } }"))
     }

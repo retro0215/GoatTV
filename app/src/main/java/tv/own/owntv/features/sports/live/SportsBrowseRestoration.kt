@@ -183,13 +183,19 @@ fun SportsRowFocusReturn(
     listState: LazyListState,
     requesters: Map<Any, FocusRequester>,
 ) {
-    val target = restorer?.returnTarget?.takeIf { it.rowKey == rowKey } ?: return
+    val target = restorer?.returnTarget?.takeIf { it.rowKey == rowKey }
+    // Always composed, keyed by the target: clearing the target must not remove (and so cancel) the running effect
+    // before it has scrolled and focused, so it is cleared only when the effect ends.
     androidx.compose.runtime.LaunchedEffect(target) {
-        restorer.returnTarget = null
-        val index = SportsBrowseRestoration.focusIndex(target, keys) ?: return@LaunchedEffect
-        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
-        androidx.compose.runtime.withFrameNanos { } // the card is composed and attached
-        runCatching { requesters[keys[index]]?.requestFocus() }
+        if (target == null) return@LaunchedEffect
+        try {
+            val index = SportsBrowseRestoration.focusIndex(target, keys) ?: return@LaunchedEffect
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
+            androidx.compose.runtime.withFrameNanos { } // the card is composed and attached
+            runCatching { requesters[keys[index]]?.requestFocus() }
+        } finally {
+            if (restorer.returnTarget === target) restorer.returnTarget = null
+        }
     }
 }
 
