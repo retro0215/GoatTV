@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -205,20 +206,27 @@ private const val SCROLL_STEP = 220f
 
 @Composable
 private fun BoxScore(groups: List<GameCenterPlayerGroup>) {
+    // One scope per group, keyed by its identity: a refresh that changes one group's lines redraws that group
+    // only (an unchanged group is equal and skips), and a group appearing or going never re-creates the others.
     for (g in groups) {
-        val rows = GameCenterPresentation.boxRows(g)
-        if (rows.isEmpty()) continue
-        val cols = GameCenterPresentation.boxColumns(g.columns)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        key(g.side, g.label) { BoxGroup(g) }
+    }
+}
+
+@Composable
+private fun BoxGroup(g: GameCenterPlayerGroup) {
+    val rows = GameCenterPresentation.boxRows(g)
+    if (rows.isEmpty()) return
+    val cols = GameCenterPresentation.boxColumns(g.columns)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(g.label.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(NAME_WEIGHT))
+            for (i in cols) Text(g.columns[i], style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+        }
+        for (r in rows) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(g.label.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(NAME_WEIGHT))
-                for (i in cols) Text(g.columns[i], style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
-            }
-            for (r in rows) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.athleteName, style = MaterialTheme.typography.labelLarge, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(NAME_WEIGHT))
-                    for (i in cols) Text(r.values[i], style = MaterialTheme.typography.labelMedium, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f))
-                }
+                Text(r.athleteName, style = MaterialTheme.typography.labelLarge, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(NAME_WEIGHT))
+                for (i in cols) Text(r.values[i], style = MaterialTheme.typography.labelMedium, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f))
             }
         }
     }

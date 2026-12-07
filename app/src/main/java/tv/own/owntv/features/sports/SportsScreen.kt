@@ -97,9 +97,8 @@ fun SportsScreen(
     val liveVm: LiveViewModel = koinViewModel()
     val msVm: MultiscreenViewModel = koinViewModel()
     val builtSections by vm.sportsSections.collectAsStateWithLifecycle()
-    val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
-    val previewArmed by liveVm.previewArmed.collectAsStateWithLifecycle()
-    val previewState by liveVm.previewEngine.state.collectAsStateWithLifecycle()
+    // The preview's channel, arming and player state are observed only where they are drawn or acted on (the
+    // driver and the pane below): a preview starting, buffering or switching never recomposes the whole screen.
     val colors = OwnTVTheme.colors
 
     val eventsVm: SportsEventsViewModel = koinViewModel()
@@ -159,7 +158,7 @@ fun SportsScreen(
     val multiscreenNotAllowedMessage = stringResource(R.string.content_multiscreen_not_allowed)
     val channelGoneMessage = stringResource(R.string.content_channel_unavailable)
 
-    SportsPreviewDriver(eventsVm, liveVm, previewChannel, previewArmed, channelAccess, vm::mayPlay)
+    SportsPreviewDriver(eventsVm, liveVm, channelAccess, vm::mayPlay)
     val onEventFocused = remember(eventsVm) { { event: SportsEvent -> eventsVm.onEventFocused(event) } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val slateNow = (eventsState as? SportsLiveState.Content)?.slate
@@ -215,10 +214,6 @@ fun SportsScreen(
         }
     }
 
-    val previewPlaying = previewState != LivePreviewEngine.State.ERROR &&
-        previewState != LivePreviewEngine.State.IDLE
-    val previewLoading = previewState == LivePreviewEngine.State.LOADING
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -265,7 +260,11 @@ fun SportsScreen(
                     .background(colors.surfaceContainerLowest),
                 contentAlignment = Alignment.Center,
             ) {
-                SportsPreviewPane(eventsVm, eventsState, liveVm, previewState, channelAccess, vm::mayPlay) {
+                SportsPreviewPane(eventsVm, eventsState, liveVm, channelAccess, vm::mayPlay) { previewState ->
+                    val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
+                    val previewPlaying = previewState != LivePreviewEngine.State.ERROR &&
+                        previewState != LivePreviewEngine.State.IDLE
+                    val previewLoading = previewState == LivePreviewEngine.State.LOADING
                     // BUG-025: the last focused channel outlives a profile switch; its name, logo and picture must not.
                     val currentChannel = previewChannel?.takeIf { channelAccess != null && vm.mayPlay(it) }
                     if (currentChannel != null) {
@@ -433,12 +432,14 @@ fun SportsScreen(
                     value = eventsVm.verifiedChannels(selectedEvent)
                 }
                 // The focused card's Game Center detail (records, Game stats); only used when it is this event's.
-                val gcState by eventsVm.gameCenterDetail.collectAsStateWithLifecycle()
+                // Read inside [WithGameCenterDetail], never here: a statistics refresh then recomposes the dialog
+                // alone, not this whole screen (rows, cards and preview behind it).
+                WithGameCenterDetail(eventsVm) { gameCenter ->
                 SportsEventDetails(
                     event = selectedEvent,
                     league = selectedLeague,
                     onDismiss = { eventsVm.closeEvent() },
-                    gameCenter = (gcState as? tv.own.owntv.features.sports.live.GameCenterDetailState.Ready)?.detail,
+                    gameCenter = gameCenter,
                     actions = tv.own.owntv.features.sports.live.SportsEventPresentation.detailActions(verified.size, eventsVm.eventChannelsEnabled),
                     onAction = { action ->
                         when (action) {
@@ -456,6 +457,7 @@ fun SportsScreen(
                         }
                     },
                 )
+                }
             }
         }
 
@@ -529,12 +531,12 @@ fun SportsScreen(
 private fun SportsPreviewDriver(
     eventsVm: SportsEventsViewModel,
     liveVm: LiveViewModel,
-    previewChannel: ChannelEntity?,
-    previewArmed: Boolean,
     access: tv.own.owntv.core.content.LiveChannelAccess?,
     mayPlay: (ChannelEntity) -> Boolean,
 ) {
     androidx.compose.runtime.DisposableEffect(liveVm) { onDispose { liveVm.cancelPreviewLookup() } }
+    val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
+    val previewArmed by liveVm.previewArmed.collectAsStateWithLifecycle()
     val previewMode by eventsVm.previewMode.collectAsStateWithLifecycle()
     val channelKey = if (previewMode == SportsPreviewMode.ChannelVideo) previewChannel?.id else null
     // BUG-025: every preview is checked against the active profile's rules right before it plays. A feed
@@ -555,6 +557,19 @@ private fun SportsPreviewDriver(
 }
 
 /**
+ * Observes the focused event's Game Center detail in its own recomposition scope and hands it to [content]
+ * (null unless Ready). A statistics refresh restarts only this scope and what [content] draws with it.
+ */
+@Composable
+private fun WithGameCenterDetail(
+    eventsVm: SportsEventsViewModel,
+    content: @Composable (tv.own.owntv.features.sports.live.GameCenterDetail?) -> Unit,
+) {
+    val gcState by eventsVm.gameCenterDetail.collectAsStateWithLifecycle()
+    content((gcState as? tv.own.owntv.features.sports.live.GameCenterDetailState.Ready)?.detail)
+}
+
+/**
  * Sticky preview content: the focused event's Game Center, otherwise [channelContent] (the existing
  * channel video preview). The only place that observes focus-driven preview state.
  */
@@ -563,11 +578,11 @@ private fun androidx.compose.foundation.layout.BoxScope.SportsPreviewPane(
     eventsVm: SportsEventsViewModel,
     eventsState: SportsLiveState,
     liveVm: LiveViewModel,
-    engineState: LivePreviewEngine.State,
     access: tv.own.owntv.core.content.LiveChannelAccess?,
     mayPlay: (ChannelEntity) -> Boolean,
-    channelContent: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+    channelContent: @Composable androidx.compose.foundation.layout.BoxScope.(LivePreviewEngine.State) -> Unit,
 ) {
+    val engineState by liveVm.previewEngine.state.collectAsStateWithLifecycle()
     val previewMode by eventsVm.previewMode.collectAsStateWithLifecycle()
     val gameCenterDetail by eventsVm.gameCenterDetail.collectAsStateWithLifecycle()
     val slate = (eventsState as? SportsLiveState.Content)?.slate
@@ -595,7 +610,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SportsPreviewPane(
             modifier = Modifier.fillMaxSize(),
         )
     } else {
-        channelContent()
+        channelContent(engineState)
     }
 }
 
