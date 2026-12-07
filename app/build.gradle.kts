@@ -471,6 +471,8 @@ android {
                 isProfileable = true
                 isMinifyEnabled = true
                 isShrinkResources = true
+                // As release: PNGs crunched (this build type inherits debug's "off" otherwise).
+                isCrunchPngs = true
                 proguardFiles(
                     getDefaultProguardFile("proguard-android-optimize.txt"),
                     "proguard-rules.pro",
