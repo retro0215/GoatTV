@@ -14,7 +14,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.database.entity.playStreamUrl
@@ -56,6 +59,18 @@ internal val defaultMultiscreenMediaItem: MultiscreenMediaItemFactory = { url, a
  * Audio (AUDIO-013): no tile asks Android for audio focus itself any more; the audible tile is handed to the app's
  * PlaybackSession like every other engine. Silence is the audio track type switched off, not volume alone, so a
  * passthrough (bitstreamed) tile is silent too. Only a tile whose audibility changed is touched.
+ *
+ * Health (Phase 10O Stage 6B, MULTISCREEN-4TILE-FREEZE-001): one poll every [TileHealthMonitor.POLL_MS] samples the
+ * tiles that are on screen (started, not parked, not failed, still allowed, no reload pending) and hands each
+ * [TileHealthMonitor] verdict to the tile's own [MultiscreenTileRecovery]. Every action touches only that tile's
+ * player. At most one tile is recovered by a health verdict at a time ([HEALTH_COOLDOWN_MS] between any two, and a
+ * second tile waits until the first plays again or [RECOVERY_WINDOW_MS] passed), so several frozen tiles never restart
+ * their decoders together on a box whose decoders are the scarce thing. A restart keeps the tile's player, surface,
+ * audibility, mute and audio-track choice (the player's track parameters are not touched by a reload).
+ * Start ([startGate]): a new tile's decoder starts only after the grid has been laid out with it, one tile at a time,
+ * so the existing tiles are not resized in the same frame a new decoder is allocated.
+ * Quality ([TileQuality]): lowered only for a tile that showed pressure (or on the system's critical memory warning),
+ * only when its stream offers a smaller version, never in fullscreen, and given back after healthy playback.
  */
 @UnstableApi
 @Stable
@@ -67,7 +82,17 @@ class MultiscreenState internal constructor(
     private val isShown: (Long) -> Boolean = { true },
     /** Monotonic clock for the recovery budget's healthy minute. */
     private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+    /**
+     * 6B-2: awaited before a new tile's decoder starts (the screen passes "the grid has been laid out with it"). Null
+     * starts a tile at once, as before.
+     */
+    private val startGate: (suspend () -> Unit)? = null,
+    /** 6B-1: how often the tiles' health is sampled; 0 turns the health checks off. */
+    private val healthPollMs: Long = TileHealthMonitor.POLL_MS,
 ) {
+    /** What a tile is doing besides playing, for its on-screen indicator. */
+    enum class TileStatus { BUFFERING, RECONNECTING }
+
     private inner class TileSession(val channel: ChannelEntity, source: SourceEntity) {
         private val headers = StreamHeaders.decode(channel.httpHeaders)
         private val configuredUa = StreamHeaders.userAgentOf(headers) ?: source.userAgent?.takeIf { it.isNotBlank() }
@@ -87,6 +112,19 @@ class MultiscreenState internal constructor(
         val hudError = MutableStateFlow<PlaybackFailure?>(null)
         var pending: Job? = null
         var released = false
+        /** 6B-2: the decoder has been started (a tile waits for its [startGate] first). */
+        var started = false
+        /** 6B-1: the tile's health, and the frames its video renderer handed to the screen. */
+        val monitor = TileHealthMonitor()
+        val frames = java.util.concurrent.atomic.AtomicLong()
+        private val frameListener = androidx.media3.exoplayer.video.VideoFrameMetadataListener { _, _, _, _ -> frames.incrementAndGet() }
+        var polls = 0
+        var deferLogged = false
+        /** 6B-2: quality lowered by the tile's own pressure (0..[TileQuality.MAX_PRESSURE_LEVEL]) or by memory. */
+        var pressureLevel = 0
+        var memoryCapped = false
+        var appliedCapHeight: Int? = null
+        var healthySinceMs: Long? = null
         /** Null until first applied, so the first [applyAudioFocus] always sets the tile's state. */
         var audible: Boolean? = null
         val engine: MultiscreenExoEngine by lazy {
@@ -105,7 +143,10 @@ class MultiscreenState internal constructor(
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (released || state != Player.STATE_READY) return
+                if (released) return
+                if (state == Player.STATE_BUFFERING && tileStatus[channel.id] != TileStatus.RECONNECTING) tileStatus[channel.id] = TileStatus.BUFFERING
+                if (state != Player.STATE_READY) return
+                tileStatus.remove(channel.id)
                 recovery.onPlaying()
                 failure.value = null
                 hudError.value = null
@@ -117,12 +158,22 @@ class MultiscreenState internal constructor(
 
         init {
             player.addListener(listener)
+            // Best effort: without the frame hook the position and buffering checks still work.
+            runCatching { player.setVideoFrameMetadataListener(frameListener) }
+            if (startGate == null) start()
+        }
+
+        fun start() {
+            started = true
             load(recovery.url, recovery.asHls)
         }
 
-        fun load(url: String, asHls: Boolean) {
+        /** [restart]: stop first, which releases the tile's decoder, so the stream comes back on a new one. */
+        fun load(url: String, asHls: Boolean, restart: Boolean = false) {
+            if (restart) player.stop()
             player.setMediaItem(mediaItemFor(url, asHls))
             player.prepare()
+            monitor.reset(now())
         }
 
         fun release() {
@@ -130,6 +181,7 @@ class MultiscreenState internal constructor(
             pending?.cancel()
             pending = null
             player.removeListener(listener)
+            runCatching { player.clearVideoFrameMetadataListener(frameListener) }
             player.release()
         }
     }
@@ -152,6 +204,24 @@ class MultiscreenState internal constructor(
     /** Tiles stopped while another tile is fullscreen: no decoder, no connection, player kept for the grid. */
     private val parked = mutableSetOf<Long>()
 
+    /** 6B-1: buffering or reconnecting tiles, for their spinner and "Reconnecting" chip. */
+    private val tileStatus = mutableStateMapOf<Long, TileStatus>()
+    private var healthJob: Job? = null
+    private var lastHealthActionAtMs: Long? = null
+    private var recoveringId: Long? = null
+
+    /**
+     * When [recoveringId]'s turn began. Only a new tile taking the turn moves it: the recovering tile's own later steps
+     * (restart, then reloads) must not keep the other tiles waiting forever.
+     */
+    private var recoveryTurnStartedAtMs = 0L
+    private val startMutex = Mutex()
+
+    // 6B-2: the layout as the screen last reported it.
+    private var fullscreenId: Long? = null
+    private var tileHeightsPx: Map<Long, Int> = emptyMap()
+    private var lastCriticalMemoryAtMs: Long? = null
+
     /**
      * The tile's player, built once. BUG-028: only with its playlist known: the caller shows the tile without a
      * player until then, so a tile can no longer be built with the wrong address or User-Agent for its whole life.
@@ -168,10 +238,28 @@ class MultiscreenState internal constructor(
         val session = TileSession(channel, source)
         sessions[channel.id] = session
         players[channel.id] = session.player
+        if (startGate != null) scheduleStart(session)
+        ensureHealthLoop()
         return session.player
     }
 
+    /** 6B-2: one tile at a time, each after the grid has been laid out with it. */
+    private fun scheduleStart(s: TileSession) {
+        scope.launch {
+            startMutex.withLock {
+                startGate?.invoke()
+                if (s.started || s.released || sessions[s.channel.id] !== s || s.channel.id in parked) return@withLock
+                s.start()
+                android.util.Log.d("MultiscreenDiag", "TILE_START channelId=${s.channel.id}")
+                delay(START_STAGGER_MS)
+            }
+        }
+    }
+
     fun failureOf(channelId: Long): MultiscreenTileRecovery.Failure? = failures[channelId]
+
+    /** 6B-1: what the tile is doing besides playing (null: playing, failed or not started). */
+    fun statusOf(channelId: Long): TileStatus? = tileStatus[channelId]
 
     /** OK on a failed tile, or the HUD's Retry: the recovery ladder again, at once. */
     fun retry(channelId: Long) {
@@ -196,25 +284,28 @@ class MultiscreenState internal constructor(
                 s.failure.value = step.failure
                 s.hudError.value = hudFailure(step.failure)
                 failures[s.channel.id] = step.failure
+                tileStatus.remove(s.channel.id)
+                if (recoveringId == s.channel.id) recoveringId = null
             }
             is MultiscreenTileRecovery.Step.Reload -> {
                 s.failure.value = null
                 s.hudError.value = null
                 failures.remove(s.channel.id)
+                tileStatus[s.channel.id] = TileStatus.RECONNECTING
                 s.pending = scope.launch {
                     if (step.delayMs > 0) delay(step.delayMs)
                     // A stale plan never touches another tile: the tile must still be this session, and not parked
                     // (a parked tile is prepared when it comes back).
                     if (s.released || sessions[s.channel.id] !== s || s.channel.id in parked || !isShown(s.channel.id)) return@launch
                     s.userAgent = s.userAgentFor(step.fallbackUserAgent)
-                    s.load(step.url, step.asHls)
+                    s.load(step.url, step.asHls, step.restart)
                 }
             }
         }
     }
 
     private fun hudFailure(f: MultiscreenTileRecovery.Failure): PlaybackFailure = when (f) {
-        MultiscreenTileRecovery.Failure.DECODER -> PlaybackFailure.DecoderBusy
+        MultiscreenTileRecovery.Failure.DECODER, MultiscreenTileRecovery.Failure.CAPACITY -> PlaybackFailure.DecoderBusy
         MultiscreenTileRecovery.Failure.NETWORK -> PlaybackFailure.LostConnection
         MultiscreenTileRecovery.Failure.CONNECTION_LIMIT, MultiscreenTileRecovery.Failure.CHANNEL -> PlaybackFailure.Channel
     }
@@ -236,9 +327,15 @@ class MultiscreenState internal constructor(
             if (!active && parked.add(id)) {
                 s.pending?.cancel() // no reload may start a parked tile's decoder
                 s.player.stop()
+                tileStatus.remove(id)
+                if (recoveringId == id) recoveringId = null
                 android.util.Log.d("MultiscreenDiag", "TILE_PARKED channelId=$id")
             } else if (active && parked.remove(id)) {
-                s.player.prepare()
+                // A tile parked before its decoder ever started starts now; the others resume their stream.
+                if (!s.started) s.start() else {
+                    s.player.prepare()
+                    s.monitor.reset(now())
+                }
                 android.util.Log.d("MultiscreenDiag", "TILE_RESUMED channelId=$id")
             }
         }
@@ -266,6 +363,209 @@ class MultiscreenState internal constructor(
         }
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // Phase 10O Stage 6B-1: health
+
+    private fun ensureHealthLoop() {
+        if (healthPollMs <= 0 || healthJob?.isActive == true) return
+        healthJob = scope.launch {
+            while (isActive) {
+                delay(healthPollMs)
+                pollHealth()
+            }
+        }
+    }
+
+    private fun eligible(id: Long, s: TileSession): Boolean =
+        s.started && !s.released && id !in parked && id !in failures && s.pending?.isActive != true && isShown(id)
+
+    private fun sampleOf(s: TileSession, at: Long): TileHealthMonitor.Sample {
+        val p = s.player
+        val phase = when (p.playbackState) {
+            Player.STATE_READY -> TileHealthMonitor.Phase.READY
+            Player.STATE_BUFFERING -> TileHealthMonitor.Phase.BUFFERING
+            Player.STATE_ENDED -> TileHealthMonitor.Phase.ENDED
+            else -> TileHealthMonitor.Phase.IDLE
+        }
+        val counters = runCatching { p.videoDecoderCounters?.also { it.ensureUpdated() } }.getOrNull()
+        return TileHealthMonitor.Sample(
+            atMs = at,
+            phase = phase,
+            playWhenReady = p.playWhenReady,
+            positionMs = p.currentPosition,
+            hasVideo = p.videoFormat != null,
+            renderedFrames = s.frames.get(),
+            droppedFrames = counters?.let { it.droppedBufferCount.toLong() + it.skippedOutputBufferCount } ?: 0L,
+            queuedInput = counters?.queuedInputBufferCount?.toLong() ?: 0L,
+        )
+    }
+
+    /** One look at every playing tile (the audible one first). Internal for tests. */
+    internal fun pollHealth() {
+        val at = now()
+        relieveMemoryCaps(at)
+        val tiles = sessions.entries.filter { (id, s) -> eligible(id, s) }.sortedByDescending { it.value.audible == true }
+        for ((id, s) in tiles) {
+            val sample = sampleOf(s, at)
+            val result = s.monitor.sample(sample)
+            s.recovery.noteHealth(at, result.healthy)
+            if (result.healthy) {
+                if (recoveringId == id) recoveringId = null
+                relieveQuality(s, at)
+            } else {
+                s.healthySinceMs = null
+            }
+            if (++s.polls % HEALTH_LOG_EVERY == 0) {
+                val bufferedMs = s.player.totalBufferedDuration
+                val cap = s.appliedCapHeight ?: 0
+                android.util.Log.d("MultiscreenDiag", "TILE_HEALTH channelId=$id phase=${sample.phase} pos=${sample.positionMs} frames=${sample.renderedFrames} dropped=${sample.droppedFrames} queued=${sample.queuedInput} bufferedMs=$bufferedMs cap=$cap")
+            }
+            val verdict = result.verdict
+            if (verdict == null) {
+                s.deferLogged = false
+                continue
+            }
+            // An overloaded picture first gets a lower quality, when the stream offers one; that needs no restart.
+            if (verdict == TileHealthMonitor.Verdict.OVERLOADED && lowerQuality(s, at, verdict)) {
+                s.monitor.reset(at)
+                continue
+            }
+            if (!mayAct(id, at)) {
+                if (!s.deferLogged) android.util.Log.i("MultiscreenDiag", "TILE_DEFERRED channelId=$id verdict=$verdict recovering=$recoveringId")
+                s.deferLogged = true
+                continue
+            }
+            s.deferLogged = false
+            if (verdict.isPicture && verdict != TileHealthMonitor.Verdict.OVERLOADED) {
+                lowerQuality(s, at, verdict)
+            }
+            val step = s.recovery.onHealth(verdict)
+            // Never the step itself: a reload carries the stream address, which may hold the account's login.
+            val reload = step as? MultiscreenTileRecovery.Step.Reload
+            val delayMs = reload?.delayMs ?: -1L
+            android.util.Log.w("MultiscreenDiag", "TILE_VERDICT channelId=$id verdict=$verdict next=${step.javaClass.simpleName} delayMs=$delayMs")
+            // The cool-down runs from when the decoder work really happens: a reload that waits must not land
+            // next to another tile's restart.
+            lastHealthActionAtMs = at + delayMs.coerceAtLeast(0L)
+            if (recoveringId != id) recoveryTurnStartedAtMs = at
+            recoveringId = id
+            s.monitor.reset(at)
+            execute(s, step)
+        }
+    }
+
+    /** At most one tile is recovered by a health verdict at a time (see the class comment). */
+    private fun mayAct(id: Long, at: Long): Boolean {
+        val last = lastHealthActionAtMs ?: return true
+        if (at - last < HEALTH_COOLDOWN_MS) return false
+        val busy = recoveringId ?: return true
+        if (busy == id) return true
+        val other = sessions[busy]
+        if (other == null || other.released || busy in failures || busy in parked) return true
+        // The turn is over after its window, however often the recovering tile has acted since.
+        return at - recoveryTurnStartedAtMs >= RECOVERY_WINDOW_MS
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Phase 10O Stage 6B-2: layout and quality
+
+    /**
+     * The screen's layout: [fullscreen] (null in the grid) and each tile's height on screen in pixels. A change gives
+     * every tile a grace period (a resize can drop frames for a moment) and re-applies the quality caps (none in
+     * fullscreen).
+     */
+    fun onLayout(fullscreen: Long?, heightsPx: Map<Long, Int>) {
+        if (fullscreen == fullscreenId && heightsPx == tileHeightsPx) return
+        fullscreenId = fullscreen
+        tileHeightsPx = heightsPx
+        val until = now() + LAYOUT_GRACE_MS
+        sessions.values.forEach { s ->
+            s.monitor.extendGrace(until)
+            applyQuality(s)
+        }
+    }
+
+    private fun videoHeights(p: ExoPlayer): List<Int> = runCatching {
+        p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it).height } }
+    }.getOrDefault(emptyList())
+
+    /** One more level of the tile's own pressure cap, when that really lowers what it plays. */
+    private fun lowerQuality(s: TileSession, at: Long, why: TileHealthMonitor.Verdict): Boolean {
+        val id = s.channel.id
+        if (id == fullscreenId || s.pressureLevel >= TileQuality.MAX_PRESSURE_LEVEL) return false
+        val next = s.pressureLevel + 1
+        val cap = TileQuality.maxHeight(TileQuality.effectiveLevel(next, s.memoryCapped, fullscreen = false), tileHeightsPx[id] ?: 0) ?: return false
+        if (!TileQuality.wouldLower(cap, videoHeights(s.player), s.player.videoFormat?.height ?: 0)) return false
+        s.pressureLevel = next
+        s.healthySinceMs = at
+        android.util.Log.i("MultiscreenDiag", "TILE_QUALITY channelId=$id level=$next cap=${cap}p reason=$why")
+        applyQuality(s)
+        return true
+    }
+
+    /** After [TileQuality.QUALITY_RELIEF_MS] of healthy playback a tile gets one level back. */
+    private fun relieveQuality(s: TileSession, at: Long) {
+        val since = s.healthySinceMs ?: at.also { s.healthySinceMs = it }
+        if (s.pressureLevel > 0 && at - since >= TileQuality.QUALITY_RELIEF_MS) {
+            s.pressureLevel--
+            s.healthySinceMs = at
+            android.util.Log.i("MultiscreenDiag", "TILE_QUALITY channelId=${s.channel.id} level=${s.pressureLevel} reason=relief")
+            applyQuality(s)
+        }
+    }
+
+    private fun applyQuality(s: TileSession) {
+        if (s.released) return
+        val id = s.channel.id
+        val level = TileQuality.effectiveLevel(s.pressureLevel, s.memoryCapped, fullscreen = id == fullscreenId)
+        val cap = TileQuality.maxHeight(level, tileHeightsPx[id] ?: 0)
+        if (cap == s.appliedCapHeight) return
+        s.appliedCapHeight = cap
+        s.player.trackSelectionParameters = s.player.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, cap ?: Int.MAX_VALUE)
+            .build()
+    }
+
+    /**
+     * The system's memory warning (Application.onTrimMemory). On a critical one, the tiles that are neither audible
+     * nor fullscreen step down one level where their stream offers a smaller version. Nothing is paused, and the cap
+     * is lifted once no warning came for [TileQuality.MEMORY_RELIEF_MS].
+     */
+    fun onMemoryPressure(level: Int) {
+        @Suppress("DEPRECATION")
+        // Only the running-critical warning: the higher levels mean the app was hidden (Home), not memory trouble while
+        // the grid plays, and the hidden grid's tiles are parked anyway.
+        if (level != android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) return
+        val at = now()
+        lastCriticalMemoryAtMs = at
+        var capped = 0
+        sessions.values.forEach { s ->
+            val id = s.channel.id
+            if (s.released || !s.started || s.memoryCapped || s.audible == true || id == fullscreenId || id in parked) return@forEach
+            val cap = TileQuality.maxHeight(TileQuality.effectiveLevel(s.pressureLevel, true, fullscreen = false), tileHeightsPx[id] ?: 0) ?: return@forEach
+            if (!TileQuality.wouldLower(cap, videoHeights(s.player), s.player.videoFormat?.height ?: 0)) return@forEach
+            s.memoryCapped = true
+            applyQuality(s)
+            capped++
+        }
+        android.util.Log.w("MultiscreenDiag", "TILE_MEMORY level=$level capped=$capped")
+    }
+
+    private fun relieveMemoryCaps(at: Long) {
+        val last = lastCriticalMemoryAtMs ?: return
+        if (at - last < TileQuality.MEMORY_RELIEF_MS) return
+        lastCriticalMemoryAtMs = null
+        sessions.values.filter { it.memoryCapped }.forEach { s ->
+            s.memoryCapped = false
+            applyQuality(s)
+        }
+        android.util.Log.i("MultiscreenDiag", "TILE_MEMORY relieved")
+    }
+
+    /** Test view of a tile's applied quality cap (null = none). */
+    internal fun capOf(channelId: Long): Int? = sessions[channelId]?.appliedCapHeight
+
     fun releaseUnused(currentIds: Set<Long>) {
         sessions.keys.filter { it !in currentIds }.forEach(::release)
     }
@@ -277,11 +577,47 @@ class MultiscreenState internal constructor(
         failures.remove(channelId)
         muted.remove(channelId)
         parked.remove(channelId)
+        tileStatus.remove(channelId)
+        if (recoveringId == channelId) recoveringId = null
+        if (sessions.isEmpty()) {
+            healthJob?.cancel()
+            healthJob = null
+        }
     }
 
     fun releaseAll() {
         sessions.keys.toList().forEach(::release)
     }
+
+    companion object {
+        /** Between two health-driven recoveries, of any tiles. */
+        const val HEALTH_COOLDOWN_MS = 5_000L
+
+        /** How long a second tile waits for the first one's recovery to play again. */
+        const val RECOVERY_WINDOW_MS = 15_000L
+
+        /** After a layout change no verdict (the resize and a new decoder can stall every tile for a moment). */
+        const val LAYOUT_GRACE_MS = 8_000L
+
+        /** Between two tiles' decoder starts. */
+        const val START_STAGGER_MS = 300L
+
+        /** A TILE_HEALTH line every this many polls (about every 10 s). */
+        const val HEALTH_LOG_EVERY = 4
+    }
+}
+
+/**
+ * 6B-2: hands the Application's memory warnings to the open Multiscreen (at most one, on the main thread).
+ */
+internal object MultiscreenMemoryPressure {
+    @Volatile private var listener: ((Int) -> Unit)? = null
+
+    fun register(l: (Int) -> Unit) { listener = l }
+
+    fun unregister(l: (Int) -> Unit) { if (listener === l) listener = null }
+
+    fun onTrimMemory(level: Int) { listener?.invoke(level) }
 }
 
 /** The HUD's and PlaybackSession's view of one tile's player. Multiscreen is ExoPlayer only. */

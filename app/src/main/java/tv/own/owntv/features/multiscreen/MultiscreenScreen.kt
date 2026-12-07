@@ -195,7 +195,16 @@ internal fun multiscreenState(
     },
     scope = scope,
     isShown = isShown,
+    // Phase 10O Stage 6B-2: a new tile's decoder starts only once the grid has been laid out (and drawn) with it, so
+    // the other tiles' surfaces are not moved and resized in the same frame a new decoder is allocated.
+    startGate = {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+    },
 )
+
+/** Phase 10O Stage 6B-1: buffering shorter than this shows no spinner. */
+private const val BUFFERING_SPINNER_DELAY_MS = 1_000L
 
 /** Mobile Multiview's tile padding: each tile sits this far inside its rect, so tiles show a gap. */
 private val TILE_INSET = 4.dp
@@ -486,6 +495,13 @@ fun MultiscreenScreen(
         onDispose {}
     }
 
+    // Phase 10O Stage 6B-2: the system's memory warnings reach the tiles while Multiscreen is open.
+    DisposableEffect(msState) {
+        val onTrim: (Int) -> Unit = { level -> msState.onMemoryPressure(level) }
+        MultiscreenMemoryPressure.register(onTrim)
+        onDispose { MultiscreenMemoryPressure.unregister(onTrim) }
+    }
+
     Box(modifier = modifier
         .fillMaxSize()
         .background(Color.Black)
@@ -727,6 +743,11 @@ private fun MultiscreenGrid(
 
     BoxWithConstraints(modifier = modifier.then(if (isModalOpen) Modifier.focusProperties { canFocus = false } else Modifier)) {
         val rects = MultiscreenLayout.rects(channels.size, maxWidth.value, maxHeight.value)
+        // Phase 10O Stage 6B: each tile's height on screen (for a quality cap that follows the tile's size) and the
+        // fullscreen tile (never capped). A change also gives every tile's health check a grace period.
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        val tileHeightsPx = channels.mapIndexedNotNull { i, c -> rects.getOrNull(i)?.let { c.id to (it.height * density).toInt() } }.toMap()
+        LaunchedEffect(fullscreenId, tileHeightsPx) { msState.onLayout(fullscreenId, tileHeightsPx) }
         hostOrder.forEach { id ->
             // key(id) must be the loop's direct child: nested in a positional `if`, a tile whose loop
             // slot shifted (an earlier tile removed or replaced) lost its group and was rebuilt.
@@ -751,6 +772,7 @@ private fun MultiscreenGrid(
                         channel = channel,
                         player = source?.let { msState.getOrCreatePlayer(channel, it, surroundMode, hwDecoding) },
                         failure = msState.failureOf(channel.id),
+                        status = msState.statusOf(channel.id),
                         onRetry = { msState.retry(channel.id) },
                         isAudible = audibleId == channel.id,
                             isMoving = moveModeIndex == idx,
@@ -792,6 +814,8 @@ private fun MultiscreenTile(
     player: ExoPlayer?,
     /** BUG-020: set once the tile's automatic recovery ran out; OK on the tile then retries. */
     failure: MultiscreenTileRecovery.Failure?,
+    /** Phase 10O Stage 6B-1: buffering (spinner after a second) or reconnecting (chip); null while playing. */
+    status: MultiscreenState.TileStatus?,
     onRetry: () -> Unit,
     isAudible: Boolean,
     onFocused: () -> Unit,
@@ -900,6 +924,37 @@ private fun MultiscreenTile(
             )
         }
 
+        // Phase 10O Stage 6B-1: a tile is never a still frame without a word. Buffering shows a spinner once it has
+        // lasted a second (a normal start or a short rebuffer stays clean); a recovery in progress says so.
+        if (failure == null && status != null) {
+            var showBuffering by remember { mutableStateOf(false) }
+            LaunchedEffect(status) {
+                showBuffering = false
+                if (status == MultiscreenState.TileStatus.BUFFERING) {
+                    kotlinx.coroutines.delay(BUFFERING_SPINNER_DELAY_MS)
+                    showBuffering = true
+                }
+            }
+            if (status == MultiscreenState.TileStatus.RECONNECTING || showBuffering) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        tv.own.owntv.ui.components.OwnTVSpinner(sizeDp = 32)
+                        if (status == MultiscreenState.TileStatus.RECONNECTING) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                stringResource(R.string.player_tune_reconnecting),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier
+                                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         if (failure != null) {
             Box(
                 modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)),
@@ -916,6 +971,7 @@ private fun MultiscreenTile(
                         stringResource(
                             when (failure) {
                                 MultiscreenTileRecovery.Failure.DECODER -> R.string.content_multiscreen_decoder_error
+                                MultiscreenTileRecovery.Failure.CAPACITY -> R.string.content_multiscreen_tile_capacity
                                 MultiscreenTileRecovery.Failure.CONNECTION_LIMIT -> R.string.content_multiscreen_tile_connection_limit
                                 else -> R.string.common_something_went_wrong
                             },

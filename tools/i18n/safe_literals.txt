@@ -1113,12 +1113,21 @@
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}
 1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	ms
 3	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	multiscreen
+1	compiler	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MULTISCREEN_AUDIO channelId=$id audible=$audible
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	Multiscreen
-3	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MultiscreenDiag
+11	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MultiscreenDiag
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_DEFERRED channelId=$id verdict=$verdict recovering=$recoveringId
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_ERROR channelId=${channel.id} errorCode=${error.errorCode} next=${step.javaClass.simpleName}
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_HEALTH channelId=$id phase=${sample.phase} pos=${sample.positionMs} frames=${sample.renderedFrames} dropped=${sample.droppedFrames} queued=${sample.queuedInput} bufferedMs=$bufferedMs cap=$cap
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_MEMORY level=$level capped=$capped
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_MEMORY relieved
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_PARKED channelId=$id
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_QUALITY channelId=$id level=$next cap=${cap}p reason=$why
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_QUALITY channelId=${s.channel.id} level=${s.pressureLevel} reason=relief
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_RESUMED channelId=$id
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_START channelId=${s.channel.id}
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_VERDICT channelId=$id verdict=$verdict next=${step.javaClass.simpleName} delayMs=$delayMs
 2	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	Multiscreen
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	profile playlists unavailable — Multiscreen stays empty
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	profile rules unavailable — Multiscreen stays empty

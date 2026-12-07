@@ -28,6 +28,8 @@
     <string name="content_multiscreen_decoder_error">Decoder error (too many streams?)</string>
     <string name="content_multiscreen_connection_limit">This playlist\'s account is already using all its connections. Remove one of its screens first.</string>
     <string name="content_multiscreen_tile_connection_limit">Connection limit reached for this account</string>
+    <!-- Translators: Shown on a Multiscreen tile whose picture kept freezing after automatic recovery, usually because the device is playing more streams than it can handle. Short: it is drawn inside a quarter of the screen. -->
+    <string name="content_multiscreen_tile_capacity">This screen keeps freezing. The device may be playing too many streams. Remove a screen or retry.</string>
     <string name="content_multiscreen_press_ok_retry">Press OK to retry</string>
     <!-- Translators: Menu item to open the full screen player for a specific tile. -->
     <string name="content_fullscreen">Full screen</string>

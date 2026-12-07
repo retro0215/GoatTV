@@ -24,6 +24,14 @@ import tv.own.owntv.player.LiveStreamQuirks
  *  - a decoder failure is reported at once (another reload would fight the other tiles for the same decoder).
  * A refusal (403, 429 and the session statuses) never triggers the format swap: a different extension cannot
  * answer the account. A manual Retry (OK on the failed tile, or the HUD) starts the ladder again.
+ *
+ * Phase 10O Stage 6B-1: a tile can also fail without any error (MULTISCREEN-4TILE-FREEZE-001): [onHealth] takes the
+ * verdicts of [TileHealthMonitor]. A frozen picture first gets one restart of the tile's decoder and stream at once
+ * ([Step.Reload.restart]); a picture that freezes again, a stalled buffer or an ended stream use the same transient
+ * budget (2, 4, 8 s); once it is spent the tile shows [Failure.CAPACITY] (the picture kept failing: the box is likely
+ * running more streams than it can) or [Failure.NETWORK] (the stream kept failing). The budget and the restart are
+ * given back only after a minute of playback that really drew frames ([noteHealth]), not after a minute of a READY
+ * player that showed nothing.
  */
 class MultiscreenTileRecovery(
     private val originalUrl: String,
@@ -36,11 +44,14 @@ class MultiscreenTileRecovery(
     /** A monotonic clock (elapsed time), for the healthy-playback minute. */
     private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() },
 ) {
-    enum class Failure { CONNECTION_LIMIT, DECODER, NETWORK, CHANNEL }
+    enum class Failure { CONNECTION_LIMIT, DECODER, NETWORK, CHANNEL, CAPACITY }
 
     sealed interface Step {
-        /** Load [url] again (from the live edge) after [delayMs]. */
-        data class Reload(val url: String, val asHls: Boolean, val fallbackUserAgent: Boolean, val delayMs: Long) : Step
+        /**
+         * Load [url] again (from the live edge) after [delayMs]. [restart]: the player is stopped first, which releases
+         * its decoder (Media3 resets the renderers on stop), so the reload starts on a new decoder.
+         */
+        data class Reload(val url: String, val asHls: Boolean, val fallbackUserAgent: Boolean, val delayMs: Long, val restart: Boolean = false) : Step
         data class Fail(val failure: Failure) : Step
     }
 
@@ -61,6 +72,12 @@ class MultiscreenTileRecovery(
     private val transientBudget = tv.own.owntv.player.LiveReconnectBudget(MAX_TRANSIENT_RETRIES)
     /** When the tile last started playing; null while it is not playing. */
     private var playingSinceMs: Long? = null
+    /** 6B-1: the one decoder restart a frozen picture gets before the budget is used. */
+    private var restartDone = false
+    /** 6B-1: the last health trouble was the picture (frozen / starved / overloaded), not the stream. */
+    private var pictureTrouble = false
+    /** 6B-1: start of the current run of polls that drew frames; null while not healthy. */
+    private var drawingSinceMs: Long? = null
 
     /**
      * The tile plays. Nothing is refilled yet: the budget and the session wait are forgiven only once it has played
@@ -82,6 +99,44 @@ class MultiscreenTileRecovery(
         playingSinceMs = null
     }
 
+    /**
+     * 6B-1: one health poll of the playing tile. [drawing]: READY and drawing frames (or no video to wait for). After
+     * [tv.own.owntv.player.LiveReconnectBudget.HEALTHY_MS] of drawing in a row the past trouble is forgiven: the budget,
+     * the decoder restart and the session wait. A poll that drew nothing breaks the run.
+     */
+    internal fun noteHealth(atMs: Long, drawing: Boolean) {
+        if (!drawing) {
+            drawingSinceMs = null
+            transientBudget.noteUnhealthy()
+            return
+        }
+        val since = drawingSinceMs ?: atMs.also { drawingSinceMs = it }
+        transientBudget.noteProgress(atMs, pictureOk = true)
+        if (atMs - since >= tv.own.owntv.player.LiveReconnectBudget.HEALTHY_MS) {
+            restartDone = false
+            pictureTrouble = false
+            sessionWaitDone = false
+        }
+    }
+
+    /** 6B-1: the next step after a [TileHealthMonitor] verdict (no error was raised). */
+    internal fun onHealth(verdict: TileHealthMonitor.Verdict): Step {
+        drawingSinceMs = null
+        playingSinceMs = null
+        transientBudget.noteUnhealthy()
+        val picture = verdict.isPicture
+        if (picture) {
+            pictureTrouble = true
+            if (!restartDone) {
+                restartDone = true
+                return reload(0, restart = true)
+            }
+        }
+        val attempt = transientBudget.used
+        if (transientBudget.tryConsume()) return reload(FIRST_BACKOFF_MS shl attempt, restart = true)
+        return Step.Fail(if (pictureTrouble) Failure.CAPACITY else Failure.NETWORK)
+    }
+
     /** OK on a failed tile, or the HUD's Retry: the whole ladder again, from the channel's own address. */
     fun manualRetry(): Step.Reload {
         url = originalUrl
@@ -92,6 +147,9 @@ class MultiscreenTileRecovery(
         formatRetryDone = false
         transientBudget.reset()
         playingSinceMs = null
+        restartDone = false
+        pictureTrouble = false
+        drawingSinceMs = null
         return reload(0)
     }
 
@@ -137,7 +195,7 @@ class MultiscreenTileRecovery(
         return Step.Fail(Failure.CHANNEL)
     }
 
-    private fun reload(delayMs: Long) = Step.Reload(url, asHls, fallbackUserAgent, delayMs)
+    private fun reload(delayMs: Long, restart: Boolean = false) = Step.Reload(url, asHls, fallbackUserAgent, delayMs, restart)
 
     private fun isFormatFailure(code: Int, http: Int?): Boolean {
         if (http != null && LiveStreamQuirks.isRequestRefusal(http)) return false
