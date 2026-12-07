@@ -245,7 +245,7 @@ private fun GameCenterTeam(team: SportsTeam, hasBall: Boolean, record: String?, 
                 textAlign = TextAlign.Center,
             )
         }
-        record?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, textAlign = TextAlign.Center) }
+        record?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
     }
 }
 

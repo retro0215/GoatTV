@@ -78,9 +78,9 @@ private fun LineRow(team: String?, cells: List<String?>, total: String?, style: 
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(team.orEmpty(), style = style, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(teamWidth))
         for (c in cells) {
-            Text(c.orEmpty(), style = style, color = color, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(c.orEmpty(), style = style, color = color, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
-        Text(total.orEmpty(), style = style, fontWeight = FontWeight.Bold, color = color, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1.2f))
+        Text(total.orEmpty(), style = style, fontWeight = FontWeight.Bold, color = color, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.2f))
     }
 }
 
@@ -221,12 +221,12 @@ private fun BoxGroup(g: GameCenterPlayerGroup) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(g.label.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(NAME_WEIGHT))
-            for (i in cols) Text(g.columns[i], style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+            for (i in cols) Text(g.columns[i], style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         for (r in rows) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(r.athleteName, style = MaterialTheme.typography.labelLarge, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(NAME_WEIGHT))
-                for (i in cols) Text(r.values[i], style = MaterialTheme.typography.labelMedium, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f))
+                for (i in cols) Text(r.values[i], style = MaterialTheme.typography.labelMedium, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -241,14 +241,14 @@ private fun ScoringPlays(event: SportsEvent, plays: List<GameCenterScoringPlay>)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Text(
                 listOfNotNull(p.periodLabel, p.clock).joinToString(sep),
-                style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, modifier = Modifier.width(110.dp),
+                style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(110.dp),
             )
             val team = when (p.side) {
                 GameCenterSide.AWAY -> event.away?.abbreviation
                 GameCenterSide.HOME -> event.home?.abbreviation
                 null -> null
             }
-            Text(team.orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, modifier = Modifier.width(52.dp))
+            Text(team.orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(52.dp))
             Text(p.text, style = MaterialTheme.typography.bodyMedium, color = CardText, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     }

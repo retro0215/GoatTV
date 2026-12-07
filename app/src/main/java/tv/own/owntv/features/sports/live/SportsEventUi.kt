@@ -755,7 +755,7 @@ private fun DetailTeam(team: SportsTeam, record: String?, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        record?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = CardTextMuted, maxLines = 1, textAlign = TextAlign.Center) }
+        record?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
     }
 }
 
