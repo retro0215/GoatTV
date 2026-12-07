@@ -52,6 +52,8 @@ class SportsPreviewController(
      */
     private val detailWait: suspend (Long) -> Unit = { delay(it) },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Whether device-derived Game Center data may still be shown (the device feed's remote grant). */
+    private val deviceAllowed: () -> Boolean = { true },
 ) {
     private val _mode = MutableStateFlow<SportsPreviewMode>(SportsPreviewMode.ChannelVideo)
     val mode: StateFlow<SportsPreviewMode> = _mode.asStateFlow()
@@ -285,19 +287,38 @@ class SportsPreviewController(
                 if (focusedEventId() != eventId) return@launch // focus moved on; obsolete
                 val next = when (result) {
                     is GameCenterFetch.Loaded -> {
-                        _detail.value = stateFor(detailCache.put(result.detail))
+                        _detail.value = stateFor(detailCache.put(result.detail, deviceAllowed()))
                         lastHintMs = result.detail.refreshAfterMs
                         result.detail.refreshAfterMs ?: return@launch
                     }
                     is GameCenterFetch.Failed -> {
-                        // Keep the last good detail; with nothing to show, the basic event stays.
-                        if (_detail.value !is GameCenterDetailState.Ready) _detail.value = GameCenterDetailState.Unavailable(eventId)
+                        // Keep the last good detail (a live game's marked possibly delayed); with nothing to show, the
+                        // basic event stays.
+                        when (val shown = _detail.value) {
+                            is GameCenterDetailState.Ready ->
+                                if (shown.detail.phase == GameCenterPhase.LIVE && !shown.detail.stale) {
+                                    _detail.value = shown.copy(detail = shown.detail.copy(stale = true))
+                                }
+                            else -> _detail.value = GameCenterDetailState.Unavailable(eventId)
+                        }
                         result.retryAfterMs ?: maxOf(lastHintMs ?: 0L, FAILURE_RETRY_MS)
                     }
                 }
                 detailWait(next)
             }
         }
+    }
+
+    /**
+     * The remote switch withdrew the device feed: every device-derived detail goes at once, shown or cached, and
+     * the focused event asks again (the backend's own answer only, from now on).
+     */
+    fun onDeviceFeedWithdrawn() {
+        detailCache.dropDevice()
+        val shown = (_detail.value as? GameCenterDetailState.Ready)?.detail ?: return
+        if (!shown.fromDevice) return
+        _detail.value = GameCenterDetailState.Pending(shown.eventId)
+        if (focusedEventId() == shown.eventId) loadDetail(shown.eventId)
     }
 
     private fun stateFor(detail: GameCenterDetail): GameCenterDetailState = when (detail.availability) {
@@ -341,19 +362,53 @@ internal class GameCenterSessionCache(private val clock: () -> Long, private val
     fun get(eventId: String): Entry? = entries[eventId]
 
     /**
-     * Stores a response and returns what should be shown. A response without data (PENDING /
-     * UNAVAILABLE) never replaces data already held for the event this session: the last good detail
-     * stays, on the new response's refresh schedule.
+     * Stores a response and returns what should be shown; the last good detail of the SAME event is never lost to
+     * a poorer answer:
+     *  - no data now (PENDING / UNAVAILABLE): the held detail stays, on the new schedule (marked possibly delayed
+     *    when it describes a live game, whose numbers no longer move);
+     *  - an older state than the one held (a lagging snapshot): the held, newer detail stays;
+     *  - a newer answer missing what was shown (e.g. final declared before its box score): the newer answer, with
+     *    the missing statistics kept from the held one and marked possibly delayed until fresh ones arrive.
+     * Device-derived data ([GameCenterDetail.fromDevice]) is never held once [deviceAllowed] is false.
      */
-    fun put(detail: GameCenterDetail): GameCenterDetail {
+    fun put(detail: GameCenterDetail, deviceAllowed: Boolean = true): GameCenterDetail {
         val held = entries[detail.eventId]?.detail
-        val shown = if (detail.availability != GameCenterAvailability.AVAILABLE && held?.availability == GameCenterAvailability.AVAILABLE) {
-            held.copy(refreshAfterMs = detail.refreshAfterMs)
-        } else {
-            detail
+            ?.takeIf { it.availability == GameCenterAvailability.AVAILABLE && (deviceAllowed || !it.fromDevice) }
+        val shown = when {
+            held == null -> detail
+            detail.availability != GameCenterAvailability.AVAILABLE ->
+                held.copy(refreshAfterMs = detail.refreshAfterMs, stale = held.stale || held.phase == GameCenterPhase.LIVE)
+            detail.phase != null && held.phase != null && rank(detail.phase) < rank(held.phase) ->
+                held.copy(refreshAfterMs = detail.refreshAfterMs)
+            else -> withHeldStatistics(detail, held)
         }
         entries[detail.eventId] = Entry(shown, clock())
         return shown
+    }
+
+    private fun withHeldStatistics(detail: GameCenterDetail, held: GameCenterDetail): GameCenterDetail {
+        val merged = detail.copy(
+            teamStats = detail.teamStats.ifEmpty { held.teamStats },
+            leaders = detail.leaders.ifEmpty { held.leaders },
+            playerGroups = detail.playerGroups.ifEmpty { held.playerGroups },
+            scoring = detail.scoring.ifEmpty { held.scoring },
+            lineScore = detail.lineScore ?: held.lineScore,
+            awayRecord = detail.awayRecord ?: held.awayRecord,
+            homeRecord = detail.homeRecord ?: held.homeRecord,
+        )
+        return if (merged == detail) detail else merged.copy(stale = true, fromDevice = detail.fromDevice || held.fromDevice)
+    }
+
+    /** An interrupted game can resume, so it ranks with live play: only a final answer outranks both. */
+    private fun rank(p: GameCenterPhase): Int = when (p) {
+        GameCenterPhase.UPCOMING -> 0
+        GameCenterPhase.LIVE, GameCenterPhase.INTERRUPTED -> 1
+        GameCenterPhase.FINAL -> 2
+    }
+
+    /** Forgets every device-derived entry (the remote switch withdrew the device feed). */
+    fun dropDevice() {
+        entries.values.removeAll { it.detail.fromDevice }
     }
 
     /** Millis until the entry should be refreshed (≤ 0 = due now); null = no refresh needed. */

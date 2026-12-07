@@ -183,6 +183,11 @@ internal class DeviceSummaryGameCenterSource(
     override suspend fun fetch(eventId: String): GameCenterFetch {
         val ref = if (enabled()) refs(eventId)?.takeIf { EspnSummary.url(it.leagueId, it.providerEventId) != null } else null
         if (ref == null) return backend.fetch(eventId)
+        // Everything answered on this path may carry device data (a summary, or the scoreboard's line / records).
+        return withDeviceData(eventId, ref).let { r -> if (r is GameCenterFetch.Loaded) GameCenterFetch.Loaded(r.detail.copy(fromDevice = true)) else r }
+    }
+
+    private suspend fun withDeviceData(eventId: String, ref: SportsEspnRefs.Ref): GameCenterFetch {
         val fromBackend = if (GameCenterApi.EVENT_ID.matches(eventId)) backend.fetch(eventId) else null
         val b = (fromBackend as? GameCenterFetch.Loaded)?.detail
         val known = SportsEspnRefs.rank(ref.state)

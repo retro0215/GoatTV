@@ -46,7 +46,11 @@ class SportsEventsViewModel(
         source = gameCenter.detailSource,
         channels = { event -> verifiedChannels(event) },
         channelsEnabled = eventChannelsEnabled,
+        deviceAllowed = SportsFeedFlags::network,
     )
+
+    /** Remote withdrawal of the device feed: device-derived Game Center data leaves the screen at once. */
+    private val onDeviceFeedOff: () -> Unit = { viewModelScope.launch { preview.onDeviceFeedWithdrawn() } }
 
     /** Sticky preview content: channel video, the focused event's Game Center, or its event video. */
     val previewMode: StateFlow<SportsPreviewMode> = preview.mode
@@ -74,6 +78,7 @@ class SportsEventsViewModel(
     private var profileEpoch = 0
 
     init {
+        SportsDeviceFeedRemote.onDisabled(onDeviceFeedOff)
         // BUG-025 (Phase 10M): this view model outlives a profile switch, and what it holds names channels. Where to
         // Watch stayed open with the previous profile's list, and the pane kept its event video and feed.
         viewModelScope.launch {
@@ -83,6 +88,11 @@ class SportsEventsViewModel(
                 last = id
             }
         }
+    }
+
+    override fun onCleared() {
+        SportsDeviceFeedRemote.removeOnDisabled(onDeviceFeedOff)
+        super.onCleared()
     }
 
     private fun onProfileChanged() {

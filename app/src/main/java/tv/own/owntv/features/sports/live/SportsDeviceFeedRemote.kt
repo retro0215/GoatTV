@@ -42,6 +42,11 @@ object SportsDeviceFeedRemote {
         disabledListeners += listener
     }
 
+    /** Stops notifying [listener] (a screen's listener, when the screen goes). */
+    fun removeOnDisabled(listener: () -> Unit) {
+        disabledListeners -= listener
+    }
+
     /** Tests only. */
     internal fun reset(clock: () -> Long = SystemClock::elapsedRealtime) {
         this.clock = clock

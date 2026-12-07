@@ -34,6 +34,11 @@ data class GameCenterDetail(
     /** Overall win-loss records ("15-8", "17-10-1"), each only when stated. */
     val awayRecord: String? = null,
     val homeRecord: String? = null,
+    /**
+     * Built or enriched by this device's own ESPN data (summary, scoreboard line or records). Such a detail is
+     * dropped as soon as the remote switch withdraws the device feed, and never held in place of a newer answer then.
+     */
+    val fromDevice: Boolean = false,
 )
 
 /**
