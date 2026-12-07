@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,6 +102,11 @@ fun SportsEventRow(
     val listState = rememberSportsRowState(restorer, rowKey, keys)
     val requesters = remember(rowKey) { HashMap<Any, FocusRequester>() }
     SportsRowFocusRestore(restorer, rowKey, keys, listState, requesters)
+    // NAV-ORPHAN-001: a dialog closed after its game left this row: focus the nearest card instead.
+    SportsRowFocusReturn(restorer, rowKey, keys, listState, requesters)
+    // AND-UX-2: a focused game that re-sorts (LIVE / Final) keeps focus; it never drops to the side menu.
+    val focusMemo = remember(rowKey) { SportsRowFocusMemo() }
+    SportsRowFocusFollow(focusMemo, keys, listState, requesters)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SportsRowHeader(
             title = section.title,
@@ -110,7 +116,10 @@ fun SportsEventRow(
         )
         LazyRow(
             state = listState,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onFocused() },
+            modifier = Modifier.fillMaxWidth().onFocusChanged {
+                focusMemo.rowFocused = it.hasFocus
+                if (it.hasFocus) onFocused()
+            },
             // Vertical room for the focus scale + glow, so the focused card is never clipped.
             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -124,6 +133,7 @@ fun SportsEventRow(
                     .focusRequester(requester)
                     .onFocusChanged {
                         if (it.hasFocus) {
+                            focusMemo.last = SportsFocusTarget(rowKey, event.id, index)
                             restorer?.onItemFocused(rowKey, event.id, index)
                             onEventFocused(event)
                         }
@@ -564,10 +574,31 @@ fun SportsEventDetails(
     /** From [SportsEventPresentation.detailActions] over LOCALLY verified channels (Close only otherwise). */
     actions: List<SportsEventAction> = SportsEventPresentation.detailActions(event),
     onAction: (SportsEventAction) -> Unit = {},
+    /** This event's Game Center detail when loaded (records, and the Game stats panel); null = none. */
+    gameCenter: GameCenterDetail? = null,
 ) {
     val colors = OwnTVTheme.colors
     val firstAction = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstAction.requestFocus() } }
+    val detail = gameCenter?.takeIf { it.eventId == event.id && it.availability == GameCenterAvailability.AVAILABLE }
+    val statsAction = remember { FocusRequester() }
+    var showStats by androidx.compose.runtime.saveable.rememberSaveable(event.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var backFromStats by androidx.compose.runtime.saveable.rememberSaveable(event.id) { androidx.compose.runtime.mutableStateOf(false) }
+    if (showStats && detail != null && event.isTeamEvent) {
+        SportsGameStatsPanel(event, detail, onDismiss = { showStats = false; backFromStats = true })
+        return
+    }
+    // The actions arrive after local channel verification (Close alone until then), and the focused Close leaves
+    // with that change: focus fell through to the sidebar behind the dialog (device check 6 Dec). Whenever the
+    // first action changes and the dialog does not hold focus, focus goes to it (or back to Game stats when
+    // returning from that panel); a viewer already moving inside the dialog is never pulled back.
+    var focusInside by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(actions.firstOrNull()) {
+        androidx.compose.runtime.withFrameNanos { } // the new action row is placed first
+        if (focusInside) return@LaunchedEffect
+        val toStats = backFromStats && runCatching { statsAction.requestFocus() }.isSuccess
+        backFromStats = false
+        if (!toStats) runCatching { firstAction.requestFocus() }
+    }
     BackHandler { onDismiss() }
     val kind = SportsEventPresentation.visualKind(league, event.leagueId)
     val awayAccent = rememberTeamAccent(event.away?.logoUrl)
@@ -575,7 +606,8 @@ fun SportsEventDetails(
     val sep = stringResource(R.string.sports_list_separator)
 
     Box(
-        modifier = Modifier.fillMaxSize().modalScrim().trapAllFocusExit().focusGroup().longPressMenuGuard(),
+        modifier = Modifier.fillMaxSize().modalScrim().trapAllFocusExit().onFocusChanged { focusInside = it.hasFocus }.focusGroup()
+            .longPressMenuGuard(),
         contentAlignment = Alignment.Center,
     ) {
         Column(modifier = Modifier.dialogPanel(width = 780.dp, corner = 24.dp, padding = 0.dp)) {
@@ -604,9 +636,9 @@ fun SportsEventDetails(
                     }
                     if (event.isTeamEvent) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            DetailTeam(event.away!!, Modifier.weight(1f))
+                            DetailTeam(event.away!!, detail?.awayRecord, Modifier.weight(1f))
                             MatchupCenter(event, compact = false, modifier = Modifier.widthIn(min = 120.dp))
-                            DetailTeam(event.home!!, Modifier.weight(1f))
+                            DetailTeam(event.home!!, detail?.homeRecord, Modifier.weight(1f))
                         }
                     } else {
                         EventHeadline(event, maxLines = 2, large = true)
@@ -659,10 +691,22 @@ fun SportsEventDetails(
                     }
                 }
 
-                Row(
+                // Wraps: Game stats + Watch + Select channel + Add to Multiscreen + Close do not fit one line, and a
+                // plain Row squeezed Close to an empty sliver (device check 6 Dec).
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // Box score, period scores and scoring plays: only when this game's detail has any of them.
+                    if (event.isTeamEvent && GameCenterPresentation.hasGameStats(detail)) {
+                        DetailActionButton(
+                            icon = OwnTVIcon.INFO,
+                            label = stringResource(R.string.sports_gc_game_stats),
+                            onClick = { showStats = true },
+                            modifier = Modifier.focusRequester(statsAction),
+                        )
+                    }
                     actions.forEachIndexed { index, action ->
                         val focusModifier = if (index == 0) Modifier.focusRequester(firstAction) else Modifier
                         when (action) {
@@ -699,7 +743,7 @@ fun SportsEventDetails(
 }
 
 @Composable
-private fun DetailTeam(team: SportsTeam, modifier: Modifier) {
+private fun DetailTeam(team: SportsTeam, record: String?, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TeamLogo(team, size = 92.dp)
         Text(
@@ -711,6 +755,7 @@ private fun DetailTeam(team: SportsTeam, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
+        record?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = CardTextMuted, maxLines = 1, textAlign = TextAlign.Center) }
     }
 }
 

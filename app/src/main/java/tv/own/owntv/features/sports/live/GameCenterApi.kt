@@ -25,7 +25,13 @@ internal data class GameCenterResponseDto(
     val lineScoreExtras: List<StatDto>,
     val boxScore: Map<GameCenterSide, List<BoxGroupDto>>,
     val scoring: List<ScoringDto>,
+    val lineScore: LineScoreDto? = null,
+    /** Device summaries only (the backend contract has no records). */
+    val awayRecord: String? = null,
+    val homeRecord: String? = null,
 ) {
+    data class LineScoreDto(val labels: List<String>, val away: List<String?>, val home: List<String?>)
+
     data class SituationDto(
         val kind: String?,
         val possession: String?,
@@ -101,6 +107,11 @@ internal object GameCenterApi {
                 )
             },
             lineScoreExtras = stats(gc.optJSONObject("lineScore")?.optJSONArray("extras")),
+            lineScore = gc.optJSONObject("lineScore")?.let { l ->
+                val labels = l.optJSONArray("labels").cells()
+                if (labels.any { it == null }) null
+                else GameCenterResponseDto.LineScoreDto(labels.filterNotNull(), l.optJSONArray("away").cells(), l.optJSONArray("home").cells())
+            },
             boxScore = buildMap {
                 val box = gc.optJSONObject("boxScore") ?: return@buildMap
                 for ((side, key) in listOf(GameCenterSide.AWAY to "away", GameCenterSide.HOME to "home")) {
@@ -121,12 +132,14 @@ internal object GameCenterApi {
             else -> GameCenterAvailability.UNAVAILABLE // includes values this app version doesn't know
         }
         val refreshMs = dto.refreshAfterSeconds?.coerceIn(MIN_REFRESH_SECONDS, MAX_REFRESH_SECONDS)?.times(1000)
+        val phase = phaseOf(dto.phase)
         if (availability != GameCenterAvailability.AVAILABLE) {
-            return GameCenterDetail(dto.eventId, availability, refreshAfterMs = refreshMs)
+            return GameCenterDetail(dto.eventId, availability, refreshAfterMs = refreshMs, phase = phase)
         }
         return GameCenterDetail(
             eventId = dto.eventId,
             availability = availability,
+            phase = phase,
             stale = dto.stale,
             refreshAfterMs = refreshMs,
             live = dto.situation?.let(::situation),
@@ -137,7 +150,19 @@ internal object GameCenterApi {
                 groups.map { g -> GameCenterPlayerGroup(side, g.label, g.columns, g.rows.map { (name, values) -> GameCenterPlayerRow(name, values.map { it.orEmpty() }) }) }
             },
             scoring = dto.scoring.map { GameCenterScoringPlay(it.period, it.clock, side(it.side), it.text) },
+            lineScore = dto.lineScore?.let { GameCenterLineScore.of(it.labels, it.away, it.home) },
+            awayRecord = dto.awayRecord,
+            homeRecord = dto.homeRecord,
         )
+    }
+
+    /** `gameCenter.phase` (PREGAME, LIVE, FINAL, OTHER); null when absent or unknown to this version. */
+    fun phaseOf(raw: String?): GameCenterPhase? = when (raw) {
+        "PREGAME" -> GameCenterPhase.UPCOMING
+        "LIVE" -> GameCenterPhase.LIVE
+        "FINAL" -> GameCenterPhase.FINAL
+        "OTHER" -> GameCenterPhase.INTERRUPTED
+        else -> null
     }
 
     /** Backend order is "most useful first"; MLB errors live in the line-score extras (R-H-E). */
@@ -223,6 +248,18 @@ internal object GameCenterApi {
             name to (0 until (values?.length() ?: 0)).map { i -> values!!.opt(i)?.takeIf { it != JSONObject.NULL }?.toString() }
         }
         return GameCenterResponseDto.BoxGroupDto(label, columns, rows)
+    }
+
+    /** A JSON array of short strings / numbers (or nulls) â†’ its cells (null for anything else). */
+    private fun JSONArray?.cells(): List<String?> {
+        if (this == null) return emptyList()
+        return (0 until length()).map { i ->
+            when (val v = opt(i)) {
+                is String -> v.trim().take(8).takeIf { it.isNotEmpty() }
+                is Number -> v.toString().removeSuffix(".0")
+                else -> null
+            }
+        }
     }
 
     private fun JSONArray?.objects(): List<JSONObject> {

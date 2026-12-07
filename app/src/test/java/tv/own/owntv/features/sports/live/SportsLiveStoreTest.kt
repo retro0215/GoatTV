@@ -117,4 +117,46 @@ class SportsLiveStoreTest {
         clock += delay
         assertEquals(0L, store.millisUntilDue())
     }
+
+    // ---- GoatTV Test device feed filling: 30 s refreshes, and a refresh on entering Sports -----------------
+
+    @Test
+    fun `while the device feed fills the store refreshes every 30 s, otherwise on its normal schedule`() = runBlocking {
+        var filling = true
+        val s = SportsLiveStore(api, fastRefresh = { filling }, clock = { clock })
+        api.homeResults += homeOk("evt_a")
+        val fast = s.refresh()
+        val slate = (s.state.value as SportsLiveState.Content).slate
+        val normal = SportsRefreshPolicy.nextDelayMs(slate, 0, 0, clock)
+        assertEquals(minOf(normal, SportsRefreshPolicy.LIVE_MS), fast)
+        filling = false
+        clock += fast
+        api.deltaResults += deltaOk()
+        assertEquals(SportsRefreshPolicy.nextDelayMs(slate, 0, 0, clock), s.refresh())
+    }
+
+    @Test
+    fun `entering Sports while the feed fills refreshes now, but never during a failure back-off`() = runBlocking {
+        var filling = false
+        val s = SportsLiveStore(api, fastRefresh = { filling }, clock = { clock })
+        api.homeResults += homeOk("evt_a")
+        s.refresh()
+        assertFalse(s.refreshSoonIfFilling()) // not filling: keep the schedule
+        filling = true
+        assertTrue(s.refreshSoonIfFilling())
+        assertEquals(0L, s.millisUntilDue())
+        clock += 1_000
+        api.deltaResults += unavailable
+        s.refresh() // failed: the failure back-off rules
+        assertFalse(s.refreshSoonIfFilling())
+        assertTrue(s.millisUntilDue() > 0)
+    }
+
+    @Test
+    fun `customer default - no fast refresh at all`() = runBlocking {
+        api.homeResults += homeOk("evt_a")
+        val d = store.refresh()
+        assertEquals(SportsRefreshPolicy.nextDelayMs((store.state.value as SportsLiveState.Content).slate, 0, 0, clock), d)
+        assertFalse(store.refreshSoonIfFilling())
+    }
 }

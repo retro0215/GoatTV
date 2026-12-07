@@ -1,0 +1,125 @@
+package tv.own.owntv.features.sports.live
+
+import android.app.Activity
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.net.Uri
+import android.os.Bundle
+import android.os.Process
+import android.util.Log
+
+/**
+ * GoatTV Test ONLY (src/tutorialTest; absent from every other APK). Sports fixture mode switch:
+ *
+ *   adb shell am start -n tv.own.owntv.tutorialtest/tv.own.owntv.features.sports.live.SportsFixturesActivity --ez enabled true
+ *   adb shell am start -n tv.own.owntv.tutorialtest/tv.own.owntv.features.sports.live.SportsFixturesActivity --ez enabled false
+ *   adb shell am start -n …/SportsFixturesActivity --es match 404      (ok | 404 | 400 | 429 | 503 | timeout | malformed | count)
+ *
+ * Turning fixture mode on or off ends the app process, so no fixture game, score or link can survive into a
+ * normal Sports session (and every activation restarts the script from its own epoch). Default OFF.
+ * Only the on/off flag, its epoch and the failure selector are stored (private preferences); no fixture data.
+ */
+internal object SportsFixturePrefs {
+    private const val FILE = "sports_feed_fixtures"
+    private const val KEY_ENABLED = "enabled"
+    private const val KEY_EPOCH = "epoch_ms"
+    private const val KEY_MATCH = "match_failure"
+
+    fun enabled(c: Context): Boolean = prefs(c).getBoolean(KEY_ENABLED, false)
+    fun epoch(c: Context): Long = prefs(c).getLong(KEY_EPOCH, 0L)
+    fun failure(c: Context): SportsFixtureChannelMatch.Failure = SportsFixtureChannelMatch.Failure.of(prefs(c).getString(KEY_MATCH, null))
+
+    fun setEnabled(c: Context, on: Boolean, nowMs: Long) {
+        prefs(c).edit().putBoolean(KEY_ENABLED, on).putLong(KEY_EPOCH, if (on) nowMs else 0L)
+            .also { if (!on) it.remove(KEY_MATCH) }.commit()
+    }
+
+    fun setFailure(c: Context, key: String) {
+        prefs(c).edit().putString(KEY_MATCH, SportsFixtureChannelMatch.Failure.of(key).key).commit()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+}
+
+/** adb switch (no UI). */
+class SportsFixturesActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val i = intent
+        i?.getStringExtra("match")?.let {
+            SportsFixturePrefs.setFailure(this, it)
+            Log.i(TAG, "fixture channel-match failure=" + SportsFixturePrefs.failure(this).key)
+        }
+        if (i?.hasExtra("enabled") == true) {
+            val on = i.getBooleanExtra("enabled", false)
+            SportsFixturePrefs.setEnabled(this, on, System.currentTimeMillis())
+            Log.i(TAG, "fixture mode " + (if (on) "ON" else "OFF") + "; ending the process so the next launch starts clean")
+            finish()
+            Process.killProcess(Process.myPid())
+            return
+        }
+        finish()
+    }
+
+    private companion object {
+        const val TAG = "SportsFixture"
+    }
+}
+
+/** Real fixtures: assets of the tutorialTest source set, one instance per activation epoch. */
+internal class TutorialSportsFixtures(private val app: Context, epochMs: Long) : SportsFeedFixtures {
+    private val script = SportsFixtureScript(
+        boards = mapOf(
+            "ncaab" to asset("scoreboard_ncaab_2026-02-14.json"),
+            "nfl" to asset("scoreboard_nfl_scheduled.json"),
+            "mlb" to asset("scoreboard_mlb_final.json"),
+        ).filterValues { it.isNotEmpty() },
+        epochMs = epochMs,
+    )
+    private val match = SportsFixtureChannelMatch(script, { SportsFixturePrefs.failure(app) }, { Log.i(TAG, it) })
+
+    override val label: String = "TEST FIXTURE"
+
+    override fun transport(backend: () -> List<SportsEvent>): EspnTransport = EspnTransport { url ->
+        val body = script.body(url, System.currentTimeMillis(), backend())
+        Log.i(TAG, "fixture scoreboard league=" + SportsFixtureScript.leagueOf(url) + " bytes=" + body.length)
+        EspnHttpResponse(200, null, body)
+    }
+
+    override suspend fun channelMatch(q: String, backend: List<SportsEvent>): SportsApiResult<List<SportsChannelMatch.Answer>> =
+        match.answer(q, backend)
+
+    private fun asset(name: String): String =
+        runCatching { app.assets.open("sports-fixtures/$name").bufferedReader().use { it.readText() } }.getOrDefault("")
+
+    private companion object {
+        const val TAG = "SportsFixture"
+    }
+}
+
+/** Installs the fixture hook at process start (tutorialTest manifest only). */
+class SportsFixtureInstaller : ContentProvider() {
+    override fun onCreate(): Boolean {
+        val app = context?.applicationContext ?: return false
+        var cached: TutorialSportsFixtures? = null
+        var cachedEpoch = 0L
+        SportsFeedFixtureMode.installed = {
+            if (!SportsFixturePrefs.enabled(app)) {
+                cached = null
+                null
+            } else {
+                val epoch = SportsFixturePrefs.epoch(app)
+                cached?.takeIf { cachedEpoch == epoch } ?: TutorialSportsFixtures(app, epoch).also { cached = it; cachedEpoch = epoch }
+            }
+        }
+        return true
+    }
+
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+}

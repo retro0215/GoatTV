@@ -4,7 +4,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 
 /**
@@ -54,6 +57,35 @@ object SportsBrowseRestoration {
         val byKey = keys.indexOf(target.itemKey)
         return if (byKey >= 0) byKey else target.index.coerceIn(0, keys.lastIndex)
     }
+
+    /**
+     * AND-UX-2: a refresh changed a row's cards while one of its cards had focus (e.g. the game went LIVE or
+     * Final and re-sorted). Returns the index focus must move to: the same game by id where it now sits; if
+     * it left the row, the nearest card at its old position. Null when nothing needs doing: the row did not
+     * have focus, the game kept its place, or the row is now empty. Sorting itself is never changed.
+     */
+    fun followIndex(last: SportsFocusTarget?, rowFocused: Boolean, keys: List<Any>): Int? {
+        if (!rowFocused || last == null || keys.isEmpty()) return null
+        val byKey = keys.indexOf(last.itemKey)
+        if (byKey == last.index) return null
+        return if (byKey >= 0) byKey else last.index.coerceIn(0, keys.lastIndex)
+    }
+    /**
+     * NAV-ORPHAN-001: an event dialog is closing. True: focus goes back to the card that opened it (its game is still
+     * listed, by id, so score updates and re-sorting keep it). False: that game left the slate, and focus goes to the
+     * nearest card at its old position instead ([SportsBrowseRestorer.returnTarget]).
+     */
+    fun returnToOpener(opener: SportsFocusTarget?, listedIds: Set<String>): Boolean =
+        opener == null || opener.itemKey in listedIds
+}
+
+/** Per-row focus memory for [SportsRowFocusFollow]: plain fields, read during composition without recomposing. */
+class SportsRowFocusMemo {
+    /** The row (any of its cards) holds focus. */
+    var rowFocused: Boolean = false
+
+    /** The card that last had focus in this row, with its index then. */
+    var last: SportsFocusTarget? = null
 }
 
 /**
@@ -83,6 +115,13 @@ class SportsBrowseRestorer(
         pending = false
         onDone()
     }
+
+    /**
+     * NAV-ORPHAN-001: an event dialog closed after its card left the row. The row [SportsFocusTarget.rowKey] focuses
+     * the nearest card at the old position ([SportsRowFocusReturn]); observed only by event rows, and only changes
+     * when such a dialog closes.
+     */
+    var returnTarget: SportsFocusTarget? by mutableStateOf(null)
 }
 
 /**
@@ -108,6 +147,56 @@ fun rememberSportsRowState(restorer: SportsBrowseRestorer?, rowKey: String, keys
         }
     }
     return listState
+}
+
+/**
+ * AND-UX-2: keeps focus on the same game when a refresh reorders or removes cards in the focused row. Decided
+ * in composition with the new [keys], before the moved card is laid out (and possibly dropped) elsewhere, so
+ * focus never falls back to the side menu. Rows that do not hold focus are untouched.
+ */
+@Composable
+fun SportsRowFocusFollow(
+    memo: SportsRowFocusMemo,
+    keys: List<Any>,
+    listState: LazyListState,
+    requesters: Map<Any, FocusRequester>,
+) {
+    val index = remember(keys) { SportsBrowseRestoration.followIndex(memo.last, memo.rowFocused, keys) } ?: return
+    androidx.compose.runtime.LaunchedEffect(keys) {
+        // The card may already hold focus (no focus event follows): record where it is now.
+        memo.last = memo.last?.copy(itemKey = keys[index], index = index)
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
+        androidx.compose.runtime.withFrameNanos { } // the card is composed and attached at its new place
+        runCatching { requesters[keys[index]]?.requestFocus() }
+    }
+}
+
+/**
+ * NAV-ORPHAN-001: an event dialog closed after its game left this row. Focuses the nearest card at the game's old
+ * position ([SportsBrowseRestoration.focusIndex]); an emptied row leaves focus to the screen.
+ */
+@Composable
+fun SportsRowFocusReturn(
+    restorer: SportsBrowseRestorer?,
+    rowKey: String,
+    keys: List<Any>,
+    listState: LazyListState,
+    requesters: Map<Any, FocusRequester>,
+) {
+    val target = restorer?.returnTarget?.takeIf { it.rowKey == rowKey }
+    // Always composed, keyed by the target: clearing the target must not remove (and so cancel) the running effect
+    // before it has scrolled and focused, so it is cleared only when the effect ends.
+    androidx.compose.runtime.LaunchedEffect(target) {
+        if (target == null) return@LaunchedEffect
+        try {
+            val index = SportsBrowseRestoration.focusIndex(target, keys) ?: return@LaunchedEffect
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
+            androidx.compose.runtime.withFrameNanos { } // the card is composed and attached
+            runCatching { requesters[keys[index]]?.requestFocus() }
+        } finally {
+            if (restorer.returnTarget === target) restorer.returnTarget = null
+        }
+    }
 }
 
 /**

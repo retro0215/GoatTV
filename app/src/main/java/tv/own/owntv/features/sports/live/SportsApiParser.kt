@@ -20,14 +20,30 @@ internal object SportsApiParser {
             leagues = parseLeagues(root.optJSONArray("leagues")),
             popular = root.optJSONArray("popular").strings(),
             events = events,
+            deviceFeed = parseDeviceFeed(root),
         )
     }.getOrNull()
+
+    /**
+     * `deviceFeed` of /sports/home and /sports/events: a grant only for exactly
+     * `{"enabled": true, "issuedAt": <ISO>, "expiresAt": <ISO>}` with a lifetime (expiresAt - issuedAt, both server
+     * clock) in (0, [SportsDeviceFeedRemote.MAX_LIFETIME_MS]]. Anything else, including a missing field, a string
+     * "true" or an expired grant, is OFF (null).
+     */
+    internal fun parseDeviceFeed(root: JSONObject): SportsDeviceFeedGrant? {
+        val o = root.optJSONObject("deviceFeed") ?: return null
+        if (o.opt("enabled") != true) return null
+        val issued = parseIsoUtcMs(o.optStringOrNull("issuedAt")) ?: return null
+        val expires = parseIsoUtcMs(o.optStringOrNull("expiresAt")) ?: return null
+        val lifetime = expires - issued
+        return if (lifetime > 0 && lifetime <= SportsDeviceFeedRemote.MAX_LIFETIME_MS) SportsDeviceFeedGrant(lifetime) else null
+    }
 
     fun parseEventsPage(body: String): SportsEventsPayload? = runCatching {
         val root = JSONObject(body)
         val cursor = root.optStringOrNull("cursor") ?: return null
         val events = parseEvents(root.optJSONArray("events")) ?: return null
-        SportsEventsPayload(cursor = cursor, events = events)
+        SportsEventsPayload(cursor = cursor, events = events, deviceFeed = parseDeviceFeed(root))
     }.getOrNull()
 
     fun parseLeaguesPage(body: String): List<SportsLeague>? = runCatching {
@@ -170,7 +186,7 @@ internal object SportsApiParser {
     }
 
     /** Backend order is the ranking — preserved exactly (primary feeds first, 4K/UHD alternates after). */
-    private fun parseChannels(arr: JSONArray?): List<SportsChannelRef> {
+    internal fun parseChannels(arr: JSONArray?): List<SportsChannelRef> {
         if (arr == null) return emptyList()
         val out = ArrayList<SportsChannelRef>(arr.length())
         for (i in 0 until arr.length()) {

@@ -147,6 +147,12 @@
     <!-- Baseball comparison rows built from the line score's H / E columns. -->
     <string name="sports_gc_stat_hits">Hits</string>
     <string name="sports_gc_stat_errors">Errors</string>
+    <!-- Translators: Game Details button and panel title: box score, period-by-period scores and scoring plays. -->
+    <string name="sports_gc_game_stats">Game stats</string>
+    <!-- Translators: Game stats tab listing the game's scoring plays (touchdowns, goals, runs). -->
+    <string name="sports_gc_scoring">Scoring</string>
+    <!-- Translators: Header of the total column in the period-by-period score table; keep it to one or two letters. -->
+    <string name="sports_gc_line_total">T</string>
     <!-- Translators: Baseball pitch count, balls then strikes (e.g. "Count 2-1"). -->
     <string name="sports_gc_count">Count <xliff:g id="balls">%1$d</xliff:g>-<xliff:g id="strikes">%2$d</xliff:g></string>
     <!-- Translators: Fight Game Center: the bout winner's name. -->

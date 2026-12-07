@@ -46,7 +46,11 @@ class SportsEventsViewModel(
         source = gameCenter.detailSource,
         channels = { event -> verifiedChannels(event) },
         channelsEnabled = eventChannelsEnabled,
+        deviceAllowed = SportsFeedFlags::network,
     )
+
+    /** Remote withdrawal of the device feed: device-derived Game Center data leaves the screen at once. */
+    private val onDeviceFeedOff: () -> Unit = { viewModelScope.launch { preview.onDeviceFeedWithdrawn() } }
 
     /** Sticky preview content: channel video, the focused event's Game Center, or its event video. */
     val previewMode: StateFlow<SportsPreviewMode> = preview.mode
@@ -74,6 +78,7 @@ class SportsEventsViewModel(
     private var profileEpoch = 0
 
     init {
+        SportsDeviceFeedRemote.onDisabled(onDeviceFeedOff)
         // BUG-025 (Phase 10M): this view model outlives a profile switch, and what it holds names channels. Where to
         // Watch stayed open with the previous profile's list, and the pane kept its event video and feed.
         viewModelScope.launch {
@@ -83,6 +88,16 @@ class SportsEventsViewModel(
                 last = id
             }
         }
+        // NAV-ORPHAN-001: an event dialog follows the slate. When its game leaves it (the window moves on, the game
+        // expires, the device feed is withdrawn, the app returns from the screensaver or background to a newer
+        // slate) the dialog cannot be drawn any more, so it is closed instead of staying open invisibly, where it
+        // blocked every event card's OK. Score updates and re-sorting keep the event id, so open dialogs stay.
+        viewModelScope.launch { state.collect { closeOrphanedModals() } }
+    }
+
+    override fun onCleared() {
+        SportsDeviceFeedRemote.removeOnDisabled(onDeviceFeedOff)
+        super.onCleared()
     }
 
     private fun onProfileChanged() {
@@ -130,6 +145,7 @@ class SportsEventsViewModel(
 
     fun openWhereToWatch(event: SportsEvent, purpose: SportsWhereToWatchPurpose) {
         if (!eventChannelsEnabled) return
+        if (latestEvent(event.id) == null) return // NAV-ORPHAN-001: never a dialog for a game no longer listed
         whereToWatchJob?.cancel()
         _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, channels = null)
         syncEventModal()
@@ -161,7 +177,11 @@ class SportsEventsViewModel(
     fun onEventVideoFailed(eventId: String) = preview.onEventVideoFailed(eventId)
 
     fun setQuery(value: String) { _query.value = value }
-    fun openEvent(id: String) { _selectedEventId.value = id; syncEventModal() }
+    fun openEvent(id: String) {
+        if (latestEvent(id) == null) return // NAV-ORPHAN-001: a game no longer listed opens nothing invisible
+        _selectedEventId.value = id
+        syncEventModal()
+    }
     fun closeEvent() { _selectedEventId.value = null; syncEventModal() }
 
     private var eventMenuOpen = false
@@ -174,7 +194,31 @@ class SportsEventsViewModel(
      * automatic preview is suspended and event-card OK gestures are ignored.
      */
     val isEventModalOpen: Boolean
-        get() = _whereToWatch.value != null || _selectedEventId.value != null || eventMenuOpen
+        // Only a dialog that can be drawn counts: one whose game is still in the slate (NAV-ORPHAN-001).
+        get() = _whereToWatch.value?.eventId?.let(::latestEvent) != null ||
+            _selectedEventId.value?.let(::latestEvent) != null ||
+            eventMenuOpen
+
+    /**
+     * NAV-ORPHAN-001: closes Game Details (with its Game stats) and Where to Watch when their game is no longer in
+     * the slate. Returns true when something was closed. Runs on every slate change and on Back.
+     */
+    fun closeOrphanedModals(): Boolean {
+        var closed = false
+        val selected = _selectedEventId.value
+        if (selected != null && latestEvent(selected) == null) {
+            _selectedEventId.value = null
+            closed = true
+        }
+        val wtw = _whereToWatch.value
+        if (wtw != null && latestEvent(wtw.eventId) == null) {
+            whereToWatchJob?.cancel()
+            _whereToWatch.value = null
+            closed = true
+        }
+        if (closed) syncEventModal()
+        return closed
+    }
 
     private fun syncEventModal() {
         preview.setModalOpen(isEventModalOpen, ::latestEvent)
@@ -196,10 +240,25 @@ class SportsEventsViewModel(
         // BUG-022: the Game Center loop now follows the same window as the slate loop (Sports composed AND the app
         // started): it stops when this is cancelled and resumes when it runs again.
         preview.onVisible()
+        SportsFeedFocus.visible = true
         try {
             kotlinx.coroutines.coroutineScope {
+                // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view".
+                launch {
+                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state) { mode, selected, slateState ->
+                        val byId = (slateState as? SportsLiveState.Content)?.slate?.eventsById.orEmpty()
+                        val focused = when (mode) {
+                            is SportsPreviewMode.EventGameCenter -> mode.eventId
+                            is SportsPreviewMode.EventVideo -> mode.eventId
+                            SportsPreviewMode.ChannelVideo -> null
+                        }
+                        listOfNotNull(focused, selected).mapNotNullTo(HashSet()) { byId[it]?.leagueId }
+                    }.collect { SportsFeedFocus.leagues = it }
+                }
                 // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
                 store.refreshNowIfFailing()
+                // GoatTV Test device feed not filled yet: ask now, so the league in view appears first and quickly.
+                store.refreshSoonIfFilling()
                 // ...and the moment the network returns while it is failing (a change only; not the current value).
                 launch {
                     connectivity.isOnline
@@ -220,6 +279,8 @@ class SportsEventsViewModel(
             }
         } finally {
             preview.onHidden()
+            SportsFeedFocus.visible = false
+            SportsFeedFocus.leagues = emptySet()
         }
     }
 

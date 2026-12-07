@@ -27,7 +27,38 @@ data class GameCenterDetail(
     /** Box score groups for Game Details (not shown in the preview). */
     val playerGroups: List<GameCenterPlayerGroup> = emptyList(),
     val scoring: List<GameCenterScoringPlay> = emptyList(),
+    /** The state the snapshot describes (null when not stated); used to never prefer an older snapshot. */
+    val phase: GameCenterPhase? = null,
+    /** Points per period (quarters, halves, periods, innings); null when not stated. */
+    val lineScore: GameCenterLineScore? = null,
+    /** Overall win-loss records ("15-8", "17-10-1"), each only when stated. */
+    val awayRecord: String? = null,
+    val homeRecord: String? = null,
+    /**
+     * Built or enriched by this device's own ESPN data (summary, scoreboard line or records). Such a detail is
+     * dropped as soon as the remote switch withdraws the device feed, and never held in place of a newer answer then.
+     */
+    val fromDevice: Boolean = false,
 )
+
+/**
+ * Period-by-period points. [labels] name the columns ("1".."4", "OT", "2OT", "SO"; innings "1".."9"); a period
+ * not played or not stated is null (shown blank). The total column is the event's own score, not a sum.
+ */
+@Immutable
+data class GameCenterLineScore(val labels: List<String>, val away: List<String?>, val home: List<String?>) {
+    companion object {
+        /** Only a consistent table with at least one stated value; otherwise nothing is shown. */
+        fun of(labels: List<String>, away: List<String?>, home: List<String?>): GameCenterLineScore? {
+            if (labels.isEmpty() || labels.size > MAX_COLUMNS || labels.any { it.isBlank() }) return null
+            if (away.size != labels.size || home.size != labels.size) return null
+            if ((away + home).all { it.isNullOrBlank() }) return null
+            return GameCenterLineScore(labels, away.map { it?.takeIf(String::isNotBlank) }, home.map { it?.takeIf(String::isNotBlank) })
+        }
+
+        const val MAX_COLUMNS = 20
+    }
+}
 
 /** The backend's `gameCenter.availability`, exactly. */
 enum class GameCenterAvailability {

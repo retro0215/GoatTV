@@ -173,7 +173,7 @@ private fun GameCenterStatusChip(event: SportsEvent, preview: GameCenterPreview)
 @Composable
 private fun Matchup(event: SportsEvent, preview: GameCenterPreview) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GameCenterTeam(event.away!!, hasBall = preview.possession == GameCenterSide.AWAY, Modifier.weight(1f))
+        GameCenterTeam(event.away!!, hasBall = preview.possession == GameCenterSide.AWAY, preview.awayRecord, Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = 120.dp).padding(horizontal = 6.dp)) {
             if (event.showsScores) {
                 val unknown = stringResource(R.string.sports_score_unknown)
@@ -206,7 +206,7 @@ private fun Matchup(event: SportsEvent, preview: GameCenterPreview) {
                 )
             }
         }
-        GameCenterTeam(event.home!!, hasBall = preview.possession == GameCenterSide.HOME, Modifier.weight(1f))
+        GameCenterTeam(event.home!!, hasBall = preview.possession == GameCenterSide.HOME, preview.homeRecord, Modifier.weight(1f))
     }
 }
 
@@ -228,9 +228,9 @@ private fun isTrailing(event: SportsEvent, home: Boolean): Boolean {
     return if (home) h < a else a < h
 }
 
-/** [hasBall]: football possession, only when the backend states it (a small dot beside the name). */
+/** [hasBall]: football possession, only when the backend states it (a small dot beside the name). [record] when stated. */
 @Composable
-private fun GameCenterTeam(team: SportsTeam, hasBall: Boolean, modifier: Modifier) {
+private fun GameCenterTeam(team: SportsTeam, hasBall: Boolean, record: String?, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         TeamLogo(team, size = 54.dp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -245,6 +245,7 @@ private fun GameCenterTeam(team: SportsTeam, hasBall: Boolean, modifier: Modifie
                 textAlign = TextAlign.Center,
             )
         }
+        record?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, textAlign = TextAlign.Center) }
     }
 }
 
@@ -306,6 +307,7 @@ private fun TeamStatsColumn(event: SportsEvent, preview: GameCenterPreview, modi
             )
             Text(event.home?.abbreviation.orEmpty(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        preview.lineScore?.let { GameLineScoreTable(event, it, compact = true, modifier = Modifier.fillMaxWidth()) }
         for (stat in preview.teamStats) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 StatValue(stat.away, TextAlign.Start)

@@ -42,6 +42,11 @@ sealed interface SportsLiveState {
  */
 class SportsLiveStore(
     private val api: SportsApi,
+    /**
+     * GoatTV Test device feed still filling (some league never asked yet): refresh every [SportsRefreshPolicy.LIVE_MS]
+     * instead of the idle 5 minutes, so its scores reach the screen within ~30 s. Always false in customer builds.
+     */
+    private val fastRefresh: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow<SportsLiveState>(SportsLiveState.Loading)
@@ -65,6 +70,16 @@ class SportsLiveStore(
         if (clock() < rateLimitedUntilMs) return false
         if (mutex.isLocked) return false
         refresh()
+        return true
+    }
+
+    /**
+     * Sports came on screen while the device feed is still filling: refresh now rather than at the idle schedule.
+     * Never while a Retry-After runs, a refresh is in flight, or the last refresh failed (the failure back-off rules).
+     */
+    fun refreshSoonIfFilling(): Boolean {
+        if (!fastRefresh() || consecutiveFailures > 0 || clock() < rateLimitedUntilMs || mutex.isLocked) return false
+        nextDueAtMs = minOf(nextDueAtMs, clock())
         return true
     }
 
@@ -105,7 +120,8 @@ class SportsLiveStore(
             _state.value = if (slate != null) SportsLiveState.Content(slate, stale = true) else SportsLiveState.TemporarilyUnavailable
         }
 
-        val delayMs = SportsRefreshPolicy.nextDelayMs(updated ?: slate, consecutiveFailures, retryAfterMs, now)
+        val policyMs = SportsRefreshPolicy.nextDelayMs(updated ?: slate, consecutiveFailures, retryAfterMs, now)
+        val delayMs = if (updated != null && retryAfterMs == 0L && fastRefresh()) minOf(policyMs, SportsRefreshPolicy.LIVE_MS) else policyMs
         nextDueAtMs = now + delayMs
         delayMs
     }

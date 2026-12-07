@@ -131,7 +131,15 @@ val dataModule = module {
     // build's ?brand= (GoatTV: goat) so events include matched channels[]; the channel resolver verifies
     // every one against the user's ACTIVE Xtream source before it can be shown or played.
     single { tv.own.owntv.features.sports.live.SportsApiClient(get()) }
-    single { tv.own.owntv.features.sports.live.SportsLiveStore(get<tv.own.owntv.features.sports.live.SportsApiClient>().asSportsApi()) }
+    // Device-side Sports layer (scores / status / schedules for this device's own display): the unchanged
+    // backend API in every customer build; GoatTV Test only when its build gates are on (SportsFeedFlags).
+    single {
+        val client = get<tv.own.owntv.features.sports.live.SportsApiClient>()
+        tv.own.owntv.features.sports.live.SportsLiveStore(
+            tv.own.owntv.features.sports.live.SportsFeedWiring.api(client.asSportsApi(), get(), androidContext(), client::channelMatch),
+            fastRefresh = tv.own.owntv.features.sports.live.SportsFeedWiring::fastRefresh,
+        )
+    }
     // Wrong-PIN cooldowns for every PIN lock, kept across restarts (BUG-043).
     single { tv.own.owntv.core.util.PinAttemptLimiter(tv.own.owntv.core.util.SharedPrefsPinAttemptStore(androidContext())) }
     // Who may change profiles (Settings → Profiles, onboarding from the gate, restore) — BUG-046.
@@ -153,7 +161,11 @@ val dataModule = module {
     factory {
         tv.own.owntv.features.sports.live.SportsGameCenterConfig.create(
             resolver = get(),
-            production = tv.own.owntv.features.sports.live.GameCenterApiSource(get<tv.own.owntv.features.sports.live.SportsApiClient>()),
+            // GoatTV Test under the device-feed grant adds its own ESPN summary of the opened game (customers: unchanged).
+            production = tv.own.owntv.features.sports.live.SportsFeedWiring.gameCenter(
+                tv.own.owntv.features.sports.live.GameCenterApiSource(get<tv.own.owntv.features.sports.live.SportsApiClient>()),
+                get(),
+            ),
         )
     }
     // Per-content TMDB name overrides (plan §11.2 U5b): DataStore side-store, no Room schema change.
