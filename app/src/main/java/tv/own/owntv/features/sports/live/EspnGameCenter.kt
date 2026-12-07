@@ -183,13 +183,16 @@ internal class DeviceSummaryGameCenterSource(
     override suspend fun fetch(eventId: String): GameCenterFetch {
         val ref = if (enabled()) refs(eventId)?.takeIf { EspnSummary.url(it.leagueId, it.providerEventId) != null } else null
         if (ref == null) return backend.fetch(eventId)
-        // Everything answered on this path may carry device data (a summary, or the scoreboard's line / records).
-        return withDeviceData(eventId, ref).let { r -> if (r is GameCenterFetch.Loaded) GameCenterFetch.Loaded(r.detail.copy(fromDevice = true)) else r }
-    }
-
-    private suspend fun withDeviceData(eventId: String, ref: SportsEspnRefs.Ref): GameCenterFetch {
         val fromBackend = if (GameCenterApi.EVENT_ID.matches(eventId)) backend.fetch(eventId) else null
         val b = (fromBackend as? GameCenterFetch.Loaded)?.detail
+        // An answer this device's ESPN data built or changed (a summary, the scoreboard's line / records) is marked,
+        // so it can be dropped the moment the device feed is withdrawn; the backend's own answer, unchanged, is not.
+        return withDeviceData(eventId, ref, fromBackend, b).let { r ->
+            if (r is GameCenterFetch.Loaded && r.detail.copy(refreshAfterMs = b?.refreshAfterMs) != b) GameCenterFetch.Loaded(r.detail.copy(fromDevice = true)) else r
+        }
+    }
+
+    private suspend fun withDeviceData(eventId: String, ref: SportsEspnRefs.Ref, fromBackend: GameCenterFetch?, b: GameCenterDetail?): GameCenterFetch {
         val known = SportsEspnRefs.rank(ref.state)
         if (b != null && b.availability == GameCenterAvailability.AVAILABLE && !b.stale && phaseRank(b.phase) >= known) {
             return GameCenterFetch.Loaded(withScoreboard(b, ref))

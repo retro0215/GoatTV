@@ -200,7 +200,7 @@ class GameStatsRetentionTest {
 
     @Test
     fun `the device path marks its answers and the view model wires withdrawal`() {
-        assertTrue(src("live/EspnGameCenter.kt").contains("copy(fromDevice = true)"))
+        assertTrue(src("live/EspnGameCenter.kt").contains("!= b) GameCenterFetch.Loaded(r.detail.copy(fromDevice = true))"))
         val vm = src("live/SportsEventsViewModel.kt")
         assertTrue(vm.contains("SportsDeviceFeedRemote.onDisabled(onDeviceFeedOff)"))
         assertTrue(vm.contains("SportsDeviceFeedRemote.removeOnDisabled(onDeviceFeedOff)"))

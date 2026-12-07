@@ -204,6 +204,7 @@ class EspnGameCenterTest {
             assertEquals(GameCenterPhase.FINAL, got.detail.phase)
             assertTrue(got.detail.playerGroups.isNotEmpty() && got.detail.leaders.isNotEmpty())
             assertEquals(evt, got.detail.eventId)
+            assertTrue("device summary data is marked as such", got.detail.fromDevice)
         }
     }
 
@@ -214,6 +215,7 @@ class EspnGameCenterTest {
         assertEquals(0, b.calls)
         assertEquals(dev, got.detail.eventId)
         assertEquals(GameCenterAvailability.AVAILABLE, got.detail.availability)
+        assertTrue(got.detail.fromDevice)
     }
 
     @Test fun whenNoSummaryCanBeHadTheBackendAnswerStands() = runBlocking {
