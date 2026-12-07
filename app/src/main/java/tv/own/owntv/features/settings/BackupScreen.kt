@@ -157,8 +157,8 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(24.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OwnTVButton(stringResource(R.string.settings_backup_export_button), onClick = { dialogReturn = firstFocus; showExportChooser = true }, enabled = state != BackupViewModel.State.Working, modifier = Modifier.focusRequester(firstFocus))
-            OwnTVButton(stringResource(R.string.settings_backup_restore_button), onClick = { dialogReturn = restoreBtnFocus; showRestoreChooser = true }, style = OwnTVButtonStyle.SECONDARY, enabled = state != BackupViewModel.State.Working, modifier = Modifier.focusRequester(restoreBtnFocus))
+            OwnTVButton(stringResource(R.string.settings_backup_export_button), onClick = { dialogReturn = firstFocus; vm.beginBackupAction { showExportChooser = true } }, enabled = state != BackupViewModel.State.Working, modifier = Modifier.focusRequester(firstFocus))
+            OwnTVButton(stringResource(R.string.settings_backup_restore_button), onClick = { dialogReturn = restoreBtnFocus; vm.beginBackupAction { showRestoreChooser = true } }, style = OwnTVButtonStyle.SECONDARY, enabled = state != BackupViewModel.State.Working, modifier = Modifier.focusRequester(restoreBtnFocus))
         }
         Spacer(Modifier.height(20.dp))
 
@@ -218,6 +218,8 @@ fun BackupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // Export step 0: pick the profiles to include (all unticked — the user chooses; locked
     // non-active profiles need their PIN to be ticked).
+    // 6B (BACKUP-EXPORT-LATE-AUTH-001): a refused profile list closes the step instead of leaving an empty dialog open.
+    LaunchedEffect(state) { if (state is BackupViewModel.State.Error && showProfilePicker && profileChoices == null) showProfilePicker = false }
     if (showProfilePicker) {
         profileChoices?.let { choices ->
             ProfilePickerDialog(

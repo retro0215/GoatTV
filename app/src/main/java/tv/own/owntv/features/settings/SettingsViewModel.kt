@@ -129,7 +129,15 @@ class SettingsViewModel(
     /** Retained last submission, so the Manual form pre-fills even after the Remote screen left. */
     val remotePayload get() = companion.lastPayload
 
-    fun startRemoteListener(port: Int) = companion.start(port)
+    // 6B (KIDS-EPG-SOURCE-VISIBLE-001): the phone-import server is a playlist change, so a Kids profile never starts it.
+    fun startRemoteListener(port: Int) { parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) { companion.start(port) } }
+
+    /** 6B: opens a parent-only step through [onAllowed], or announces the refusal (Add Source on a Kids profile). */
+    fun beginParentOnly(action: tv.own.owntv.core.content.ParentAccessGuard.Action, onAllowed: () -> Unit) {
+        viewModelScope.launch {
+            if (mayAdminister(action)) onAllowed() else _parentOnlyDenied.tryEmit(action)
+        }
+    }
     fun stopRemoteListener() = companion.stop()
     fun consumeRemotePayload() = companion.consumePayload()
 
@@ -1248,8 +1256,9 @@ class SettingsViewModel(
      * favorites, history and resume positions on everything still listed survive untouched.
      */
     fun resync(source: SourceEntity, clean: Boolean = false) {
-        Log.d(TAG, "resync enqueue sourceId=${source.id} clean=$clean")
         parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
+            // 6B (RESYNC-LOG-BEFORE-GUARD-001): logged once allowed, so a refused Kids press is not logged as a resync.
+            Log.d(TAG, "resync enqueue sourceId=${source.id} clean=$clean")
             val counts = importFinalizer.contentCounts(source.id)
             catalogSyncScheduler.enqueueSync(
                 source.id,

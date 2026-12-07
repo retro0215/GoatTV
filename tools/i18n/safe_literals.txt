@@ -497,6 +497,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	DELETE FROM content_order WHERE profileId = :profileId AND mediaType = :type AND itemId IN (:itemIds) AND
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SnapshotPurgeSql.kt	DELETE FROM custom_category_members WHERE profileId = :profileId AND mediaType = :type AND itemId IN (:itemIds) AND
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/TvProviderProgramDao.kt	SELECT DISTINCT profileId FROM tv_provider_programs
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM content_order WHERE id = :rowId
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM custom_category_members WHERE id = :rowId
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/UserDataRelinkSql.kt	DELETE FROM favorites WHERE id = :rowId
@@ -956,6 +957,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=other playlist
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderRelinker.kt	unsupported source type
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ReminderWorker.kt	REMINDER_WORK_DONE type=${type.key} outcome=$outcome
+1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomeRepository.kt	refreshProfile profile=$profileId is not the active profile ($active): clearing its rows
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomeRepository.kt	syncEpisode skip removed-from-history profile=$profileId episodeId=$episodeId showId=${show.id}
 4	compiler	app/src/main/java/tv/own/owntv/core/update/PackageFactsReader.kt	DEPRECATION
 2	compiler	app/src/main/java/tv/own/owntv/core/update/PackageFactsReader.kt	PackageManagerGetSignatures

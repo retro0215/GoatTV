@@ -33,4 +33,8 @@ interface TvProviderProgramDao {
 
     @Query("DELETE FROM tv_provider_programs WHERE profileId = :profileId")
     suspend fun deleteForProfile(profileId: Long)
+
+    /** Phase 10O Stage 6B (LAUNCHER-ROWS-KIDS-001): every profile that has rows on the launcher now. */
+    @Query("SELECT DISTINCT profileId FROM tv_provider_programs")
+    suspend fun profileIdsWithRows(): List<Long>
 }

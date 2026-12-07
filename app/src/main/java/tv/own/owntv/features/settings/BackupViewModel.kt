@@ -27,6 +27,23 @@ class BackupViewModel(
 
     private suspend fun mayExport(): Boolean = parentAccess.authorize(tv.own.owntv.core.content.ParentAccessGuard.Action.BACKUP) == tv.own.owntv.core.content.ParentAccessGuard.Decision.Allowed
 
+    /**
+     * Phase 10O Stage 6B (BACKUP-EXPORT-LATE-AUTH-001): Backup is checked when Export or Restore is pressed, before
+     * any step shows something. Export used to be refused only at its last step, after a Kids profile had already
+     * been shown every household profile's name in the picker; restore (refused at import) showed the companion PIN
+     * and a backup's contents first. [onAllowed] opens the first step; a refusal says why on the base screen.
+     */
+    fun beginBackupAction(onAllowed: () -> Unit) {
+        viewModelScope.launch {
+            if (mayExport()) onAllowed() else refuse()
+        }
+    }
+
+    private fun refuse() {
+        _profileChoices.value = null
+        _state.value = State.Error(BackupError.EXPORT_NOT_ALLOWED)
+    }
+
     // ---- Remote restore: another device uploads a backup JSON to the TV over the LAN companion server. ----
     /** Server lifecycle (Idle / Starting / Listening with PIN+QR / Failed) for the remote-restore panel. */
     val remoteState get() = companion.state
@@ -34,8 +51,9 @@ class BackupViewModel(
     /** Uploaded backup files — the screen collects this and feeds each into [inspect]. */
     val remoteBackups get() = companion.backups
 
-    fun startRemoteRestore(port: Int = tv.own.owntv.core.companion.CompanionLink.DEFAULT_PORT) =
-        companion.startForBackupRestore(port)
+    fun startRemoteRestore(port: Int = tv.own.owntv.core.companion.CompanionLink.DEFAULT_PORT) {
+        viewModelScope.launch { if (mayExport()) companion.startForBackupRestore(port) else refuse() } // 6B: whatever the screen showed
+    }
 
     fun stopRemoteRestore() = companion.stop()
 
@@ -68,6 +86,7 @@ class BackupViewModel(
 
     fun loadProfiles() {
         viewModelScope.launch {
+            if (!mayExport()) { refuse(); return@launch } // 6B: never list the household's profiles to a Kids profile
             _profileChoices.value = ProfileChoices(
                 profiles = profileDao.getAllOnce(),
                 activeId = settings.activeProfileId.first(),
@@ -159,6 +178,7 @@ class BackupViewModel(
      */
     fun inspect(file: File) {
         viewModelScope.launch {
+            if (!mayExport()) { refuse(); return@launch } // 6B: a backup's contents are shown to a parent only
             _state.value = State.Working
             if (backup.isSealed(file)) {
                 _state.value = State.NeedPassword(file, sections = null)

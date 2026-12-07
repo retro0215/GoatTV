@@ -199,7 +199,7 @@ class ProfileTransitionStartsTest : ProfileTransitionFixture() {
     }
 
     private fun downloadsVm(dao: tv.own.owntv.core.database.dao.DownloadDao) = DownloadsViewModel(
-        downloadDao = dao, movieDao = movieDao, seriesDao = seriesDao, categoryDao = categoryDao, profileDao = profileDao,
+        downloadDao = dao, movieDao = movieDao, seriesDao = seriesDao, categoryDao = categoryDao, profileDao = profileDao, sourceDao = sourceDao,
         customize = customize, settings = settings, downloadManager = mockk(relaxed = true), player = player,
         externalPlayerLauncher = external, subtitleController = mockk(relaxed = true), metadata = mockk(relaxed = true), transitions = transitions,
     ).kept()

@@ -38,6 +38,7 @@ class DownloadsViewModel(
     private val seriesDao: SeriesDao,
     private val categoryDao: tv.own.owntv.core.database.dao.CategoryDao,
     private val profileDao: tv.own.owntv.core.database.dao.ProfileDao,
+    private val sourceDao: tv.own.owntv.core.database.dao.SourceDao,
     private val customize: CustomizationStore,
     private val settings: SettingsRepository,
     private val downloadManager: DownloadManager,
@@ -66,8 +67,9 @@ class DownloadsViewModel(
                 profileDao.observeById(pid),
             ) { list, custMovie, custSeries, profile ->
                 val isKids = profile?.isKids != false
-                if (custMovie.hiddenItems.isEmpty() && custSeries.hiddenItems.isEmpty() && !isKids) list
-                else list.filterNot { isHidden(it, custMovie, custSeries, isKids) }
+                // 6B (DOWNLOADS-ACCESS-001): a download is listed only when it may also play: hidden titles, hidden
+                // categories, Kids rules and the playlist's assignment, the same rules as Movies and Series.
+                list.filterNot { isHidden(it, custMovie, custSeries, isKids) }.filter { isDownloadAllowed(it, pid) }
                 }
             }
         }
@@ -149,16 +151,31 @@ class DownloadsViewModel(
      * when online — carries the optional moviehash enhancer via [localPath]. Best-effort: a download
      * whose source item was deleted just plays without a subtitle context, as before.
      */
-    private suspend fun isDownloadAllowed(download: DownloadEntity, profileId: Long): Boolean = when (download.mediaType) {
-        MediaType.MOVIE -> movieDao.getById(download.itemId)?.let {
-            tv.own.owntv.core.content.AdultCategoryClassifier.allows(profileId, it.categoryId, profileDao, categoryDao)
-        } ?: (profileDao.getById(profileId)?.let { !it.isKids } ?: false)
-        MediaType.EPISODE -> seriesDao.getEpisodeById(download.itemId)
-            ?.let { seriesDao.getSeriesById(it.seriesId) }
-            ?.let { tv.own.owntv.core.content.AdultCategoryClassifier.allows(profileId, it.categoryId, profileDao, categoryDao) }
-            ?: (profileDao.getById(profileId)?.let { !it.isKids } ?: false)
-        else -> true
+    /**
+     * Phase 10O Stage 6B (DOWNLOADS-ACCESS-001): the same final check as every Movies/Series playback path
+     * ([tv.own.owntv.core.content.VodPlaybackAccess]: hidden titles and categories, Kids rules, the playlist assigned to
+     * the profile, fail closed), plus the download belonging to [profileId]. Before, only the Kids adult rule was
+     * asked, so a title whose category was hidden since, or from a playlist no longer assigned, still played. A
+     * download whose catalogue row is gone plays on a non-Kids profile only, as before.
+     */
+    private suspend fun isDownloadAllowed(download: DownloadEntity, profileId: Long): Boolean {
+        if (download.profileId != profileId) return false
+        return when (download.mediaType) {
+            MediaType.MOVIE -> movieDao.getById(download.itemId)?.let { playbackAccess.authorizeMovie(it) == profileId }
+                ?: notKids(profileId)
+            MediaType.EPISODE -> seriesDao.getEpisodeById(download.itemId)
+                ?.let { seriesDao.getSeriesById(it.seriesId) }
+                ?.let { playbackAccess.authorizeSeries(it) == profileId }
+                ?: notKids(profileId)
+            else -> true
+        }
     }
+
+    private suspend fun notKids(profileId: Long): Boolean = profileDao.getById(profileId)?.let { !it.isKids } ?: false
+
+    private val playbackAccess = tv.own.owntv.core.content.VodPlaybackAccess(
+        settings, profileDao, sourceDao, tv.own.owntv.features.home.HomeContentRulesReader(customize, profileDao, categoryDao, sourceDao),
+    )
 
     private suspend fun setSubtitleContext(download: DownloadEntity, localPath: String) {
         val pid = settings.activeProfileId.first()

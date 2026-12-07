@@ -95,6 +95,17 @@ class TvHomeRepository(
             clearProfile(profileId)
             return@withContext
         }
+        // Phase 10O Stage 6B (LAUNCHER-ROWS-KIDS-001): the launcher shows the active profile's rows only. A refresh for
+        // another profile (a catalogue sync of a shared playlist) clears that profile's rows instead, and the active
+        // profile's refresh (the switch) first takes every other profile's rows off the launcher, so a parent's titles
+        // and posters are never on the Android TV home during a Kids session.
+        val active = settings.activeProfileId.first()
+        if (!LauncherRows.publishes(profileId, active)) {
+            logD("refreshProfile profile=$profileId is not the active profile ($active): clearing its rows")
+            clearProfile(profileId)
+            return@withContext
+        }
+        LauncherRows.othersToClear(active, tvProviderProgramDao.profileIdsWithRows()).forEach { clearProfile(it) }
         mutex.withLock {
             logD("refreshProfile profile=$profileId publishing Watch Next and Recent Live rows")
             refreshWatchNextLocked(profileId)
@@ -115,6 +126,7 @@ class TvHomeRepository(
 
     suspend fun publishMovieProgress(profileId: Long, movieId: Long, positionMs: Long, durationMs: Long) = withContext(Dispatchers.IO) {
         val enabled = settings.androidTvHomeEnabled.first()
+        if (!LauncherRows.publishes(profileId, settings.activeProfileId.first())) return@withContext // 6B: active profile only
         if (profileId < 0 || !enabled) {
             logD("publishMovieProgress skip profile=$profileId enabled=$enabled movieId=$movieId positionMs=$positionMs durationMs=$durationMs")
             return@withContext
@@ -125,6 +137,7 @@ class TvHomeRepository(
 
     suspend fun publishEpisodeProgress(profileId: Long, episodeId: Long, positionMs: Long, durationMs: Long) = withContext(Dispatchers.IO) {
         val enabled = settings.androidTvHomeEnabled.first()
+        if (!LauncherRows.publishes(profileId, settings.activeProfileId.first())) return@withContext // 6B: active profile only
         if (profileId < 0 || !enabled) {
             logD("publishEpisodeProgress skip profile=$profileId enabled=$enabled episodeId=$episodeId positionMs=$positionMs durationMs=$durationMs")
             return@withContext
@@ -135,6 +148,7 @@ class TvHomeRepository(
 
     suspend fun refreshRecentLive(profileId: Long, allowBrowsableRequest: Boolean = false) = withContext(Dispatchers.IO) {
         val enabled = settings.androidTvHomeEnabled.first()
+        if (!LauncherRows.publishes(profileId, settings.activeProfileId.first())) return@withContext // 6B: active profile only
         if (profileId < 0 || !enabled) {
             logD("refreshRecentLive skip profile=$profileId enabled=$enabled allowBrowsable=$allowBrowsableRequest")
             return@withContext
@@ -690,4 +704,13 @@ class TvHomeRepository(
     )
 
     private fun TvProviderProgramEntity.key(): String = "${surface.name}:${mediaType.name}:$groupId"
+}
+
+/** Phase 10O Stage 6B (LAUNCHER-ROWS-KIDS-001): whose rows the Android TV launcher may show. */
+internal object LauncherRows {
+    /** Only the active profile publishes (an unknown active profile publishes nothing). */
+    fun publishes(profileId: Long, activeProfileId: Long): Boolean = profileId >= 0 && profileId == activeProfileId
+
+    /** The rows to take off the launcher when [activeProfileId] publishes: every other profile's. */
+    fun othersToClear(activeProfileId: Long, profilesWithRows: List<Long>): List<Long> = profilesWithRows.filter { it != activeProfileId }.distinct()
 }

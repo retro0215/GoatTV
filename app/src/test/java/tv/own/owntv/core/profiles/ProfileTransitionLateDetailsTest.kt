@@ -40,13 +40,14 @@ class ProfileTransitionLateDetailsTest : ProfileTransitionFixture() {
 
     @Test fun `a download sent outside the app by hand`() {
         val download = mockk<DownloadEntity>(relaxed = true) {
+            every { profileId } returns PARENT
             every { itemId } returns film.id
             every { mediaType } returns MediaType.MOVIE
             every { filePath } returns "/downloads/1"
         }
         val vm = DownloadsViewModel(
             downloadDao = mockk(relaxed = true), movieDao = movieDao, seriesDao = seriesDao, categoryDao = categoryDao,
-            profileDao = profileDao, customize = customize, settings = settings, downloadManager = mockk(relaxed = true),
+            profileDao = profileDao, sourceDao = sourceDao, customize = customize, settings = settings, downloadManager = mockk(relaxed = true),
             player = player, externalPlayerLauncher = external, subtitleController = subtitles, metadata = metadata,
             transitions = transitions,
         ).kept()
@@ -77,13 +78,14 @@ class ProfileTransitionLateDetailsTest : ProfileTransitionFixture() {
 
         every { settings.externalPlayerFor(any()) } returns flowOf(false)
         val download = mockk<DownloadEntity>(relaxed = true) {
+            every { profileId } returns PARENT
             every { itemId } returns film.id
             every { mediaType } returns MediaType.MOVIE
             every { filePath } returns "/downloads/1"
         }
         val downloads = DownloadsViewModel(
             downloadDao = mockk(relaxed = true), movieDao = movieDao, seriesDao = seriesDao, categoryDao = categoryDao,
-            profileDao = profileDao, customize = customize, settings = settings, downloadManager = mockk(relaxed = true),
+            profileDao = profileDao, sourceDao = sourceDao, customize = customize, settings = settings, downloadManager = mockk(relaxed = true),
             player = player, externalPlayerLauncher = external, subtitleController = subtitles, metadata = metadata,
             transitions = transitions,
         ).kept()

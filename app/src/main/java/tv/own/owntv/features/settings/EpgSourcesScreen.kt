@@ -80,6 +80,14 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
             android.widget.Toast.makeText(parentOnlyContext, parentOnlyMessage, android.widget.Toast.LENGTH_LONG).show()
         }
     }
+    // Phase 10O Stage 6B (KIDS-EPG-SOURCE-VISIBLE-001): a Kids profile is shown no feed name, host or count, only a
+    // "managed by a parent" note (null while checking: nothing is drawn, so nothing flashes).
+    val mayManage by produceState<Boolean?>(null, vm) { value = vm.mayEdit() }
+    if (mayManage != true) {
+        BackHandler { onBack() }
+        if (mayManage == false) EpgSourcesParentOnly(onBack = onBack, modifier = modifier)
+        return
+    }
     val sources by vm.sources.collectAsStateWithLifecycle()
     val autoRefreshMap by vm.autoRefresh.collectAsStateWithLifecycle()
     val useLogosIds by vm.useLogos.collectAsStateWithLifecycle()
@@ -538,5 +546,21 @@ private fun PlaylistEpgPicker(
                 OwnTVButton(stringResource(R.string.settings_close), onClick = onDismiss, style = OwnTVButtonStyle.SECONDARY)
             }
         }
+    }
+}
+
+/** 6B (KIDS-EPG-SOURCE-VISIBLE-001): what a Kids profile sees in place of the guide feeds. */
+@Composable
+private fun EpgSourcesParentOnly(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = OwnTVTheme.colors
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(50); runCatching { focus.requestFocus() } }
+    Column(
+        modifier = modifier.fillMaxSize().roundedPanel().padding(horizontal = 40.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(stringResource(R.string.settings_epg_sources_title), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
+        Text(stringResource(R.string.settings_parent_only), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        OwnTVButton(stringResource(R.string.common_back), onClick = onBack, modifier = Modifier.focusRequester(focus))
     }
 }

@@ -28,7 +28,10 @@ class TvHomeWatchNextRemovalTest {
     private val show = SeriesEntity(id = 10, sourceId = 1, categoryId = 100, name = "Show", remoteId = "s10")
     private val episode = EpisodeEntity(id = 101, seriesId = 10, seasonNumber = 1, episodeNumber = 1, name = "E1", streamUrl = "e", remoteId = "r101")
     private val programs = mockk<TvProviderProgramDao>(relaxed = true)
-    private val settings = mockk<SettingsRepository>(relaxed = true) { every { androidTvHomeEnabled } returns flowOf(true) }
+    private val settings = mockk<SettingsRepository>(relaxed = true) {
+        every { androidTvHomeEnabled } returns flowOf(true)
+        every { activeProfileId } returns flowOf(1L) // 6B: the launcher publishes the active profile only
+    }
 
     private fun repo(): TvHomeRepository {
         val seriesDao = mockk<SeriesDao> {
