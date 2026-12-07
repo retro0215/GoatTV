@@ -379,7 +379,10 @@ fun OwnTVShell(
         runCatching { liveVm.previewEngine.exitAudioOnly() }
     }
     val expandPlayer = { resumeVideo(); restoreFocus = false; playerMode = PlayerMode.FULLSCREEN }
+    // PLAYER-EXIT-SLOW-001: when full screen was last left, so a second Back during the return is swallowed.
+    var playerExitedAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val exitPlayer = exit@{
+        if (playerMode == PlayerMode.FULLSCREEN) playerExitedAt = android.os.SystemClock.uptimeMillis()
         // Playback reliability: the customer is leaving the player — no keep-awake handoff grace for what stops now.
         keepAwake.deliberateStop()
         movieVm.saveProgressNow()
@@ -468,6 +471,28 @@ fun OwnTVShell(
             seenProfileStops.intValue = profileStops
             if (playerMode != PlayerMode.NONE) exitPlayer()
             guideSession = GuidePlayback.NONE
+        }
+    }
+
+    // Phase 10O Stage 6B-4 (PLAYER-END-BLACK-001): a film or a series finale played to its end and nothing follows it:
+    // leave the player (final progress save, keep-awake and media session released by the stop) for its details page.
+    val completions by player.completions.collectAsStateWithLifecycle()
+    val seenCompletions = remember { mutableIntStateOf(completions) }
+    LaunchedEffect(completions) {
+        if (completions == seenCompletions.intValue) return@LaunchedEffect
+        seenCompletions.intValue = completions
+        if (playerMode == PlayerMode.NONE) return@LaunchedEffect
+        val movie = movieVm.movieOnPlayer()
+        val series = seriesVm.seriesOnPlayer()
+        val destination = PlayerCompletion.destination(
+            fullscreen = playerMode == PlayerMode.FULLSCREEN, source = zapSource,
+            movieOnPlayer = movie != null, seriesOnPlayer = series != null,
+        )
+        exitPlayer()
+        when (destination) {
+            PlayerCompletion.Destination.MOVIE_DETAILS -> movie?.let { movieVm.openMovieDetails(it); onSelectSection(MainSection.MOVIES) }
+            PlayerCompletion.Destination.SERIES_DETAILS -> series?.let { seriesVm.openSeries(it); onSelectSection(MainSection.SERIES) }
+            PlayerCompletion.Destination.CLOSE -> Unit
         }
     }
 
@@ -579,6 +604,8 @@ fun OwnTVShell(
     BackHandler {
         when {
             playerMode == PlayerMode.FULLSCREEN -> exitPlayer()
+            // PLAYER-EXIT-SLOW-001: the return from full screen is still putting focus back on the played card.
+            PlayerExitSettle.swallowsBack(android.os.SystemClock.uptimeMillis(), playerExitedAt, restoreFocus) -> Unit
             showAvatarPicker -> showAvatarPicker = false
             showPlaylistPicker -> showPlaylistPicker = false
             showExit -> showExit = false
@@ -790,6 +817,8 @@ fun OwnTVShell(
                             tv.own.owntv.features.home.ContinueAction.PLAY -> stringResource(R.string.content_action_play)
                             tv.own.owntv.features.home.ContinueAction.NEXT_UP -> stringResource(R.string.content_action_next_up)
                             tv.own.owntv.features.home.ContinueAction.LAST_CHANNEL -> stringResource(R.string.content_action_last_channel)
+                            // Phase 10O Stage 6B-4: a finished title opens its details page (the existing translated label).
+                            tv.own.owntv.features.home.ContinueAction.DETAILS -> stringResource(R.string.home_trending_more_details)
                         }
                         stringResource(R.string.content_continue_label, action, target.name)
                     },
@@ -806,9 +835,13 @@ fun OwnTVShell(
                                     tv.own.owntv.features.home.ContinueKind.LIVE ->
                                         if (liveVm.ensurePlayingByIdAsync(t.channelId)) openFullscreen(MainSection.LIVE_TV)
                                     tv.own.owntv.features.home.ContinueKind.MOVIE ->
-                                        if (movieVm.playByIdAsync(t.movieId, t.positionMs) && movieVm.opensInAppById(t.movieId)) openFullscreen(MainSection.MOVIES)
+                                        if (t.action == tv.own.owntv.features.home.ContinueAction.DETAILS) {
+                                            if (movieVm.openMovieDetailsById(t.movieId)) onSelectSection(MainSection.MOVIES)
+                                        } else if (movieVm.playByIdAsync(t.movieId, t.positionMs) && movieVm.opensInAppById(t.movieId)) openFullscreen(MainSection.MOVIES)
                                     tv.own.owntv.features.home.ContinueKind.EPISODE ->
-                                        if (seriesVm.playFromHomeAsync(t.seriesId, t.episodeId, t.positionMs) && seriesVm.opensInAppByEpisodeId(t.episodeId)) openFullscreen(MainSection.SERIES)
+                                        if (t.action == tv.own.owntv.features.home.ContinueAction.DETAILS) {
+                                            seriesVm.openSeriesById(t.seriesId); onSelectSection(MainSection.SERIES)
+                                        } else if (seriesVm.playFromHomeAsync(t.seriesId, t.episodeId, t.positionMs) && seriesVm.opensInAppByEpisodeId(t.episodeId)) openFullscreen(MainSection.SERIES)
                                 }
                             }
                         }

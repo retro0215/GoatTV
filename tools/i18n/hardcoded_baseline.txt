@@ -4065,7 +4065,6 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD terminally failed on ExoPlayer ($exoError) — falling back to mpv
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD terminally failed on mpv ($mpvError) — falling back to ExoPlayer
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	aac
-1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	absolute
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	ac-3
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	ac3
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	alac
@@ -4119,8 +4118,6 @@
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-lavf-analyzeduration
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-lavf-o
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-lavf-probesize
-2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-max-back-bytes
-3	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-max-bytes
 4	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-readahead-secs
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxerLavfO="$demuxerOptions" streamLavfO="${streamLavfOptionsFor(url, isLiveContent, effectiveHls)}"
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxerLavfO="$trimmedOptions"
@@ -4267,7 +4264,6 @@
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	s16
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sans-serif
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sdk
-2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	seek
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	seekable=1
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	seeking
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	select

@@ -231,7 +231,9 @@ data class GuideSliceState(
 
 /** What the shared top-bar Continue chip points at (Batch 7). */
 enum class ContinueKind { LIVE, MOVIE, EPISODE }
-enum class ContinueAction { RESUME, PLAY, NEXT_UP, LAST_CHANNEL }
+/** DETAILS (Phase 10O Stage 6B-4): the title was finished (the 95 % rule); the chip opens its details page instead of
+ *  resuming at the very end, which was a black screen. */
+enum class ContinueAction { RESUME, PLAY, NEXT_UP, LAST_CHANNEL, DETAILS }
 
 /** A single resumable target: semantic action and display name. */
 @Immutable
@@ -246,6 +248,15 @@ data class ContinueTarget(
     val episodeId: Long = -1L,
     val positionMs: Long = 0L,
 )
+
+/** Phase 10O Stage 6B-4: what the Continue chip does with a title's saved place. */
+object ContinueActions {
+    fun of(positionMs: Long, durationMs: Long, unstarted: ContinueAction): ContinueAction = when {
+        tv.own.owntv.core.player.ResumeStart.isCompleted(positionMs, durationMs) -> ContinueAction.DETAILS
+        positionMs > 0 -> ContinueAction.RESUME
+        else -> unstarted
+    }
+}
 
 private const val SLICE_WINDOW_MS = 360 * 60_000L
 private const val RECENT_LIVE_ROW_LIMIT = 20
@@ -420,6 +431,9 @@ class HomeViewModel(
         }
         .stateIn(viewModelScope, whileProfileShown(settings.activeProfileId), null)
 
+    private fun continueAction(p: tv.own.owntv.core.database.entity.PlaybackProgressEntity?, unstarted: ContinueAction): ContinueAction =
+        ContinueActions.of(p?.positionMs ?: 0L, p?.durationMs ?: 0L, unstarted)
+
     private suspend fun resolveContinue(
         pid: Long,
         h: tv.own.owntv.core.database.entity.WatchHistoryEntity,
@@ -427,15 +441,19 @@ class HomeViewModel(
         MediaType.MOVIE -> movieDao.getById(h.itemId)?.let { m ->
             if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, m.categoryId, profileDao, categoryDao)) return@let null
             if (contentRules.forProfile(pid)?.allowsMovie(m) != true) return@let null
-            val pos = progressDao.get(pid, MediaType.MOVIE, m.id)?.positionMs ?: 0L
-            ContinueTarget(ContinueKind.MOVIE, m.name, if (pos > 0) ContinueAction.RESUME else ContinueAction.PLAY, movieId = m.id, positionMs = pos)
+            val p = progressDao.get(pid, MediaType.MOVIE, m.id)
+            val pos = p?.positionMs ?: 0L
+            val action = continueAction(p, ContinueAction.PLAY)
+            ContinueTarget(ContinueKind.MOVIE, m.name, action, movieId = m.id, positionMs = if (action == ContinueAction.RESUME) pos else 0L)
         }
         MediaType.EPISODE -> seriesDao.getEpisodeById(h.itemId)?.let { ep ->
             seriesDao.getSeriesById(ep.seriesId)?.let { s ->
                 if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, s.categoryId, profileDao, categoryDao)) return@let null
                 if (contentRules.forProfile(pid)?.allowsSeries(s) != true) return@let null
-                val pos = progressDao.get(pid, MediaType.EPISODE, ep.id)?.positionMs ?: 0L
-                ContinueTarget(ContinueKind.EPISODE, s.name, if (pos > 0) ContinueAction.RESUME else ContinueAction.NEXT_UP, seriesId = ep.seriesId, episodeId = ep.id, positionMs = pos)
+                val p = progressDao.get(pid, MediaType.EPISODE, ep.id)
+                val pos = p?.positionMs ?: 0L
+                val action = continueAction(p, ContinueAction.NEXT_UP)
+                ContinueTarget(ContinueKind.EPISODE, s.name, action, seriesId = ep.seriesId, episodeId = ep.id, positionMs = if (action == ContinueAction.RESUME) pos else 0L)
             }
         }
         MediaType.LIVE -> channelDao.getById(h.itemId)?.let { c ->

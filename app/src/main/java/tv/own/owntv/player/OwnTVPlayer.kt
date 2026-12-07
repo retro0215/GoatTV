@@ -1258,6 +1258,35 @@ class OwnTVPlayer(
     private val _queueEnded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val queueEnded: kotlinx.coroutines.flow.SharedFlow<Unit> = _queueEnded
 
+    // The load the last [queueEnded] signal was for, so the series view model can end exactly that item.
+    @Volatile private var queueEndedGeneration = -1
+
+    // Phase 10O Stage 6B-4 (PLAYER-END-BLACK-001): a film, a series finale, or an episode with auto-play off or its
+    // countdown cancelled, played to its end and nothing follows it in the player. Before, the end-of-file paths
+    // matched no branch: "playing" stayed true, the media session stayed PLAYING, progress was saved every 10 s and
+    // keep-awake held the screen for 10 minutes over a black picture. Counted (not a one-shot event) so the shell
+    // can react after a recomposition; the shell leaves the player for the title's details page.
+    private val _completions = MutableStateFlow(0)
+    val completions: StateFlow<Int> = _completions.asStateFlow()
+
+    /** The last [queueEnded] item finished the series (no next season): end it like a finished film. */
+    fun finishAfterQueueEnded() = finishCompletedAt(queueEndedGeneration)
+
+    private fun finishCompletedAt(gen: Int) {
+        // Only the item that ended: a later load (next season, another title) or a stop moved the generation on.
+        if (gen != loadGeneration || isLiveContent || currentUrl == null) return
+        expectingPlayback = false
+        _isPlaying.value = false
+        _buffering.value = false
+        PlaybackSessionLog.event("VOD played to its end: nothing follows, leaving the player")
+        _completions.value = _completions.value + 1
+    }
+
+    private fun emitQueueEnded(gen: Int) {
+        queueEndedGeneration = gen
+        _queueEnded.tryEmit(Unit)
+    }
+
     // Emitted with the new playlist index when the player ITSELF advances within an episode queue
     // (auto-next / HUD prev-next). The series ViewModel initiated neither, but owns per-episode state
     // keyed to the playing item — the subtitle search/restore context (subtitle plan Phase 5) — so it
@@ -1643,7 +1672,7 @@ class OwnTVPlayer(
             scope.launch { delay(EXO_FPS_RECHECK_MS); if (gen == loadGeneration && exoActive) updateStreamChips() }
         }
         override fun onPositionDuration(positionMs: Long, durationMs: Long) {
-            _position.value = positionMs
+            if (seeks.pendingTarget == null) _position.value = positionMs // 6B-5: keep a pending target shown
             if (durationMs > 0) _duration.value = durationMs
         }
         override fun onFirstFrame() {
@@ -2426,8 +2455,10 @@ class OwnTVPlayer(
             if (playlistIndex < playlist.size - 1) {
                 scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) advanceQueue() } // next ep (loadUrl drops Exo)
             } else {
-                scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) _queueEnded.tryEmit(Unit) } // → next season
+                scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) emitQueueEnded(gen) } // → next season
             }
+        } else if (reachedEnd) {
+            finishCompletedAt(loadGeneration) // 6B-4: nothing follows (film, auto-play off or cancelled)
         }
     }
 
@@ -2965,6 +2996,7 @@ class OwnTVPlayer(
             _duration.value = 0L
         }
         fileLoaded = false
+        seeks.cancel() // 6B-5: a seek pressed for the previous item never lands on this one
         loadStartTime = System.currentTimeMillis()
         pendingStartPaused = startPaused
         if (resetRetries) deactivateExo() // a brand-new item always plays on mpv (drops any Exo handoff)
@@ -3011,6 +3043,7 @@ class OwnTVPlayer(
         // A genuinely new item resets the failure budget; an auto-retry / software-fallback reload of
         // the SAME item passes resetRetries=false to keep that state.
         if (resetRetries) {
+            restoreTrimmedCache() // 6B-5: a new title starts on the device's full stream cache again
             autoRetries = 0
             autoNextCancelled = false // genuinely new item → re-arm the auto-advance / countdown card
             if (!keepLiveBudget) liveReconnects.reset() // genuinely new item → fresh live-reconnect budget
@@ -3550,9 +3583,23 @@ class OwnTVPlayer(
         if (initialized) mpvAsync { command(arrayOf("cycle", "pause")) }
     }
 
+    // Phase 10O Stage 6B-5 (RAPID-SEEK-MEM-001): presses within ~350 ms become one absolute seek; the HUD shows the
+    // target at once ([_position] holds it until the seek runs, see the position writers).
+    private val seeks = SeekCoalescer(scope) { targetMs -> applySeek(targetMs) }
+
     fun seekBy(deltaMs: Long) {
-        if (exoActive) { exoEngine?.seekBy(deltaMs); return }
-        if (initialized) mpvAsync { command(arrayOf("seek", (deltaMs / 1000).toString(), "relative")) }
+        if (isLiveContent) { // unchanged: live has no seek bar (a live engine's own timeshift does not come here)
+            if (exoActive) { exoEngine?.seekBy(deltaMs); return }
+            if (initialized) mpvAsync { command(arrayOf("seek", (deltaMs / 1000).toString(), "relative")) }
+            return
+        }
+        if (!exoActive && !initialized) return
+        _position.value = seeks.seekBy(deltaMs, _position.value, _duration.value)
+    }
+
+    private fun applySeek(targetMs: Long) {
+        if (exoActive) { exoEngine?.seekTo(targetMs); return }
+        if (initialized) mpvAsync { command(arrayOf("seek", (targetMs / 1000.0).toString(), "absolute")) }
     }
 
     fun setSpeed(speed: Double) {
@@ -3797,6 +3844,7 @@ class OwnTVPlayer(
 
     fun stop() {
         clearToast()
+        seeks.cancel() // 6B-5
         stereoRecovery.clear() // AUDIO-008: the session ends with the player
         deactivateExo() // give the surface back to mpv before tearing down
         pendingExoStart = false
@@ -4017,9 +4065,24 @@ class OwnTVPlayer(
      */
     fun onTrimMemory() {
         if (!initialized) return
+        cacheTrimmed = true
         mpvAsync {
             setPropertyString("demuxer-max-bytes", PlayerBudget.TRIM_DEMUXER_BYTES)
             setPropertyString("demuxer-max-back-bytes", "8MiB")
+        }
+    }
+
+    // Phase 10O Stage 6B-5: the trim above was never undone, so after one memory warning (including leaving the app
+    // for Home) every later title in the process played on a 24 MiB cache. The next new title gets the budget back.
+    @Volatile private var cacheTrimmed = false
+
+    private fun restoreTrimmedCache() {
+        if (!cacheTrimmed || !initialized) return
+        val budget = playerBudget ?: return
+        cacheTrimmed = false
+        mpvAsync {
+            setPropertyString("demuxer-max-bytes", budget.demuxerMaxBytes)
+            setPropertyString("demuxer-max-back-bytes", budget.demuxerBackBytes)
         }
     }
 
@@ -4680,7 +4743,7 @@ class OwnTVPlayer(
         if (exoActive) return
         when (property) {
             "time-pos" -> {
-                _position.value = value * 1000
+                if (seeks.pendingTarget == null) _position.value = value * 1000 // 6B-5: keep a pending target shown
                 if (value > 0) expectingPlayback = false // playback actually started
             }
             "duration" -> _duration.value = value * 1000
@@ -5236,9 +5299,12 @@ class OwnTVPlayer(
                         if (playlistIndex < playlist.size - 1) {
                             scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) advanceQueue() } // next ep, same season
                         } else {
-                            scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) _queueEnded.tryEmit(Unit) } // → next season
+                            scope.launch { delay(DECODER_RELEASE_MS); if (gen == loadGeneration) emitQueueEnded(gen) } // → next season
                         }
-                    } else if (!reachedEnd) {
+                    } else if (reachedEnd) {
+                        // 6B-4: a single film, or an episode with auto-play off or its countdown cancelled.
+                        finishCompletedAt(loadGeneration)
+                    } else {
                         // The item did NOT reach its end: the provider dropped the connection mid-film.
                         // Nothing used to handle this — mpv went idle, the last frame stayed on screen and
                         // the app said nothing, so a cut-off movie was indistinguishable from a frozen one.

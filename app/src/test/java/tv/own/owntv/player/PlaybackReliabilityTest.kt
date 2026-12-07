@@ -258,7 +258,8 @@ class PlaybackReliabilityTest {
     @Test fun `wiring - mpv reconnects from the position after its input is closed, within the budget, never on a refusal`() {
         val p = src("player/OwnTVPlayer.kt")
         assertFalse("the once-per-film flag is gone", p.contains("triedMidStreamReload"))
-        val branch = p.substringAfter("} else if (!reachedEnd) {").substringBefore("override fun ")
+        // 6B-4 put the reached-end completion first, so the mid-film branch is the plain else that follows it.
+        val branch = p.substringAfter("// The item did NOT reach its end: the provider dropped the connection mid-film.").substringBefore("override fun ")
         assertTrue(branch.contains("VodReconnect.classify(VodReconnect.mpvStatus(lastMpvError))"))
         assertTrue(branch.contains("vodReconnects.tryConsume()"))
         assertTrue("a refusal (terminal 4xx) never consumes an attempt or reconnects", branch.contains("val attempt = if (archiveThisItem || currentUrl == null || kind == VodReconnect.Kind.TERMINAL) null else vodReconnects.tryConsume()"))

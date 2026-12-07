@@ -452,14 +452,24 @@ class SeriesViewModel(
      * check. Nothing happens once the customer has left or something else plays.
      */
     private fun continueToNextSeason() {
-        val ref = playingEpisodeRef ?: return
-        val queue = playingQueue ?: return
+        // Phase 10O Stage 6B-4: an end this view model cannot continue is the end of the title; the player leaves for
+        // the details page (it ignores the call when another item has started since the signal).
+        val ref = playingEpisodeRef ?: return player.finishAfterQueueEnded()
+        val queue = playingQueue ?: return player.finishAfterQueueEnded()
         if (ref.episode.seriesId != queue.show.id || !playerIsOn(ref)) return
         val epoch = transitions.epoch
         seasonRollJob?.cancel()
         seasonRollJob = viewModelScope.launch {
-            val all = seriesDao.episodesBySeriesOnce(queue.show.id)
-            val nextEpisode = EpisodeQueues.nextSeasonFirst(all, ref.episode) ?: return@launch // the series is finished
+            val all = runCatching { seriesDao.episodesBySeriesOnce(queue.show.id) }.getOrElse { t ->
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                Log.w(TAG, "next season lookup failed seriesId=${queue.show.id}", t)
+                emptyList()
+            }
+            val nextEpisode = EpisodeQueues.nextSeasonFirst(all, ref.episode)
+            if (nextEpisode == null) { // the series is finished
+                if (playingEpisodeRef === ref && playerIsOn(ref)) player.finishAfterQueueEnded()
+                return@launch
+            }
             if (playingEpisodeRef !== ref || !playerIsOn(ref)) return@launch // left, or another title started meanwhile
             playQueueAskedAt(epoch, queue.show, EpisodeQueues.seasonQueue(all, nextEpisode), nextEpisode, 0, openPage = false)
         }
@@ -473,6 +483,14 @@ class SeriesViewModel(
     private fun playerIsOn(ref: PlayingEpisodeRef): Boolean =
         if (ref.contentKey != null) player.currentMediaContentKey == ref.contentKey
         else player.currentMediaUrl != null && player.currentMediaUrl == ref.episode.streamUrl
+
+    /** Phase 10O Stage 6B-4: the series of the episode the player is on, if this view model started it (its details page). */
+    fun seriesOnPlayer(): SeriesEntity? {
+        val ref = playingEpisodeRef ?: return null
+        val queue = playingQueue ?: return null
+        if (player.isLiveContent || !playerIsOn(ref) || ref.episode.seriesId != queue.show.id) return null
+        return queue.show
+    }
 
     /** The episode the player is on and its position and length. */
     private fun watchedNow(): Triple<PlayingEpisodeRef, Long, Long>? {

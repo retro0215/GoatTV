@@ -1,6 +1,7 @@
 package tv.own.owntv.features.series
 
 import io.mockk.coEvery
+import io.mockk.verify
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
@@ -227,10 +228,23 @@ class SeriesResumeTest {
         startOn(vm, s4[0]) // S4E2, the last episode there is
         queueEnded.tryEmit(Unit); scope.runCurrent()
         assertEquals(1, queues.size)
+        verify(exactly = 1) { player.finishAfterQueueEnded() } // 6B-4: the series is over: back to its details page
         catalog = all + ep(501, 5, 1) // the provider added season 5 since
         startOn(vm, s4[0])
         queueEnded.tryEmit(Unit); scope.runCurrent()
         assertEquals(listOf(5), seasonOf(queues.last()))
+        verify(exactly = 1) { player.finishAfterQueueEnded() } // a next season plays on: not ended
+    }
+
+    @Test fun `6B-4 - a finale whose episode list cannot be read still ends, and a left player is never ended`() {
+        val vm = vm()
+        startOn(vm, s4[0])
+        coEvery { seriesDao.episodesBySeriesOnce(10) } throws IllegalStateException("db closed")
+        queueEnded.tryEmit(Unit); scope.runCurrent()
+        verify(exactly = 1) { player.finishAfterQueueEnded() }
+        contentKey = null // the customer left before the lookup
+        queueEnded.tryEmit(Unit); scope.runCurrent()
+        verify(exactly = 1) { player.finishAfterQueueEnded() }
     }
 
     // ---- BUG-037 ----

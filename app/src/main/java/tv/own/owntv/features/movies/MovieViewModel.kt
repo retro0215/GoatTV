@@ -515,6 +515,15 @@ class MovieViewModel(
     fun setSearchQuery(query: String) { _search.value = query }
     fun onMovieFocused(movie: MovieEntity) { _selectedMovie.value = movie }
     fun openMovieDetails(movie: MovieEntity) { _detailedMovie.value = movie }
+
+    /** Phase 10O Stage 6B-4: the Continue chip on a finished film opens its details page. */
+    suspend fun openMovieDetailsById(movieId: Long): Boolean {
+        val epoch = transitions.epoch
+        val movie = movieDao.getById(movieId) ?: return false
+        if (epoch != transitions.epoch) return false
+        openMovieDetails(movie)
+        return true
+    }
     fun closeMovieDetails() { _detailedMovie.value = null }
 
     /**
@@ -934,6 +943,9 @@ class MovieViewModel(
     private fun playerIsOn(ref: PlayingRef): Boolean =
         if (ref.contentKey != null) player.currentMediaContentKey == ref.contentKey
         else player.currentMediaUrl != null && player.currentMediaUrl == ref.movie.streamUrl
+
+    /** Phase 10O Stage 6B-4: the film this view model started, if the player is still on it (its details page). */
+    fun movieOnPlayer(): MovieEntity? = playingRef?.takeIf { !player.isLiveContent && playerIsOn(it) }?.movie
 
     /** The movie we started and its position and length, if the player is still on it. */
     private fun watchedNow(): Triple<PlayingRef, Long, Long>? {
