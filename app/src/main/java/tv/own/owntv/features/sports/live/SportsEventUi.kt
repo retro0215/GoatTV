@@ -102,6 +102,8 @@ fun SportsEventRow(
     val listState = rememberSportsRowState(restorer, rowKey, keys)
     val requesters = remember(rowKey) { HashMap<Any, FocusRequester>() }
     SportsRowFocusRestore(restorer, rowKey, keys, listState, requesters)
+    // NAV-ORPHAN-001: a dialog closed after its game left this row: focus the nearest card instead.
+    SportsRowFocusReturn(restorer, rowKey, keys, listState, requesters)
     // AND-UX-2: a focused game that re-sorts (LIVE / Final) keeps focus; it never drops to the side menu.
     val focusMemo = remember(rowKey) { SportsRowFocusMemo() }
     SportsRowFocusFollow(focusMemo, keys, listState, requesters)

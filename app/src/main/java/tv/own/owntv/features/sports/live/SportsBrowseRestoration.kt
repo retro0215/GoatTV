@@ -4,7 +4,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 
 /**
@@ -67,6 +70,13 @@ object SportsBrowseRestoration {
         if (byKey == last.index) return null
         return if (byKey >= 0) byKey else last.index.coerceIn(0, keys.lastIndex)
     }
+    /**
+     * NAV-ORPHAN-001: an event dialog is closing. True: focus goes back to the card that opened it (its game is still
+     * listed, by id, so score updates and re-sorting keep it). False: that game left the slate, and focus goes to the
+     * nearest card at its old position instead ([SportsBrowseRestorer.returnTarget]).
+     */
+    fun returnToOpener(opener: SportsFocusTarget?, listedIds: Set<String>): Boolean =
+        opener == null || opener.itemKey in listedIds
 }
 
 /** Per-row focus memory for [SportsRowFocusFollow]: plain fields, read during composition without recomposing. */
@@ -105,6 +115,13 @@ class SportsBrowseRestorer(
         pending = false
         onDone()
     }
+
+    /**
+     * NAV-ORPHAN-001: an event dialog closed after its card left the row. The row [SportsFocusTarget.rowKey] focuses
+     * the nearest card at the old position ([SportsRowFocusReturn]); observed only by event rows, and only changes
+     * when such a dialog closes.
+     */
+    var returnTarget: SportsFocusTarget? by mutableStateOf(null)
 }
 
 /**
@@ -150,6 +167,28 @@ fun SportsRowFocusFollow(
         memo.last = memo.last?.copy(itemKey = keys[index], index = index)
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
         androidx.compose.runtime.withFrameNanos { } // the card is composed and attached at its new place
+        runCatching { requesters[keys[index]]?.requestFocus() }
+    }
+}
+
+/**
+ * NAV-ORPHAN-001: an event dialog closed after its game left this row. Focuses the nearest card at the game's old
+ * position ([SportsBrowseRestoration.focusIndex]); an emptied row leaves focus to the screen.
+ */
+@Composable
+fun SportsRowFocusReturn(
+    restorer: SportsBrowseRestorer?,
+    rowKey: String,
+    keys: List<Any>,
+    listState: LazyListState,
+    requesters: Map<Any, FocusRequester>,
+) {
+    val target = restorer?.returnTarget?.takeIf { it.rowKey == rowKey } ?: return
+    androidx.compose.runtime.LaunchedEffect(target) {
+        restorer.returnTarget = null
+        val index = SportsBrowseRestoration.focusIndex(target, keys) ?: return@LaunchedEffect
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
+        androidx.compose.runtime.withFrameNanos { } // the card is composed and attached
         runCatching { requesters[keys[index]]?.requestFocus() }
     }
 }

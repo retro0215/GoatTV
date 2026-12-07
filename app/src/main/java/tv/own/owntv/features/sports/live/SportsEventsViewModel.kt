@@ -88,6 +88,11 @@ class SportsEventsViewModel(
                 last = id
             }
         }
+        // NAV-ORPHAN-001: an event dialog follows the slate. When its game leaves it (the window moves on, the game
+        // expires, the device feed is withdrawn, the app returns from the screensaver or background to a newer
+        // slate) the dialog cannot be drawn any more, so it is closed instead of staying open invisibly, where it
+        // blocked every event card's OK. Score updates and re-sorting keep the event id, so open dialogs stay.
+        viewModelScope.launch { state.collect { closeOrphanedModals() } }
     }
 
     override fun onCleared() {
@@ -140,6 +145,7 @@ class SportsEventsViewModel(
 
     fun openWhereToWatch(event: SportsEvent, purpose: SportsWhereToWatchPurpose) {
         if (!eventChannelsEnabled) return
+        if (latestEvent(event.id) == null) return // NAV-ORPHAN-001: never a dialog for a game no longer listed
         whereToWatchJob?.cancel()
         _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, channels = null)
         syncEventModal()
@@ -171,7 +177,11 @@ class SportsEventsViewModel(
     fun onEventVideoFailed(eventId: String) = preview.onEventVideoFailed(eventId)
 
     fun setQuery(value: String) { _query.value = value }
-    fun openEvent(id: String) { _selectedEventId.value = id; syncEventModal() }
+    fun openEvent(id: String) {
+        if (latestEvent(id) == null) return // NAV-ORPHAN-001: a game no longer listed opens nothing invisible
+        _selectedEventId.value = id
+        syncEventModal()
+    }
     fun closeEvent() { _selectedEventId.value = null; syncEventModal() }
 
     private var eventMenuOpen = false
@@ -184,7 +194,31 @@ class SportsEventsViewModel(
      * automatic preview is suspended and event-card OK gestures are ignored.
      */
     val isEventModalOpen: Boolean
-        get() = _whereToWatch.value != null || _selectedEventId.value != null || eventMenuOpen
+        // Only a dialog that can be drawn counts: one whose game is still in the slate (NAV-ORPHAN-001).
+        get() = _whereToWatch.value?.eventId?.let(::latestEvent) != null ||
+            _selectedEventId.value?.let(::latestEvent) != null ||
+            eventMenuOpen
+
+    /**
+     * NAV-ORPHAN-001: closes Game Details (with its Game stats) and Where to Watch when their game is no longer in
+     * the slate. Returns true when something was closed. Runs on every slate change and on Back.
+     */
+    fun closeOrphanedModals(): Boolean {
+        var closed = false
+        val selected = _selectedEventId.value
+        if (selected != null && latestEvent(selected) == null) {
+            _selectedEventId.value = null
+            closed = true
+        }
+        val wtw = _whereToWatch.value
+        if (wtw != null && latestEvent(wtw.eventId) == null) {
+            whereToWatchJob?.cancel()
+            _whereToWatch.value = null
+            closed = true
+        }
+        if (closed) syncEventModal()
+        return closed
+    }
 
     private fun syncEventModal() {
         preview.setModalOpen(isEventModalOpen, ::latestEvent)

@@ -57,6 +57,7 @@ import tv.own.owntv.features.sports.live.SportsEvent
 import tv.own.owntv.features.sports.live.SportsFeedFixtureMode
 import tv.own.owntv.features.sports.live.SportsEventDetails
 import tv.own.owntv.features.sports.live.SportsEventRow
+import tv.own.owntv.features.sports.live.SportsBrowseRestoration
 import tv.own.owntv.features.sports.live.SportsBrowseRestorer
 import tv.own.owntv.features.sports.live.SportsEventOkHandlers
 import tv.own.owntv.features.sports.live.SportsEventVideoPane
@@ -137,11 +138,21 @@ fun SportsScreen(
     val eventOverlayOpen = selectedEventId != null || whereToWatch != null || contextChannel != null
     // The long-press Multiscreen menu is an event modal too: no automatic preview behind it.
     androidx.compose.runtime.LaunchedEffect(contextChannel != null) { eventsVm.setEventMenuOpen(contextChannel != null) }
+    val currentEventsState by androidx.compose.runtime.rememberUpdatedState(eventsState)
     androidx.compose.runtime.LaunchedEffect(eventOverlayOpen) {
         if (!eventOverlayOpen) {
             val target = eventReturnFocus ?: return@LaunchedEffect
             androidx.compose.runtime.withFrameNanos { } // let the panel leave composition first
-            runCatching { target.requestFocus() }
+            // NAV-ORPHAN-001: the opener's game may have left the slate meanwhile (its card is gone): then the
+            // nearest card in its row takes focus, never the side menu. The last focused card is the opener (no card
+            // takes focus while a dialog is open).
+            val opener = eventsVm.browse.focus?.takeIf { it.itemKey is String } // event cards (channel cards: Long ids)
+            val listed = (currentEventsState as? SportsLiveState.Content)?.slate?.eventsById?.keys.orEmpty()
+            if (SportsBrowseRestoration.returnToOpener(opener, listed)) {
+                runCatching { target.requestFocus() }
+            } else {
+                restorer.returnTarget = opener
+            }
             eventReturnFocus = null
         }
     }
@@ -417,6 +428,11 @@ fun SportsScreen(
 
         // Event details (OK on an event card) — information only in Phase C1.
         val selectedEvent = selectedEventId?.let { id -> (eventsState as? SportsLiveState.Content)?.slate?.eventsById?.get(id) }
+        // NAV-ORPHAN-001: a dialog state whose game is no longer listed is never drawn; the view model closes it on
+        // the next slate, and Back always recovers in between instead of leaving the screen.
+        val orphanedDialog = (selectedEventId != null && selectedEvent == null) ||
+            (whereToWatch != null && slateNow?.eventsById?.containsKey(whereToWatch?.eventId) != true)
+        androidx.activity.compose.BackHandler(enabled = orphanedDialog) { eventsVm.closeOrphanedModals() }
         if (selectedEvent != null) {
             val selectedLeague = (eventsState as? SportsLiveState.Content)?.slate?.leagues?.firstOrNull { it.id == selectedEvent.leagueId }
             if (tv.own.owntv.features.sports.live.SportsEventPresentation.isFightCard(selectedEvent, selectedLeague)) {
