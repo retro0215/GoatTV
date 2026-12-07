@@ -46,7 +46,9 @@ internal fun livePagingSource(
                 val ctxKey = contextKey(key.id) ?: ""
                 // C3 fast path: no manual order in this folder → the plain indexed query has
                 // the identical (sortOrder, name) order without the join-sort.
-                if (!hasManualOrder(ctxKey)) channelDao.pagingByCategory(key.id)
+                // Phase 10O (SERIES-AZ-ORDER-001): a chosen A–Z is A–Z inside a folder too.
+                if (sort == SettingsRepository.SortMode.ALPHA) channelDao.pagingByCategoryAlpha(key.id)
+                else if (!hasManualOrder(ctxKey)) channelDao.pagingByCategory(key.id)
                 else channelDao.pagingByCategoryManual(key.id, profileId, ctxKey)
             }
         }

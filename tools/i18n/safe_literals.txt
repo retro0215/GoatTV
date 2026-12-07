@@ -415,6 +415,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND (CAST(sourceId AS TEXT) || ':' || COALESCE(remoteId, name)) IN (:keys)
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND (categoryId IS NULL OR categoryId NOT IN (:excludedCategoryIds))
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND (x.categoryId IS NULL OR x.categoryId NOT IN (:excludedCategoryIds))
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT * FROM channels WHERE categoryId = :categoryId ORDER BY name ASC, id ASC
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT * FROM channels WHERE sourceId = :sourceId AND remoteId = :remoteId
 3	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM channels WHERE sourceId IN (:sourceIds)
 3	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM channels WHERE sourceId IN (:sourceIds) AND catchup = 1
@@ -464,6 +465,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT itemId FROM watch_history WHERE profileId = :profileId AND mediaType = :type ORDER BY watchedAt DESC LIMIT 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	AND (CAST(sourceId AS TEXT) || ':' || COALESCE(remoteId, name)) IN (:keys)
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	AND (x.categoryId IS NULL OR x.categoryId NOT IN (:excludedCategoryIds))
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT * FROM movies WHERE categoryId = :categoryId ORDER BY name ASC, id ASC
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT * FROM movies WHERE sourceId IN (:sourceIds) AND rating > 0 ORDER BY rating DESC, addedAt DESC, remoteId DESC LIMIT :limit OFFSET :offset
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT * FROM movies WHERE sourceId IN (:sourceIds) ORDER BY addedAt DESC, sortOrder DESC, id DESC LIMIT :limit OFFSET :offset
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT COUNT(*) FROM favorites f INNER JOIN movies x ON x.id = f.itemId
@@ -481,6 +483,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	UPDATE reminders SET profileId = :profileId WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND (CAST(sourceId AS TEXT) || ':' || COALESCE(remoteId, name)) IN (:keys)
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND (x.categoryId IS NULL OR x.categoryId NOT IN (:excludedCategoryIds))
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT * FROM series WHERE categoryId = :categoryId ORDER BY name ASC, id ASC
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT * FROM series WHERE sourceId IN (:sourceIds) AND rating > 0 ORDER BY rating DESC, addedAt DESC, remoteId DESC LIMIT :limit OFFSET :offset
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT * FROM series WHERE sourceId IN (:sourceIds) ORDER BY addedAt DESC, sortOrder DESC, id DESC LIMIT :limit OFFSET :offset
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT COUNT(*) FROM favorites f INNER JOIN series x ON x.id = f.itemId

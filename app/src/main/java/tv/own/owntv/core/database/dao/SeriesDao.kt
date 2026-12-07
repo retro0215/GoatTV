@@ -108,7 +108,7 @@ interface SeriesDao {
     @Query("SELECT * FROM series WHERE categoryId = :categoryId ORDER BY sortOrder ASC, name ASC")
     fun pagingByCategory(categoryId: Long): PagingSource<Int, SeriesEntity>
 
-    @Query("SELECT * FROM series WHERE categoryId = :categoryId ORDER BY name ASC")
+    @Query("SELECT * FROM series WHERE categoryId = :categoryId ORDER BY name ASC, id ASC") // stable across pages for equal names
     fun pagingByCategoryAlpha(categoryId: Long): PagingSource<Int, SeriesEntity>
 
     @Query("SELECT * FROM series WHERE sourceId IN (:sourceIds) ORDER BY name ASC")

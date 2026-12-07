@@ -438,7 +438,7 @@ class Phase9BPerformanceTest {
         for ((vm, dao) in listOf("features/movies/MovieViewModel.kt" to "movieDao", "features/series/SeriesViewModel.kt" to "seriesDao")) {
             val text = source(vm)
             val fn = text.substringAfter("private fun pagingSource(").substringBefore("\n    }\n")
-            assertEquals(vm, 9, Regex("""catalogOnly\($dao\.""").findAll(fn).count())
+            assertEquals(vm, 10, Regex("""catalogOnly\($dao\.""").findAll(fn).count()) // + the folder A–Z query (SERIES-AZ-ORDER-001)
             // PERF-012 (Phase 10J): the two "All" searches are still catalogue-only and still wrapped; the wrapped
             // source is now the direct-count one (Room's own as the fallback).
             assertTrue(vm, Regex("""LiveKey\.All, LiveKey\.Catchup -> catalogOnly\(\s+searchPaging\?\.""").containsMatchIn(fn))

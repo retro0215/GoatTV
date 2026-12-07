@@ -49,6 +49,11 @@ class ChildFolderSwitchTest : ProfileTransitionFixture() {
             val id = firstArg<Long>()
             page(films.filter { it.categoryId == id }, listOf(1L, 7L)) { it.sourceId }
         }
+        // The fixture's Movies sort is A–Z, so a folder pages through the A–Z query (SERIES-AZ-ORDER-001).
+        every { movieDao.pagingByCategoryAlpha(any()) } answers {
+            val id = firstArg<Long>()
+            page(films.filter { it.categoryId == id }.sortedWith(compareBy({ it.name }, { it.id })), listOf(1L, 7L)) { it.sourceId }
+        }
         every { movieDao.pagingAll(any()) } answers { page(films, firstArg()) { it.sourceId } }
     }
 

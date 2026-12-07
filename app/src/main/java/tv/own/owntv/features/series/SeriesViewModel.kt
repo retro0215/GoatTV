@@ -1777,6 +1777,9 @@ class SeriesViewModel(
                 when {
                     rating -> catalogOnly(seriesDao.pagingByCategoryRating(key.id))
                     dateAdded -> catalogOnly(seriesDao.pagingByCategoryDateAdded(key.id))
+                    // Phase 10O (SERIES-AZ-ORDER-001): A–Z inside a folder is A–Z (it fell through to provider order
+                    // since eb31a793). A manual order is shown in Playlist sort only, as in every other section.
+                    sort == SettingsRepository.SortMode.ALPHA -> catalogOnly(seriesDao.pagingByCategoryAlpha(key.id))
                     // C3 fast path: no manual order in this folder → the plain indexed query has
                     // the identical (sortOrder, name) order without the join-sort.
                     ctxKey !in orderedContexts.value -> catalogOnly(seriesDao.pagingByCategory(key.id))

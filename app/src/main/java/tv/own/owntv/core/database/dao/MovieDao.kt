@@ -96,7 +96,7 @@ interface MovieDao {
     @Query("SELECT * FROM movies WHERE categoryId = :categoryId ORDER BY sortOrder ASC, name ASC")
     fun pagingByCategory(categoryId: Long): PagingSource<Int, MovieEntity>
 
-    @Query("SELECT * FROM movies WHERE categoryId = :categoryId ORDER BY name ASC")
+    @Query("SELECT * FROM movies WHERE categoryId = :categoryId ORDER BY name ASC, id ASC") // stable across pages for equal names
     fun pagingByCategoryAlpha(categoryId: Long): PagingSource<Int, MovieEntity>
 
     @Query("SELECT * FROM movies WHERE sourceId IN (:sourceIds) ORDER BY name ASC")
