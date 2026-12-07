@@ -1,14 +1,28 @@
 package tv.own.owntv.core.download
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Phase 6 / DL2: the resume offset and the paused byte count must come from the file on disk, never
  * from the in-memory progress counter, so that a pause-resume cycle reassembles the file exactly.
  */
 class DownloadResumeTest {
+
+    /**
+     * AND-REL-001: every test gets its own new, empty directory, deleted afterwards. The fixed shared
+     * `java.io.tmpdir/owntv-dl-test` let parallel brand test JVMs (and runs in two worktrees at once) append to the
+     * same `movie.mp4` (4000 + 2500 = 6500 bytes).
+     */
+    @get:Rule
+    val temp = TemporaryFolder()
 
     @Test
     fun `resume offset is the file length, not the recorded counter`() {
@@ -46,9 +60,8 @@ class DownloadResumeTest {
         val fullLength = 4_000L
         val body = ByteArray(fullLength.toInt()) { (it % 251).toByte() }
 
-        // First attempt: fresh start, interrupted after 1500 bytes.
-        // The temp dir survives between runs; start from "nothing downloaded yet" every time.
-        val file = File(tempDir(), "movie.mp4").apply { delete(); deleteOnExit() }
+        // First attempt: fresh start, interrupted after 1500 bytes (this test's own, empty directory).
+        val file = File(tempDir(), "movie.mp4")
         assertEquals(0L, DownloadResume.resumeOffset(file))
         file.writeBytes(body.copyOfRange(0, 1_500))
         val pausedAt = DownloadResume.bytesOnDisk(file, recorded = 900) // counter deliberately stale
@@ -68,6 +81,41 @@ class DownloadResumeTest {
         assertEquals(body.toList(), file.readBytes().toList())
     }
 
+    /**
+     * AND-REL-001: many runs at once in the same `java.io.tmpdir` (what two brands' test JVMs, or two worktrees, share)
+     * each reassemble their own file. With one fixed shared directory they appended to each other's `movie.mp4`.
+     */
+    @Test
+    fun `concurrent runs in the same temp root never share a file`() {
+        val runs = 16
+        val pool = Executors.newFixedThreadPool(runs)
+        val start = CyclicBarrier(runs)
+        val roots = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        try {
+            val results = (1..runs).map {
+                pool.submit<Unit> {
+                    val run = DownloadResumeTest()
+                    run.temp.create()
+                    try {
+                        roots += run.temp.root.canonicalPath
+                        start.await(10, TimeUnit.SECONDS)
+                        repeat(20) {
+                            File(run.tempDir(), "movie.mp4").delete()
+                            run.`pause then resume reassembles a file of exactly the full content length`()
+                        }
+                    } finally {
+                        run.temp.delete()
+                    }
+                }
+            }
+            results.forEach { it.get(60, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+        assertEquals("every run had its own directory", runs, roots.size)
+        assertTrue("and every one is gone afterwards", roots.none { File(it).exists() })
+    }
+
     @Test
     fun `a server that ignores Range restarts the total from zero`() {
         assertEquals(4_000L, DownloadResume.expectedTotal(append = false, existing = 1_500, bodyLength = 4_000))
@@ -75,14 +123,8 @@ class DownloadResumeTest {
         assertEquals(1_500L, DownloadResume.expectedTotal(append = true, existing = 1_500, bodyLength = -1))
     }
 
-    private fun tempDir(): File = File(System.getProperty("java.io.tmpdir"), "owntv-dl-test").apply {
-        mkdirs()
-        deleteOnExit()
-    }
+    internal fun tempDir(): File = temp.root
 
     private fun tempFile(bytes: ByteArray): File =
-        File.createTempFile("download", ".part", tempDir()).apply {
-            writeBytes(bytes)
-            deleteOnExit()
-        }
+        File.createTempFile("download", ".part", tempDir()).apply { writeBytes(bytes) }
 }
