@@ -237,10 +237,10 @@ android {
         // Sports event channels (Phase C2): the brand sent as ?brand= to the Sports API. Empty = this
         // build never requests channel data (only flavors with a curated channel index set it).
         buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"\"")
-        // Device-side Sports layer (features/sports/live/SportsFeedFlags.kt), GoatTV brand only. All off here;
-        // the tutorialTest build type (GoatTV Test) turns on overlay + hybrid. SPORTS_ESPN_NETWORK (live ESPN
-        // requests) stays false in every build until the access requirements are resolved, and so does
-        // SPORTS_FEED_CHANNEL_MATCH (SB-069 Option C backend channel match for discovered games) until approved.
+        // Device-side Sports layer (features/sports/live/SportsFeedFlags.kt), GoatTV brand only. All off here, so
+        // 5Star, AllAccess and Supreme TV never enable it; the goat flavor turns on overlay, hybrid, ESPN networking
+        // and SB-069 Option C channel match (4.6.3 customer activation) and the tutorialTest build type (GoatTV
+        // Test) turns them on for testing. Live requests still need the backend's remote grant.
         buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "false")
         buildConfigField("boolean", "SPORTS_FEED_HYBRID", "false")
         buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "false")
@@ -325,6 +325,13 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"GoatTV\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"goat\"")
+            // Customer Sports activation (owner-approved: customer-use authorization + privacy notice). GoatTV only;
+            // SportsFeedFlags also requires SPORTS_CHANNEL_BRAND == "goat". SPORTS_FEED_FIXTURES stays false here.
+            // Live device traffic still needs the backend SPORTS_DEVICE_FEED grant (fails closed; off = rollback).
+            buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "true")
+            buildConfigField("boolean", "SPORTS_FEED_HYBRID", "true")
+            buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "true")
+            buildConfigField("boolean", "SPORTS_FEED_CHANNEL_MATCH", "true")
             buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"GoatTV\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")

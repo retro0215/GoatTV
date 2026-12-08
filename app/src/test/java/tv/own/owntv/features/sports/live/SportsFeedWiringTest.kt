@@ -24,8 +24,9 @@ class SportsFeedWiringTest {
     // ---- flags + wiring --------------------------------------------------------------------------
 
     @Test fun customerBuildsGetTheUnchangedBackendApi() {
-        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest") {
-            // GoatTV Test (not a customer build): everything built in, but nothing runs without a backend grant.
+        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest" || tv.own.owntv.BuildConfig.SPORTS_CHANNEL_BRAND == "goat") {
+            // GoatTV Test, and the GoatTV customer brand since the 4.6.3 activation: everything built in, but nothing
+            // runs without a backend grant.
             assertTrue(SportsFeedFlags.overlayBuild); assertTrue(SportsFeedFlags.hybridBuild)
             assertTrue(SportsFeedFlags.networkBuild); assertTrue(SportsFeedFlags.matchBuild)
             SportsDeviceFeedRemote.reset()
@@ -33,7 +34,7 @@ class SportsFeedWiringTest {
             assertFalse(SportsFeedFlags.channelMatch()) // no grant, no fixture installed in unit tests
             return
         }
-        // Unit tests run the standard <brand> debug variants: every gate is off there.
+        // 5Star, AllAccess and Supreme TV: every gate is off.
         assertFalse(SportsFeedFlags.overlayBuild); assertFalse(SportsFeedFlags.hybridBuild); assertFalse(SportsFeedFlags.networkBuild)
         assertFalse(SportsNativeOverlayFeature.ENABLED); assertFalse(SportsHybridFeature.ENABLED)
         val base = object : SportsApi {
@@ -49,22 +50,25 @@ class SportsFeedWiringTest {
         assertSame(base, SportsFeedWiring.api(base, OkHttpClient(), mockk(relaxed = true)) { error("must not be called") })
     }
 
-    @Test fun liveEspnNetworkAndMatchGatesAreOnOnlyInGoatTvTest() {
+    @Test fun sportsGatesAreOnOnlyInGoatTvAndGoatTvTest() {
         val gradle = File("build.gradle.kts").readText()
         val tutorialTest = gradle.substringAfter("create(\"tutorialTest\")").substringBefore("\n        }")
-        val elsewhere = gradle.replace(tutorialTest, "")
-        // Default false; true ONLY inside the GoatTV Test build type (runtime still needs the backend grant).
-        for (gate in listOf("SPORTS_ESPN_NETWORK", "SPORTS_FEED_CHANNEL_MATCH")) {
+        // 4.6.3 customer activation: the goat brand flavor (applicationId tv.own.owntv) turns the four gates on.
+        val goat = gradle.substringAfter("create(\"goat\") {\n            dimension = \"brand\"").substringBefore("\n        }")
+        assertTrue(goat.contains("applicationId = \"tv.own.owntv\""))
+        val elsewhere = gradle.replace(tutorialTest, "").replace(goat, "")
+        // Default false; true ONLY inside the GoatTV brand flavor and the GoatTV Test build type (runtime still needs
+        // the backend grant). 5Star, AllAccess and Supreme TV keep the false default.
+        for (gate in listOf("SPORTS_FEED_OVERLAY", "SPORTS_FEED_HYBRID", "SPORTS_ESPN_NETWORK", "SPORTS_FEED_CHANNEL_MATCH")) {
             val on = Regex("$gate\",\\s*\"true\"")
             assertTrue(gate, gradle.contains("buildConfigField(\"boolean\", \"$gate\", \"false\")"))
-            assertEquals(gate, 1, on.findAll(gradle).count())
+            assertEquals(gate, 2, on.findAll(gradle).count())
             assertTrue(gate, on.containsMatchIn(tutorialTest))
+            assertTrue(gate, on.containsMatchIn(goat))
             assertFalse(gate, on.containsMatchIn(elsewhere))
         }
-        // Only the GoatTV Test build type turns the layer on.
-        assertEquals(1, Regex("SPORTS_FEED_OVERLAY\",\\s*\"true\"").findAll(gradle).count())
-        assertEquals(1, Regex("SPORTS_FEED_HYBRID\",\\s*\"true\"").findAll(gradle).count())
-        assertTrue(tutorialTest.contains("SPORTS_FEED_OVERLAY\", \"true\""))
+        // Saved-data fixtures never reach a customer build (see also fixtureModeExistsOnlyInTheGoatTvTestBuild).
+        assertFalse(Regex("SPORTS_FEED_FIXTURES\",\\s*\"true\"").containsMatchIn(goat))
     }
 
     @Test fun fixtureModeExistsOnlyInTheGoatTvTestBuild() {

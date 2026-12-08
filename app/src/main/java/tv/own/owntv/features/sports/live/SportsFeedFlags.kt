@@ -14,12 +14,12 @@ import tv.own.owntv.BuildConfig
  * app/build.gradle.kts), each also limited to the GoatTV brand:
  *  - SPORTS_FEED_OVERLAY: live status / scores over backend games ([withStatusOverlay]);
  *  - SPORTS_FEED_HYBRID: plus device-discovered games (needs the overlay);
- *  - SPORTS_ESPN_NETWORK: live ESPN requests. FALSE IN EVERY BUILD until the access requirements are
- *    resolved; there is no runtime way to turn it on.
+ *  - SPORTS_ESPN_NETWORK: live ESPN requests; there is no runtime way to turn it on beyond the build gate.
  *  - SPORTS_FEED_CHANNEL_MATCH: backend channel match for discovered games (SB-069 Option C; needs hybrid and a
- *    branded build). FALSE IN EVERY BUILD until activation is approved.
- * Shipped values: all false in every brand's debug/release; GoatTV Test (`tutorialTest`) sets overlay +
- * hybrid only, so with the network gate off its feed is [SportsStatusFeed.Disabled] (nothing changes).
+ *    branded build).
+ * Shipped values (4.6.3 customer activation): all four true in the GoatTV brand (debug/release) and in GoatTV Test
+ * (`tutorialTest`); all false for 5Star, AllAccess and Supreme TV. Every device-side request also needs the
+ * backend's remote grant ([SportsDeviceFeedRemote]), which fails closed.
  *
  * Rollback: a runtime kill switch ([SportsFeedSwitch], debuggable builds only) can turn the overlay or
  * hybrid mode OFF, never on beyond the build gate; the next Sports refresh reloads /home without any
