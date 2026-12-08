@@ -28,8 +28,8 @@
 - **⬇️ Safer Downloads**
    Downloads stop safely when storage runs out and resume where they left off.
 - **🔤 A–Z Sorting Inside Folders**
-- **🏈 Sports Improvements**
-   Game details and stats for supported games, and Back always returns you to the game you were on.
+- **🏈 Live Scores Are Back**
+   Live scores, game clocks and detailed game statistics (box scores, player and team stats, scoring plays) return for the NFL, NBA, WNBA, NHL, MLB and college football and basketball, updating automatically while you watch, and Back always returns you to the game you were on.
 - **🚀 Faster Startup**
 - **🌍 More Translations**
 

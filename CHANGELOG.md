@@ -6,9 +6,10 @@ All four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV) from the same app c
 the repairs from the 4.6.2 app audit (Phase 10, including 10O Stages 6A/6B) plus the GoatTV Sports
 corrections. Database schema 38 → 39 (two redundant Guide indexes dropped; migration and salvage covered
 by tests). GoatTV-only flags: LIVE_MAIN_AUDIO_GUARD, AUDIO_OUTPUT_RECOVERY, VIDEO_ONLY_DECODER_ORDER.
-SERIES_AUDIO_MEMORY is on for all four brands. Every device-side Sports switch (SPORTS_FEED_OVERLAY,
-SPORTS_FEED_HYBRID, SPORTS_ESPN_NETWORK, SPORTS_FEED_CHANNEL_MATCH, SPORTS_FEED_FIXTURES) is off in every
-customer build: Sports stays backend-only.
+SERIES_AUDIO_MEMORY is on for all four brands. GoatTV only: the device-side Sports layer is on
+(SPORTS_FEED_OVERLAY, SPORTS_FEED_HYBRID, SPORTS_ESPN_NETWORK, SPORTS_FEED_CHANNEL_MATCH); it runs only while
+the Sports backend grants it (SPORTS_DEVICE_FEED, fails closed). SPORTS_FEED_FIXTURES is off in every customer
+build; AllAccess, 5Star Ultra and Supreme TV keep every Sports switch off (backend-only Sports).
 
 ### 🛡️ Child safety and profiles
 
@@ -51,6 +52,10 @@ customer build: Sports stays backend-only.
 
 ### 🏈 Sports (GoatTV)
 
+- Live scores and detailed game statistics restored: device-side ESPN scoreboard and game summaries over the
+  backend schedule, adaptive polling within a shared six-requests-per-minute device budget, only while Sports
+  is visible; remote grant with expiry and kill switch; access-refusal back-off; request cancellation; games
+  found on ESPN are matched to channels through the Sports backend (SB-069 Option C).
 - Game details keep focus when their actions arrive; dialogs whose game left the list close themselves
   and Back always returns to the originating card (NAV-ORPHAN-001, DETAILS-INITIAL-FOCUS-001, AND-UX-2).
 - Game stats panel (line score, box scores, scoring plays) for games with stats; Sports source fallback,
