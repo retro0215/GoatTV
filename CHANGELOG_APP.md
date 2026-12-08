@@ -9,6 +9,93 @@
 > (e.g. `(community PR #40 by @codeVerine)`). Issue numbers that are part of a title (e.g. `(#57)`) are
 > fine; explanatory parentheticals are not. Descriptions belong in CHANGELOG.md, never here.
 
+## v4.6.3 — 2026-12-07
+
+### ✨ What's new
+
+- **🛡️ Safer Kids Profiles**
+   Kids profiles stay inside their limits in Multiscreen, Sports, Search, folders, the launcher and reminders, and every profile keeps its own browsing.
+- **📺 Steadier Multiscreen**
+   A tile that stalls recovers on its own without interrupting the others, and picture quality adjusts so every tile keeps playing.
+- **⏩ Smoother Playback**
+   Fast-forward and rewind stay responsive, a finished movie returns to its details page, and series move on to the next episode reliably.
+- **📡 More Reliable Live TV**
+   Channels reconnect on their own after a network drop, with clearer messages when a channel can't be reached.
+- **🔊 Audio Fixes**
+   Sound comes back after an HDMI audio interruption, Live TV avoids commentary tracks, and series remember the audio language you pick.
+- **🗓️ Dependable TV Guide and Reminders**
+   Guide updates use far less storage, and reminders survive app updates and tune in on time.
+- **⬇️ Safer Downloads**
+   Downloads stop safely when storage runs out and resume where they left off.
+- **🔤 A–Z Sorting Inside Folders**
+- **🏈 Sports Improvements**
+   Game details and stats for supported games, and Back always returns you to the game you were on.
+- **🚀 Faster Startup**
+- **🌍 More Translations**
+
+## allaccess-v4.6.3 — 2026-12-07
+
+### ✨ What's new
+
+- **🛡️ Safer Kids Profiles**
+   Kids profiles stay inside their limits in Multiscreen, Search, folders, the launcher and reminders, and every profile keeps its own browsing.
+- **📺 Steadier Multiscreen**
+   A tile that stalls recovers on its own without interrupting the others, and picture quality adjusts so every tile keeps playing.
+- **⏩ Smoother Playback**
+   Fast-forward and rewind stay responsive, a finished movie returns to its details page, and series move on to the next episode reliably.
+- **📡 More Reliable Live TV**
+   Channels reconnect on their own after a network drop, with clearer messages when a channel can't be reached.
+- **🔊 Series Remember Your Audio Language**
+- **🗓️ Dependable TV Guide and Reminders**
+   Guide updates use far less storage, and reminders survive app updates and tune in on time.
+- **⬇️ Safer Downloads**
+   Downloads stop safely when storage runs out and resume where they left off.
+- **🔤 A–Z Sorting Inside Folders**
+- **🚀 Faster Startup**
+- **🌍 More Translations**
+
+## 5star-v4.6.3 — 2026-12-07
+
+### ✨ What's new
+
+- **🛡️ Safer Kids Profiles**
+   Kids profiles stay inside their limits in Multiscreen, Search, folders, the launcher and reminders, and every profile keeps its own browsing.
+- **📺 Steadier Multiscreen**
+   A tile that stalls recovers on its own without interrupting the others, and picture quality adjusts so every tile keeps playing.
+- **⏩ Smoother Playback**
+   Fast-forward and rewind stay responsive, a finished movie returns to its details page, and series move on to the next episode reliably.
+- **📡 More Reliable Live TV**
+   Channels reconnect on their own after a network drop, with clearer messages when a channel can't be reached.
+- **🔊 Series Remember Your Audio Language**
+- **🗓️ Dependable TV Guide and Reminders**
+   Guide updates use far less storage, and reminders survive app updates and tune in on time.
+- **⬇️ Safer Downloads**
+   Downloads stop safely when storage runs out and resume where they left off.
+- **🔤 A–Z Sorting Inside Folders**
+- **🚀 Faster Startup**
+- **🌍 More Translations**
+
+## supreme-v4.6.3 — 2026-12-07
+
+### ✨ What's new
+
+- **🛡️ Safer Kids Profiles**
+   Kids profiles stay inside their limits in Multiscreen, Search, folders, the launcher and reminders, and every profile keeps its own browsing.
+- **📺 Steadier Multiscreen**
+   A tile that stalls recovers on its own without interrupting the others, and picture quality adjusts so every tile keeps playing.
+- **⏩ Smoother Playback**
+   Fast-forward and rewind stay responsive, a finished movie returns to its details page, and series move on to the next episode reliably.
+- **📡 More Reliable Live TV**
+   Channels reconnect on their own after a network drop, with clearer messages when a channel can't be reached.
+- **🔊 Series Remember Your Audio Language**
+- **🗓️ Dependable TV Guide and Reminders**
+   Guide updates use far less storage, and reminders survive app updates and tune in on time.
+- **⬇️ Safer Downloads**
+   Downloads stop safely when storage runs out and resume where they left off.
+- **🔤 A–Z Sorting Inside Folders**
+- **🚀 Faster Startup**
+- **🌍 More Translations**
+
 ## v4.6.2 — 2026-11-17
 
 ### ✨ What's new

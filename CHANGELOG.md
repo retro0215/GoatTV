@@ -1,5 +1,66 @@
 # Changelog
 
+## v4.6.3 — 2026-12-07
+
+All four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV) from the same app code. This release carries
+the repairs from the 4.6.2 app audit (Phase 10, including 10O Stages 6A/6B) plus the GoatTV Sports
+corrections. Database schema 38 → 39 (two redundant Guide indexes dropped; migration and salvage covered
+by tests). GoatTV-only flags: LIVE_MAIN_AUDIO_GUARD, AUDIO_OUTPUT_RECOVERY, VIDEO_ONLY_DECODER_ORDER.
+SERIES_AUDIO_MEMORY is on for all four brands. Every device-side Sports switch (SPORTS_FEED_OVERLAY,
+SPORTS_FEED_HYBRID, SPORTS_ESPN_NETWORK, SPORTS_FEED_CHANNEL_MATCH, SPORTS_FEED_FIXTURES) is off in every
+customer build: Sports stays backend-only.
+
+### 🛡️ Child safety and profiles
+
+- Multiscreen, Sports, Search, the Guide's catch-up, reminders, Customize and folder counts apply the
+  active profile's Kids, adult, hidden-content and playlist-ownership rules, including during a profile
+  switch (BUG-001, BUG-025, BUG-045, BUG-046, BUG-047, BUG-048, CHILD-FOLDER-COUNT-001).
+- Each profile keeps its own browsing position (PROFILE-BROWSE-ISOLATION-001); launcher rows, Downloads
+  and Watch Next follow the active profile; PIN attempts are rate limited (BUG-043).
+
+### 📺 Multiscreen
+
+- Per-tile health monitoring and bounded recovery: a stalled tile is rebuilt alone, healthy tiles keep
+  playing, and a single tile holds audio focus (BUG-019/020/021/028, AUDIO-013, 6B-1).
+- Adaptive per-tile quality caps, a start gate and memory-pressure handling (PERF-002, 6B-2).
+
+### ⏯️ Playback
+
+- A finished movie or series finale returns to its details page; series auto-next starts from the
+  episode actually playing; rapid seeks are coalesced; Back after exiting the player is settled
+  (BUG-011..015, BUG-037, 6B-4/6B-5).
+- Live reconnect budget, mpv no-video handoff and clearer tune status (BUG-008, BUG-010);
+  VOD reconnect budget and keep-awake handling.
+- Audio: audio-setting changes made while stopped are applied (AUDIO-001); HDMI dead-object recovery,
+  live main-audio guard and decodability watch (AUDIO-002/003/009/010, GoatTV); series audio memory.
+
+### 🗓️ Guide, reminders, storage and startup
+
+- Guide storage and WAL growth bounded; XMLTV missing stop times derived (EPG-001, STORAGE-001/002).
+- Reminders survive updates and fire through one path, with a "starting now" prompt when the app was in
+  the background (BUG-027, BUG-041, BUG-042); the post-update reschedule no longer does database work in
+  the broadcast (ANR fix).
+- Startup database probe and warm-up moved off the main thread (ANR-001); network reachability and EPG
+  failure back-off (NET-001, NET-002).
+- Downloads check free space first and keep partial files for resume (BUG-044).
+
+### 🔤 Catalogue and Home
+
+- A–Z sort inside a folder (SERIES-AZ-ORDER-001); trailer layering (BUG-016); Top 10 and Recently Added
+  refresh (BUG-038, PERF-008); faster catalogue search paging (PERF-012).
+
+### 🏈 Sports (GoatTV)
+
+- Game details keep focus when their actions arrive; dialogs whose game left the list close themselves
+  and Back always returns to the originating card (NAV-ORPHAN-001, DETAILS-INITIAL-FOCUS-001, AND-UX-2).
+- Game stats panel (line score, box scores, scoring plays) for games with stats; Sports source fallback,
+  retry and midnight rollover (BUG-023/024/026/030/031/032).
+
+### 🌍 Translations and release checks
+
+- Audit and Rooms strings translated into all 23 locales; bounded text overflow in Sports panels.
+- Release builds check that VERSION_CODE matches VERSION_NAME (UPD-005).
+
 ## v4.6.2 — 2026-11-17
 
 GoatTV Android TV only — AllAccess, 5Star Ultra and Supreme TV stay on 4.6.1. Versions 4.3.0 to 4.6.1
