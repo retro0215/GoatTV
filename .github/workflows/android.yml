@@ -700,6 +700,27 @@ jobs:
           bash .github/scripts/verify-rc-apk.sh "$RC_BRAND" "$RC_NAME" "$RC_CODE" dist/*.apk
           echo "Release candidate verified: CI artifact only — no tag, no GitHub Release, invisible to the updater."
 
+      - name: Verify production release APK (UPD-002)
+        # Same pinned checks as release candidates, on every production tag build, BEFORE the GitHub
+        # Release is published: package id, exact versionName/versionCode, not debug-signed, exactly one
+        # signer equal to the brand's published production certificate. A failure stops the job, so the
+        # Publish steps below (default success() condition) never run and nothing reaches the updater.
+        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/5star-v') || startsWith(github.ref, 'refs/tags/allaccess-v') || startsWith(github.ref, 'refs/tags/supreme-v'))
+        env:
+          REL_NAME: ${{ steps.ver.outputs.name }}
+          REL_CODE: ${{ steps.ver.outputs.code }}
+        run: |
+          set -o pipefail
+          export BT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
+          case "$GITHUB_REF_NAME" in
+            allaccess-v*) REL_BRAND=allaccess ;;
+            5star-v*)     REL_BRAND=fivestar ;;
+            supreme-v*)   REL_BRAND=supreme ;;
+            v*)           REL_BRAND=goat ;;
+            *) echo "::error::unexpected tag $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          bash .github/scripts/verify-rc-apk.sh "$REL_BRAND" "$REL_NAME" "$REL_CODE" dist/*.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
