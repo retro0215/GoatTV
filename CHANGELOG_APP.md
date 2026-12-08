@@ -9,7 +9,7 @@
 > (e.g. `(community PR #40 by @codeVerine)`). Issue numbers that are part of a title (e.g. `(#57)`) are
 > fine; explanatory parentheticals are not. Descriptions belong in CHANGELOG.md, never here.
 
-## v4.6.3 — 2026-12-07
+## v4.6.3 — 2026-12-08
 
 ### ✨ What's new
 
@@ -29,11 +29,11 @@
    Downloads stop safely when storage runs out and resume where they left off.
 - **🔤 A–Z Sorting Inside Folders**
 - **🏈 Live Scores Are Back**
-   Live scores, game clocks and detailed game statistics (box scores, player and team stats, scoring plays) return for the NFL, NBA, WNBA, NHL, MLB and college football and basketball, updating automatically while you watch, and Back always returns you to the game you were on.
+   Live scores, game clocks and detailed game statistics (box scores, player and team stats, scoring plays) return for the NFL, NBA, WNBA, NHL, MLB and college football and basketball, updating automatically while Sports is open, and Back always returns you to the game you were on.
 - **🚀 Faster Startup**
 - **🌍 More Translations**
 
-## allaccess-v4.6.3 — 2026-12-07
+## allaccess-v4.6.3 — 2026-12-08
 
 ### ✨ What's new
 
@@ -54,7 +54,7 @@
 - **🚀 Faster Startup**
 - **🌍 More Translations**
 
-## 5star-v4.6.3 — 2026-12-07
+## 5star-v4.6.3 — 2026-12-08
 
 ### ✨ What's new
 
@@ -75,7 +75,7 @@
 - **🚀 Faster Startup**
 - **🌍 More Translations**
 
-## supreme-v4.6.3 — 2026-12-07
+## supreme-v4.6.3 — 2026-12-08
 
 ### ✨ What's new
 

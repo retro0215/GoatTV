@@ -1,6 +1,6 @@
 # Changelog
 
-## v4.6.3 — 2026-12-07
+## v4.6.3 — 2026-12-08
 
 All four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV) from the same app code. This release carries
 the repairs from the 4.6.2 app audit (Phase 10, including 10O Stages 6A/6B) plus the GoatTV Sports
