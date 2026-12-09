@@ -149,6 +149,14 @@ internal object SportsSlateLogic {
      * answer (exactly what the next refresh would emit), so it replaces what is shown even when the device's own
      * update time is older than the backend's.
      */
+    /** Device data leaves the screen ([SportsDeviceUpdate.Revert]): backend versions back, device-only games out. */
+    fun revertDevice(slate: SportsSlate, restore: List<SportsEvent>, remove: Set<String>, nowMs: Long): SportsSlate {
+        val merged = LinkedHashMap(slate.eventsById)
+        merged.keys.removeAll(remove)
+        for (e in restore) if (e.id in merged) merged[e.id] = e
+        return slate.copy(eventsById = prune(merged, nowMs))
+    }
+
     fun mergeDevice(slate: SportsSlate, events: List<SportsEvent>, nowMs: Long): SportsSlate {
         if (events.isEmpty()) return slate
         val merged = LinkedHashMap(slate.eventsById)

@@ -23,6 +23,13 @@ sealed interface SportsDeviceUpdate {
 
     /** Device data must leave the screen: refresh now (the next delta reloads /home). */
     data object Reload : SportsDeviceUpdate
+
+    /**
+     * Device data must leave the screen and is removed locally at once, without the backend (which may be
+     * unreachable): [restore] = the backend's own versions of overlaid events, [remove] = device-only games.
+     * The store still refreshes now; the next successful delta reloads /home.
+     */
+    data class Revert(val restore: List<SportsEvent>, val remove: Set<String>) : SportsDeviceUpdate
 }
 
 fun SportsApiClient.asSportsApi(): SportsApi = object : SportsApi {
@@ -158,6 +165,11 @@ class SportsLiveStore(
         when (val u = api.deviceUpdate()) {
             null -> false
             SportsDeviceUpdate.Reload -> {
+                nextDueAtMs = minOf(nextDueAtMs, clock())
+                true
+            }
+            is SportsDeviceUpdate.Revert -> {
+                _state.value = current.copy(slate = SportsSlateLogic.revertDevice(current.slate, u.restore, u.remove, clock()))
                 nextDueAtMs = minOf(nextDueAtMs, clock())
                 true
             }

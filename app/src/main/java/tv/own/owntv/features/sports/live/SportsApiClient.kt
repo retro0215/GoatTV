@@ -101,9 +101,11 @@ class SportsApiClient(
 
     private suspend fun <T> get(path: String, parse: (String) -> T?): SportsApiResult<T> = withContext(Dispatchers.IO) {
         val request = request(path)
+        val startMs = System.currentTimeMillis()
         try {
             http.newCall(request).execute().use { response ->
                 val body = response.body.string()
+                SportsTiming.backend(path, response.code, body.length, System.currentTimeMillis() - startMs)
                 interpret(
                     code = response.code,
                     contentType = response.header("Content-Type"),
@@ -116,6 +118,7 @@ class SportsApiClient(
             throw e
         } catch (e: IOException) {
             Log.w(TAG, "GET ${path.substringBefore('?')} failed: ${e.javaClass.simpleName}")
+            SportsTiming.backend(path, null, 0, System.currentTimeMillis() - startMs)
             SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
         } catch (e: RuntimeException) {
             // Never let an unexpected client error escape into the refresh loop / UI.

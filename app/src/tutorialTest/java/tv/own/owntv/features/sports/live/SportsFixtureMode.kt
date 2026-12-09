@@ -106,14 +106,21 @@ internal class TutorialSportsFixtures(private val app: Context, epochMs: Long) :
  *
  *   adb shell am start -n tv.own.owntv.tutorialtest/tv.own.owntv.features.sports.live.SportsGrantTestActivity --ez withhold true
  *   adb shell am start -n tv.own.owntv.tutorialtest/tv.own.owntv.features.sports.live.SportsGrantTestActivity --ez withhold false
+ *   ... --ez backendDown true|false   (every Sports refresh request fails as unreachable: fail-closed test)
  */
 internal object SportsGrantTestPrefs {
     private const val FILE = "sports_feed_grant_test"
     private const val KEY_WITHHOLD = "withhold"
+    private const val KEY_BACKEND_DOWN = "backend_down"
 
     fun withhold(c: Context): Boolean = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_WITHHOLD, false)
     fun setWithhold(c: Context, on: Boolean) {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_WITHHOLD, on).commit()
+    }
+
+    fun backendDown(c: Context): Boolean = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_BACKEND_DOWN, false)
+    fun setBackendDown(c: Context, on: Boolean) {
+        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_BACKEND_DOWN, on).commit()
     }
 }
 
@@ -125,6 +132,11 @@ class SportsGrantTestActivity : Activity() {
             val on = intent.getBooleanExtra("withhold", false)
             SportsGrantTestPrefs.setWithhold(this, on)
             Log.i(TAG, "grant withhold=" + on + " (takes effect at the next backend answer)")
+        }
+        if (intent?.hasExtra("backendDown") == true) {
+            val down = intent.getBooleanExtra("backendDown", false)
+            SportsGrantTestPrefs.setBackendDown(this, down)
+            Log.i(TAG, "backend down=" + down + " (Sports refresh requests fail as unreachable)")
         }
         finish()
     }
@@ -139,6 +151,7 @@ class SportsFixtureInstaller : ContentProvider() {
     override fun onCreate(): Boolean {
         val app = context?.applicationContext ?: return false
         SportsDeviceFeedRemote.testWithhold = { SportsGrantTestPrefs.withhold(app) }
+        SportsDeviceFeedRemote.testBackendDown = { SportsGrantTestPrefs.backendDown(app) }
         var cached: TutorialSportsFixtures? = null
         var cachedEpoch = 0L
         SportsFeedFixtureMode.installed = {

@@ -50,6 +50,16 @@ object SportsDeviceFeedRemote {
     @Volatile
     internal var testWithhold: (() -> Boolean)? = null
 
+    /**
+     * GoatTV Test ONLY (installed by src/tutorialTest; null elsewhere): while it answers true, every Sports backend
+     * request of the refresh loop fails as unreachable (fail-closed test). It can only make requests fail.
+     */
+    @Volatile
+    internal var testBackendDown: (() -> Boolean)? = null
+
+    internal fun backendDownForTest(gate: Boolean = withholdGate): Boolean =
+        gate && runCatching { testBackendDown?.invoke() == true }.getOrDefault(false)
+
     /** The build gate (true only in GoatTV Test); a field so unit tests of other variants can exercise both sides. */
     @Volatile
     internal var withholdGate: Boolean = BuildConfig.SPORTS_FEED_FIXTURES
@@ -105,11 +115,19 @@ internal class DeviceFeedGrantRecorder(
     private val remote: SportsDeviceFeedRemote = SportsDeviceFeedRemote,
 ) : SportsApi {
     override suspend fun home(): SportsApiResult<SportsHomePayload> =
-        base.home().also { if (it is SportsApiResult.Success) remote.update(it.value.deviceFeed) }
+        if (remote.backendDownForTest()) DOWN
+        else base.home().also { if (it is SportsApiResult.Success) remote.update(it.value.deviceFeed) }
 
     override suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload> =
-        base.eventsSince(cursor).also { if (it is SportsApiResult.Success) remote.update(it.value.deviceFeed) }
+        if (remote.backendDownForTest()) DOWN
+        else base.eventsSince(cursor).also { if (it is SportsApiResult.Success) remote.update(it.value.deviceFeed) }
 
     override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long): SportsApiResult<SportsEventsPayload> =
-        base.eventsForSport(sport, fromMs, toMs).also { if (it is SportsApiResult.Success) remote.update(it.value.deviceFeed) }
+        if (remote.backendDownForTest()) DOWN
+        else base.eventsForSport(sport, fromMs, toMs).also { if (it is SportsApiResult.Success) remote.update(it.value.deviceFeed) }
+
+    private companion object {
+        /** GoatTV Test backend-down fault ([SportsDeviceFeedRemote.testBackendDown]). */
+        val DOWN = SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
+    }
 }

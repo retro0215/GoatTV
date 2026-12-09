@@ -178,6 +178,7 @@ object SportsFeedWiring {
                 // Persistent score cache: only where built in (nowhere yet), enabled by the grant, and under a valid grant.
                 persist = { cache !== SportsScoreCache.None && SportsFeedFlags.network() && SportsDeviceFeedRemote.config().cacheEnabled },
                 scoreCache = cache,
+                authorizedForMs = SportsDeviceFeedRemote::remainingMs,
             ).also { feed = it }
         } else {
             SportsStatusFeed.Disabled

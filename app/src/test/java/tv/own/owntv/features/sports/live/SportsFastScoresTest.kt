@@ -81,6 +81,7 @@ class SportsFastScoresTest {
         paused: () -> Boolean = { false },
         live: Set<String> = emptySet(),
         latencyMs: Long = 400,
+        authorizedForMs: () -> Long = { Long.MAX_VALUE },
         body: (String) -> String = { board() },
     ): Rig {
         val base = ms(start)
@@ -90,7 +91,7 @@ class SportsFastScoresTest {
         val feed = EspnSportsStatusFeed(
             t, allowed, clock, { m, v, n -> config.intervalMs(m, v, n) }, focus, visible, access = access,
             active = { active }, config = { config }, scheduled = true, paused = paused, liveHint = { live },
-            dispatcher = StandardTestDispatcher(testScheduler),
+            dispatcher = StandardTestDispatcher(testScheduler), authorizedForMs = authorizedForMs,
         )
         return Rig(t, access, feed, clock)
     }
@@ -374,6 +375,71 @@ class SportsFastScoresTest {
         assertEquals(before + 1, after.size) // the game the backend lacks is on screen now
         assertTrue(after.values.any { it.home?.name == "Home 2" })
         assertEquals(calls, api.calls) // no backend request (no channel link yet)
+    }
+
+    @Test fun aGrantLapsingWithTheBackendUnreachableClearsTheScreenLocally() = runBlocking {
+        val api = Api(listOf(event("evt_1", t0 - 30 * min)))
+        val feed = ScheduledFeed()
+        var granted = true
+        val store = SportsLiveStore(
+            api.withStatusOverlay(feed, enabled = { granted }, clock = { t0 }, discover = { true }),
+            clock = { t0 },
+        )
+        store.refresh()
+        val other = NativeSportsMatch(
+            "2", "nba", t0 + 3 * hour, NativeMatchState.PRE, null,
+            NativeCompetitor("Home 2", null, null, null), NativeCompetitor("Away 2", null, null, null), updatedAtMs = t0,
+        )
+        feed.answer(listOf(live("14", t0), other))
+        store.applyDeviceUpdate()
+        val shown = (store.state.value as SportsLiveState.Content).slate.eventsById
+        assertEquals(SportsEventStatus.LIVE, shown.getValue("evt_1").status)
+        assertTrue(shown.values.any { it.home?.name == "Home 2" })
+        val calls = api.calls
+        granted = false // lapsed; the backend cannot be reached
+        feed.answer(null) // the feed dropped everything and announced it
+        assertTrue(store.applyDeviceUpdate()) // refresh asked for too
+        val after = (store.state.value as SportsLiveState.Content).slate.eventsById
+        assertEquals(SportsEventStatus.SCHEDULED, after.getValue("evt_1").status) // the backend's own version
+        assertEquals(null, after.getValue("evt_1").home!!.score)
+        assertFalse(after.values.any { it.home?.name == "Home 2" }) // device-only game gone
+        assertEquals(calls, api.calls) // done without the backend
+        assertEquals(0L, store.millisUntilDue())
+    }
+
+    @Test fun theSchedulerDropsEverythingTheMomentTheGrantLapses() = runTest {
+        val base = ms("2026-12-08T15:00:00Z")
+        val until = base + 30 * sec // a grant that lapses at +30 s (no backend answer renews it)
+        val now = { base + testScheduler.currentTime }
+        val r = rig(allowed = { now() < until }, authorizedForMs = { until - now() }) { liveBoard() }
+        r.read()
+        start(r)
+        advanceTimeBy(5 * sec); runCurrent()
+        assertTrue(r.read().isNotEmpty())
+        val rev = r.feed.revision!!.value
+        advanceTimeBy(25 * sec + 10); runCurrent() // just past the lapse
+        assertTrue(r.feed.revision!!.value > rev) // the screen is told at once
+        assertTrue(r.read().isEmpty()) // and nothing ESPN-derived is served
+        val asked = r.t.urls.size
+        advanceTimeBy(5 * min); runCurrent()
+        assertEquals(asked, r.t.urls.size)
+    }
+
+    @Test fun anAnswerInFlightWhenAuthorizationIsWithdrawnIsDiscarded() = runTest {
+        var allowed = true
+        val r = rig(allowed = { allowed }, latencyMs = 5 * sec) { liveBoard() }
+        r.read()
+        start(r)
+        advanceTimeBy(1 * sec); runCurrent()
+        assertTrue(r.t.open > 0) // requests on the wire
+        allowed = false
+        advanceTimeBy(10 * sec); runCurrent()
+        val asked = r.t.urls.size
+        allowed = true
+        assertTrue(r.read().isEmpty()) // nothing that arrived after withdrawal was kept
+        allowed = false
+        advanceTimeBy(5 * min); runCurrent()
+        assertEquals(asked, r.t.urls.size) // and nothing more is asked
     }
 
     // ---- wiring (source) -----------------------------------------------------------------------------------------

@@ -332,7 +332,15 @@ internal class StatusOverlaySportsApi(
         if (!enabled()) {
             if (!overlayActive && supplemental.isEmpty()) return@withLock null
             reloadNeeded = true
-            return@withLock SportsDeviceUpdate.Reload
+            // Fail closed without the backend (it may be unreachable): put its own versions back and drop
+            // device-only games now; the next successful refresh still reloads /home.
+            val restore = emitted.keys.mapNotNull { id -> apiEvents[id]?.takeIf { emitted[id] != it } }
+            val remove = supplemental.keys.toSet()
+            restore.forEach { emitted[it.id] = it }
+            supplemental.clear()
+            overlayActive = false
+            resetHybrid()
+            return@withLock SportsDeviceUpdate.Revert(restore, remove)
         }
         if (reloadNeeded) return@withLock SportsDeviceUpdate.Reload
         val now = clock()

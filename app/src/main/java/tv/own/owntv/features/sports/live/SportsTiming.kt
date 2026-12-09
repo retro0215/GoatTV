@@ -23,6 +23,13 @@ internal object SportsTiming {
         if (on()) Log.i(TAG, "scoreboard league=$league day=$day code=${code ?: "error"} games=$games")
     }
 
+    /** One Sports backend request (path without query, status or null on failure, body size): traffic estimates. */
+    fun backend(path: String, code: Int?, bytes: Int, ms: Long) {
+        if (!on()) return
+        val p = path.substringBefore('?')
+        Log.i(TAG, "backend path=$p code=${code ?: -1} bytes=$bytes ms=$ms")
+    }
+
     /** The device-feed grant started or ended at a backend answer ([withheld]: by the GoatTV Test switch). */
     fun grant(on: Boolean, withheld: Boolean) {
         if (on()) Log.i(TAG, if (on) "grant on" else if (withheld) "grant off withheld" else "grant off")

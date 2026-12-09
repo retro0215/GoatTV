@@ -1970,6 +1970,7 @@
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	$league=${list.size}/L$live/F$final/S$scored
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	applied events=$events
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	backend path=$p code=${code ?: -1} bytes=$bytes ms=$ms
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	error
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off withheld

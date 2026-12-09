@@ -11,6 +11,7 @@ import java.io.File
 class SportsGrantWithholdTest {
     @After fun tearDown() {
         SportsDeviceFeedRemote.testWithhold = null
+        SportsDeviceFeedRemote.testBackendDown = null
         SportsDeviceFeedRemote.withholdGate = tv.own.owntv.BuildConfig.SPORTS_FEED_FIXTURES
         SportsDeviceFeedRemote.reset()
     }
@@ -44,6 +45,24 @@ class SportsGrantWithholdTest {
         assertTrue(SportsDeviceFeedRemote.allowed())
     }
 
+    @Test fun theBackendDownFaultFailsEveryRefreshWithoutTheNetworkAndOnlyInGoatTvTest() = kotlinx.coroutines.runBlocking {
+        var calls = 0
+        val base = object : SportsApi {
+            override suspend fun home(): SportsApiResult<SportsHomePayload> { calls++; return SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK) }
+            override suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload> { calls++; return SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK) }
+            override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long): SportsApiResult<SportsEventsPayload> { calls++; return SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK) }
+        }
+        val api = DeviceFeedGrantRecorder(base)
+        SportsDeviceFeedRemote.testBackendDown = { true }
+        SportsDeviceFeedRemote.withholdGate = false // customer builds: no effect
+        api.eventsSince("c"); assertEquals(1, calls)
+        SportsDeviceFeedRemote.withholdGate = true // GoatTV Test
+        assertTrue(api.eventsSince("c") is SportsApiResult.Unavailable)
+        assertTrue(api.home() is SportsApiResult.Unavailable)
+        assertEquals(1, calls) // the network was not used
+        SportsDeviceFeedRemote.testBackendDown = null
+    }
+
     @Test fun itCanNeverGrant() {
         SportsDeviceFeedRemote.reset { 0L }
         SportsDeviceFeedRemote.testWithhold = { false }
@@ -55,6 +74,6 @@ class SportsGrantWithholdTest {
         assertTrue(remote.contains("internal var withholdGate: Boolean = BuildConfig.SPORTS_FEED_FIXTURES"))
         // installed only by the tutorialTest source set
         val mains = src.walkTopDown().filter { it.extension == "kt" }.map { it.readText() }
-        assertFalse(mains.any { it.contains("testWithhold = {") })
+        assertFalse(mains.any { it.contains("testWithhold = {") || it.contains("testBackendDown = {") })
     }
 }

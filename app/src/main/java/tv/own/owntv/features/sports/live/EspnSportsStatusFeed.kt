@@ -92,6 +92,8 @@ class EspnSportsStatusFeed(
     private val scoreCache: SportsScoreCache = SportsScoreCache.None,
     /** Where the persistent cache file is read and written. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** How long the current authorization lasts: the scheduler wakes when it ends, to drop what it holds at once. */
+    private val authorizedForMs: () -> Long = { Long.MAX_VALUE },
 ) : SportsStatusFeed {
     private val mutex = Mutex()
     /** [restored]: read back from the persistent cache, not asked in this process yet. */
@@ -341,7 +343,12 @@ class EspnSportsStatusFeed(
                     while (true) {
                         when (val pick = mutex.withLock { pick(clock()) }) {
                             is Pick.Go -> launch { fetchScheduled(pick) }
-                            is Pick.Wait -> withTimeoutOrNull(pick.ms) { wakeSignal.receive() }
+                            is Pick.Wait -> {
+                                // Never sleep past the end of the authorization (a lapse is handled at once).
+                                val left = authorizedForMs()
+                                val ms = if (left in 1 until pick.ms) left + 1 else pick.ms
+                                withTimeoutOrNull(ms) { wakeSignal.receive() }
+                            }
                         }
                     }
                 }
@@ -418,6 +425,12 @@ class EspnSportsStatusFeed(
     }
 
     private fun pick(now: Long): Pick {
+        if (!networkAllowed() && cache.isNotEmpty()) {
+            // The grant ended without a backend answer (lapsed, backend unreachable): nothing ESPN-derived stays in
+            // memory, and the screen is told at once so it drops what it shows (fail closed).
+            dropAll()
+            _revision.value++
+        }
         if (paused() || !visible() || !networkAllowed()) return Pick.Wait(IDLE_WAIT_MS)
         val d = demand ?: return Pick.Wait(IDLE_WAIT_MS)
         if (access.refused) return Pick.Wait(MAX_WAIT_MS)
