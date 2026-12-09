@@ -84,14 +84,16 @@ class EspnPollingPolicyTest {
         assertEquals(3, t.urls.size) // the burst: today, yesterday, tomorrow
     }
 
-    @Test fun theLeagueInViewAsksFirstAndTheBudgetCapsEveryRefresh() = runBlocking {
+    @Test fun everyTodayFirstAndTheBudgetCapsEveryRefresh() = runBlocking {
         val t = Counting { "{\"events\":[]}" }
         var clock = now
         val all = setOf("ncaaf", "ncaab", "nfl", "nba", "wnba", "nhl", "mlb")
         val f = EspnSportsStatusFeed(t, { true }, { clock }, EspnPollingPolicy::intervalMs, { setOf("nhl") }, { true }, EspnRequestBudget(6, 3))
         runCatching { f.matches(all, clock - 18 * hour, clock + 48 * hour) }
         assertEquals(3, t.urls.size) // burst of 3, not 21
-        assertTrue(t.urls.all { it.contains("hockey/nhl") }) // the league in view gets its three days first
+        val today = EspnScoreboard.espnDay(clock).toString().replace("-", "")
+        assertTrue(t.urls.all { day(it) == today }) // every league's today first (4.6.4: no focus dependency)
+        assertTrue(t.urls.first().contains("hockey/nhl")) // the league in view only breaks the tie
         // 10 minutes of refreshes every 30 s: <= 3 + 6/min, and quiet leagues (no games) are not re-asked within the hour
         repeat(20) { clock += 30_000; runCatching { f.matches(all, clock - 18 * hour, clock + 48 * hour) } }
         assertTrue(t.urls.size <= 3 + 6 * 10)
@@ -159,7 +161,8 @@ class EspnPollingPolicyTest {
         assertEquals(listOf("20261206", "20261207"), t.urls.map(::day))
         clock += 30_000 // 00:00:10 ET, 7 Dec: 7 Dec is today, 6 Dec yesterday, 8 Dec newly asked
         f.matches(setOf("nhl"), clock - 21 * hour, clock + 51 * hour)
-        assertEquals(listOf("20261207", "20261206", "20261208"), t.urls.drop(2).map(::day))
+        // today, then the newly needed tomorrow, then yesterday's re-poll (a never-asked day comes before a re-poll)
+        assertEquals(listOf("20261207", "20261208", "20261206"), t.urls.drop(2).map(::day))
     }
 
     @Test fun everyDayRequestCountsAgainstTheSixPerMinuteBudget() = runBlocking {
@@ -198,7 +201,7 @@ class EspnPollingPolicyTest {
     private val seven = setOf("ncaaf", "ncaab", "nfl", "nba", "wnba", "nhl", "mlb")
     private fun leagueOf(url: String) = EspnScoreboard.supportedLeagueIds.first { EspnScoreboard.url(EspnScoreboard.pathFor(it)!!, java.time.LocalDate.of(2026, 1, 1)).substringBefore("?") == url.substringBefore("?") }
 
-    @Test fun viewedLeagueFirstThenEveryActiveLeagueBeforeAnyInactiveOne() = runBlocking {
+    @Test fun everyActiveTodayFirstFocusBreaksTiesInactiveLeaguesLast() = runBlocking {
         var clock = ms("2026-12-06T10:30:00Z") // 05:30 ET: today, yesterday and tomorrow in the window
         val t = Counting { board() }
         var populating = true
@@ -212,7 +215,8 @@ class EspnPollingPolicyTest {
             asked += t.urls.drop(before).map(::leagueOf)
             clock += 30_000
         }
-        assertEquals(listOf("nhl", "nhl", "nhl"), asked.take(3)) // the league in view first
+        assertEquals("nhl", asked.first()) // the league in view breaks the tie...
+        assertEquals(active, asked.take(5).toSet()) // ...but every active league's today comes first
         val firstInactive = asked.indexOfFirst { it == "wnba" || it == "mlb" }
         val activeDone = asked.indexOfLast { it in active }
         assertTrue("inactive leagues only after every active league-day: $asked", firstInactive == -1 || firstInactive > activeDone)
@@ -246,7 +250,7 @@ class EspnPollingPolicyTest {
         assertTrue(t.urls.size > 3)
     }
 
-    @Test fun aLiveDayIsRefreshedBeforeANeverFetchedOneWhenTheBudgetIsShort() = runBlocking {
+    @Test fun aNeverAskedTodayGoesBeforeALiveRePollWhichTakesTheNextToken() = runBlocking {
         var clock = ms("2026-12-06T20:00:00Z")
         val t = Counting { url ->
             if ("nba" in url && day(url) == "20261206") board(arrayOf("1", "2026-12-06T19:30Z", "STATUS_IN_PROGRESS", "in", "50")) else board()
@@ -260,6 +264,12 @@ class EspnPollingPolicyTest {
         runCatching { f.matches(setOf("nba", "nhl"), clock - 21 * hour, clock + 51 * hour) }
         val now = t.urls.drop(before)
         assertEquals(1, now.size)
-        assertTrue(now.single().contains("basketball/nba") && day(now.single()) == "20261206") // the live day wins
+        // 4.6.4: a league whose today was never asked gets it first (one request), the live re-poll the next token
+        assertTrue(now.single().contains("hockey/nhl") && day(now.single()) == "20261206")
+        clock += 10_000
+        runCatching { f.matches(setOf("nba", "nhl"), clock - 21 * hour, clock + 51 * hour) }
+        val next = t.urls.drop(before + 1)
+        assertEquals(1, next.size)
+        assertTrue(next.single().contains("basketball/nba") && day(next.single()) == "20261206")
     }
 }

@@ -255,7 +255,17 @@ class SportsEventsViewModel(
                             SportsPreviewMode.ChannelVideo -> null
                         }
                         listOfNotNull(focused, selected).mapNotNullTo(HashSet()) { byId[it]?.leagueId }
-                    }.collect { SportsFeedFocus.leagues = it }
+                    }.collect {
+                        SportsFeedFocus.leagues = it
+                        SportsFeedWiring.wakeFeed()
+                    }
+                }
+                // Device ESPN scores: their own request scheduler (only while Sports is visible, like this loop; it
+                // works off the main thread), and every stored answer applied to the screen at once instead of at the
+                // next backend refresh (no backend request for that).
+                launch { SportsFeedWiring.runScheduler() }
+                launch {
+                    SportsFeedWiring.revisions().collect { if (store.applyDeviceUpdate()) wake.trySend(Unit) }
                 }
                 // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
                 store.refreshNowIfFailing()

@@ -59,6 +59,10 @@ internal class FixtureSwitchingFeed(
 ) : SportsStatusFeed {
     private var current: Pair<SportsFeedFixtures, EspnSportsStatusFeed>? = null
 
+    /** The live feed's scheduler and revisions (it is paused while fixtures are on, see [SportsFeedWiring.feedFor]). */
+    override val revision get() = normal.revision
+    override suspend fun runScheduler() = normal.runScheduler()
+
     override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long): List<NativeSportsMatch> {
         val f = fixtures()
         if (f == null) {

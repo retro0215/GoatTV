@@ -11,6 +11,18 @@ interface SportsApi {
     suspend fun home(): SportsApiResult<SportsHomePayload>
     suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload>
     suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long): SportsApiResult<SportsEventsPayload>
+
+    /** Device-side data changed (scheduled live feed): what to apply now, without a backend request. Null = nothing. */
+    suspend fun deviceUpdate(): SportsDeviceUpdate? = null
+}
+
+/** Result of [SportsApi.deviceUpdate]. */
+sealed interface SportsDeviceUpdate {
+    /** Events whose shown state changed (merged by id, like a since-delta). */
+    data class Events(val events: List<SportsEvent>) : SportsDeviceUpdate
+
+    /** Device data must leave the screen: refresh now (the next delta reloads /home). */
+    data object Reload : SportsDeviceUpdate
 }
 
 fun SportsApiClient.asSportsApi(): SportsApi = object : SportsApi {
@@ -47,6 +59,8 @@ class SportsLiveStore(
      * instead of the idle 5 minutes, so its scores reach the screen within ~30 s. Always false in customer builds.
      */
     private val fastRefresh: () -> Boolean = { false },
+    /** Counts-only log of device updates applied (timing measurements). */
+    private val onDeviceApplied: (events: Int) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow<SportsLiveState>(SportsLiveState.Loading)
@@ -124,6 +138,26 @@ class SportsLiveStore(
         val delayMs = if (updated != null && retryAfterMs == 0L && fastRefresh()) minOf(policyMs, SportsRefreshPolicy.LIVE_MS) else policyMs
         nextDueAtMs = now + delayMs
         delayMs
+    }
+
+    /**
+     * Applies device-side feed data the moment it arrives ([SportsStatusFeed.revision]), between backend refreshes.
+     * No backend request. Returns true when the loop must refresh now (device data has to leave the screen).
+     */
+    suspend fun applyDeviceUpdate(): Boolean = mutex.withLock {
+        val current = _state.value as? SportsLiveState.Content ?: return@withLock false
+        when (val u = api.deviceUpdate()) {
+            null -> false
+            SportsDeviceUpdate.Reload -> {
+                nextDueAtMs = minOf(nextDueAtMs, clock())
+                true
+            }
+            is SportsDeviceUpdate.Events -> {
+                _state.value = current.copy(slate = SportsSlateLogic.mergeDevice(current.slate, u.events, clock()))
+                onDeviceApplied(u.events.size)
+                false
+            }
+        }
     }
 
     /**

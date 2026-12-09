@@ -1947,6 +1947,7 @@
 1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	$league=${list.size}/L$live/F$final/S$scored
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	applied events=$events
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	error
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	slate $line

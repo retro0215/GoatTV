@@ -138,6 +138,7 @@ val dataModule = module {
         tv.own.owntv.features.sports.live.SportsLiveStore(
             tv.own.owntv.features.sports.live.SportsFeedWiring.api(client.asSportsApi(), get(), androidContext(), client::channelMatch),
             fastRefresh = tv.own.owntv.features.sports.live.SportsFeedWiring::fastRefresh,
+            onDeviceApplied = tv.own.owntv.features.sports.live.SportsTiming::applied,
         )
     }
     // Wrong-PIN cooldowns for every PIN lock, kept across restarts (BUG-043).

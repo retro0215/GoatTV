@@ -25,6 +25,16 @@ import kotlin.math.abs
  */
 object SportsStatusOverlay {
     const val START_TOLERANCE_MS = 3 * 3_600_000L
+
+    /** A backend game that is live by its status, or started within [LIKELY_LIVE_MS] without a final state. */
+    const val LIKELY_LIVE_MS = 4 * 3_600_000L
+
+    /** First-load hint only (which league the device asks first); never shown, never used as a game state. */
+    fun looksLive(e: SportsEvent, now: Long): Boolean = when (e.status) {
+        SportsEventStatus.LIVE, SportsEventStatus.DELAYED -> true
+        SportsEventStatus.SCHEDULED, SportsEventStatus.UNKNOWN -> e.startTimeMs <= now && now - e.startTimeMs < LIKELY_LIVE_MS
+        else -> false
+    }
     private const val MAX_DETAIL = 32
 
     fun overlay(
@@ -173,7 +183,9 @@ fun SportsApi.withStatusOverlay(
     linking: () -> Boolean = { true },
     /** Told which ESPN game each emitted event is (on-demand Game Center summaries). */
     onRef: (eventId: String, match: NativeSportsMatch) -> Unit = { _, _ -> },
-): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef)
+    /** Told the supported leagues whose backend games look live now (first-load priority of the device feed). */
+    onLiveLeagues: (Set<String>) -> Unit = {},
+): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef, onLiveLeagues)
 
 const val FEED_MIN_INTERVAL_MS = 15_000L
 const val FEED_MAX_STALE_MS = 10 * 60_000L
@@ -190,6 +202,7 @@ internal class StatusOverlaySportsApi(
     private val onActiveLeagues: (Set<String>) -> Unit = {},
     /** Told which ESPN game each emitted event is (paired backend events, discovered and linked games). */
     private val onRef: (eventId: String, match: NativeSportsMatch) -> Unit = { _, _ -> },
+    private val onLiveLeagues: (Set<String>) -> Unit = {},
 ) : SportsApi {
     private val mutex = Mutex()
     /** Last API version of each event (window-pruned), and what we last emitted for it. */
@@ -204,7 +217,8 @@ internal class StatusOverlaySportsApi(
     private val links = HashMap<String, Link>()
     private val linkAttempts = HashMap<String, Long>()
 
-    private class FeedCache(val leagues: Set<String>, val atMs: Long, val matches: List<NativeSportsMatch>)
+    /** [revision]: the feed's [SportsStatusFeed.revision] when read (a scheduled feed's new answer forces a re-read). */
+    private class FeedCache(val leagues: Set<String>, val atMs: Long, val matches: List<NativeSportsMatch>, val revision: Long? = null)
     /** A backend answer for one discovered game, valid while the game's request [key] is unchanged. */
     private class Link(val answer: SportsLinkAnswer, val atMs: Long, val ttlMs: Long, val key: String)
     private var cache: FeedCache? = null
@@ -305,6 +319,37 @@ internal class StatusOverlaySportsApi(
         }
     }
 
+    /**
+     * A scheduled feed stored new answers: the events whose shown state changes, computed from the backend events
+     * already held, without any backend request (no channel-match call either). Games discovered for the first time,
+     * and discovered games that went away, wait for the next backend refresh. [SportsDeviceUpdate.Reload] when device
+     * data must leave the screen (layer switched off, or the feed dropped everything after a refusal).
+     */
+    override suspend fun deviceUpdate(): SportsDeviceUpdate? = mutex.withLock {
+        if (!homeLoadedOn) return@withLock null
+        if (!enabled()) {
+            if (!overlayActive && supplemental.isEmpty()) return@withLock null
+            reloadNeeded = true
+            return@withLock SportsDeviceUpdate.Reload
+        }
+        if (reloadNeeded) return@withLock SportsDeviceUpdate.Reload
+        val now = clock()
+        val hybrid = discover()
+        if (feedMatches(now, apiEvents.values.map { it.leagueId }) == null) {
+            // Nothing usable any more (refused / dropped): what is on screen came from the feed, so go back to backend data.
+            if (!overlayActive) return@withLock null
+            reloadNeeded = true
+            return@withLock SportsDeviceUpdate.Reload
+        }
+        val changed = overlaid(apiEvents.values.toList(), hybrid).filter { emitted[it.id] != it }
+        changed.forEach { emitted[it.id] = it }
+        val changedDevice = if (!hybrid || supplemental.isEmpty()) emptyList()
+        else discovered(now, null, askBackend = false).orEmpty().filter { it.id in supplemental && supplemental[it.id] != it }
+        changedDevice.forEach { supplemental[it.id] = it }
+        val events = changed + changedDevice
+        if (events.isEmpty()) null else SportsDeviceUpdate.Events(events)
+    }
+
     /** Records API versions, overlays, records what is emitted. Caller holds [mutex]. */
     private suspend fun process(events: List<SportsEvent>, hybrid: Boolean): List<SportsEvent> {
         val now = clock()
@@ -332,25 +377,26 @@ internal class StatusOverlaySportsApi(
      * Device-side games for the loaded windows of [only] (null = every league), each either a device
      * event or, when [linker] resolved it, the backend's own event (overlaid). Null = feed unavailable.
      */
-    private suspend fun discovered(now: Long, only: Set<String>?): List<SportsEvent>? {
+    private suspend fun discovered(now: Long, only: Set<String>?, askBackend: Boolean = true): List<SportsEvent>? {
         val matches = feedMatches(now, emptyList()) ?: return null
         val from = now - SportsSlateLogic.HOME_PAST_MS
         val windows = loadedUntil.filterKeys { only == null || it in only }.mapValues { (_, until) -> from..until }
         val known = apiEvents.values.toList()
         val found = withContext(Dispatchers.Default) { SportsHybridDiscovery.discover(known, matches, windows) }
-        val out = SportsChannelMatch.withoutConflicts(linked(found, now).distinctBy { it.id }, apiEvents.values)
+        val out = SportsChannelMatch.withoutConflicts(linked(found, now, askBackend).distinctBy { it.id }, apiEvents.values)
         if (out.isNotEmpty()) overlayActive = true
         return out
     }
 
-    private suspend fun linked(found: List<SportsHybridDiscovery.Discovered>, now: Long): List<SportsEvent> {
+    /** [askBackend] false: only answers already held are used (a device-only update never calls the backend). */
+    private suspend fun linked(found: List<SportsHybridDiscovery.Discovered>, now: Long, askBackend: Boolean = true): List<SportsEvent> {
         if (found.isEmpty()) return emptyList()
         if (linker === SportsDiscoveryLinker.None || !linking()) {
             resetHybrid() // switched off: every discovered game goes back to its plain device event
         } else {
             links.values.removeAll { now - it.atMs > it.ttlMs }
             linkAttempts.values.removeAll { now - it > LINK_TTL_MS }
-            val pending = found.filter { d ->
+            val pending = if (!askBackend) emptyList() else found.filter { d ->
                 links[d.event.id]?.key != linkKey(d.match) && linkAttempts[d.event.id].let { it == null || now - it >= LINK_RETRY_MS }
             }.take(MAX_LINK_BATCH)
             if (pending.isNotEmpty()) {
@@ -399,10 +445,14 @@ internal class StatusOverlaySportsApi(
             .filterTo(TreeSet()) { it in NativeLeagueMap.supportedLeagueIds }
         if (ids.isEmpty()) return null
         onActiveLeagues(apiEvents.values.mapNotNullTo(HashSet()) { e -> e.leagueId.takeIf { it in NativeLeagueMap.supportedLeagueIds } })
+        onLiveLeagues(apiEvents.values.filter { SportsStatusOverlay.looksLive(it, now) }.mapNotNullTo(HashSet()) { e -> e.leagueId.takeIf { it in NativeLeagueMap.supportedLeagueIds } })
+        val revision = feed.revision?.value
         val c = cache?.takeIf { it.leagues.containsAll(ids) }
-        if (c != null && now - c.atMs in 0 until FEED_MIN_INTERVAL_MS) return c.matches
-        // Recently failed for these leagues: do not hammer the feed; fall back to the last good answer.
-        val recentlyTried = lastFeedLeagues.containsAll(ids) && now - lastFeedAttemptMs in 0 until FEED_MIN_INTERVAL_MS
+        if (c != null && c.revision == revision && now - c.atMs in 0 until FEED_MIN_INTERVAL_MS) return c.matches
+        // Recently failed for these leagues: do not hammer the feed; fall back to the last good answer. A scheduled
+        // feed with new data is read again at once (that read never waits on the network).
+        val recentlyTried = lastFeedLeagues.containsAll(ids) && now - lastFeedAttemptMs in 0 until FEED_MIN_INTERVAL_MS &&
+            (revision == null || c?.revision == revision)
         if (!recentlyTried) {
             lastFeedAttemptMs = now
             lastFeedLeagues = ids
@@ -417,9 +467,11 @@ internal class StatusOverlaySportsApi(
                 null
             }
             if (fresh != null) {
-                cache = FeedCache(ids, now, fresh)
+                cache = FeedCache(ids, now, fresh, revision)
                 return fresh
             }
+            // A scheduled feed keeps its own last good answers (and drops them on refusal): nothing older here.
+            if (revision != null) { cache = null; return null }
         }
         return c?.takeIf { now - it.atMs in 0..FEED_MAX_STALE_MS }?.matches
     }

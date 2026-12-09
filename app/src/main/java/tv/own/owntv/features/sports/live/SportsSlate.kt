@@ -144,6 +144,19 @@ internal object SportsSlateLogic {
     }
 
     /**
+     * Device-side changes ([SportsLiveStore.applyDeviceUpdate]): replaced by id; cursor and backend timing unchanged.
+     * Each incoming event was computed by the overlay from the latest backend version it holds plus the newest device
+     * answer (exactly what the next refresh would emit), so it replaces what is shown even when the device's own
+     * update time is older than the backend's.
+     */
+    fun mergeDevice(slate: SportsSlate, events: List<SportsEvent>, nowMs: Long): SportsSlate {
+        if (events.isEmpty()) return slate
+        val merged = LinkedHashMap(slate.eventsById)
+        for (incoming in events) merged[incoming.id] = incoming
+        return slate.copy(eventsById = prune(merged, nowMs))
+    }
+
+    /**
      * Drop events the backend window no longer covers. The since-feed never reports removals, so an
      * event that started more than 18h ago (and isn't still live/delayed) is removed client-side.
      */

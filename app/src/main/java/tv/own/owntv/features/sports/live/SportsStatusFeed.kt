@@ -20,6 +20,15 @@ interface SportsStatusFeed {
     /** Matches for [leagueIds] (GoatTV league ids) starting in [fromMs, toMs]. Throwing = unavailable. */
     suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long): List<NativeSportsMatch>
 
+    /**
+     * Scheduled feeds ([EspnSportsStatusFeed] with its own request scheduler): grows every time new data is stored,
+     * so the screen applies it at once ([SportsLiveStore.applyDeviceUpdate]). Null = data only changes in [matches].
+     */
+    val revision: kotlinx.coroutines.flow.StateFlow<Long>? get() = null
+
+    /** Runs the feed's request scheduler until cancelled (while Sports is on screen). No-op for unscheduled feeds. */
+    suspend fun runScheduler() = Unit
+
     /** The default: no feed, nothing is ever overlaid. */
     object Disabled : SportsStatusFeed {
         override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long): List<NativeSportsMatch> = emptyList()

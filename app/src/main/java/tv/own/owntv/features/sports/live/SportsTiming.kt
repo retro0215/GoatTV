@@ -23,6 +23,11 @@ internal object SportsTiming {
         if (on()) Log.i(TAG, "scoreboard league=$league day=$day code=${code ?: "error"} games=$games")
     }
 
+    /** Device answers applied to the screen between backend refreshes (count of changed events). */
+    fun applied(events: Int) {
+        if (on()) Log.i(TAG, "applied events=$events")
+    }
+
     fun slate(state: SportsLiveState) {
         if (!on()) return
         val slate = (state as? SportsLiveState.Content)?.slate ?: return

@@ -12,6 +12,8 @@ object SportsFeedFocus {
     @Volatile var activeLeagues: Set<String>? = null
     /** The feed still has active league-days it has never asked (set by the feed): the store refreshes faster. */
     @Volatile var populating: Boolean = true
+    /** Leagues whose backend games look live now (set by the overlay): asked first while the feed fills. */
+    @Volatile var liveLeagues: Set<String> = emptySet()
 
     /** Tests only. */
     internal fun reset() {
@@ -19,6 +21,7 @@ object SportsFeedFocus {
         leagues = emptySet()
         activeLeagues = null
         populating = true
+        liveLeagues = emptySet()
     }
 }
 

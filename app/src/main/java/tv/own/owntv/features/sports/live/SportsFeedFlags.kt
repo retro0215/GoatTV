@@ -152,7 +152,11 @@ object SportsFeedWiring {
         Espn(transport, access, summaries).also { espn = it }
     }
 
-    /** The feed: live ESPN only when the network gate is on (never at present), otherwise none. */
+    /**
+     * The feed: live ESPN only when the network gate is on, otherwise none. Requests come from its own scheduler
+     * ([SportsStatusFeed.runScheduler], run by the Sports screen while it is visible), one league-day per budget token;
+     * every answer reaches the screen at once ([SportsLiveStore.applyDeviceUpdate]).
+     */
     internal fun feedFor(sharedClient: OkHttpClient): SportsStatusFeed =
         if (SportsFeedFlags.networkBuild) {
             val e = espn(sharedClient)
@@ -167,10 +171,31 @@ object SportsFeedWiring {
                 onPopulating = { SportsFeedFocus.populating = it },
                 access = e.access,
                 config = SportsDeviceFeedRemote::config,
-            )
+                scheduled = true,
+                paused = SportsFeedFlags::fixtures, // fixture mode replaces the live feed: no ESPN request meanwhile
+                liveHint = { SportsFeedFocus.liveLeagues },
+            ).also { feed = it }
         } else {
             SportsStatusFeed.Disabled
         }
+
+    /** The live feed, once built (the screen runs and wakes its scheduler). */
+    @Volatile
+    internal var feed: EspnSportsStatusFeed? = null
+        private set
+
+    /** Runs the live feed's scheduler until cancelled (Sports visible); returns at once without a live feed. */
+    suspend fun runScheduler() {
+        feed?.runScheduler()
+    }
+
+    /** New live-feed data (each stored answer); empty without a live feed. */
+    fun revisions(): kotlinx.coroutines.flow.Flow<Long> = feed?.revision ?: kotlinx.coroutines.flow.emptyFlow()
+
+    /** The league on screen changed: the scheduler re-reads its order now. */
+    fun wakeFeed() {
+        feed?.wake()
+    }
 
     /**
      * Game Center: the backend [production] source, plus this device's own ESPN summary for the opened game when
@@ -190,10 +215,14 @@ object SportsFeedWiring {
             linking = SportsFeedFlags::channelMatch,
             onActiveLeagues = { SportsFeedFocus.activeLeagues = it },
             onRef = { id, m -> if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m) },
+            onLiveLeagues = { SportsFeedFocus.liveLeagues = it },
         )
 
     private fun remoteLimits(): Pair<Int, Int> = SportsDeviceFeedRemote.config().let { it.perMinute to it.burst }
 
-    /** The store refreshes every 30 s while the live feed fills (GoatTV Test under a grant only; never customers). */
-    fun fastRefresh(): Boolean = SportsFeedFlags.network() && SportsFeedFocus.populating
+    /**
+     * The store refreshes every 30 s while an UNSCHEDULED live feed fills (its requests happen only in a refresh).
+     * The scheduled feed asks on its own and its answers reach the screen at once, so it adds no backend refreshes.
+     */
+    fun fastRefresh(): Boolean = SportsFeedFlags.network() && SportsFeedFocus.populating && feed == null
 }
