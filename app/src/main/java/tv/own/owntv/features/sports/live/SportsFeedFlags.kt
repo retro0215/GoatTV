@@ -243,8 +243,9 @@ object SportsFeedWiring {
     private fun remoteLimits(): Pair<Int, Int> = SportsDeviceFeedRemote.config().let { it.perMinute to it.burst }
 
     /**
-     * The store refreshes every 30 s while an UNSCHEDULED live feed fills (its requests happen only in a refresh).
-     * The scheduled feed asks on its own and its answers reach the screen at once, so it adds no backend refreshes.
+     * The store refreshes every 30 s while the live feed fills (as in 4.6.3; GoatTV Test under a grant only). Scores
+     * no longer wait for it (each answer is applied at once); it links newly discovered games to channels (Option C),
+     * which only a backend refresh may ask for. It stops once every active league-day has been asked.
      */
-    fun fastRefresh(): Boolean = SportsFeedFlags.network() && SportsFeedFocus.populating && feed == null
+    fun fastRefresh(): Boolean = SportsFeedFlags.network() && SportsFeedFocus.populating
 }

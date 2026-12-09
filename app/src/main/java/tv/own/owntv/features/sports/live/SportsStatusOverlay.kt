@@ -345,8 +345,10 @@ internal class StatusOverlaySportsApi(
         }
         val changed = overlaid(apiEvents.values.toList(), hybrid).filter { emitted[it.id] != it }
         changed.forEach { emitted[it.id] = it }
-        val changedDevice = if (!hybrid || supplemental.isEmpty()) emptyList()
-        else discovered(now, null, askBackend = false).orEmpty().filter { it.id in supplemental && supplemental[it.id] != it }
+        // New device-only games are shown at once too (without channels: linking asks the backend, which only the
+        // store's refresh does; the next refresh links them and replaces them in place).
+        val changedDevice = if (!hybrid) emptyList()
+        else discovered(now, null, askBackend = false).orEmpty().filter { supplemental[it.id] != it }
         changedDevice.forEach { supplemental[it.id] = it }
         val events = changed + changedDevice
         if (events.isEmpty()) null else SportsDeviceUpdate.Events(events)

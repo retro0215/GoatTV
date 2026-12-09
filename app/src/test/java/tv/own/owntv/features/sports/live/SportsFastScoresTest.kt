@@ -354,6 +354,28 @@ class SportsFastScoresTest {
         assertTrue(store.applyDeviceUpdate())
     }
 
+    @Test fun aNewDeviceOnlyGameIsShownAtOnceWithoutABackendRequest() = runBlocking {
+        val api = Api(listOf(event("evt_1", t0 - 30 * min)))
+        val feed = ScheduledFeed()
+        val store = SportsLiveStore(
+            api.withStatusOverlay(feed, enabled = { true }, clock = { t0 }, discover = { true }),
+            clock = { t0 },
+        )
+        store.refresh()
+        val calls = api.calls
+        val before = (store.state.value as SportsLiveState.Content).slate.eventsById.size
+        val other = NativeSportsMatch(
+            "2", "nba", t0 + 3 * hour, NativeMatchState.PRE, null,
+            NativeCompetitor("Home 2", null, null, null), NativeCompetitor("Away 2", null, null, null), updatedAtMs = t0,
+        )
+        feed.answer(listOf(live("14", t0), other))
+        assertFalse(store.applyDeviceUpdate())
+        val after = (store.state.value as SportsLiveState.Content).slate.eventsById
+        assertEquals(before + 1, after.size) // the game the backend lacks is on screen now
+        assertTrue(after.values.any { it.home?.name == "Home 2" })
+        assertEquals(calls, api.calls) // no backend request (no channel link yet)
+    }
+
     // ---- wiring (source) -----------------------------------------------------------------------------------------
 
     private fun src(rel: String) = listOf(File("src/main/java/tv/own/owntv/$rel"), File("app/src/main/java/tv/own/owntv/$rel")).first { it.exists() }.readText()
