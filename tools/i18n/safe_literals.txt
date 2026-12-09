@@ -1924,6 +1924,13 @@
 1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt	\0
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt	TBD
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt	^\\d{1,3}$
+1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	$league=${list.size}/L$live/F$final/S$scored
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	error
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	slate $line
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	visible
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsWatchPresentation.kt	\\b(?:4k|uhd|2160p)\\b
 1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsWatchUi.kt	\0
 1	url	app/src/main/java/tv/own/owntv/features/tutorials/VideoTutorialsApi.kt	/rest/v1/rpc/get_video_tutorials

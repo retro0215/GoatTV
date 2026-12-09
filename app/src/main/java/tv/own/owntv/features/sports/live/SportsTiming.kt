@@ -1,0 +1,46 @@
+package tv.own.owntv.features.sports.live
+
+import android.util.Log
+
+/**
+ * Counts-only timing lines for Sports loading measurements (tag `SportsTiming`): when Sports came on screen, each
+ * device scoreboard answer (league, ESPN day, HTTP code, game count) and, whenever it changes, how many events per
+ * league the screen shows as live / final / with a score. No URLs, teams, scores or identifiers are logged.
+ * Emitted only where the device ESPN layer is built ([SportsFeedFlags.networkBuild]).
+ */
+internal object SportsTiming {
+    private const val TAG = "SportsTiming"
+    @Volatile private var lastSlate: String? = null
+
+    private fun on(): Boolean = runCatching { SportsFeedFlags.networkBuild }.getOrDefault(false)
+
+    fun visible() {
+        lastSlate = null
+        if (on()) Log.i(TAG, "visible")
+    }
+
+    fun scoreboard(league: String, day: String, code: Int?, games: Int) {
+        if (on()) Log.i(TAG, "scoreboard league=$league day=$day code=${code ?: "error"} games=$games")
+    }
+
+    fun slate(state: SportsLiveState) {
+        if (!on()) return
+        val slate = (state as? SportsLiveState.Content)?.slate ?: return
+        val line = summarize(slate.eventsById.values)
+        if (line == lastSlate) return
+        lastSlate = line
+        Log.i(TAG, "slate $line")
+    }
+
+    /** Per league: live/final/scored counts, only leagues the device feed supports, sorted (stable comparison). */
+    internal fun summarize(events: Collection<SportsEvent>): String =
+        events.filter { it.leagueId in NativeLeagueMap.supportedLeagueIds }
+            .groupBy { it.leagueId }
+            .toSortedMap()
+            .entries.joinToString(" ") { (league, list) ->
+                val live = list.count { it.status == SportsEventStatus.LIVE || it.status == SportsEventStatus.DELAYED }
+                val final = list.count { it.status == SportsEventStatus.FINAL }
+                val scored = list.count { it.home?.score != null || it.away?.score != null }
+                "$league=${list.size}/L$live/F$final/S$scored"
+            }
+}

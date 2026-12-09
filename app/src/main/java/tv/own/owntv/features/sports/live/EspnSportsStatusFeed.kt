@@ -157,12 +157,14 @@ class EspnSportsStatusFeed(
         } catch (c: CancellationException) {
             throw c
         } catch (_: Exception) {
+            SportsTiming.scoreboard(league, key.day, null, -1)
             return null
         }
         access.onStatus(response.code, response.retryAfterSeconds, now, MIN_BACKOFF_MS)
-        if (response.code !in 200..299) return null
+        if (response.code !in 200..299) { SportsTiming.scoreboard(league, key.day, response.code, -1); return null }
         val parsed = EspnScoreboard.parse(response.body, path, now).map { stableUpdatedAt(it) }
         cache[key] = LeagueCache(now, parsed)
+        SportsTiming.scoreboard(league, key.day, response.code, parsed.size)
         return parsed
     }
 
