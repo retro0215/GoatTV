@@ -1,6 +1,7 @@
 package tv.own.owntv.features.sports.live
 
 import android.os.SystemClock
+import tv.own.owntv.BuildConfig
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -37,8 +38,25 @@ object SportsDeviceFeedRemote {
     @Volatile
     private var grantConfig: SportsFeedConfig = SportsFeedConfig.DEFAULT
 
+    /**
+     * GoatTV Test ONLY (installed by src/tutorialTest at process start; null in every other build): while it answers
+     * true, every backend grant is treated as withheld, exactly as if the backend had answered `{enabled:false}`. It
+     * can only take a grant away, never give or extend one. Used to test remote disable / reactivation on one TV
+     * without changing the production switch that customers share.
+     */
+    @Volatile
+    internal var testWithhold: (() -> Boolean)? = null
+
+    /** The build gate (true only in GoatTV Test); a field so unit tests of other variants can exercise both sides. */
+    @Volatile
+    internal var withholdGate: Boolean = BuildConfig.SPORTS_FEED_FIXTURES
+
+    internal fun withheldForTest(gate: Boolean = withholdGate): Boolean =
+        gate && runCatching { testWithhold?.invoke() == true }.getOrDefault(false)
+
     /** Records the `deviceFeed` of a successful backend answer (null = off / missing / invalid). */
-    fun update(grant: SportsDeviceFeedGrant?) {
+    fun update(backendGrant: SportsDeviceFeedGrant?) {
+        val grant = if (withheldForTest()) null else backendGrant
         val wasAllowed = allowed()
         grantConfig = grant?.config ?: SportsFeedConfig.DEFAULT
         grantedUntil = if (grant == null) Long.MIN_VALUE else clock() + grant.lifetimeMs.coerceIn(0L, MAX_LIFETIME_MS)

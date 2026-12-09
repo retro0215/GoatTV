@@ -39,6 +39,14 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Sports remote-disable test (GoatTV Test only, default OFF): adb-toggled; withholds the backend's
+             device-feed grant on this TV only. Can only deny, never grant. Never in a customer APK. -->
+        <activity
+            android:name="tv.own.owntv.features.sports.live.SportsGrantTestActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <provider
             android:name="tv.own.owntv.features.sports.live.SportsFixtureInstaller"
             android:authorities="${applicationId}.sportsfeedfixtures"

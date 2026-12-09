@@ -99,10 +99,46 @@ internal class TutorialSportsFixtures(private val app: Context, epochMs: Long) :
     }
 }
 
+/**
+ * GoatTV Test ONLY: withholds the backend's device-feed grant on THIS TV, as if the production switch were off,
+ * without touching the switch customers share (remote disable / reactivation test). Works in the optimized
+ * (non-debuggable) Test build; it can only take the grant away. Takes effect at the next backend answer.
+ *
+ *   adb shell am start -n tv.own.owntv.tutorialtest/tv.own.owntv.features.sports.live.SportsGrantTestActivity --ez withhold true
+ *   adb shell am start -n tv.own.owntv.tutorialtest/tv.own.owntv.features.sports.live.SportsGrantTestActivity --ez withhold false
+ */
+internal object SportsGrantTestPrefs {
+    private const val FILE = "sports_feed_grant_test"
+    private const val KEY_WITHHOLD = "withhold"
+
+    fun withhold(c: Context): Boolean = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_WITHHOLD, false)
+    fun setWithhold(c: Context, on: Boolean) {
+        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_WITHHOLD, on).commit()
+    }
+}
+
+/** adb switch (no UI) for [SportsGrantTestPrefs]. */
+class SportsGrantTestActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent?.hasExtra("withhold") == true) {
+            val on = intent.getBooleanExtra("withhold", false)
+            SportsGrantTestPrefs.setWithhold(this, on)
+            Log.i(TAG, "grant withhold=" + on + " (takes effect at the next backend answer)")
+        }
+        finish()
+    }
+
+    private companion object {
+        const val TAG = "SportsFeed"
+    }
+}
+
 /** Installs the fixture hook at process start (tutorialTest manifest only). */
 class SportsFixtureInstaller : ContentProvider() {
     override fun onCreate(): Boolean {
         val app = context?.applicationContext ?: return false
+        SportsDeviceFeedRemote.testWithhold = { SportsGrantTestPrefs.withhold(app) }
         var cached: TutorialSportsFixtures? = null
         var cachedEpoch = 0L
         SportsFeedFixtureMode.installed = {
