@@ -32,6 +32,9 @@ object SportsDeviceFeedRemote {
     /** True while the latest grant is in force. */
     fun allowed(): Boolean = clock() < grantedUntil
 
+    /** How long the current grant stays in force (0 when there is none). */
+    fun remainingMs(): Long = (grantedUntil - clock()).coerceAtLeast(0L)
+
     /** Scheduling settings of the latest grant ([SportsFeedConfig.DEFAULT] when none, or once it has expired). */
     fun config(): SportsFeedConfig = if (allowed()) grantConfig else SportsFeedConfig.DEFAULT
 
@@ -60,6 +63,7 @@ object SportsDeviceFeedRemote {
         val wasAllowed = allowed()
         grantConfig = grant?.config ?: SportsFeedConfig.DEFAULT
         grantedUntil = if (grant == null) Long.MIN_VALUE else clock() + grant.lifetimeMs.coerceIn(0L, MAX_LIFETIME_MS)
+        if (wasAllowed != allowed()) SportsTiming.grant(allowed(), withheld = grant == null && backendGrant != null)
         if (wasAllowed && !allowed()) disabledListeners.forEach { runCatching { it() } }
         // The backend answered and did not grant: device-derived data kept on disk must go, even when this process
         // never held a grant (a cold start after the switch was turned off).

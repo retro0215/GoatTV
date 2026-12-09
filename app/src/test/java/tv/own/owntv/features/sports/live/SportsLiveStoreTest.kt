@@ -136,6 +136,28 @@ class SportsLiveStoreTest {
     }
 
     @Test
+    fun `a device-feed grant is renewed before it lapses, never faster than 30 s, and not during a back-off`() = runBlocking {
+        var renew: Long? = 105_000L
+        val s = SportsLiveStore(api, renewWithinMs = { renew }, clock = { clock })
+        api.homeResults += homeOk("evt_a")
+        val slate0 = s.refresh()
+        val slate = (s.state.value as SportsLiveState.Content).slate
+        assertEquals(minOf(SportsRefreshPolicy.nextDelayMs(slate, 0, 0, clock), 105_000L), slate0)
+        renew = 1_000L // nearly lapsed: still at least 30 s
+        clock += slate0
+        api.deltaResults += deltaOk()
+        assertEquals(SportsRefreshPolicy.LIVE_MS, s.refresh())
+        renew = null // no grant: the normal schedule
+        clock += SportsRefreshPolicy.LIVE_MS
+        api.deltaResults += deltaOk()
+        assertEquals(SportsRefreshPolicy.nextDelayMs(slate, 0, 0, clock), s.refresh())
+        renew = 1_000L // a failed refresh keeps its back-off
+        clock += SportsRefreshPolicy.IDLE_MS
+        api.deltaResults += SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
+        assertTrue(s.refresh() >= SportsRefreshPolicy.LIVE_MS * 2)
+    }
+
+    @Test
     fun `entering Sports while the feed fills refreshes now, but never during a failure back-off`() = runBlocking {
         var filling = false
         val s = SportsLiveStore(api, fastRefresh = { filling }, clock = { clock })

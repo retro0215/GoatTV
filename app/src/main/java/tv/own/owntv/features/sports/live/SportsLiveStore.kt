@@ -61,6 +61,12 @@ class SportsLiveStore(
     private val fastRefresh: () -> Boolean = { false },
     /** Counts-only log of device updates applied (timing measurements). */
     private val onDeviceApplied: (events: Int) -> Unit = {},
+    /**
+     * Longest wait before the next refresh so that the device-feed grant is renewed before it lapses (null = no
+     * grant to keep). Without it an idle 5-minute refresh outlives the backend's 2-minute grant: device requests
+     * stop in between and a remote "off" waits up to 5 minutes. Never shorter than [SportsRefreshPolicy.LIVE_MS].
+     */
+    private val renewWithinMs: () -> Long? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow<SportsLiveState>(SportsLiveState.Loading)
@@ -135,7 +141,10 @@ class SportsLiveStore(
         }
 
         val policyMs = SportsRefreshPolicy.nextDelayMs(updated ?: slate, consecutiveFailures, retryAfterMs, now)
-        val delayMs = if (updated != null && retryAfterMs == 0L && fastRefresh()) minOf(policyMs, SportsRefreshPolicy.LIVE_MS) else policyMs
+        var delayMs = if (updated != null && retryAfterMs == 0L && fastRefresh()) minOf(policyMs, SportsRefreshPolicy.LIVE_MS) else policyMs
+        if (updated != null && retryAfterMs == 0L) {
+            renewWithinMs()?.let { delayMs = minOf(delayMs, it.coerceAtLeast(SportsRefreshPolicy.LIVE_MS)) }
+        }
         nextDueAtMs = now + delayMs
         delayMs
     }

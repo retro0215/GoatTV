@@ -248,4 +248,14 @@ object SportsFeedWiring {
      * which only a backend refresh may ask for. It stops once every active league-day has been asked.
      */
     fun fastRefresh(): Boolean = SportsFeedFlags.network() && SportsFeedFocus.populating
+
+    /**
+     * While the live device feed holds a grant, the store asks the backend again [GRANT_RENEW_MARGIN_MS] before it
+     * lapses (one small /sports/events request about every 105 s while Sports is open with nothing live, instead
+     * of every 5 min), so ESPN requests do not stop between refreshes and a remote "off" applies within ~2 min.
+     */
+    fun grantRenewMs(): Long? =
+        if (SportsFeedFlags.network()) SportsDeviceFeedRemote.remainingMs() - GRANT_RENEW_MARGIN_MS else null
+
+    const val GRANT_RENEW_MARGIN_MS = 15_000L
 }

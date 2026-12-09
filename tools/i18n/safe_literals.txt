@@ -1971,6 +1971,9 @@
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	applied events=$events
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	error
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off withheld
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant on
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	slate $line
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	visible

@@ -23,6 +23,11 @@ internal object SportsTiming {
         if (on()) Log.i(TAG, "scoreboard league=$league day=$day code=${code ?: "error"} games=$games")
     }
 
+    /** The device-feed grant started or ended at a backend answer ([withheld]: by the GoatTV Test switch). */
+    fun grant(on: Boolean, withheld: Boolean) {
+        if (on()) Log.i(TAG, if (on) "grant on" else if (withheld) "grant off withheld" else "grant off")
+    }
+
     /** Device answers applied to the screen between backend refreshes (count of changed events). */
     fun applied(events: Int) {
         if (on()) Log.i(TAG, "applied events=$events")
