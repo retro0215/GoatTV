@@ -59,6 +59,8 @@ class EspnSportsStatusFeed(
     private val onPopulating: (Boolean) -> Unit = {},
     /** Shared with Game Center summaries: budget, refusal and back-off (default: this feed's own, over [budget]). */
     private val access: EspnAccess = EspnAccess(budget),
+    /** Scheduling settings (the grant's, validated; [SportsFeedConfig.DEFAULT] otherwise): disabled leagues, intervals. */
+    private val config: () -> SportsFeedConfig = { SportsFeedConfig.DEFAULT },
 ) : SportsStatusFeed {
     private val mutex = Mutex()
     private class LeagueCache(val atMs: Long, val matches: List<NativeSportsMatch>)
@@ -73,7 +75,9 @@ class EspnSportsStatusFeed(
 
     override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long): List<NativeSportsMatch> = mutex.withLock {
         val now = clock()
-        val wanted = leagueIds.filter { EspnScoreboard.pathFor(it) != null }.sorted()
+        val cfg = config()
+        // A league disabled by the remote settings is never asked (and nothing earlier of it is served).
+        val wanted = leagueIds.filter { EspnScoreboard.pathFor(it) != null && cfg.allows(it) }.sorted()
         if (wanted.isEmpty()) return@withLock emptyList()
         if (!networkAllowed()) {
             // Switched off (remote kill switch / gate): no request, and no earlier ESPN data is served either.
@@ -146,7 +150,7 @@ class EspnSportsStatusFeed(
     private suspend fun fetchDay(key: Key, league: String, day: LocalDate, inView: Boolean, active: Boolean, now: Long): List<NativeSportsMatch>? {
         if (access.blocked(now) || !networkAllowed()) return null
         val last = lastAttemptMs[key]
-        val due = maxOf(MIN_INTERVAL_MS, interval(cache[key]?.matches, inView, now), if (active || inView) 0L else INACTIVE_INTERVAL_MS)
+        val due = maxOf(MIN_INTERVAL_MS, interval(cache[key]?.matches, inView, now), if (active || inView) 0L else config().inactiveMs)
         if (last != null && now - last in 0 until due) return null
         val path = EspnScoreboard.pathFor(league) ?: return null
         // Every single day request counts against the shared device budget (one token left for an open Game Center).

@@ -307,9 +307,9 @@ class EspnGameCenterTest {
 
     @Test fun wiringSharesOneAccessAndWrapsGameCenterOnlyInTheNetworkBuild() {
         val flags = File("src/main/java/tv/own/owntv/features/sports/live/SportsFeedFlags.kt").let { if (it.exists()) it else File("app/" + it.path) }.readText()
-        assertTrue(flags.contains("val access = EspnAccess(budget = EspnRequestBudget(perMinute = 6, burst = 3))"))
+        assertTrue(flags.contains("val access = EspnAccess(budget = EspnRequestBudget(perMinute = 6, burst = 3, limits = ::remoteLimits))"))
         assertTrue(flags.contains("access = e.access,"))
-        assertTrue(flags.contains("EspnSummaryClient(transport, access, networkAllowed = SportsFeedFlags::network)"))
+        assertTrue(flags.contains("transport, access, networkAllowed = SportsFeedFlags::network,"))
         assertTrue(flags.contains("if (!SportsFeedFlags.networkBuild) production"))
         assertTrue(flags.contains("SportsDeviceFeedRemote.onDisabled { SportsEspnRefs.clear(); summaries.clear() }"))
         assertTrue(flags.contains("onRef = { id, m -> if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m) }"))

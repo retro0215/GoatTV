@@ -31,9 +31,16 @@ object SportsDeviceFeedRemote {
     /** True while the latest grant is in force. */
     fun allowed(): Boolean = clock() < grantedUntil
 
+    /** Scheduling settings of the latest grant ([SportsFeedConfig.DEFAULT] when none, or once it has expired). */
+    fun config(): SportsFeedConfig = if (allowed()) grantConfig else SportsFeedConfig.DEFAULT
+
+    @Volatile
+    private var grantConfig: SportsFeedConfig = SportsFeedConfig.DEFAULT
+
     /** Records the `deviceFeed` of a successful backend answer (null = off / missing / invalid). */
     fun update(grant: SportsDeviceFeedGrant?) {
         val wasAllowed = allowed()
+        grantConfig = grant?.config ?: SportsFeedConfig.DEFAULT
         grantedUntil = if (grant == null) Long.MIN_VALUE else clock() + grant.lifetimeMs.coerceIn(0L, MAX_LIFETIME_MS)
         if (wasAllowed && !allowed()) disabledListeners.forEach { runCatching { it() } }
     }
@@ -51,12 +58,13 @@ object SportsDeviceFeedRemote {
     internal fun reset(clock: () -> Long = SystemClock::elapsedRealtime) {
         this.clock = clock
         grantedUntil = Long.MIN_VALUE
+        grantConfig = SportsFeedConfig.DEFAULT
         disabledListeners.clear()
     }
 }
 
-/** An "on" grant from the server: valid for [lifetimeMs] from receipt. */
-data class SportsDeviceFeedGrant(val lifetimeMs: Long)
+/** An "on" grant from the server: valid for [lifetimeMs] from receipt, with its scheduling settings. */
+data class SportsDeviceFeedGrant(val lifetimeMs: Long, val config: SportsFeedConfig = SportsFeedConfig.DEFAULT)
 
 /** Records the kill-switch grant of every successful backend answer (home and events); otherwise a pass-through. */
 internal class DeviceFeedGrantRecorder(

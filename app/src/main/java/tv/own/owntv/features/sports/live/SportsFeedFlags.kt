@@ -142,8 +142,12 @@ object SportsFeedWiring {
         val transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME))
         SportsDeviceFeedRemote.onDisabled(transport::cancelAll) // kill switch off: abandon calls in flight
         // One budget for every device ESPN request (scoreboard days and summaries), one refusal / back-off state.
-        val access = EspnAccess(budget = EspnRequestBudget(perMinute = 6, burst = 3))
-        val summaries = EspnSummaryClient(transport, access, networkAllowed = SportsFeedFlags::network)
+        // The grant's settings may lower the rate (never raise it: the 6/min, burst 3 ceiling is fixed here).
+        val access = EspnAccess(budget = EspnRequestBudget(perMinute = 6, burst = 3, limits = ::remoteLimits))
+        val summaries = EspnSummaryClient(
+            transport, access, networkAllowed = SportsFeedFlags::network,
+            leagueAllowed = { SportsDeviceFeedRemote.config().allows(it) },
+        )
         SportsDeviceFeedRemote.onDisabled { SportsEspnRefs.clear(); summaries.clear() } // no device data kept once off
         Espn(transport, access, summaries).also { espn = it }
     }
@@ -155,12 +159,14 @@ object SportsFeedWiring {
             EspnSportsStatusFeed(
                 transport = e.transport,
                 networkAllowed = SportsFeedFlags::network,
-                interval = EspnPollingPolicy::intervalMs, // adaptive: live/soon/later/quiet x in view or not
+                // adaptive: live/soon/later/quiet x in view or not, with the grant's validated intervals
+                interval = { m, v, now -> SportsDeviceFeedRemote.config().intervalMs(m, v, now) },
                 inView = { SportsFeedFocus.leagues },
                 visible = { SportsFeedFocus.visible }, // no request while Sports is not on screen
                 active = { SportsFeedFocus.activeLeagues }, // off-season leagues: hourly discovery only
                 onPopulating = { SportsFeedFocus.populating = it },
                 access = e.access,
+                config = SportsDeviceFeedRemote::config,
             )
         } else {
             SportsStatusFeed.Disabled
@@ -185,6 +191,8 @@ object SportsFeedWiring {
             onActiveLeagues = { SportsFeedFocus.activeLeagues = it },
             onRef = { id, m -> if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m) },
         )
+
+    private fun remoteLimits(): Pair<Int, Int> = SportsDeviceFeedRemote.config().let { it.perMinute to it.burst }
 
     /** The store refreshes every 30 s while the live feed fills (GoatTV Test under a grant only; never customers). */
     fun fastRefresh(): Boolean = SportsFeedFlags.network() && SportsFeedFocus.populating

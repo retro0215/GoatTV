@@ -28,7 +28,8 @@ internal object SportsApiParser {
      * `deviceFeed` of /sports/home and /sports/events: a grant only for exactly
      * `{"enabled": true, "issuedAt": <ISO>, "expiresAt": <ISO>}` with a lifetime (expiresAt - issuedAt, both server
      * clock) in (0, [SportsDeviceFeedRemote.MAX_LIFETIME_MS]]. Anything else, including a missing field, a string
-     * "true" or an expired grant, is OFF (null).
+     * "true" or an expired grant, is OFF (null). An optional `config` object carries [SportsFeedConfig] (validated;
+     * it can only reduce device traffic). 4.6.3 ignores `config`, so sending it keeps those devices working.
      */
     internal fun parseDeviceFeed(root: JSONObject): SportsDeviceFeedGrant? {
         val o = root.optJSONObject("deviceFeed") ?: return null
@@ -36,7 +37,9 @@ internal object SportsApiParser {
         val issued = parseIsoUtcMs(o.optStringOrNull("issuedAt")) ?: return null
         val expires = parseIsoUtcMs(o.optStringOrNull("expiresAt")) ?: return null
         val lifetime = expires - issued
-        return if (lifetime > 0 && lifetime <= SportsDeviceFeedRemote.MAX_LIFETIME_MS) SportsDeviceFeedGrant(lifetime) else null
+        if (lifetime <= 0 || lifetime > SportsDeviceFeedRemote.MAX_LIFETIME_MS) return null
+        // Optional scheduling settings: validated field by field; anything unusable keeps the local default.
+        return SportsDeviceFeedGrant(lifetime, SportsFeedConfig.parse(o.optJSONObject("config")))
     }
 
     fun parseEventsPage(body: String): SportsEventsPayload? = runCatching {

@@ -66,6 +66,8 @@ internal class EspnSummaryClient(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Waited before any ESPN request: a card the viewer only passes over is cancelled here and spends nothing. */
     private val settle: suspend () -> Unit = { delay(SETTLE_MS) },
+    /** Remote settings may leave a league out of every device ESPN request ([SportsFeedConfig.disabledLeagues]). */
+    private val leagueAllowed: (String) -> Boolean = { true },
 ) {
     sealed interface Result {
         /** [fetchedAtMs]: when ESPN answered it (cache hits keep their original time). */
@@ -90,6 +92,7 @@ internal class EspnSummaryClient(
             cache.clear()
             return@withLock Result.None
         }
+        if (!leagueAllowed(ref.leagueId)) return@withLock Result.None
         val key = ref.leagueId + "/" + ref.providerEventId
         val cached = cache[key]
         val known = SportsEspnRefs.rank(ref.state)

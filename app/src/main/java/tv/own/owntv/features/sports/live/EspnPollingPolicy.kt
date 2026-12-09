@@ -49,17 +49,23 @@ object EspnPollingPolicy {
     /** A game this long past its start with no final state yet is not treated as live any more. */
     private const val LIVE_MAX_AGE_MS = 8 * 3_600_000L
 
-    fun intervalMs(matches: List<NativeSportsMatch>?, inView: Boolean, now: Long): Long {
-        if (matches == null) return if (inView) NO_DATA_IN_VIEW_MS else NO_DATA_MS
-        val live = matches.any {
-            it.state == NativeMatchState.IN || it.state == NativeMatchState.DELAYED ||
-                (it.state == NativeMatchState.PRE && it.startTimeMs <= now && now - it.startTimeMs < LIVE_MAX_AGE_MS)
-        }
-        if (live) return if (inView) LIVE_IN_VIEW_MS else LIVE_MS
+    fun intervalMs(matches: List<NativeSportsMatch>?, inView: Boolean, now: Long): Long =
+        intervalMs(matches, inView, now, SportsFeedConfig.DEFAULT)
+
+    /** The same table with [c]'s (validated, remotely adjustable, never shorter than the defaults) intervals. */
+    fun intervalMs(matches: List<NativeSportsMatch>?, inView: Boolean, now: Long, c: SportsFeedConfig): Long {
+        if (matches == null) return if (inView) c.noDataInViewMs else c.noDataMs
+        if (isLive(matches, now)) return if (inView) c.liveInViewMs else c.liveMs
         val upcoming = matches.filter { it.state == NativeMatchState.PRE && it.startTimeMs > now }
-        if (upcoming.any { it.startTimeMs - now <= SOON_WINDOW_MS }) return if (inView) SOON_IN_VIEW_MS else SOON_MS
-        if (upcoming.any { it.startTimeMs - now <= LATER_WINDOW_MS }) return if (inView) LATER_IN_VIEW_MS else LATER_MS
-        return QUIET_MS
+        if (upcoming.any { it.startTimeMs - now <= SOON_WINDOW_MS }) return if (inView) c.soonInViewMs else c.soonMs
+        if (upcoming.any { it.startTimeMs - now <= LATER_WINDOW_MS }) return if (inView) c.laterInViewMs else c.laterMs
+        return c.quietMs
+    }
+
+    /** A game in progress (or past its start without a final state, for up to 8 h). */
+    fun isLive(matches: List<NativeSportsMatch>, now: Long): Boolean = matches.any {
+        it.state == NativeMatchState.IN || it.state == NativeMatchState.DELAYED ||
+            (it.state == NativeMatchState.PRE && it.startTimeMs <= now && now - it.startTimeMs < LIVE_MAX_AGE_MS)
     }
 }
 
@@ -99,20 +105,47 @@ class EspnRequestBudget(
     private val perMinute: Int = 6,
     private val burst: Int = 3,
     private val unlimited: Boolean = false,
+    /**
+     * Remote reduction ([SportsFeedConfig.perMinute] / [SportsFeedConfig.burst]); applied only below the
+     * constructor's ceiling, so it can never raise the rate.
+     */
+    private val limits: () -> Pair<Int, Int> = { perMinute to burst },
 ) {
     /** Credit in token-milliseconds x perMinute (one token = 60_000 units): exact integer arithmetic. */
     private var credit = burst * TOKEN
     private var lastMs = Long.MIN_VALUE
 
+    private fun rate(): Pair<Int, Int> {
+        val (p, b) = runCatching(limits).getOrDefault(perMinute to burst)
+        return p.coerceIn(1, perMinute) to b.coerceIn(1, burst)
+    }
+
+    private fun refill(now: Long, rate: Pair<Int, Int>) {
+        if (lastMs != Long.MIN_VALUE && now > lastMs) credit = minOf(rate.second * TOKEN, credit + (now - lastMs) * rate.first)
+        credit = minOf(credit, rate.second * TOKEN) // a lowered burst applies at once
+        if (lastMs == Long.MIN_VALUE || now > lastMs) lastMs = now
+    }
+
     /** Takes one token; [keep] tokens must remain afterwards (a token held back for an open Game Center). */
     @Synchronized
     fun tryTake(now: Long, keep: Int = 0): Boolean {
         if (unlimited) return true
-        if (lastMs != Long.MIN_VALUE && now > lastMs) credit = minOf(burst * TOKEN, credit + (now - lastMs) * perMinute)
-        if (lastMs == Long.MIN_VALUE || now > lastMs) lastMs = now
+        refill(now, rate())
         if (credit < (1 + keep.coerceAtLeast(0)) * TOKEN) return false
         credit -= TOKEN
         return true
+    }
+
+    /** Milliseconds until [tryTake] with [keep] can succeed (0 = now; [Long.MAX_VALUE] = never at this burst). Takes nothing. */
+    @Synchronized
+    fun millisUntilToken(now: Long, keep: Int = 0): Long {
+        if (unlimited) return 0L
+        val rate = rate()
+        refill(now, rate)
+        val need = (1 + keep.coerceAtLeast(0)) * TOKEN
+        if (need > rate.second * TOKEN) return Long.MAX_VALUE
+        if (credit >= need) return 0L
+        return (need - credit + rate.first - 1) / rate.first
     }
 
     companion object {

@@ -184,9 +184,10 @@ class EspnPollingPolicyTest {
 
     @Test fun productionWiringUsesTheAdaptivePolicy() {
         val flags = File("src/main/java/tv/own/owntv/features/sports/live/SportsFeedFlags.kt").readText()
-        assertTrue(flags.contains("interval = EspnPollingPolicy::intervalMs"))
+        assertTrue(flags.contains("interval = { m, v, now -> SportsDeviceFeedRemote.config().intervalMs(m, v, now) }"))
         assertTrue(flags.contains("visible = { SportsFeedFocus.visible }"))
-        assertTrue(flags.contains("budget = EspnRequestBudget(perMinute = 6, burst = 3)"))
+        // The ceiling is fixed in code; the grant's settings can only lower it.
+        assertTrue(flags.contains("budget = EspnRequestBudget(perMinute = 6, burst = 3, limits = ::remoteLimits)"))
         val vm = File("src/main/java/tv/own/owntv/features/sports/live/SportsEventsViewModel.kt").readText()
         assertTrue(vm.contains("SportsFeedFocus.visible = true") && vm.contains("SportsFeedFocus.visible = false"))
         assertTrue(vm.indexOf("SportsFeedFocus.visible = false") > vm.indexOf("} finally {"))
