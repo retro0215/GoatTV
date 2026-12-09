@@ -117,12 +117,12 @@ object SportsFeedWiring {
         SportsFeedFlags.switch = SportsFeedSwitch(context)
         // Remote kill switch: every successful /sports/home answer carries the current grant (fail closed).
         val granted = DeviceFeedGrantRecorder(base)
-        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(granted, feedFor(sharedClient), linkerFor(channelMatch))
+        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(granted, feedFor(sharedClient, context), linkerFor(channelMatch))
         // GoatTV Test only: fixture mode can replace the feed and the channel match at runtime (default off).
         val recorded = RecordingSportsApi(granted)
         return decorate(
             recorded,
-            FixtureSwitchingFeed(feedFor(sharedClient), recorded::lastEvents),
+            FixtureSwitchingFeed(feedFor(sharedClient, context), recorded::lastEvents),
             FixtureSwitchingLinker(linkerFor(channelMatch), recorded::lastEvents),
         )
     }
@@ -157,9 +157,10 @@ object SportsFeedWiring {
      * ([SportsStatusFeed.runScheduler], run by the Sports screen while it is visible), one league-day per budget token;
      * every answer reaches the screen at once ([SportsLiveStore.applyDeviceUpdate]).
      */
-    internal fun feedFor(sharedClient: OkHttpClient): SportsStatusFeed =
+    internal fun feedFor(sharedClient: OkHttpClient, context: Context? = null): SportsStatusFeed =
         if (SportsFeedFlags.networkBuild) {
             val e = espn(sharedClient)
+            val cache = scoreCache(context)
             EspnSportsStatusFeed(
                 transport = e.transport,
                 networkAllowed = SportsFeedFlags::network,
@@ -174,6 +175,9 @@ object SportsFeedWiring {
                 scheduled = true,
                 paused = SportsFeedFlags::fixtures, // fixture mode replaces the live feed: no ESPN request meanwhile
                 liveHint = { SportsFeedFocus.liveLeagues },
+                // Persistent score cache: only where built in (nowhere yet), enabled by the grant, and under a valid grant.
+                persist = { cache !== SportsScoreCache.None && SportsFeedFlags.network() && SportsDeviceFeedRemote.config().cacheEnabled },
+                scoreCache = cache,
             ).also { feed = it }
         } else {
             SportsStatusFeed.Disabled
@@ -183,6 +187,24 @@ object SportsFeedWiring {
     @Volatile
     internal var feed: EspnSportsStatusFeed? = null
         private set
+
+    @Volatile
+    private var cacheFile: FileSportsScoreCache? = null
+
+    /**
+     * The persistent score cache, only where its build gate is on (SPORTS_FEED_PERSIST: false in every build until
+     * written ESPN caching authorization). In `noBackupFilesDir`: never in Android or GoatTV backups. Deleted whenever
+     * the backend answers without a grant ([SportsDeviceFeedRemote.onDenied]) and when ESPN refuses (in the feed); an
+     * expired grant only hides it (the feed's persist rule).
+     */
+    @Synchronized
+    private fun scoreCache(context: Context?): SportsScoreCache {
+        if (!BuildConfig.SPORTS_FEED_PERSIST || context == null) return SportsScoreCache.None
+        return cacheFile ?: FileSportsScoreCache(java.io.File(context.applicationContext.noBackupFilesDir, FileSportsScoreCache.FILE_NAME)).also { c ->
+            cacheFile = c
+            SportsDeviceFeedRemote.onDenied { c.clear() }
+        }
+    }
 
     /** Runs the live feed's scheduler until cancelled (Sports visible); returns at once without a live feed. */
     suspend fun runScheduler() {

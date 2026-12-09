@@ -93,6 +93,8 @@ data class SportsEvent(
     val channels: List<SportsChannelRef> = emptyList(),
     /** Fight cards (MMA / boxing) only: the card's bouts. Null for every other event. */
     val fight: SportsFight? = null,
+    /** A live score from this device's persistent score cache: when it was fetched (shown as "As of"). Null = current. */
+    val scoreAsOfMs: Long? = null,
 ) {
     val isLive: Boolean get() = status == SportsEventStatus.LIVE
 

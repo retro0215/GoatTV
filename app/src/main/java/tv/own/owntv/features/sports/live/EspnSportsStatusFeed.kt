@@ -34,8 +34,10 @@ fun interface EspnTransport {
  * Privacy and scope (by construction):
  *  - requests carry only the league and the dates ([EspnScoreboard.url]); the transport sets an honest
  *    app User-Agent and no other identifying header;
- *  - results live in memory only (this object and [withStatusOverlay]); nothing is persisted, uploaded
- *    to the GoatTV backend, shared with other devices or customers, or logged beyond counts;
+ *  - results live in memory (this object and [withStatusOverlay]), plus -- only when [persist] allows it (a build
+ *    gate that is off in every build until ESPN caching is authorized, the grant's cacheEnabled and a valid grant) --
+ *    a minimal copy on this device ([SportsScoreCache]); nothing is uploaded to the GoatTV backend, shared with other
+ *    devices or customers, or logged beyond counts;
  *  - [networkAllowed] is checked before every request; when false no request is made at all.
  *
  * Requests: one per league and ESPN (US/Eastern) day -- yesterday, today, tomorrow ([EspnScoreboard.daysFor]);
@@ -85,9 +87,15 @@ class EspnSportsStatusFeed(
     private val liveHint: () -> Set<String> = { emptySet() },
     /** Where the scheduler runs and parses (never the main thread; tests pass a virtual-time dispatcher). */
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** The persistent cache may be read and written now (build gate AND [SportsFeedConfig.cacheEnabled] AND a grant). */
+    private val persist: () -> Boolean = { false },
+    private val scoreCache: SportsScoreCache = SportsScoreCache.None,
+    /** Where the persistent cache file is read and written. */
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : SportsStatusFeed {
     private val mutex = Mutex()
-    private class LeagueCache(val atMs: Long, val matches: List<NativeSportsMatch>)
+    /** [restored]: read back from the persistent cache, not asked in this process yet. */
+    private class LeagueCache(val atMs: Long, val matches: List<NativeSportsMatch>, val restored: Boolean = false)
     /** One cache entry / attempt time per league and ESPN day (yyyy-MM-dd, US/Eastern). */
     private data class Key(val league: String, val day: String)
     private val cache = HashMap<Key, LeagueCache>()
@@ -107,6 +115,11 @@ class EspnSportsStatusFeed(
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
     /** When the screen first asked for the current leagues: a league-day never asked is overdue from then. */
     private var demandSinceMs = 0L
+    /** The persistent cache was read back since the in-memory answers were last dropped. */
+    private var restoredFromDisk = false
+    /** New answers not yet written to the persistent cache, and when it was last written (writes are throttled). */
+    private var unsaved = false
+    private var lastSaveMs = Long.MIN_VALUE
 
     override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long): List<NativeSportsMatch> = mutex.withLock {
         val now = clock()
@@ -123,6 +136,7 @@ class EspnSportsStatusFeed(
         val days = EspnScoreboard.daysFor(fromMs, toMs, now)
         if (days.isEmpty()) return@withLock emptyList() // window outside yesterday..tomorrow: nothing to ask
         prune(days.mapTo(HashSet()) { it.toString() })
+        restorePersisted(now, days.mapTo(HashSet()) { it.toString() }, cfg)
         val previous = demand
         demand = Demand(wanted, fromMs, toMs)
         if (previous == null || previous.leagues != wanted) {
@@ -141,12 +155,12 @@ class EspnSportsStatusFeed(
             val inViewNow = u.league in focus
             val fresh = if (onScreen && !scheduled) fetchDay(u.key, u.league, u.day, inViewNow, isActive(u.league), now) else null
             val cached = cache[u.key]
-            val usable = fresh ?: cached?.takeIf { now - it.atMs in 0..(interval(it.matches, inViewNow, now) + LAST_GOOD_MS) }?.matches
+            val usable = fresh ?: cached?.takeIf { usable(it, inViewNow, now, cfg) }?.matches
             if (usable != null) {
                 anyUsable = true
                 val at = if (fresh != null) now else cached!!.atMs
                 // The same game on two ESPN days (rare: listed across midnight) is kept once: the newer answer wins.
-                for (m in usable) if (m.startTimeMs in fromMs..toMs) {
+                for (m in usable) if (m.startTimeMs in fromMs..toMs && showable(m, now, cfg)) {
                     val prev = byId[m.providerEventId]
                     if (prev == null || prev.first < at) byId[m.providerEventId] = at to m // tie: today (asked first) wins
                 }
@@ -156,6 +170,18 @@ class EspnSportsStatusFeed(
         onPopulating(!access.blocked(now) && units.any { isActive(it.league) && it.key !in lastAttemptMs })
         if (!anyUsable) throw IOException("espn feed unavailable")
         byId.values.map { it.second }
+    }
+
+    /** A stored answer still worth showing: a fresh one within its interval + [LAST_GOOD_MS]; a restored one by age. */
+    private fun usable(c: LeagueCache, inView: Boolean, now: Long, cfg: SportsFeedConfig): Boolean =
+        if (c.restored) now - c.atMs in 0..cfg.cacheMaxAgeMs
+        else now - c.atMs in 0..(interval(c.matches, inView, now) + LAST_GOOD_MS)
+
+    /** A restored live score older than [SportsFeedConfig.cacheLiveMaxAgeMs] is not shown (it waits for a fresh one). */
+    private fun showable(m: NativeSportsMatch, now: Long, cfg: SportsFeedConfig): Boolean {
+        val at = m.cachedAtMs ?: return true
+        val live = m.state == NativeMatchState.IN || m.state == NativeMatchState.DELAYED
+        return !live || now - at in 0..cfg.cacheLiveMaxAgeMs
     }
 
     private class DayUnit(val league: String, val day: LocalDate, val rank: Int, val today: Boolean) {
@@ -206,7 +232,8 @@ class EspnSportsStatusFeed(
      * still asked within a few minutes (the longest-waiting goes first within a class).
      */
     private fun priority(u: DayUnit, active: Boolean, focus: Set<String>, cfg: SportsFeedConfig, now: Long): Int {
-        val cached = cache[u.key]?.matches
+        // A day read back from disk is not a live re-poll yet: it is asked like a day never asked (today first).
+        val cached = cache[u.key]?.takeIf { !it.restored }?.matches
         val today = u.today || !cfg.todayFirst
         val last = lastAttemptMs[u.key]
         val base = when {
@@ -232,10 +259,42 @@ class EspnSportsStatusFeed(
         lastAttemptMs.keys.retainAll { it.day in currentDays }
     }
 
-    /** Forgets every answer (grant gone, or refused). */
+    /** Forgets every answer in memory (grant gone, or refused). The persistent copy has its own rules. */
     private fun dropAll() {
         cache.clear()
         lastAttemptMs.clear()
+        restoredFromDisk = false
+        unsaved = false
+    }
+
+    /**
+     * Reads the persistent cache back once (per in-memory reset), only when [persist] allows it. Days outside the
+     * current yesterday..tomorrow or older than [SportsFeedConfig.cacheMaxAgeMs] are skipped. A league-day whose games
+     * are all finished counts as asked at its fetch time, so it is asked again at its quiet interval (final-score
+     * correction check); anything else is asked as soon as the budget allows.
+     */
+    private suspend fun restorePersisted(now: Long, currentDays: Set<String>, cfg: SportsFeedConfig) {
+        if (restoredFromDisk || !persist()) return
+        restoredFromDisk = true
+        val days = withContext(io) { scoreCache.load() }
+        for (d in days) {
+            val key = Key(d.league, d.day)
+            if (d.day !in currentDays || cache.containsKey(key) || !cfg.allows(d.league) || now - d.atMs !in 0..cfg.cacheMaxAgeMs) continue
+            val matches = d.matches.map { if (it.cachedAtMs == null) it.copy(cachedAtMs = d.atMs) else it }
+            cache[key] = LeagueCache(d.atMs, matches, restored = true)
+            if (matches.isNotEmpty() && matches.all { done(it) }) lastAttemptMs.putIfAbsent(key, d.atMs)
+        }
+        if (cache.values.any { it.restored }) _revision.value++
+    }
+
+    private fun done(m: NativeSportsMatch) =
+        m.state == NativeMatchState.POST || m.state == NativeMatchState.CANCELED || m.state == NativeMatchState.POSTPONED
+
+    /** What to write: fresh (not restored-only) days within retention. Caller holds [mutex]. */
+    private fun snapshot(now: Long): List<SportsScoreCacheDay> {
+        val maxAge = config().cacheMaxAgeMs
+        return cache.entries.filter { (_, c) -> now - c.atMs in 0..maxAge }
+            .map { (k, c) -> SportsScoreCacheDay(k.league, k.day, c.atMs, c.matches) }
     }
 
     private fun dueMs(key: Key, inView: Boolean, active: Boolean, now: Long): Long =
@@ -259,6 +318,7 @@ class EspnSportsStatusFeed(
             return null
         }
         access.onStatus(response.code, response.retryAfterSeconds, now, MIN_BACKOFF_MS)
+        if (access.refused) withContext(io) { scoreCache.clear() } // nothing device-derived stays on disk
         if (response.code !in 200..299) { SportsTiming.scoreboard(league, key.day, response.code, -1); return null }
         val parsed = EspnScoreboard.parse(response.body, path, now).map { stableUpdatedAt(it) }
         cache[key] = LeagueCache(now, parsed)
@@ -276,15 +336,32 @@ class EspnSportsStatusFeed(
     override suspend fun runScheduler() {
         if (!scheduled) return
         withContext(dispatcher) {
-            coroutineScope {
-                while (true) {
-                    when (val pick = mutex.withLock { pick(clock()) }) {
-                        is Pick.Go -> launch { fetchScheduled(pick) }
-                        is Pick.Wait -> withTimeoutOrNull(pick.ms) { wakeSignal.receive() }
+            try {
+                coroutineScope {
+                    while (true) {
+                        when (val pick = mutex.withLock { pick(clock()) }) {
+                            is Pick.Go -> launch { fetchScheduled(pick) }
+                            is Pick.Wait -> withTimeoutOrNull(pick.ms) { wakeSignal.receive() }
+                        }
                     }
                 }
+            } finally {
+                // Sports left the screen: the answers not yet written go to the persistent cache (if it is allowed).
+                withContext(NonCancellable) { saveIfDue(force = true) }
             }
         }
+    }
+
+    /** Writes the persistent cache when allowed, at most every [SAVE_EVERY_MS] unless [force]d. */
+    private suspend fun saveIfDue(force: Boolean) {
+        val now = clock()
+        val days = mutex.withLock {
+            if (!unsaved || !persist() || (!force && now - lastSaveMs in 0 until SAVE_EVERY_MS)) return
+            unsaved = false
+            lastSaveMs = now
+            snapshot(now)
+        }
+        withContext(io) { scoreCache.save(days) }
     }
 
     /** Wakes the scheduler early (the league on screen changed, an answer arrived, the demand changed). */
@@ -312,18 +389,22 @@ class EspnSportsStatusFeed(
             val parsed = if (response != null && response.code in 200..299) {
                 runCatching { EspnScoreboard.parse(response.body, pick.path, done) }.getOrNull()
             } else null
+            var clearDisk = false
             mutex.withLock {
                 if (response != null) access.onStatus(response.code, response.retryAfterSeconds, done, MIN_BACKOFF_MS)
                 when {
-                    access.refused -> { dropAll(); _revision.value++ } // nothing device-derived is kept
+                    // ESPN refused this device: nothing device-derived is kept, in memory or on disk.
+                    access.refused -> { dropAll(); clearDisk = true; _revision.value++ }
                     parsed != null && networkAllowed() -> {
                         cache[pick.unit.key] = LeagueCache(done, parsed.map { stableUpdatedAt(it) })
+                        unsaved = true
                         _revision.value++
                     }
                 }
                 handled = true
             }
             SportsTiming.scoreboard(pick.unit.league, pick.unit.key.day, response?.code, parsed?.size ?: -1)
+            if (clearDisk) withContext(NonCancellable + io) { scoreCache.clear() } else saveIfDue(force = false)
         } finally {
             withContext(NonCancellable) {
                 mutex.withLock {
@@ -400,6 +481,8 @@ class EspnSportsStatusFeed(
         private const val MIN_WAIT_MS = 250L
         private const val TOKEN_RETRY_MS = 10_000L
         private const val MAX_WAIT_MS = 30_000L
+        /** The persistent cache is written at most once a minute while Sports is open (and once when it closes). */
+        const val SAVE_EVERY_MS = 60_000L
     }
 }
 

@@ -43,6 +43,16 @@ object SportsDeviceFeedRemote {
         grantConfig = grant?.config ?: SportsFeedConfig.DEFAULT
         grantedUntil = if (grant == null) Long.MIN_VALUE else clock() + grant.lifetimeMs.coerceIn(0L, MAX_LIFETIME_MS)
         if (wasAllowed && !allowed()) disabledListeners.forEach { runCatching { it() } }
+        // The backend answered and did not grant: device-derived data kept on disk must go, even when this process
+        // never held a grant (a cold start after the switch was turned off).
+        if (grant == null) deniedListeners.forEach { runCatching { it() } }
+    }
+
+    private val deniedListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /** Called for every backend answer that carries no valid grant (switched off, missing or invalid). */
+    fun onDenied(listener: () -> Unit) {
+        deniedListeners += listener
     }
 
     fun onDisabled(listener: () -> Unit) {
@@ -60,6 +70,7 @@ object SportsDeviceFeedRemote {
         grantedUntil = Long.MIN_VALUE
         grantConfig = SportsFeedConfig.DEFAULT
         disabledListeners.clear()
+        deniedListeners.clear()
     }
 }
 

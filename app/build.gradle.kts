@@ -248,6 +248,10 @@ android {
         // Sports fixture mode (saved ESPN scoreboards + mocked Option C answers, src/tutorialTest only): false in
         // every build type except tutorialTest, where it is still OFF until switched on over adb.
         buildConfigField("boolean", "SPORTS_FEED_FIXTURES", "false")
+        // Persistent device score cache (SportsScoreCache): false in EVERY build, GoatTV Test included, until written
+        // ESPN caching authorization is confirmed. Even where true it also needs the grant's `config.cacheEnabled` and
+        // a valid grant before anything is stored or shown. No adb or test override exists.
+        buildConfigField("boolean", "SPORTS_FEED_PERSIST", "false")
         // Diagnostic Center speed test: the ONE place the public test-file host is set (no credentials —
         // the objects are public). Production Cloudflare R2 custom domain; ping.bin and speedtest.bin are
         // derived from it (SpeedTestEndpoint). Never shown to customers or included in reports.

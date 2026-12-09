@@ -74,6 +74,12 @@ data class NativeSportsMatch(
     val updatedAtMs: Long,
     /** Listed broadcasts (radio excluded), at most [MAX_BROADCASTS]. Not shown; channel match input only. */
     val broadcasts: List<NativeBroadcast> = emptyList(),
+    /**
+     * Set only for a game read back from the persistent cache ([SportsScoreCache]): when that answer was fetched.
+     * Such a game shows a live score with an "As of" time until a fresh answer replaces it, and is never used to
+     * discover or link games (it lacks broadcasts).
+     */
+    val cachedAtMs: Long? = null,
 ) {
     companion object {
         const val MAX_BROADCASTS = 8

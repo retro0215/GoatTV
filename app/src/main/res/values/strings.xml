@@ -88,6 +88,8 @@
     <string name="sports_section_boxing_mma">Boxing / MMA</string>
     <string name="sports_section_ppv_special">PPV &amp; Special Events</string>
     <string name="sports_live_badge">LIVE</string>
+    <!-- A live score shown from the device's score cache until a fresh one arrives; %1$s = local clock time -->
+    <string name="sports_score_as_of">As of <xliff:g id="time">%1$s</xliff:g></string>
     <string name="sports_popular_events">Popular Events</string>
     <string name="sports_channels_heading">Sports Channels</string>
     <string name="sports_status_final">FINAL</string>

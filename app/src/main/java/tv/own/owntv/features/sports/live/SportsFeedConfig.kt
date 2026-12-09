@@ -41,6 +41,16 @@ data class SportsFeedConfig(
     val includeTomorrow: Boolean = true,
     /** Off-season leagues are still asked (hourly by default) for new-game discovery. */
     val includeInactive: Boolean = true,
+    /**
+     * Persistent score cache ([SportsScoreCache]). Needs its build gate (SPORTS_FEED_PERSIST, false in every build
+     * until written ESPN caching authorization) as well: this alone never turns it on, and it only ever applies
+     * under a valid grant.
+     */
+    val cacheEnabled: Boolean = false,
+    /** A cached live score older than this is not shown (it waits for a fresh answer). Remote can only shorten it. */
+    val cacheLiveMaxAgeMs: Long = CACHE_LIVE_MAX_AGE_MS,
+    /** Retention of cached league-days (finals until their correction check). Remote can only shorten it. */
+    val cacheMaxAgeMs: Long = CACHE_MAX_AGE_MS,
 ) {
     /** Interval for one league-day, from its latest answer ([EspnPollingPolicy]). */
     fun intervalMs(matches: List<NativeSportsMatch>?, inView: Boolean, now: Long): Long =
@@ -55,6 +65,8 @@ data class SportsFeedConfig(
         const val MAX_BURST = 3
         /** Upper bound for every interval a remote value may set. */
         const val MAX_INTERVAL_MS = 6 * 3_600_000L
+        const val CACHE_LIVE_MAX_AGE_MS = 30 * 60_000L
+        const val CACHE_MAX_AGE_MS = 36 * 3_600_000L
         val DEFAULT = SportsFeedConfig()
 
         /**
@@ -83,6 +95,9 @@ data class SportsFeedConfig(
                 includeYesterday = o.bool("includeYesterday") ?: d.includeYesterday,
                 includeTomorrow = o.bool("includeTomorrow") ?: d.includeTomorrow,
                 includeInactive = o.bool("includeInactive") ?: d.includeInactive,
+                cacheEnabled = o.bool("cacheEnabled") ?: d.cacheEnabled,
+                cacheLiveMaxAgeMs = o.long("cacheLiveMaxAgeMs", 0L..d.cacheLiveMaxAgeMs) ?: d.cacheLiveMaxAgeMs,
+                cacheMaxAgeMs = o.long("cacheMaxAgeMs", 3_600_000L..d.cacheMaxAgeMs) ?: d.cacheMaxAgeMs,
             )
         }
 

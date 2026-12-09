@@ -82,6 +82,8 @@ object SportsStatusOverlay {
             home = if (scored) e.home?.copy(score = cleanScore(m.home.score)) else e.home,
             away = if (scored) e.away?.copy(score = cleanScore(m.away.score)) else e.away,
             updatedAtMs = m.updatedAtMs,
+            // A live score read back from the persistent cache says how old it is until a fresh answer replaces it.
+            scoreAsOfMs = if (m.cachedAtMs != null && (target == SportsEventStatus.LIVE || target == SportsEventStatus.DELAYED)) m.cachedAtMs else null,
         )
         return if (updated.copy(updatedAtMs = e.updatedAtMs) == e) null else updated
     }
@@ -378,7 +380,8 @@ internal class StatusOverlaySportsApi(
      * event or, when [linker] resolved it, the backend's own event (overlaid). Null = feed unavailable.
      */
     private suspend fun discovered(now: Long, only: Set<String>?, askBackend: Boolean = true): List<SportsEvent>? {
-        val matches = feedMatches(now, emptyList()) ?: return null
+        // Games read back from the persistent cache carry no broadcasts: they never add or link games.
+        val matches = feedMatches(now, emptyList())?.filter { it.cachedAtMs == null } ?: return null
         val from = now - SportsSlateLogic.HOME_PAST_MS
         val windows = loadedUntil.filterKeys { only == null || it in only }.mapValues { (_, until) -> from..until }
         val known = apiEvents.values.toList()

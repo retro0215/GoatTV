@@ -494,6 +494,14 @@ fun EventStatusChip(event: SportsEvent) {
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            // A live score from this device's score cache: how old it is, until a fresh answer replaces it.
+            event.scoreAsOfMs?.let { asOf ->
+                val time = rememberSystemTimeFormatter()
+                Text(
+                    stringResource(R.string.sports_score_as_of, time(asOf)),
+                    style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         SportsEventPresentation.Status.Scheduled -> Text(
             text = rememberStartLabel(event.startTimeMs),
