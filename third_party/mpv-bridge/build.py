@@ -1,7 +1,7 @@
-"""Rebuilds libplayer.so, the JNI bridge of dev.jdtech.mpv:libmpv, from the sources in src/ (upstream v1.0.0 with
-the logging change described in README.md) for every ABI the AAR carries, and writes them to app/src/main/jniLibs.
+"""Rebuilds libplayer.so, the JNI bridge of dev.jdtech.mpv:libmpv, from the sources in src/ (upstream v1.1.0 with
+the logging changes described in README.md) for every ABI the AAR carries, and writes them to app/src/main/jniLibs.
 
-    python third_party/mpv-bridge/build.py --ndk <ndk dir> --aar <libmpv-1.0.0.aar> [--check]
+    python third_party/mpv-bridge/build.py --ndk <ndk dir> --aar <libmpv-1.1.0.aar> [--check]
 
 The bridge links against libmpv.so and libavcodec.so from the published AAR, so the AAR's mpv/FFmpeg build is the
 one the bridge calls. --check rebuilds into a temporary directory and fails if the result differs from the
@@ -11,7 +11,7 @@ import argparse, hashlib, os, shutil, subprocess, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, "app", "src", "main", "jniLibs")
-NDK_VERSION = "29.0.14206865"  # the NDK upstream v1.0.0 was built with
+NDK_VERSION = "30.0.16248370"  # the NDK upstream v1.1.0 was built with
 API = 26  # upstream minSdk
 ABIS = {
     "arm64-v8a": "aarch64-linux-android", "armeabi-v7a": "armv7a-linux-androideabi",
@@ -69,7 +69,7 @@ def build(ndk, aar, outdir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ndk", required=True, help=f"Android NDK {NDK_VERSION}")
-    ap.add_argument("--aar", required=True, help="dev.jdtech.mpv:libmpv:1.0.0 AAR")
+    ap.add_argument("--aar", required=True, help="dev.jdtech.mpv:libmpv:1.1.0 AAR")
     ap.add_argument("--check", action="store_true", help="verify the committed libraries instead of writing them")
     a = ap.parse_args()
     if os.path.basename(os.path.normpath(a.ndk)) != NDK_VERSION:
