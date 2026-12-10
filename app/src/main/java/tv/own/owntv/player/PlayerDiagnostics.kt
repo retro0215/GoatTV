@@ -291,7 +291,10 @@ object PlayerErrors {
             httpCode == "401" -> PlayerFailureReason.HTTP_401
             httpCode == "404" -> PlayerFailureReason.HTTP_404
             httpCode == "400" -> PlayerFailureReason.HTTP_400
-            "certificate verify failed" in l || ("ssl" in l && "certif" in l) || "cert_" in l -> PlayerFailureReason.SSL
+            "certificate verify failed" in l || ("ssl" in l && "certif" in l) || "cert_" in l ||
+                // Mbed TLS wording (mpv 0.42 verifies certificates): FFmpeg's tls_mbedtls.c messages.
+                "certificate verification failed" in l || "mbedtls_ssl_get_verify_result" in l ||
+                "not correctly signed by the trusted ca" in l -> PlayerFailureReason.SSL
             "unrecognized file format" in l || "invalid data found" in l -> PlayerFailureReason.FORMAT
             "connection refused" in l || "connection reset" in l || "timed out" in l || "timeout" in l -> PlayerFailureReason.NETWORK
             "audiotrack" in l || "audiosink" in l || "audioflinger" in l || "audio codec" in l ->

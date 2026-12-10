@@ -2198,10 +2198,12 @@ class LiveViewModel(
      * ExoPlayer-first direction. That left the two combinations the ladder now covers — mpv on the
      * other format, and ExoPlayer — permanently out of reach for a pinned channel.
      *
-     * "Opened" is a decoded picture (`videoRes`) or the spinner clearing, not `isPlaying`: mpv seeds
-     * that flag `true` at load time, so it says nothing about whether the stream arrived. mpv runs its
-     * own retry/format ladder internally first, so this deadline is deliberately looser than
-     * ExoPlayer's.
+     * "Opened" is genuine evidence only (Fix A, 4.6.5): a decoded picture (`videoRes`) or playback having
+     * really started (`mediaStarted`: first PLAYBACK_RESTART after FILE_LOADED, or the clock moving). Not
+     * `isPlaying` (mpv seeds it `true` at load time) and no longer the spinner being clear: Live never
+     * raises the spinner while opening, so that counted every load as opened within milliseconds and
+     * cancelled this watcher before the stream had sent a byte. mpv runs its own retry/format ladder
+     * internally first, so this deadline is deliberately looser than ExoPlayer's.
      */
     private fun watchMpvOutcome(channel: ChannelEntity) {
         mpvOutcomeJob?.cancel()
@@ -2225,19 +2227,19 @@ class LiveViewModel(
         }
         mpvOutcomeJob = viewModelScope.launch {
             val failure = kotlinx.coroutines.withTimeoutOrNull(MPV_OPEN_TIMEOUT_MS) {
-                kotlinx.coroutines.flow.combine(player.videoRes, player.buffering, player.error) { res, buf, err ->
+                kotlinx.coroutines.flow.combine(player.videoRes, player.mediaStarted, player.error) { res, started, err ->
                     when {
-                        err != null -> false to err         // mpv gave up
-                        res != null || !buf -> true to null // a picture, or the spinner cleared: it opened
-                        else -> null                        // still trying
+                        err != null -> false to err             // mpv gave up
+                        res != null || started -> true to null  // a picture, or playback really started
+                        else -> null                            // still trying
                     }
                 }.first { it != null }
             }
             if (!isStillOnMpv(channel)) return@launch
             val reason = when {
-                failure == null -> "mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error)"
+                failure == null -> "mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error; ${player.diagnoseOpenFailure()})"
                 failure.first -> { engineLog("'${channel.name}' opened on mpv"); tuneFeedback.onOpened(feedbackToken); return@launch }
-                else -> "mpv couldn't play it: ${failure.second}"
+                else -> "mpv couldn't play it: ${failure.second} (${player.diagnoseOpenFailure()})"
             }
             advanceLadder(channel, reason)
         }

@@ -1103,6 +1103,8 @@
 1	technical	app/src/main/java/tv/own/owntv/features/home/HomeViewModel.kt	id:$id
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' - no stream link from the portal ($cause)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	audio became undecodable during playback
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv couldn't play it: ${failure.second} (${player.diagnoseOpenFailure()})
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error; ${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	no video frame rendered on mpv (audio plays, no picture)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	stream link failed: $cause
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	unknown
@@ -2137,6 +2139,80 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch ok: ${framesNow - handoffFramesAtSwitch} frames since the switch
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch: no new frame for ${SurfaceHandoff.CHECK_MS}ms
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch: picture frozen again - left to the freeze watchdog
+1	empty	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	\0
+1	file-path	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	$FILE_NAME.tmp
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	%02x
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	+
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	-----BEGIN CERTIFICATE-----
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	-----END CERTIFICATE-----
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.10045.4.1
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.10045.4.3.1
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.10045.4.3.2
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.10045.4.3.3
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.10045.4.3.4
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.113549.1.1.10
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.113549.1.1.11
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.113549.1.1.12
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.113549.1.1.13
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.113549.1.1.14
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.113549.1.1.4
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	1.2.840.113549.1.1.5
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	2.5.29.14
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	2.5.29.15
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	2.5.29.17
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	2.5.29.19
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	2.5.29.35
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	2.5.29.37
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	AndroidCAStore
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	EC
+1	log	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	OwnTVPlayer
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	RSA
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	SHA-256
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	X.509
+1	file-path	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	ca-bundle.pem
+1	technical	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	critical:${(cert.criticalExtensionOIDs.orEmpty() - CRITICAL_OK).sorted().joinToString("+")}
+1	log	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	duplicates ${picked.duplicates}, skipped ${picked.skipped.size} ${picked.skipped})
+1	technical	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	key:${cert.publicKey.algorithm}
+1	file-path	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	mpv
+1	log	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	rename failed
+1	technical	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	sig:${cert.sigAlgOID}
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	system:
+1	log	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	tls ca bundle could not be built: ${e.javaClass.simpleName}
+1	log	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	tls ca bundle: ${picked.accepted.size} certificates (system ${system.size}, bundled ${bundled.size},
+1	empty	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	\\bhttp(?: error)? \\d{3}\\b|\\bserver returned \\d{3}\\b|\\b[45]\\d\\d (?:bad request|unauthorized|forbidden|not found)\\b
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	aborted by peer
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	certificate verification failed
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	certificate verify failed
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	connection refused
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	connection reset
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	connection timed out
+1	log	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	end_error=
+1	log	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	end_reason=
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	failed to resolve
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	fatal alert message
+1	log	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	kind=
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	mbedtls_ctr_drbg_seed
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	mbedtls_ssl_get_verify_result
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	mbedtls_ssl_handshake
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	network is unreachable
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	no ca chain is set
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	no route to host
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	not correctly signed by the trusted ca
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	protocol version mismatch
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	timed out
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	tls handshake
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	x509_crt_parse_file for ca cert
+1	empty	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	\0
+1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	MpvTiming
+1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	end_before_start #$seq kind=$openKind ms=${now - openAt} loaded=$loaded
+1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	file_loaded #$seq kind=$openKind ms=${now - openAt}
+1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	first_frame #$seq kind=$openKind ms=${now - openAt}
+1	technical	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	live
+1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	open #$seq kind=$openKind
+1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	seek_done #$seq kind=$openKind ms=${now - seekAt}
+1	technical	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	vod
 12	empty	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	${it.className.substringAfterLast('.')}.${it.methodName}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	${thread.state} $top
@@ -2144,6 +2220,7 @@
 3	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	-
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	<
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	AUDIO_RECOVERY_STEREO_APPLIED sound_unverified=true
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	LIVE_OPEN_TIMEOUT after ${openingMs}ms $diagnosis
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD (ExoPlayer) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()}${if (retryAfterMs != null) ", Retry-After" else ""})
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD (ExoPlayer) connection lost: reconnect budget exhausted (${VodReconnectBudget.MAX})
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD (mpv) connection lost at ${pos / 1000}s: $why
@@ -2152,6 +2229,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD ended mid-stream at ${pos}ms of ${dur}ms — surfacing error: $why
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD played to its end: nothing follows, leaving the player
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD reconnect budget: one attempt restored after healthy playback (${vodReconnects.used}/${VodReconnectBudget.MAX} used)
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD_START_TIMEOUT mpv ${diagnoseOpenFailure()}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	VOD_START_TIMEOUT: nothing played within ${budgetMs / 1000}s on $engine — stopping both engines
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	a catch-up archive cannot resume at an offset
 2	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	absolute
@@ -2160,6 +2238,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	attached=$surfaceAttached surface=${attachedSurface?.let { System.identityHashCode(it) }}
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	auto
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	curl-enabled
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-max-back-bytes
 4	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-max-bytes
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	direct
@@ -2173,8 +2252,10 @@
 20	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv live healthy for ${LiveReconnectBudget.HEALTHY_MS}ms — reconnect budget reset
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv live open timed out after ${openingMs}ms — surfacing error ($diagnosis)
 2	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv-cmd
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	network-timeout
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no picture or sound within ${budgetMs / 1000}s
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — handed to the fallback ladder
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	none
@@ -2193,6 +2274,8 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface startLoad running gen=$gen
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface startLoad skipped gen=$gen now=$loadGeneration
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	the server refused it (not retried)
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	tls-ca-file
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	tls-verify
 2	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/codec
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/default
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/demux-channel-count
@@ -2205,7 +2288,9 @@
 2	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/count
 4	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	unknown
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	wait
+2	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog T_OPEN ${diagnoseOpenFailure()}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog T_OPEN state: ${surfaceState()} mpvThread=${mpvThreadTop()}
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
 1	empty	app/src/main/java/tv/own/owntv/player/PlaybackEngine.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	--- playback session: keep-awake and reconnects (most recent) ---
 2	empty	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	\0
@@ -2223,6 +2308,9 @@
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder not playing (grace ${HANDOFF_GRACE_MS / 1000} s)
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder paused
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $name made no progress for ${STALE_MS / 60_000} min: keep-awake released
+1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	certificate verification failed
+1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	mbedtls_ssl_get_verify_result
+1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	not correctly signed by the trusted ca
 1	empty	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\\s+
 2	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	aac

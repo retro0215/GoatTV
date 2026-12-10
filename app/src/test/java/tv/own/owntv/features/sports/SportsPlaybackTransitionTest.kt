@@ -314,6 +314,8 @@ class SportsPlaybackTransitionTest {
         every { engine.providerBackOff } returns MutableStateFlow(null)
         every { engine.activePrerollSecs } returns 0
         every { player.buffering } returns MutableStateFlow(false)
+        every { player.mediaStarted } returns MutableStateFlow(false) // 4.6.5 Fix A: mpv open evidence
+        every { player.diagnoseOpenFailure() } returns "kind=NO_RESPONSE"
         every { player.hasActiveStream } returns false
         coEvery { portal.resolve(any(), any(), any(), any()) } coAnswers { secondArg() }
         every { portal.needsResolve(any()) } answers { firstArg<SourceEntity?>()?.type == SourceType.STALKER }

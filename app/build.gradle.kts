@@ -76,10 +76,10 @@ plugins {
 
 android {
     namespace = "tv.own.owntv"
+    // 4.6.5: libmpv 1.1.0's AAR metadata requires compileSdk >= 37. Compile-time only: targetSdk and
+    // minSdk (runtime behaviour, supported devices) are unchanged.
     compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
-        }
+        version = release(37)
     }
 
     // Signing credentials AND local-only build switches, kept in a standalone properties file OUTSIDE

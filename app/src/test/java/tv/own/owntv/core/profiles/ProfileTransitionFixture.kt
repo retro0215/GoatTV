@@ -226,6 +226,8 @@ abstract class ProfileTransitionFixture {
         every { engine.providerBackOff } returns MutableStateFlow(null)
         every { engine.activePrerollSecs } returns 0
         every { player.buffering } returns MutableStateFlow(false)
+        every { player.mediaStarted } returns MutableStateFlow(false) // 4.6.5 Fix A: mpv open evidence
+        every { player.diagnoseOpenFailure() } returns "kind=NO_RESPONSE"
         every { player.isPlaying } returns MutableStateFlow(false)
         every { player.queueEnded } returns MutableSharedFlow()
         every { player.queueItemChanged } returns MutableSharedFlow()

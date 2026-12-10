@@ -272,6 +272,7 @@ class OwnTVPlayer(
         // flaky network. Halfway through the budget: late enough that a transient blip has had its chances,
         // early enough that the tolerant reopen still gets several attempts before the error UI.
         const val TOLERANT_DEMUX_AFTER_RECONNECTS = 3
+        const val RECENT_MPV_ERRORS = 8 // Fix C: kept mpv warn/error lines per load
         const val LIVE_OPEN_TIMEOUT_MS = 10_000L // bound FFmpeg/network loops that never emit FILE_LOADED/END_FILE
 
         /** How long a statistics read may wait for [mpvExecutor] before it is abandoned as unknown. The
@@ -1350,6 +1351,32 @@ class OwnTVPlayer(
     private val _buffering = MutableStateFlow(false)
     val buffering: StateFlow<Boolean> = _buffering.asStateFlow()
 
+    // Fix A (4.6.5): genuine evidence that this load is playing on mpv — the first PLAYBACK_RESTART after
+    // FILE_LOADED, or the playback clock moving. Reset per load. Live's open watcher counts only this or a
+    // decoded picture as "opened" (it used to accept the spinner being clear, which Live never sets).
+    private val _mediaStarted = MutableStateFlow(false)
+    val mediaStarted: StateFlow<Boolean> = _mediaStarted.asStateFlow()
+
+    // Fix C (4.6.5): per-load facts for classifying a failed or timed-out open (see MpvFailureDiagnosis).
+    @Volatile private var startFileSeen = false
+    @Volatile private var lastEndFileReason: Int? = null
+    @Volatile private var lastEndFileError: Int? = null
+    private val recentMpvErrors = java.util.concurrent.ConcurrentLinkedDeque<String>()
+
+    /** Fix C: why the current mpv load has not started (credential-free; for logs and diagnostics). */
+    fun diagnoseOpenFailure(): String = MpvFailureDiagnosis.describe(
+        MpvFailureDiagnosis.classify(startFileSeen, fileLoaded, _mediaStarted.value, recentMpvErrors.toList()),
+        lastEndFileReason,
+        lastEndFileError,
+    )
+
+    // mpv 0.42 verifies TLS certificates; this is the CA file it verifies against (built off the main thread).
+    private val caBundle = MpvCaBundle(context)
+
+    init {
+        scope.launch(Dispatchers.IO) { caBundle.prewarm() } // ready before the first mpv init needs it
+    }
+
     // Declared after the state flows it reads (an init block runs in declaration order).
     init {
         // Keep-awake: playing again ends a customer pause. VOD reconnects: real progress refills the budget.
@@ -1388,6 +1415,8 @@ class OwnTVPlayer(
             val keep = level <= 20 /* error/fatal */ || (level <= 30 /* warn */ && FAILURE_RX.containsMatchIn(t))
             if (!keep) return
             val safe = HttpClient.redactUrl("${prefix.trim().trimEnd(':')}: $t")
+            recentMpvErrors.addLast(safe)
+            while (recentMpvErrors.size > RECENT_MPV_ERRORS) recentMpvErrors.pollFirst()
             // The rolling diagnostic file follows a live stream across the ExoPlayer -> mpv fallback.
             // mpv can include the full stream URL here, so sanitize before storing or displaying it.
             LiveDiagnosticsLog.event("mpv level=$level $safe")
@@ -2266,6 +2295,7 @@ class OwnTVPlayer(
     private fun onFirstFrameDeadlineExpired(budgetMs: Long) {
         val engine = if (exoActive) "exoplayer" else "mpv"
         android.util.Log.w(TAG, "VOD_START_TIMEOUT: nothing played within ${budgetMs / 1000}s on $engine — stopping both engines")
+        if (!exoActive) android.util.Log.w(TAG, "VOD_START_TIMEOUT mpv ${diagnoseOpenFailure()}")
         PlaybackErrorLog.event(
             context, engine, live = false,
             reason = PlayerFailureReason.NETWORK,
@@ -2637,6 +2667,13 @@ class OwnTVPlayer(
                 setOptionString("tone-mapping", "clip") // cheapest HDR→SDR
             }
             setOptionString("network-timeout", MPV_NETWORK_TIMEOUT_SECS.toString())
+            // 4.6.5 (libmpv 1.1.0 / mpv 0.42): HTTPS certificates are verified against the platform's system
+            // CAs plus the bundled Let's Encrypt roots — the same trust as the Java side. Never turned off:
+            // without the file, mpv fails closed. curl (mpv's new default HTTP backend) stays off for now so
+            // streams keep going through FFmpeg's HTTP stack, where STREAM_RECONNECT_OPTIONS apply.
+            setOptionString("tls-verify", "yes")
+            caBundle.path()?.let { setOptionString("tls-ca-file", it) }
+            setOptionString("curl-enabled", "no")
             // Strict IPTV panels briefly answer 5xx (e.g. 509 connection-limit right after a channel
             // switch, while the old session still counts). Let FFmpeg retry those itself instead of
             // EOF-ing the stream — the demuxer cache rides over the gap with no visible interruption.
@@ -2998,6 +3035,7 @@ class OwnTVPlayer(
         fileLoaded = false
         seeks.cancel() // 6B-5: a seek pressed for the previous item never lands on this one
         loadStartTime = System.currentTimeMillis()
+        MpvTiming.open(isLive)
         pendingStartPaused = startPaused
         if (resetRetries) deactivateExo() // a brand-new item always plays on mpv (drops any Exo handoff)
         currentTitle = meta.title
@@ -3031,6 +3069,11 @@ class OwnTVPlayer(
         pendingExoSub = null
         _error.value = null
         lastMpvError = null // fresh item → drop the previous stream's captured error
+        recentMpvErrors.clear()
+        startFileSeen = false
+        lastEndFileReason = null
+        lastEndFileError = null
+        _mediaStarted.value = false
         brokenPtsHits = 0; brokenPtsHandled = false
         diagnostics.markLoad() // scope captured codec/audio errors to this stream
         _videoRes.value = null
@@ -3280,6 +3323,7 @@ class OwnTVPlayer(
                         if (!triedOpenReset) {
                             triedOpenReset = true
                             android.util.Log.w(TAG, "watchdog T_OPEN — no FILE_LOADED after ${elapsed}ms, silent hard-reset + retry")
+                            android.util.Log.w(TAG, "watchdog T_OPEN ${diagnoseOpenFailure()}")
                             android.util.Log.w(TAG, "watchdog T_OPEN state: ${surfaceState()} mpvThread=${mpvThreadTop()}")
                             val url = currentUrl
                             val seekMs = pendingSeekMs
@@ -3307,6 +3351,7 @@ class OwnTVPlayer(
                             return@launch
                         }
                         android.util.Log.w(TAG, "watchdog T_OPEN — no FILE_LOADED after ${elapsed}ms, HARD-RESETTING mpv")
+                        android.util.Log.w(TAG, "watchdog T_OPEN ${diagnoseOpenFailure()}")
                         triggerHardReset()
                         return@launch
                     }
@@ -3386,7 +3431,9 @@ class OwnTVPlayer(
                             // END_FILE ladder, which already owns `triedAltFormat`; flipping the format
                             // here too made the two paths take turns and doubled the requests a refusing
                             // panel saw.
-                            LiveDiagnosticsLog.event("mpv live open timed out after ${openingMs}ms — surfacing error")
+                            val diagnosis = diagnoseOpenFailure()
+                            LiveDiagnosticsLog.event("mpv live open timed out after ${openingMs}ms — surfacing error ($diagnosis)")
+                            android.util.Log.w(TAG, "LIVE_OPEN_TIMEOUT after ${openingMs}ms $diagnosis")
                             expectingPlayback = false
                             _isPlaying.value = false
                             _buffering.value = false
@@ -3590,7 +3637,7 @@ class OwnTVPlayer(
     fun seekBy(deltaMs: Long) {
         if (isLiveContent) { // unchanged: live has no seek bar (a live engine's own timeshift does not come here)
             if (exoActive) { exoEngine?.seekBy(deltaMs); return }
-            if (initialized) mpvAsync { command(arrayOf("seek", (deltaMs / 1000).toString(), "relative")) }
+            if (initialized) { MpvTiming.seek(); mpvAsync { command(arrayOf("seek", (deltaMs / 1000).toString(), "relative")) } }
             return
         }
         if (!exoActive && !initialized) return
@@ -3599,7 +3646,7 @@ class OwnTVPlayer(
 
     private fun applySeek(targetMs: Long) {
         if (exoActive) { exoEngine?.seekTo(targetMs); return }
-        if (initialized) mpvAsync { command(arrayOf("seek", (targetMs / 1000.0).toString(), "absolute")) }
+        if (initialized) { MpvTiming.seek(); mpvAsync { command(arrayOf("seek", (targetMs / 1000.0).toString(), "absolute")) } }
     }
 
     fun setSpeed(speed: Double) {
@@ -4744,7 +4791,10 @@ class OwnTVPlayer(
         when (property) {
             "time-pos" -> {
                 if (seeks.pendingTarget == null) _position.value = value * 1000 // 6B-5: keep a pending target shown
-                if (value > 0) expectingPlayback = false // playback actually started
+                if (value > 0) {
+                    expectingPlayback = false // playback actually started
+                    _mediaStarted.value = true
+                }
             }
             "duration" -> _duration.value = value * 1000
             "width" -> {
@@ -4855,7 +4905,30 @@ class OwnTVPlayer(
         if (property == "container-fps" && value > 0) _videoFps.value = value.toFloat()
     }
 
+    /**
+     * libmpv 1.1.0 delivers END_FILE here (with mpv's reason and error code) instead of through [event].
+     * Run the existing END_FILE handling, unchanged, after recording the codes for [diagnoseOpenFailure].
+     * STOP/QUIT are the app's own stops and replacements (a replaced file's END_FILE can arrive after the
+     * next load began), never the reason a load failed, so they are not recorded.
+     */
+    override fun eventEndFile(reason: Int, error: Int) {
+        if (!exoActive && reason != MPVLib.MpvEndFileReason.MPV_END_FILE_REASON_STOP &&
+            reason != MPVLib.MpvEndFileReason.MPV_END_FILE_REASON_QUIT
+        ) {
+            lastEndFileReason = reason
+            lastEndFileError = error
+        }
+        event(MPVLib.MpvEvent.MPV_EVENT_END_FILE)
+    }
+
     override fun event(eventId: Int) {
+        if (!exoActive) {
+            MpvTiming.event(eventId)
+            when (eventId) {
+                MPVLib.MpvEvent.MPV_EVENT_START_FILE -> startFileSeen = true
+                MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> if (fileLoaded) _mediaStarted.value = true
+            }
+        }
         when (eventId) {
             MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> {
                 // Stale FILE_LOADED from mpv's own stop() during a handoff to Exo, not a real load.
