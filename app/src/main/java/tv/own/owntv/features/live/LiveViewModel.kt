@@ -136,6 +136,19 @@ data class EpgNowNext(
     val coverageDays: Int? = null,
 )
 
+/**
+ * PLAYER-RETRY-OVERLAY-STUCK-001: suspends until [evidence] reports playback that began after this call. A value
+ * already true on arrival is the failed attempt's (an older load) and must first go false (the engine reset it for
+ * a new load) before a later true counts.
+ */
+internal suspend fun awaitFreshPlaybackEvidence(evidence: Flow<Boolean>) {
+    var reset = false
+    evidence.first { now ->
+        if (!now) reset = true
+        now && reset
+    }
+}
+
 class LiveViewModel(
     private val appContext: Context,
     private val channelDao: ChannelDao,
@@ -702,6 +715,7 @@ class LiveViewModel(
 
     /** A new full-screen tune: the previous channel's words and failure go, and the ticker runs. */
     private fun beginTuneFeedback(): Int {
+        cancelLateOpen() // PLAYER-RETRY-OVERLAY-STUCK-001: the previous tune's late-open wait ends with it
         val token = tuneFeedback.begin(feedbackNow())
         publishTuneStatus()
         if (tuneStatusJob?.isActive != true) {
@@ -717,6 +731,7 @@ class LiveViewModel(
 
     /** Leaving full-screen playback: no outstanding lookup or watcher may report into the HUD any more. */
     private fun endTuneFeedback() {
+        cancelLateOpen() // PLAYER-RETRY-OVERLAY-STUCK-001: nothing on screen is left to clear
         tuneFeedback.end()
         tuneStatusJob?.cancel()
         tuneStatusJob = null
@@ -2067,6 +2082,7 @@ class LiveViewModel(
         val next = ladder.advance(failureWasAboutFormat = !isRequestRefusal(reason)) ?: run {
             engineLog("'${channel.name}' — no fallback left ($reason)")
             recordLadderEvent(tv.own.owntv.player.PlayerFailureReason.LIVE_NO_FALLBACK, channel, reason)
+            watchLateOpen(channel) // PLAYER-RETRY-OVERLAY-STUCK-001
             return false
         }
         val label = ladder.label(next)
@@ -2248,6 +2264,47 @@ class LiveViewModel(
     /** mpv's counterpart to [isStill] — still the same channel, and mpv still owns the screen. */
     private fun isStillOnMpv(channel: ChannelEntity) =
         !_liveOnExo.value && _previewChannel.value?.streamUrl == channel.streamUrl
+
+    // ---- PLAYER-RETRY-OVERLAY-STUCK-001: clearing the HUD words after a Retry past the end of the ladder --------
+
+    private var lateOpenJob: Job?
+        get() = tuneJobs.lateOpen
+        set(value) { tuneJobs.lateOpen = value }
+
+    private fun cancelLateOpen() {
+        lateOpenJob?.cancel()
+        lateOpenJob = null
+    }
+
+    /**
+     * The ladder ran out for [channel] and its failure is on screen. Retry on an engine error restarts that engine
+     * (`player.retry()`), not a new tune, so no outcome watcher is running and nothing would ever report the channel
+     * opened: the "Trying another way" / "Still connecting" words stayed over a playing picture until the customer
+     * left or zapped. (Hidden in 4.6.4 by the mpv watcher's false "opened" on a clear spinner, removed by Fix A.)
+     *
+     * This waits, on the engine still on screen and for this tune's feedback token only, for genuine playback:
+     * mpv a decoded picture or `mediaStarted` (both reset per load); ExoPlayer PLAYING (what [watchExoOutcome] counts).
+     * Evidence already present when the ladder ran out belongs to the failed attempt and is ignored until it has
+     * been reset. One watcher at a time; ended by a new tune, leaving full screen, a stop and the background (none of
+     * them leaves a word to clear: [endTuneFeedback] resets the HUD). It changes no timeout, rung or stream.
+     */
+    private fun watchLateOpen(channel: ChannelEntity) {
+        cancelLateOpen()
+        val token = tuneFeedback.currentToken
+        if (!tuneFeedback.isCurrent(token)) return // not a full-screen tune: no HUD words to clear
+        val onExo = _liveOnExo.value
+        val evidence: Flow<Boolean> =
+            if (onExo) previewEngine.state.map { it == tv.own.owntv.player.LivePreviewEngine.State.PLAYING }
+            else combine(player.videoRes, player.mediaStarted) { res, started -> res != null || started }
+        lateOpenJob = viewModelScope.launch {
+            awaitFreshPlaybackEvidence(evidence)
+            val stillHere = if (onExo) isStill(channel) else isStillOnMpv(channel)
+            if (!stillHere || !tuneFeedback.isCurrent(token)) return@launch
+            engineLog("'${channel.name}' playing again after the ladder ran out")
+            tuneFeedback.onOpened(token)
+            publishTuneStatus()
+        }
+    }
 
     private var historyJob: Job? = null
 

@@ -27,6 +27,12 @@ internal class LiveTuneJobs<C> {
     var exoOutcome: Job? = null
     var mpvHandoff: Job? = null
     var mpvOutcome: Job? = null
+    /**
+     * PLAYER-RETRY-OVERLAY-STUCK-001: after the fallback ladder ran out, waits for the engine still on screen to
+     * genuinely play again (a Retry from the error card restarts that engine without a new tune) so the
+     * connecting/recovery words can clear. At most one; every exit cancels it.
+     */
+    var lateOpen: Job? = null
 
     private var previewSeq = 0
 
@@ -53,6 +59,7 @@ internal class LiveTuneJobs<C> {
         mpvHandoff = null
         stalkerFullscreen?.cancel(); stalkerFullscreen = null
         mpvOutcome?.cancel(); mpvOutcome = null
+        lateOpen?.cancel(); lateOpen = null
     }
 
     /** Stopping live playback: nothing started for it may run later. */
@@ -63,6 +70,7 @@ internal class LiveTuneJobs<C> {
         exoOutcome?.cancel(); exoOutcome = null
         mpvHandoff?.cancel(); mpvHandoff = null
         mpvOutcome?.cancel(); mpvOutcome = null
+        lateOpen?.cancel(); lateOpen = null
         previewSeq++
     }
 

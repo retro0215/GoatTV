@@ -1102,6 +1102,7 @@
 1	url	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	youtube.com
 1	technical	app/src/main/java/tv/own/owntv/features/home/HomeViewModel.kt	id:$id
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' - no stream link from the portal ($cause)
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' playing again after the ladder ran out
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	audio became undecodable during playback
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv couldn't play it: ${failure.second} (${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error; ${player.diagnoseOpenFailure()})
