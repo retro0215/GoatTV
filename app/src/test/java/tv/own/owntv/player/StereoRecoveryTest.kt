@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -148,20 +149,12 @@ class StereoRecoveryTest {
 
     // --- Brand isolation -----------------------------------------------------------------------------
 
-    @Test fun `enabled on the GoatTV build only`() {
-        assertEquals("on for GoatTV, off for the other brands", tv.own.owntv.BuildConfig.FLAVOR_brand == "goat", tv.own.owntv.BuildConfig.AUDIO_STEREO_RECOVERY)
+    @Test fun `enabled on every brand`() {
+        // BP1: shared by GoatTV, AllAccess, 5Star Ultra and Supreme TV (app/brand-features.json).
+        BrandFeatureManifest.assertSharedOn("AUDIO_STEREO_RECOVERY")
     }
 
-    @Test fun `only the goat flavor turns the flag on`() {
-        val gradle = File("build.gradle.kts").takeIf { it.exists() } ?: File("app/build.gradle.kts")
-        val text = gradle.readText()
-        val on = Regex("""buildConfigField\("boolean", "AUDIO_STEREO_RECOVERY", "true"\)""").findAll(text).toList()
-        assertEquals("exactly one flavor enables it", 1, on.size)
-        // create("goat") also appears under signingConfigs — look inside productFlavors only.
-        val goat = text.indexOf("create(\"goat\")", text.indexOf("productFlavors {"))
-        val next = listOf("create(\"fivestar\")", "create(\"supreme\")", "create(\"allaccess\")")
-            .map { text.indexOf(it, goat + 1) }.filter { it > 0 }.minOrNull() ?: text.length
-        assertTrue("the enabling line sits inside the goat flavor", on.single().range.first in goat until next)
-        assertTrue("default is off", text.contains("""buildConfigField("boolean", "AUDIO_STEREO_RECOVERY", "false")"""))
+    @Test fun `the flag comes from the central brand configuration`() {
+        BrandFeatureManifest.assertNotHandWritten("AUDIO_STEREO_RECOVERY")
     }
 }

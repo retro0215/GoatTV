@@ -1,5 +1,6 @@
 package tv.own.owntv.core.player
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -290,12 +291,12 @@ class SeriesAudioMemoryTest {
     // ---------- wiring ----------
 
     @Test fun `brand flag - on for all four brands, and this build has it on`() {
-        val g = gradle()
-        assertTrue(g.contains("buildConfigField(\"boolean\", \"SERIES_AUDIO_MEMORY\", \"false\")"))
-        assertEquals(4, Regex("buildConfigField\\(\"boolean\", \"SERIES_AUDIO_MEMORY\", \"true\"\\)").findAll(g).count())
+        // Central brand configuration (BP2): a shared feature, on for all four brands, generated into BuildConfig.
+        BrandFeatureManifest.assertSharedOn("SERIES_AUDIO_MEMORY")
+        BrandFeatureManifest.assertNotHandWritten("SERIES_AUDIO_MEMORY")
         assertTrue(BuildConfig.SERIES_AUDIO_MEMORY)
-        assertEquals("GoatTV-only carry stays GoatTV-only", BuildConfig.FLAVOR_brand == "goat", BuildConfig.VOD_AUDIO_SELECTION_CARRY)
-        assertEquals(BuildConfig.FLAVOR_brand == "goat", BuildConfig.VOD_MAIN_AUDIO_GUARD)
+        // BP1: the carry and the guard it works with are shared by all four brands too.
+        BrandFeatureManifest.assertSharedOn("VOD_AUDIO_SELECTION_CARRY", "VOD_MAIN_AUDIO_GUARD")
     }
 
     @Test fun `wiring - set before the stream opens, chosen before the commentary guard, saved only from the menu`() {

@@ -1,5 +1,6 @@
 package tv.own.owntv.features.sports.live
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -51,33 +52,35 @@ class SportsFeedWiringTest {
     }
 
     @Test fun sportsGatesAreOnOnlyInGoatTvAndGoatTvTest() {
+        // Declared once in app/brand-features.json (FOUR-BRAND-FEATURE-PARITY BP2) and generated into BuildConfig.
+        // 4.6.3 customer activation: on for the goat brand (applicationId tv.own.owntv) and the tutorialTest build
+        // type only (runtime still needs the backend grant). 5Star, AllAccess and Supreme TV keep the false default.
         val gradle = File("build.gradle.kts").readText()
-        val tutorialTest = gradle.substringAfter("create(\"tutorialTest\")").substringBefore("\n        }")
-        // 4.6.3 customer activation: the goat brand flavor (applicationId tv.own.owntv) turns the four gates on.
-        val goat = gradle.substringAfter("create(\"goat\") {\n            dimension = \"brand\"").substringBefore("\n        }")
-        assertTrue(goat.contains("applicationId = \"tv.own.owntv\""))
-        val elsewhere = gradle.replace(tutorialTest, "").replace(goat, "")
-        // Default false; true ONLY inside the GoatTV brand flavor and the GoatTV Test build type (runtime still needs
-        // the backend grant). 5Star, AllAccess and Supreme TV keep the false default.
+        assertTrue(gradle.substringAfter("create(\"goat\") {\n            dimension = \"brand\"").substringBefore("\n        }").contains("applicationId = \"tv.own.owntv\""))
         for (gate in listOf("SPORTS_FEED_OVERLAY", "SPORTS_FEED_HYBRID", "SPORTS_ESPN_NETWORK", "SPORTS_FEED_CHANNEL_MATCH")) {
-            val on = Regex("$gate\",\\s*\"true\"")
-            assertTrue(gate, gradle.contains("buildConfigField(\"boolean\", \"$gate\", \"false\")"))
-            assertEquals(gate, 2, on.findAll(gradle).count())
-            assertTrue(gate, on.containsMatchIn(tutorialTest))
-            assertTrue(gate, on.containsMatchIn(goat))
-            assertFalse(gate, on.containsMatchIn(elsewhere))
+            val f = BrandFeatureManifest.feature(gate)
+            assertEquals(gate, "exception", f.status)
+            assertFalse(gate, f.default)
+            assertEquals(gate, mapOf("goat" to true), f.brands)
+            assertEquals(gate, mapOf("tutorialTest" to true), f.buildTypes)
+            for (brand in listOf("allaccess", "fivestar", "supreme")) {
+                for (type in listOf("debug", "release")) assertFalse("$gate $brand $type", f.valueFor(brand, type))
+            }
+            BrandFeatureManifest.assertNotHandWritten(gate)
         }
         // Saved-data fixtures never reach a customer build (see also fixtureModeExistsOnlyInTheGoatTvTestBuild).
-        assertFalse(Regex("SPORTS_FEED_FIXTURES\",\\s*\"true\"").containsMatchIn(goat))
+        assertFalse(BrandFeatureManifest.feature("SPORTS_FEED_FIXTURES").valueFor("goat", "release"))
     }
 
     @Test fun fixtureModeExistsOnlyInTheGoatTvTestBuild() {
         // Gate: false by default, true only in tutorialTest; customer variants (these tests) never see fixtures.
+        val fixtures = BrandFeatureManifest.feature("SPORTS_FEED_FIXTURES")
+        assertEquals("shared", fixtures.status)
+        assertFalse(fixtures.default)
+        assertEquals(mapOf("tutorialTest" to true), fixtures.buildTypes)
+        BrandFeatureManifest.assertNotHandWritten("SPORTS_FEED_FIXTURES")
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("buildConfigField(\"boolean\", \"SPORTS_FEED_FIXTURES\", \"false\")"))
-        assertEquals(1, Regex("SPORTS_FEED_FIXTURES\",\\s*\"true\"").findAll(gradle).count())
-        val tutorialTest = gradle.substringAfter("create(\"tutorialTest\")").substringBefore("\n        }")
-        assertTrue(tutorialTest.contains("SPORTS_FEED_FIXTURES\", \"true\""))
+        assertTrue(gradle.substringAfter("create(\"tutorialTest\")").substringBefore("\n        }").contains("brandFeatureBuildTypeFlags(\"tutorialTest\")"))
         // Runtime half: in customer variants the hook is never consulted, even if something installed it.
         // (This suite also runs for the GoatTV Test variant, where the gate is on by design.)
         if (!tv.own.owntv.BuildConfig.SPORTS_FEED_FIXTURES) {

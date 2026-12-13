@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -263,10 +264,11 @@ class LiveMainAudioGuardTest {
         assertTrue("restoring is not a new customer pick", restore.contains("applyAudioSelection(target.engineId)") && !restore.contains("selectAudio("))
     }
 
-    private val goat = tv.own.owntv.BuildConfig.FLAVOR_brand == "goat"
+    /** BP1: the guards are shared by all four brands (app/brand-features.json), so every brand has them on. */
+    private val goat get() = BrandFeatureManifest.assertSharedOn("LIVE_MAIN_AUDIO_GUARD", "VOD_MAIN_AUDIO_GUARD", "VOD_AUDIO_SELECTION_CARRY")
 
-    @Test fun `the live guard is on for GoatTV only, and acts that way in this build`() {
-        assertEquals("on for GoatTV, off for the other brands", goat, tv.own.owntv.BuildConfig.LIVE_MAIN_AUDIO_GUARD)
+    @Test fun `the live guard is on for every brand, and acts that way in this build`() {
+        assertTrue(goat)
 
         // The real sessions with this brand's own settings (the tests above choose them).
         val live = LiveAudioGuardSession(tv.own.owntv.BuildConfig.LIVE_MAIN_AUDIO_GUARD)
@@ -349,7 +351,7 @@ class LiveMainAudioGuardTest {
 
     @Test fun `Movies and Series keep their own guard and flag`() {
         assertTrue(source("player/OwnTVPlayer.kt").contains("MainAudioGuard.decide(infos, prefAudioLang.takeIf { it.isNotBlank() })"))
-        assertEquals("on for GoatTV, off for the other brands", goat, tv.own.owntv.BuildConfig.VOD_MAIN_AUDIO_GUARD)
+        assertEquals("on for every brand (BP1)", goat, tv.own.owntv.BuildConfig.VOD_MAIN_AUDIO_GUARD)
         for (engine in listOf("mpv", "exo")) {
             assertEquals(engine, goat, brandSession().apply { newItem(isLive = false) }.mayGuard(engine))
         }

@@ -1,5 +1,6 @@
 package tv.own.owntv.features.sports.live
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,9 +42,12 @@ class SportsScoreCacheTest {
     @Test fun theBuildGateIsOffInEveryBuildWithNoOverride() {
         assertFalse(BuildConfig.SPORTS_FEED_PERSIST)
         val gradle = listOf(File("build.gradle.kts"), File("app/build.gradle.kts")).first { it.exists() && it.readText().contains("android {") }.readText()
-        val lines = gradle.lines().filter { it.contains("SPORTS_FEED_PERSIST") }
-        assertEquals(1, lines.size) // defaultConfig only: no build type or flavour turns it on
-        assertTrue(lines.single().contains("\"false\""))
+        // Declared once in app/brand-features.json: shared, false, with no brand or build-type override.
+        val persist = BrandFeatureManifest.feature("SPORTS_FEED_PERSIST")
+        assertEquals("shared", persist.status)
+        assertFalse(persist.default)
+        assertTrue(persist.brands.isEmpty() && persist.buildTypes.isEmpty())
+        BrandFeatureManifest.assertNotHandWritten("SPORTS_FEED_PERSIST")
         val main = File(gradle.let { if (File("src/main").exists()) "src" else "app/src" })
         // every shipped source set (main, build types, flavours), not the tests
         val sources = main.listFiles()!!.filter { !it.name.startsWith("test") && !it.name.startsWith("androidTest") }

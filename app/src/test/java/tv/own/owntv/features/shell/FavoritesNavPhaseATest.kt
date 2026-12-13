@@ -1,5 +1,6 @@
 package tv.own.owntv.features.shell
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,13 +29,12 @@ class FavoritesNavPhaseATest {
         assertEquals(before, MainSection.browseOrderFor(favoritesEnabled = true).drop(1))
     }
 
-    @Test fun `the rail has favorites first on GoatTV and not at all on the other brands`() {
-        val goat = tv.own.owntv.BuildConfig.FLAVOR_brand == "goat"
-        assertEquals(goat, tv.own.owntv.BuildConfig.NAV_FAVORITES_SEARCH_TABS)
-        assertEquals(MainSection.browseOrderFor(goat), MainSection.browseOrder)
-        assertEquals(goat, MainSection.FAVORITES in MainSection.allBrowse)
-        if (goat) assertEquals(MainSection.FAVORITES, MainSection.browseOrder.first())
-        else assertEquals("the other brands keep the 4.6.1 rail", MainSection.browseOrderFor(false), MainSection.browseOrder)
+    @Test fun `the rail has favorites first on every brand`() {
+        // BP1: shared by all four brands (app/brand-features.json).
+        BrandFeatureManifest.assertSharedOn("NAV_FAVORITES_SEARCH_TABS")
+        assertEquals(MainSection.browseOrderFor(true), MainSection.browseOrder)
+        assertTrue(MainSection.FAVORITES in MainSection.allBrowse)
+        assertEquals(MainSection.FAVORITES, MainSection.browseOrder.first())
     }
 
     // --- Home stays the launch destination and the fallback ------------------------------------------
@@ -92,15 +92,9 @@ class FavoritesNavPhaseATest {
         assertEquals(NavGlyph.STAR, navGlyphFor(MainSection.SPORTS, favoritesNavEnabled = false))
     }
 
-    @Test fun `only the goat flavor enables the flag`() {
-        val text = (File("build.gradle.kts").takeIf { it.exists() } ?: File("app/build.gradle.kts")).readText()
-        val on = Regex("""buildConfigField\("boolean", "NAV_FAVORITES_SEARCH_TABS", "true"\)""").findAll(text).toList()
-        assertEquals(1, on.size)
-        val goat = text.indexOf("create(\"goat\")", text.indexOf("productFlavors {"))
-        val next = listOf("create(\"fivestar\")", "create(\"supreme\")", "create(\"allaccess\")")
-            .map { text.indexOf(it, goat + 1) }.filter { it > 0 }.minOrNull() ?: text.length
-        assertTrue(on.single().range.first in goat until next)
-        assertTrue(text.contains("""buildConfigField("boolean", "NAV_FAVORITES_SEARCH_TABS", "false")"""))
+    @Test fun `the flag comes from the central brand configuration, shared by all four brands`() {
+        BrandFeatureManifest.assertSharedOn("NAV_FAVORITES_SEARCH_TABS")
+        BrandFeatureManifest.assertNotHandWritten("NAV_FAVORITES_SEARCH_TABS")
     }
 
     // --- Icons ---------------------------------------------------------------------------------------
@@ -125,9 +119,8 @@ class FavoritesNavPhaseATest {
         val src = File("src/main/java/tv/own/owntv/features/settings/NavMenuSettingsScreen.kt").takeIf { it.exists() }
             ?: File("app/src/main/java/tv/own/owntv/features/settings/NavMenuSettingsScreen.kt")
         assertTrue(src.readText().contains("MainSection.browseOrder.forEach"))
-        // GoatTV: Favorites heads the list. Other brands: the row does not exist there at all.
-        val goat = tv.own.owntv.BuildConfig.FLAVOR_brand == "goat"
-        assertEquals(goat, MainSection.browseOrder.firstOrNull() == MainSection.FAVORITES)
-        assertEquals(goat, MainSection.FAVORITES in MainSection.browseOrder)
+        // Every brand (BP1): Favorites heads the list.
+        assertEquals(MainSection.FAVORITES, MainSection.browseOrder.firstOrNull())
+        assertTrue(MainSection.FAVORITES in MainSection.browseOrder)
     }
 }

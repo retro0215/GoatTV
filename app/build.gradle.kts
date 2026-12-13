@@ -1,4 +1,6 @@
 import java.io.ByteArrayOutputStream
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Base64
 import java.util.Properties
 import javax.inject.Inject
@@ -16,6 +18,171 @@ val packagedLocaleQualifiers: Set<String> = run {
     raw.mapNotNull { entry ->
         if ((entry["packaged"] as? Boolean) == true) entry["resourceQualifier"] as? String else null
     }.toSet()
+}
+
+// --- Brand feature configuration (FOUR-BRAND-FEATURE-PARITY, BP2) -------------------------------------------
+//
+// app/brand-features.json is the ONE place a customer feature flag is declared. Every feature BuildConfig
+// boolean is generated from it below (defaultConfig, each brand flavor, build types); brand flavors never set
+// a feature flag by hand. Statuses (docs/brand-features.md):
+//   shared       — one value for all four brands (the normal case for an approved feature).
+//   experimental — temporarily on for the primary brand (GoatTV) only, with an owner and a review date.
+//                  A release-gated build refuses while any experimental feature is on.
+//   exception    — an intentional, documented brand difference (reason + approval). A release-gated build
+//                  refuses while an exception is marked releaseBlocking or is past its reviewBy date.
+// The checks run at configuration time (every Gradle invocation), per variant (verifyBrandFeatures<Variant>,
+// before every build) and in every brand's unit tests (BrandFeatureManifestTest).
+data class BrandFeature(
+    val flag: String,
+    val status: String,
+    val default: Boolean,
+    val brands: Map<String, Boolean>,
+    val buildTypes: Map<String, Boolean>,
+    val releaseBlocking: Boolean,
+    val reviewBy: String?,
+) {
+    fun valueFor(brand: String): Boolean = brands[brand] ?: default
+}
+
+data class BrandFeatureConfig(
+    val brands: List<String>,
+    val primaryBrand: String,
+    val features: List<BrandFeature>,
+    val infrastructure: Set<String>,
+)
+
+val brandFeaturesFile: File = file("brand-features.json")
+
+@Suppress("UNCHECKED_CAST")
+val brandFeatureConfig: BrandFeatureConfig = run {
+    val problems = mutableListOf<String>()
+    if (!brandFeaturesFile.isFile) throw GradleException("Missing ${brandFeaturesFile.path} (central brand feature configuration).")
+    val root = groovy.json.JsonSlurper().parseText(brandFeaturesFile.readText()) as Map<String, Any?>
+    if (root["schemaVersion"] != 1) problems += "schemaVersion must be 1"
+    val brands = (root["brands"] as? List<String>).orEmpty()
+    val primary = root["primaryBrand"] as? String ?: ""
+    if (brands.toSet() != setOf("goat", "allaccess", "fivestar", "supreme") || brands.size != 4) {
+        problems += "brands must list exactly goat, allaccess, fivestar and supreme"
+    }
+    if (primary !in brands) problems += "primaryBrand '$primary' is not one of the brands"
+    val flagName = Regex("^[A-Z][A-Z0-9_]*$")
+    val isoDate = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+    val seen = mutableSetOf<String>()
+    val features = (root["features"] as? List<Map<String, Any?>>).orEmpty().map { f ->
+        val flag = f["flag"] as? String ?: ""
+        val where = "feature '$flag'"
+        if (!flagName.matches(flag)) problems += "$where: flag must be UPPER_SNAKE_CASE"
+        if (!seen.add(flag)) problems += "$where: declared twice"
+        val status = f["status"] as? String ?: ""
+        val brandValues = (f["brands"] as? Map<String, Boolean>).orEmpty()
+        val buildTypeValues = (f["buildTypes"] as? Map<String, Boolean>).orEmpty()
+        (brandValues.keys - brands.toSet()).forEach { problems += "$where: unknown brand '$it'" }
+        (buildTypeValues.keys - setOf("debug", "release", "tutorialTest")).forEach { problems += "$where: unknown build type '$it'" }
+        if ((f["summary"] as? String).isNullOrBlank()) problems += "$where: summary is required"
+        val reviewBy = f["reviewBy"] as? String
+        if (reviewBy != null && !isoDate.matches(reviewBy)) problems += "$where: reviewBy must be YYYY-MM-DD"
+        val default: Boolean
+        when (status) {
+            "shared" -> {
+                default = f["value"] as? Boolean ?: run { problems += "$where: shared feature needs a boolean value"; false }
+                if (brandValues.isNotEmpty()) problems += "$where: a shared feature cannot have per-brand values (make it an exception or experimental)"
+                if ((f["approval"] as? String).isNullOrBlank()) problems += "$where: approval is required"
+            }
+            "experimental" -> {
+                default = false
+                if (f.containsKey("value") || f.containsKey("default")) problems += "$where: an experimental feature is off by default; list where it is on under brands"
+                if (brandValues.keys != setOf(primary) || brandValues[primary] != true) {
+                    problems += "$where: an experimental feature may only be on for the primary brand ($primary)"
+                }
+                if ((f["owner"] as? String).isNullOrBlank()) problems += "$where: experimental features need an owner"
+                if (reviewBy == null) problems += "$where: experimental features need a reviewBy date"
+                if ((f["promotion"] as? String).isNullOrBlank()) problems += "$where: experimental features need a promotion plan"
+            }
+            "exception" -> {
+                default = f["default"] as? Boolean ?: run { problems += "$where: exception needs a boolean default"; false }
+                if (brandValues.isEmpty() || brandValues.all { it.value == default }) problems += "$where: an exception must differ for at least one brand"
+                if ((f["reason"] as? String).isNullOrBlank()) problems += "$where: exceptions need a reason"
+                if ((f["approval"] as? String).isNullOrBlank()) problems += "$where: exceptions need an approval"
+            }
+            else -> { default = false; problems += "$where: status must be shared, experimental or exception" }
+        }
+        BrandFeature(flag, status, default, brandValues, buildTypeValues, f["releaseBlocking"] == true, reviewBy)
+    }
+    val infrastructure = ((root["infrastructure"] as? Map<String, Any?>)?.get("flags") as? Map<String, Any?>).orEmpty().keys
+    (infrastructure intersect seen).forEach { problems += "'$it' is listed as both a feature and infrastructure" }
+    if (problems.isNotEmpty()) {
+        throw GradleException("brand-features.json is invalid:\n  - " + problems.joinToString("\n  - "))
+    }
+    BrandFeatureConfig(brands, primary, features, infrastructure)
+}
+
+/** Expected value of a feature flag for one brand and build type (build type wins, as in AGP). */
+fun BrandFeatureConfig.expected(flag: String, brand: String, buildType: String): Boolean? =
+    features.firstOrNull { it.flag == flag }?.let { it.buildTypes[buildType] ?: it.valueFor(brand) }
+
+/**
+ * Release gate: `-Powntv.releaseGate=true` (or env OWNTV_RELEASE_GATE=true), set by the release workflows for tag
+ * builds and signed release candidates. Refuses any experimental feature that is on, and any exception still
+ * marked releaseBlocking or past its reviewBy date. Approved features must be shared before they can ship.
+ */
+val brandFeatureReleaseGate: Boolean =
+    providers.gradleProperty("owntv.releaseGate").orNull == "true" || System.getenv("OWNTV_RELEASE_GATE") == "true"
+if (brandFeatureReleaseGate) {
+    val today = LocalDate.now(ZoneOffset.UTC).toString()
+    val blockers = brandFeatureConfig.features.mapNotNull { f ->
+        when {
+            f.status == "experimental" -> "${f.flag}: experimental (GoatTV-only) — promote to shared or switch off before release"
+            f.status == "exception" && f.releaseBlocking -> "${f.flag}: exception marked releaseBlocking — resolve it or get owner approval to keep it"
+            f.reviewBy != null && f.reviewBy < today -> "${f.flag}: reviewBy ${f.reviewBy} has passed — review it"
+            else -> null
+        }
+    }
+    if (blockers.isNotEmpty()) {
+        throw GradleException("Brand feature release gate failed (brand-features.json):\n  - " + blockers.joinToString("\n  - "))
+    }
+}
+
+/** Generated feature flags for one brand flavor (values from brand-features.json). */
+fun com.android.build.api.dsl.VariantDimension.brandFeatureFlags(brand: String) {
+    brandFeatureConfig.features.forEach { buildConfigField("boolean", it.flag, it.valueFor(brand).toString()) }
+}
+
+/** Generated build-type overrides (for example the isolated tutorialTest APK's Sports switches). */
+fun com.android.build.api.dsl.VariantDimension.brandFeatureBuildTypeFlags(buildType: String) {
+    brandFeatureConfig.features.forEach { f ->
+        f.buildTypes[buildType]?.let { buildConfigField("boolean", f.flag, it.toString()) }
+    }
+}
+
+/**
+ * Per-variant check: the variant's final BuildConfig booleans must be exactly what brand-features.json says, and
+ * every boolean must be either a declared feature or declared infrastructure. Catches a flag set by hand anywhere
+ * in this script (flavor, build type or variant API) that bypasses the central configuration.
+ */
+abstract class VerifyBrandFeatures : DefaultTask() {
+    @get:Input abstract val variantLabel: Property<String>
+    @get:Input abstract val actual: MapProperty<String, String>
+    @get:Input abstract val expected: MapProperty<String, String>
+    @get:Input abstract val infrastructure: SetProperty<String>
+    @get:OutputFile abstract val stamp: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val problems = mutableListOf<String>()
+        val actualValues = actual.get()
+        val expectedValues = expected.get()
+        expectedValues.forEach { (flag, want) ->
+            val got = actualValues[flag]
+            if (got != want) problems += "$flag is ${got ?: "missing"}, brand-features.json says $want"
+        }
+        (actualValues.keys - expectedValues.keys - infrastructure.get()).forEach {
+            problems += "$it is a BuildConfig boolean that brand-features.json does not declare (add it as a feature or infrastructure)"
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException("Brand feature check failed for ${variantLabel.get()}:\n  - " + problems.joinToString("\n  - "))
+        }
+        stamp.get().asFile.writeText("ok\n" + expectedValues.toSortedMap().entries.joinToString("\n") { "${it.key}=${it.value}" } + "\n")
+    }
 }
 
 // Load local.properties for the Pushwoosh Device API Token (not committed).
@@ -211,47 +378,19 @@ android {
 
         buildConfigField("boolean", "PUSHWOOSH_ENABLED", "false")
         buildConfigField("String", "PUSHWOOSH_APP_ID", "\"\"")
-        // Player "No sound? Switch to stereo" action. Off by default; enabled per brand below while it is
-        // validated (GoatTV first), so the other brands ship no behaviour change from the shared code.
-        buildConfigField("boolean", "AUDIO_STEREO_RECOVERY", "false")
-        // Movies & Series: keep the customer's audio-track pick across mpv/ExoPlayer switches and reset it for
-        // every new item. Off by default; enabled per brand below while it is validated (GoatTV first).
-        buildConfigField("boolean", "VOD_AUDIO_SELECTION_CARRY", "false")
-        // Movies & Series: if the engine starts on a track identified as commentary/audio description, move
-        // to the normal soundtrack once. Off by default; enabled per brand below (GoatTV first).
-        buildConfigField("boolean", "VOD_MAIN_AUDIO_GUARD", "false")
-        // Live TV & Multiscreen (AUDIO-010): the same guard for live playback. Off by default; GoatTV first.
-        buildConfigField("boolean", "LIVE_MAIN_AUDIO_GUARD", "false")
-        // Live TV (AUDIO-002): rebuild after a dead-object audio error drops the output to PCM-only. Off by default.
-        buildConfigField("boolean", "AUDIO_OUTPUT_RECOVERY", "false")
-        // AUDIO-005: "Hardware decoding" reorders video decoders only, not audio ones. Off by default.
-        buildConfigField("boolean", "VIDEO_ONLY_DECODER_ORDER", "false")
-        // Series: remember the audio language a customer picks in a series (per profile, playlist and series) and
-        // prefer it on every later episode. Off by default; enabled per brand below (all four, approved together).
-        buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "false")
-        // Navigation: Favorites first in the rail, the football Sports icon, and (later phases) the tabbed
-        // Favorites and Search screens. Off by default; enabled per brand below (GoatTV first).
-        buildConfigField("boolean", "NAV_FAVORITES_SEARCH_TABS", "false")
+        // Customer feature flags: generated from app/brand-features.json (the defaults here; per-brand values in
+        // each brand flavor via brandFeatureFlags, build-type overrides via brandFeatureBuildTypeFlags). Never add a
+        // feature buildConfigField by hand — declare it in brand-features.json (docs/brand-features.md).
+        brandFeatureConfig.features.forEach { buildConfigField("boolean", it.flag, it.default.toString()) }
         buildConfigField("String", "FCM_SENDER_ID", "\"\"")
         buildConfigField("String", "DEFAULT_ACCENT", "\"TEAL\"")
         // Sports event channels (Phase C2): the brand sent as ?brand= to the Sports API. Empty = this
         // build never requests channel data (only flavors with a curated channel index set it).
         buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"\"")
-        // Device-side Sports layer (features/sports/live/SportsFeedFlags.kt), GoatTV brand only. All off here, so
-        // 5Star, AllAccess and Supreme TV never enable it; the goat flavor turns on overlay, hybrid, ESPN networking
-        // and SB-069 Option C channel match (4.6.3 customer activation) and the tutorialTest build type (GoatTV
-        // Test) turns them on for testing. Live requests still need the backend's remote grant.
-        buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "false")
-        buildConfigField("boolean", "SPORTS_FEED_HYBRID", "false")
-        buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "false")
-        buildConfigField("boolean", "SPORTS_FEED_CHANNEL_MATCH", "false")
-        // Sports fixture mode (saved ESPN scoreboards + mocked Option C answers, src/tutorialTest only): false in
-        // every build type except tutorialTest, where it is still OFF until switched on over adb.
-        buildConfigField("boolean", "SPORTS_FEED_FIXTURES", "false")
-        // Persistent device score cache (SportsScoreCache): false in EVERY build, GoatTV Test included, until written
-        // ESPN caching authorization is confirmed. Even where true it also needs the grant's `config.cacheEnabled` and
-        // a valid grant before anything is stored or shown. No adb or test override exists.
-        buildConfigField("boolean", "SPORTS_FEED_PERSIST", "false")
+        // The device-side Sports layer switches (SPORTS_FEED_OVERLAY/HYBRID, SPORTS_ESPN_NETWORK,
+        // SPORTS_FEED_CHANNEL_MATCH), SPORTS_FEED_FIXTURES and SPORTS_FEED_PERSIST are generated from
+        // brand-features.json above (GoatTV-only exception owned by the Sports project; fixtures tutorialTest-only;
+        // persist off everywhere until written caching authorization).
         // Diagnostic Center speed test: the ONE place the public test-file host is set (no credentials —
         // the objects are public). Production Cloudflare R2 custom domain; ping.bin and speedtest.bin are
         // derived from it (SpeedTestEndpoint). Never shown to customers or included in reports.
@@ -329,23 +468,11 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"GoatTV\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"goat\"")
-            // Customer Sports activation (owner-approved: customer-use authorization + privacy notice). GoatTV only;
-            // SportsFeedFlags also requires SPORTS_CHANNEL_BRAND == "goat". SPORTS_FEED_FIXTURES stays false here.
-            // Live device traffic still needs the backend SPORTS_DEVICE_FEED grant (fails closed; off = rollback).
-            buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "true")
-            buildConfigField("boolean", "SPORTS_FEED_HYBRID", "true")
-            buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "true")
-            buildConfigField("boolean", "SPORTS_FEED_CHANNEL_MATCH", "true")
-            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
+            // Feature flags from brand-features.json. Customer Sports activation stays GoatTV-only there (documented
+            // exception, owned by the Sports project); live device traffic still needs the backend grant.
+            brandFeatureFlags("goat")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"GoatTV\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
-            buildConfigField("boolean", "AUDIO_STEREO_RECOVERY", "true")
-            buildConfigField("boolean", "VOD_AUDIO_SELECTION_CARRY", "true")
-            buildConfigField("boolean", "VOD_MAIN_AUDIO_GUARD", "true")
-            buildConfigField("boolean", "LIVE_MAIN_AUDIO_GUARD", "true")
-            buildConfigField("boolean", "AUDIO_OUTPUT_RECOVERY", "true")
-            buildConfigField("boolean", "VIDEO_ONLY_DECODER_ORDER", "true")
-            buildConfigField("boolean", "NAV_FAVORITES_SEARCH_TABS", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"63340-520FF\"")
             buildConfigField("String", "FCM_SENDER_ID", "\"17825531376\"")
             signingConfig = signingConfigs.findByName("goat")
@@ -359,7 +486,7 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"5Star Ultra\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"fivestar\"")
-            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
+            brandFeatureFlags("fivestar")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"5Star-Ultra\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"60105-2EE07\"")
@@ -375,7 +502,7 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"Supreme TV\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"supreme\"")
-            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
+            brandFeatureFlags("supreme")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"Supreme-TV\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"C0AC0-30F51\"")
@@ -392,7 +519,7 @@ android {
             buildConfigField("String", "REPO_PATH", "\"retro0215/GoatTV\"")
             buildConfigField("String", "BRAND_UA", "\"AllAccess\"")
             buildConfigField("String", "SPORTS_CHANNEL_BRAND", "\"allaccess\"")
-            buildConfigField("boolean", "SERIES_AUDIO_MEMORY", "true")
+            brandFeatureFlags("allaccess")
             buildConfigField("String", "UPDATE_APK_PREFIX", "\"AllAccess\"")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "true")
             buildConfigField("String", "PUSHWOOSH_APP_ID", "\"2E521-83F80\"")
@@ -458,12 +585,9 @@ android {
             // GoatTV Test: device-side Sports layer wired (GoatTV brand only). Live ESPN requests and real Option C
             // channel match are BUILT IN here only, and still OFF at runtime until the backend grants them
             // (SPORTS_DEVICE_FEED=on -> `deviceFeed` on /sports/home + /sports/events; fail closed, 2-min grant).
-            buildConfigField("boolean", "SPORTS_FEED_OVERLAY", "true")
-            buildConfigField("boolean", "SPORTS_FEED_HYBRID", "true")
-            buildConfigField("boolean", "SPORTS_ESPN_NETWORK", "true")
-            buildConfigField("boolean", "SPORTS_FEED_CHANNEL_MATCH", "true")
-            // Fixture mode code and assets exist only in src/tutorialTest; default OFF (adb switch).
-            buildConfigField("boolean", "SPORTS_FEED_FIXTURES", "true")
+            // Fixture mode code and assets exist only in src/tutorialTest; default OFF (adb switch). The values come
+            // from the "buildTypes": { "tutorialTest": ... } entries in brand-features.json.
+            brandFeatureBuildTypeFlags("tutorialTest")
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "false")
             buildConfigField("String", "SUPABASE_URL", "\"${isolatedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
             buildConfigField("String", "SUPABASE_ANON_KEY", "\"${isolatedKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -604,6 +728,34 @@ androidComponents {
             variant.makeResValueKey("string", "isolated_test_app_name"),
             com.android.build.api.variant.ResValue("$label Test", "Launcher label of the isolated test APK"),
         )
+    }
+
+    // FOUR-BRAND-FEATURE-PARITY (BP2): every variant's final BuildConfig booleans must match brand-features.json.
+    // Runs before each variant builds (pre<Variant>Build), so a hand-set or missing feature flag fails the build.
+    onVariants { variant ->
+        val brand = variant.productFlavors.find { it.first == "brand" }?.second ?: ""
+        val buildType = variant.buildType ?: ""
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val expectedFlags = brandFeatureConfig.features.associate { f ->
+            f.flag to brandFeatureConfig.expected(f.flag, brand, buildType).toString()
+        }
+        val verify = tasks.register<VerifyBrandFeatures>("verifyBrandFeatures$variantName") {
+            group = "verification"
+            description = "Checks ${variant.name}'s feature flags against brand-features.json."
+            variantLabel.set(variant.name)
+            // Null only when buildConfig generation is off, which this app never does; an empty map then fails
+            // the check loudly instead of passing silently.
+            val fields = variant.buildConfigFields
+            if (fields != null) {
+                actual.set(fields.map { all -> all.filterValues { it.type == "boolean" }.mapValues { it.value.value.toString() } })
+            } else {
+                actual.set(emptyMap())
+            }
+            expected.set(expectedFlags)
+            infrastructure.set(brandFeatureConfig.infrastructure)
+            stamp.set(layout.buildDirectory.file("brandFeatures/${variant.name}.txt"))
+        }
+        tasks.matching { it.name == "pre${variantName}Build" }.configureEach { dependsOn(verify) }
     }
 
     // Disable google-services tasks for variants without Pushwoosh to prevent "missing JSON" errors.

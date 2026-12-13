@@ -1,5 +1,6 @@
 package tv.own.owntv.features.favorites
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -239,8 +240,9 @@ class FavoritesPhaseBTest {
 
     // ===== Brand isolation ========================================================================
 
-    @Test fun `favorites is reachable only where the nav flag is on`() {
-        assertEquals("on for GoatTV only", tv.own.owntv.BuildConfig.FLAVOR_brand == "goat", tv.own.owntv.BuildConfig.NAV_FAVORITES_SEARCH_TABS)
+    @Test fun `favorites is reachable in every brand, and only where the nav flag is on`() {
+        // BP1: shared by GoatTV, AllAccess, 5Star Ultra and Supreme TV (app/brand-features.json).
+        BrandFeatureManifest.assertSharedOn("NAV_FAVORITES_SEARCH_TABS")
         assertTrue(MainSection.FAVORITES in MainSection.browseOrderFor(favoritesEnabled = true))
         assertFalse(MainSection.FAVORITES in MainSection.browseOrderFor(favoritesEnabled = false))
         assertFalse(MainSection.FAVORITES in MainSection.dynamicVisible(true, true, true, favoritesEnabled = false))

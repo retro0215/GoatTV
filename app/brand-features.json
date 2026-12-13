@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "about": "Central brand feature configuration (FOUR-BRAND-FEATURE-PARITY, BP2). app/build.gradle.kts generates every feature BuildConfig flag from this file; brand flavors never set feature flags themselves. Rules and process: docs/brand-features.md.",
+  "brands": ["goat", "allaccess", "fivestar", "supreme"],
+  "primaryBrand": "goat",
+  "features": [
+    {
+      "flag": "NAV_FAVORITES_SEARCH_TABS",
+      "status": "shared",
+      "value": true,
+      "summary": "Navigation: Favorites first in the rail, football Sports icon, tabbed Favorites and Search screens.",
+      "approval": "Owner 2026-12-13 (BP1). GoatTV customers since 4.6.2."
+    },
+    {
+      "flag": "AUDIO_STEREO_RECOVERY",
+      "status": "shared",
+      "value": true,
+      "summary": "Player: 'No sound? Switch to stereo' action.",
+      "approval": "Owner 2026-12-13 (BP1). GoatTV customers since 4.6.2."
+    },
+    {
+      "flag": "VOD_AUDIO_SELECTION_CARRY",
+      "status": "shared",
+      "value": true,
+      "summary": "Movies & Series: keep the audio-track pick across mpv/ExoPlayer switches; reset it for every new item.",
+      "approval": "Owner 2026-12-13 (BP1). GoatTV customers since 4.6.2."
+    },
+    {
+      "flag": "VOD_MAIN_AUDIO_GUARD",
+      "status": "shared",
+      "value": true,
+      "summary": "Movies & Series: move once from a commentary/audio-description track to the main soundtrack.",
+      "approval": "Owner 2026-12-13 (BP1). GoatTV customers since 4.6.2."
+    },
+    {
+      "flag": "LIVE_MAIN_AUDIO_GUARD",
+      "status": "shared",
+      "value": true,
+      "summary": "Live TV and Multiscreen (AUDIO-010): the same main-audio guard for live playback.",
+      "approval": "Owner 2026-12-13 (BP1). GoatTV customers since 4.6.3."
+    },
+    {
+      "flag": "AUDIO_OUTPUT_RECOVERY",
+      "status": "shared",
+      "value": true,
+      "summary": "Live TV (AUDIO-002): rebuild after a dead-object audio error drops the output to PCM-only.",
+      "approval": "Owner 2026-12-13 (BP1). GoatTV customers since 4.6.3."
+    },
+    {
+      "flag": "VIDEO_ONLY_DECODER_ORDER",
+      "status": "shared",
+      "value": true,
+      "summary": "Player (AUDIO-005): 'Hardware decoding' reorders video decoders only, not audio ones.",
+      "approval": "Owner 2026-12-13 (BP1). GoatTV customers since 4.6.3."
+    },
+    {
+      "flag": "SERIES_AUDIO_MEMORY",
+      "status": "shared",
+      "value": true,
+      "summary": "Series: remember the audio language picked in a series (per profile, playlist and series).",
+      "approval": "Approved for all four brands together (4.6.3)."
+    },
+    {
+      "flag": "SPORTS_FEED_OVERLAY",
+      "status": "exception",
+      "default": false,
+      "brands": { "goat": true },
+      "buildTypes": { "tutorialTest": true },
+      "summary": "Sports device layer: live status overlay on backend games.",
+      "reason": "Owner approved customer activation for GoatTV only (b0fa0b92, 4.6.3). SportsFeedFlags also requires SPORTS_CHANNEL_BRAND == goat. Four-brand Sports parity is decided inside the Sports reliability project (Track A), not here.",
+      "approval": "Owner 2026-12-08 (GoatTV only).",
+      "releaseBlocking": true,
+      "resolution": "Sports project must promote this to shared or the owner must approve keeping it as a documented exception before the combined release."
+    },
+    {
+      "flag": "SPORTS_FEED_HYBRID",
+      "status": "exception",
+      "default": false,
+      "brands": { "goat": true },
+      "buildTypes": { "tutorialTest": true },
+      "summary": "Sports device layer: device-discovered games merged with backend games.",
+      "reason": "Same as SPORTS_FEED_OVERLAY.",
+      "approval": "Owner 2026-12-08 (GoatTV only).",
+      "releaseBlocking": true,
+      "resolution": "Decided in the Sports reliability project."
+    },
+    {
+      "flag": "SPORTS_ESPN_NETWORK",
+      "status": "exception",
+      "default": false,
+      "brands": { "goat": true },
+      "buildTypes": { "tutorialTest": true },
+      "summary": "Sports device layer: device scoreboard network requests (still need the backend grant).",
+      "reason": "Same as SPORTS_FEED_OVERLAY.",
+      "approval": "Owner 2026-12-08 (GoatTV only).",
+      "releaseBlocking": true,
+      "resolution": "Decided in the Sports reliability project."
+    },
+    {
+      "flag": "SPORTS_FEED_CHANNEL_MATCH",
+      "status": "exception",
+      "default": false,
+      "brands": { "goat": true },
+      "buildTypes": { "tutorialTest": true },
+      "summary": "Sports device layer: SB-069 Option C channel match for device-discovered games.",
+      "reason": "Same as SPORTS_FEED_OVERLAY.",
+      "approval": "Owner 2026-12-08 (GoatTV only).",
+      "releaseBlocking": true,
+      "resolution": "Decided in the Sports reliability project."
+    },
+    {
+      "flag": "SPORTS_FEED_FIXTURES",
+      "status": "shared",
+      "value": false,
+      "buildTypes": { "tutorialTest": true },
+      "summary": "Sports fixture mode (saved scoreboards, src/tutorialTest only). Off in every customer build; still off at runtime in tutorialTest until switched on over adb.",
+      "approval": "Test-only; never in a customer build."
+    },
+    {
+      "flag": "SPORTS_FEED_PERSIST",
+      "status": "shared",
+      "value": false,
+      "summary": "Persistent device score cache. Off in every build until written caching authorization is confirmed.",
+      "approval": "Off everywhere by owner rule."
+    }
+  ],
+  "infrastructure": {
+    "about": "BuildConfig booleans that are build plumbing, not customer features. They are set in app/build.gradle.kts and checked by name only.",
+    "flags": {
+      "DEBUG": "Android build type flag.",
+      "ISOLATED_TEST_BUILD": "True only in the tutorialTest build type (isolated side-by-side test APK).",
+      "PUSHWOOSH_ENABLED": "True in all four customer flavors, false in tutorialTest (no push in the isolated test APK).",
+      "DIAGNOSTIC_BUILD": "Opt-in local diagnostic APK (-PdiagnosticBuild=true); the same for every brand.",
+      "DEV_TOOLS": "Maintainer-only tools (owntv.devTools=true); off in CI and every published APK, the same for every brand."
+    }
+  },
+  "identity": {
+    "about": "Intentional brand-specific values: who the app is, how it is signed and updated, and its look. Every one is a documented exception; none of them is a feature.",
+    "buildConfig": {
+      "RELEASE_TAG_PREFIX": "Updater: the brand's GitHub release tag prefix (v, allaccess-v, 5star-v, supreme-v).",
+      "REPO_PATH": "Updater: release repository (retro0215/GoatTV for all four).",
+      "UPDATE_APK_PREFIX": "Updater: the brand's APK asset name prefix.",
+      "BRAND_UA": "Brand name sent as the HTTP user agent.",
+      "SPORTS_CHANNEL_BRAND": "Backend brand id sent to the Sports API.",
+      "PUSHWOOSH_APP_ID": "The brand's own Pushwoosh application.",
+      "FCM_SENDER_ID": "The brand's own Firebase sender.",
+      "DEFAULT_ACCENT": "Theme: default accent colour (Supreme TV uses RED)."
+    },
+    "sharedBuildConfig": {
+      "APPLICATION_ID": "Generated by AGP from the flavor's applicationId.",
+      "BUILD_TYPE": "Generated by AGP.",
+      "FLAVOR": "Generated by AGP.",
+      "FLAVOR_abi": "Generated by AGP.",
+      "FLAVOR_brand": "Generated by AGP.",
+      "VERSION_CODE": "Generated by AGP; the same for all four brands of a release.",
+      "VERSION_NAME": "Generated by AGP; the same for all four brands of a release.",
+      "SUPABASE_URL": "Backend project; the same for all brands (brand data is scoped by brand id).",
+      "SUPABASE_ANON_KEY": "Backend project key; the same for all brands.",
+      "TUTORIALS_STAGING_URL": "Debug-only staging catalog.",
+      "TUTORIALS_STAGING_ANON_KEY": "Debug-only staging catalog.",
+      "SPEED_TEST_BASE_URL": "Diagnostic Center speed-test host; the same for all brands.",
+      "TMDB_EDGE_KEY": "Metadata edge key when configured; the same for all brands."
+    },
+    "other": [
+      "applicationId (package name) and signing key per brand",
+      "Launcher icons, splash, wordmark, TV banner, app name and About text (src/<brand>/res)",
+      "Pushwoosh device API token, notification channel and banner (src/<brand>/java, src/<brand>/AndroidManifest.xml)",
+      "google-services.json per brand",
+      "Backend content scoped by brand id (Rooms, promotions, events, tutorials, channel catalog)"
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import android.media.AudioTrack
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -105,10 +106,9 @@ class AudioRecoveryPhase3CTest {
         assertTrue(r.shouldRebuildNow(audioLost = true))
     }
 
-    @Test fun `the recovery and the video-only decoder order are on for GoatTV only, and act that way in this build`() {
-        val goat = tv.own.owntv.BuildConfig.FLAVOR_brand == "goat"
-        assertEquals("on for GoatTV, off for the other brands", goat, tv.own.owntv.BuildConfig.AUDIO_OUTPUT_RECOVERY)
-        assertEquals("on for GoatTV, off for the other brands", goat, tv.own.owntv.BuildConfig.VIDEO_ONLY_DECODER_ORDER)
+    @Test fun `the recovery and the video-only decoder order are on for every brand, and act that way in this build`() {
+        // BP1: shared by all four brands (app/brand-features.json).
+        val goat = BrandFeatureManifest.assertSharedOn("AUDIO_OUTPUT_RECOVERY", "VIDEO_ONLY_DECODER_ORDER")
 
         // The real features with this brand's own settings (the tests above choose them).
         val recovery = AudioOutputRecovery(tv.own.owntv.BuildConfig.AUDIO_OUTPUT_RECOVERY)

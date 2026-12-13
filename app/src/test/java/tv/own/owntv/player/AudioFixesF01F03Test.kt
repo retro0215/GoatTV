@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import androidx.media3.common.util.UnstableApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,13 +168,10 @@ class AudioFixesF01F03Test {
 
     // ===== Brand isolation =========================================================================
 
-    @Test fun `GoatTV has the flags these fixes ride on, the other brands default off`() {
-        // Brand-aware so the suite also passes on AllAccess / 5Star / Supreme, where both flags are off.
-        val goat = tv.own.owntv.BuildConfig.FLAVOR_brand == "goat"
-        assertEquals(goat, tv.own.owntv.BuildConfig.VOD_AUDIO_SELECTION_CARRY)
-        assertEquals(goat, tv.own.owntv.BuildConfig.VOD_MAIN_AUDIO_GUARD)
-        val gradle = (File("build.gradle.kts").takeIf { it.exists() } ?: File("app/build.gradle.kts")).readText()
-        assertTrue(gradle.contains("""buildConfigField("boolean", "VOD_AUDIO_SELECTION_CARRY", "false")"""))
-        assertTrue(gradle.contains("""buildConfigField("boolean", "VOD_MAIN_AUDIO_GUARD", "false")"""))
+    @Test fun `every brand has the flags these fixes ride on`() {
+        // BP1: shared by GoatTV, AllAccess, 5Star Ultra and Supreme TV, generated from app/brand-features.json.
+        BrandFeatureManifest.assertSharedOn("VOD_AUDIO_SELECTION_CARRY", "VOD_MAIN_AUDIO_GUARD")
+        BrandFeatureManifest.assertNotHandWritten("VOD_AUDIO_SELECTION_CARRY")
+        BrandFeatureManifest.assertNotHandWritten("VOD_MAIN_AUDIO_GUARD")
     }
 }

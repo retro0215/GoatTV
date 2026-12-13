@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -176,8 +177,8 @@ class AudioPhase10HTest {
         assertTrue(p.contains("stereoRecovery.clear() // AUDIO-008: the session ends with the player"))
         assertTrue(p.contains("if (changed) stereoRecovery.clear()"))
         assertTrue("same rebuild as a Surround change, same position", p.substringAfter("fun recoverAudioAsStereo() {").substringBefore("\n    }\n").contains("reloadCurrentInPlace()"))
-        val gradle = (File("build.gradle.kts").takeIf(File::exists) ?: File("app/build.gradle.kts")).readText()
-        assertTrue("brand roll-out unchanged until verified on devices", gradle.contains("buildConfigField(\"boolean\", \"AUDIO_STEREO_RECOVERY\", \"false\")"))
+        // Brand roll-out: approved for all four brands (BP1), declared once in app/brand-features.json.
+        BrandFeatureManifest.assertSharedOn("AUDIO_STEREO_RECOVERY")
     }
 
     @Test fun `Phase 10H review - the tune answer fits the alarm receiver's goAsync budget`() {

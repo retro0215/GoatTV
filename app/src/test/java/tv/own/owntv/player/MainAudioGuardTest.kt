@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import tv.own.owntv.core.brand.BrandFeatureManifest
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -211,15 +212,9 @@ class MainAudioGuardTest {
 
     // --- Brand isolation ----------------------------------------------------------------------------
 
-    @Test fun `only the goat flavor enables the guard`() {
-        assertEquals("on for GoatTV only", tv.own.owntv.BuildConfig.FLAVOR_brand == "goat", tv.own.owntv.BuildConfig.VOD_MAIN_AUDIO_GUARD)
-        val text = (File("build.gradle.kts").takeIf { it.exists() } ?: File("app/build.gradle.kts")).readText()
-        val on = Regex("""buildConfigField\("boolean", "VOD_MAIN_AUDIO_GUARD", "true"\)""").findAll(text).toList()
-        assertEquals(1, on.size)
-        val goat = text.indexOf("create(\"goat\")", text.indexOf("productFlavors {"))
-        val next = listOf("create(\"fivestar\")", "create(\"supreme\")", "create(\"allaccess\")")
-            .map { text.indexOf(it, goat + 1) }.filter { it > 0 }.minOrNull() ?: text.length
-        assertTrue(on.single().range.first in goat until next)
-        assertTrue(text.contains("""buildConfigField("boolean", "VOD_MAIN_AUDIO_GUARD", "false")"""))
+    @Test fun `every brand enables the guard, from the central brand configuration`() {
+        // BP1: shared by GoatTV, AllAccess, 5Star Ultra and Supreme TV (app/brand-features.json).
+        BrandFeatureManifest.assertSharedOn("VOD_MAIN_AUDIO_GUARD")
+        BrandFeatureManifest.assertNotHandWritten("VOD_MAIN_AUDIO_GUARD")
     }
 }
