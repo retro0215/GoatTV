@@ -16,8 +16,9 @@ name: Release (four brands)
 #   publish     only when publish=true AND the confirmation matches AND the `four-brand-release` environment
 #               approves (configure required reviewers on that environment). Creates the four tags on the
 #               commit if absent, creates four DRAFT releases (invisible to the updater), then publishes all four
-#               (GoatTV last, as "latest"), then downloads the published assets and re-verifies them
-#               (post-release). If that fails, the four releases are turned back into drafts.
+#               (releases/latest stays on the brand it pointed at before), then downloads the published assets
+#               and re-verifies them (post-release). If that fails, the four releases are turned back into drafts.
+#               Then the four permanent per-brand download links (pre-release pointers) are moved to the new APKs.
 #
 # With publish=false (the default) this is a four-brand signed release candidate: artifacts only, no tag, no release.
 # Process, rollback and what each check enforces: docs/brand-release-workflow.md.
@@ -428,12 +429,23 @@ jobs:
               --notes-file "set/notes/$T.md" set/release-$B/*.apk
             CREATED+=("$T")
           done
-          # 2) Publish: the three other brands first (never "latest"), GoatTV last as "latest", so the repo's
-          #    releases/latest is deterministic. Customers' updaters select by tag prefix, not by "latest".
-          for B in allaccess fivestar supreme; do
-            gh release edit "$(field "$B" tag)" --draft=false --latest=false
+          # 2) Publish. Customers' updaters select by tag prefix, not by "latest". The repo's releases/latest
+          #    keeps pointing at the SAME brand as before this run, so the one generic
+          #    releases/latest/download/<Prefix>.apk link that works today (e.g. Downloader codes) keeps working.
+          #    No previous latest brand found: GoatTV. The permanent per-brand links are the pointer releases
+          #    (next step), never releases/latest.
+          PREV_LATEST=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || true)
+          case "$PREV_LATEST" in
+            allaccess-v[0-9]*) LATEST=allaccess ;;
+            5star-v[0-9]*) LATEST=fivestar ;;
+            supreme-v[0-9]*) LATEST=supreme ;;
+            *) LATEST=goat ;;
+          esac
+          echo "releases/latest stays on brand: $LATEST (was ${PREV_LATEST:-none})"
+          for B in goat allaccess fivestar supreme; do
+            [ "$B" = "$LATEST" ] || gh release edit "$(field "$B" tag)" --draft=false --latest=false
           done
-          gh release edit "$(field goat tag)" --draft=false --latest
+          gh release edit "$(field "$LATEST" tag)" --draft=false --latest
           trap - ERR
           echo "Published: $(for B in goat allaccess fivestar supreme; do printf '%s ' "$(field "$B" tag)"; done)"
 
@@ -453,6 +465,39 @@ jobs:
             for T in ${TAGS//,/ }; do gh release edit "$T" --draft=true || true; done
             exit 1
           fi
+
+      - name: Update the permanent per-brand download links (pointer releases)
+        # One fixed URL per brand that always serves the newest verified APK:
+        #   https://github.com/<repo>/releases/download/<pointer tag>/<Prefix>.apk  (+ <Prefix>-x86_64.apk)
+        # Pointer releases are PRE-RELEASES whose tags (goattv-latest, ...) never match an updater prefix
+        # (prefix + digit), so the in-app updater and releases/latest both ignore them. Runs only after the
+        # post-release verification passed. Each pointer is checked by SHA-256 against the versioned asset.
+        run: |
+          set -euo pipefail
+          PLAN=$(python3 .github/scripts/brand_release.py plan --version-name "$VERSION_NAME")
+          field() { python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(p["brands"][sys.argv[2]][sys.argv[3]])' "$PLAN" "$1" "$2"; }
+          mkdir -p pointer
+          for B in goat allaccess fivestar supreme; do
+            case "$B" in goat) PT=goattv-latest ;; allaccess) PT=allaccess-latest ;; fivestar) PT=5star-latest ;; supreme) PT=supreme-latest ;; esac
+            PX=$(field "$B" assetPrefix); T=$(field "$B" tag)
+            cp "set/release-$B/$PX-v$VERSION_NAME.apk" "pointer/$PX.apk"
+            cp "set/release-$B/$PX-x86_64-v$VERSION_NAME.apk" "pointer/$PX-x86_64.apk"
+            NOTES="Permanent download link for $(field "$B" releaseName | sed 's/ v[0-9.]*$//'). Currently: $T ($COMMIT)."
+            if gh release view "$PT" >/dev/null 2>&1; then
+              gh release upload "$PT" "pointer/$PX.apk" "pointer/$PX-x86_64.apk" --clobber
+              gh release edit "$PT" --prerelease --latest=false --notes "$NOTES"
+            else
+              gh release create "$PT" --target "$COMMIT" --prerelease --latest=false \
+                --title "$(field "$B" releaseName | sed 's/ v[0-9.]*$//') (latest download)" --notes "$NOTES" \
+                "pointer/$PX.apk" "pointer/$PX-x86_64.apk"
+            fi
+            for A in "$PX.apk" "$PX-x86_64.apk"; do
+              curl -fsSL -o "pointer/check-$A" "https://github.com/$GH_REPO/releases/download/$PT/$A"
+              [ "$(sha256sum < "pointer/check-$A")" = "$(sha256sum < "pointer/$A")" ] \
+                || { echo "::error::pointer $PT/$A does not serve the verified APK"; exit 1; }
+            done
+            echo "pointer $PT -> $T OK"
+          done
 
       - name: Upload the post-release report
         if: always()
