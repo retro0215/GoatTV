@@ -215,7 +215,7 @@ fun SportsFightDetails(event: SportsEvent, league: SportsLeague?, onDismiss: () 
                         }
                     }
                     Text(
-                        text = listOfNotNull(rememberStartLabel(event.startTimeMs), event.venueName).joinToString(sep),
+                        text = listOfNotNull(rememberEventStartLabel(event), event.venueName).joinToString(sep),
                         style = MaterialTheme.typography.bodyMedium, color = FightTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }

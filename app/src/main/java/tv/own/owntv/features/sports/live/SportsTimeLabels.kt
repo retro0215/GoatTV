@@ -21,6 +21,42 @@ internal object SportsTimeLabels {
         return offset
     }
 
+    /**
+     * "Today 7:30 PM" / "Tomorrow 1:00 PM" / "Sat, Oct 4 1:00 PM": [dayTime] (`%1$s %2$s`) of the local day word or
+     * [date], and [time]. [zone] must be the zone [time] and [date] format in (the device's zone in the app).
+     */
+    fun startLabel(
+        startMs: Long, nowMs: Long, zone: TimeZone,
+        time: (Long) -> String, date: (Long) -> String,
+        today: String, tomorrow: String, dayTime: String,
+    ): String {
+        val day = when (dayOffset(startMs, nowMs, zone)) {
+            0 -> today
+            1 -> tomorrow
+            else -> date(startMs)
+        }
+        return String.format(dayTime, day, time(startMs))
+    }
+
+    /**
+     * R1: a provider listing time, never presented as the start. One listed time → [single] (`TV listing %1$s`); listings
+     * that disagree ([range] earliest → latest) on the same local day → [rangeFormat] (`TV listing %1$s – %2$s`, the
+     * day on the first only); on different days → the latest listed time.
+     */
+    fun listingLabel(
+        range: LongRange, nowMs: Long, zone: TimeZone,
+        time: (Long) -> String, date: (Long) -> String,
+        today: String, tomorrow: String, dayTime: String,
+        single: String, rangeFormat: String,
+    ): String {
+        fun label(ms: Long) = startLabel(ms, nowMs, zone, time, date, today, tomorrow, dayTime)
+        return when {
+            range.first == range.last -> String.format(single, label(range.first))
+            dayOffset(range.first, range.last, zone) == 0 -> String.format(rangeFormat, label(range.first), time(range.last))
+            else -> String.format(single, label(range.last))
+        }
+    }
+
     /** BUG-031: milliseconds until the next local midnight (the next moment "Today" / "Tomorrow" can change). */
     fun millisUntilNextDay(nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Long {
         val next = Calendar.getInstance(zone).apply { timeInMillis = nowMs; truncateToDay(); add(Calendar.DAY_OF_YEAR, 1) }

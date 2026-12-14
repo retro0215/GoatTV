@@ -111,6 +111,10 @@
     <string name="sports_event_broadcasts">Where it’s on</string>
     <string name="sports_event_no_broadcasts">No broadcast information yet.</string>
     <string name="sports_event_starts">Starts <xliff:g id="time">%1$s</xliff:g></string>
+    <!-- A game's time taken from the TV provider's listings (often the pre-game show), not its official start; %1$s = day and time, e.g. "Today 5:30 PM". -->
+    <string name="sports_listing_time">TV listing <xliff:g id="time">%1$s</xliff:g></string>
+    <!-- TV listings that disagree: %1$s = earliest listed day and time, %2$s = latest listed time, e.g. "TV listing Today 5:30 PM – 6:00 PM". -->
+    <string name="sports_listing_time_range">TV listing <xliff:g id="from">%1$s</xliff:g> – <xliff:g id="to">%2$s</xliff:g></string>
     <string name="sports_event_at">at</string>
     <string name="sports_score_unknown">–</string>
     <string name="sports_list_separator">"  ·  "</string>

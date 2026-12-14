@@ -400,7 +400,7 @@ private fun LeaderBadge(leader: GameCenterLeader, size: Dp) {
 private fun InfoPanel(event: SportsEvent, preview: GameCenterPreview, modifier: Modifier) {
     val sep = stringResource(R.string.sports_list_separator)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-        val start = rememberStartLabel(event.startTimeMs)
+        val start = rememberEventStartLabel(event)
         when (preview.phase) {
             GameCenterPhase.UPCOMING, GameCenterPhase.INTERRUPTED -> Text(
                 text = start,

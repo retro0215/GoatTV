@@ -72,6 +72,17 @@ internal object SportsEventPresentation {
     fun fromTvListings(event: SportsEvent): Boolean = event.isListingOnly || event.sourceNote != null
 
     /**
+     * R1 (owner, 14 Dec 2026): the provider listing times to show INSTEAD of a start ("TV listing 5:30 PM"), earliest to
+     * latest; null when [SportsEvent.startTimeMs] is an official start (an ingested game, or a listing game the device
+     * feed confirmed, R3). An uncertain listing (`timeUncertain`) spans every listed time.
+     */
+    fun listingTimes(event: SportsEvent): LongRange? {
+        if (!event.startIsListing) return null
+        val all = if (event.timeUncertain) event.listedStartsMs + event.startTimeMs else listOf(event.startTimeMs)
+        return all.min()..all.max()
+    }
+
+    /**
      * Secondary line from the backend title for team events: leg ("1st Leg"), a shootout result
      * ("Toluca win 6-5 on penalties") or a round name. Title-only events use the title as their headline
      * instead, so they get no note.

@@ -143,7 +143,8 @@ class SportsPhase10GTest {
         assertEquals(1, SportsTimeLabels.dayOffset(start, beforeMidnight, zone))
         assertEquals("after midnight the same game is today", 0, SportsTimeLabels.dayOffset(start, beforeMidnight + wait, zone))
         val ui = src("features/sports/live/SportsEventUi.kt")
-        assertTrue(ui.contains("return remember(startMs, time, date, today, tomorrow, dayTime, day) {"))
+        // The label is keyed on the day (and, since the 14 Dec time audit, on the device zone too).
+        assertTrue(ui.contains("return remember(range, listing, time, date, today, tomorrow, dayTime, single, rangeFormat, day, zone.id) {"))
     }
 
     // ---- BUG-032 ----

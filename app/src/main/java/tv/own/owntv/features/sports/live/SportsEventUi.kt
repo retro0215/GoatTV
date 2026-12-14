@@ -525,7 +525,7 @@ fun EventStatusChip(event: SportsEvent) {
             }
         }
         SportsEventPresentation.Status.Scheduled -> Text(
-            text = rememberStartLabel(event.startTimeMs),
+            text = rememberEventStartLabel(event),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = CardText,
@@ -565,12 +565,27 @@ private const val MIDNIGHT_MARGIN_MS = 1_000L
 
 /** "Today 7:30 PM" / "Tomorrow 1:00 PM" / "Sat, Oct 4 1:00 PM" in the device's zone and locale. */
 @Composable
-fun rememberStartLabel(startMs: Long): String {
+fun rememberStartLabel(startMs: Long): String = rememberTimeLabel(startMs..startMs, listing = false)
+
+/**
+ * The start line of an event: its start ([rememberStartLabel]), or for a provider listing time (R1) "TV listing 5:30 PM"
+ * (or the listed range when the listings disagree), never presented as the start.
+ */
+@Composable
+fun rememberEventStartLabel(event: SportsEvent): String {
+    val listing = SportsEventPresentation.listingTimes(event)
+    return rememberTimeLabel(listing ?: (event.startTimeMs..event.startTimeMs), listing = listing != null)
+}
+
+@Composable
+private fun rememberTimeLabel(range: LongRange, listing: Boolean): String {
     val time = rememberSystemTimeFormatter()
     val date = rememberBestDateFormatter("EEEMMMd")
     val today = stringResource(R.string.sports_day_today)
     val tomorrow = stringResource(R.string.sports_day_tomorrow)
     val dayTime = stringResource(R.string.sports_day_time)
+    val single = stringResource(R.string.sports_listing_time)
+    val rangeFormat = stringResource(R.string.sports_listing_time_range)
     // BUG-031: the label was computed once per card, so it said "Tomorrow" all the next day. The current day is now
     // part of the key, and it ticks at local midnight (one wake-up per day, only while a card is on screen).
     val day by androidx.compose.runtime.produceState(SportsTimeLabels.dayKey(System.currentTimeMillis())) {
@@ -579,13 +594,12 @@ fun rememberStartLabel(startMs: Long): String {
             value = SportsTimeLabels.dayKey(System.currentTimeMillis())
         }
     }
-    return remember(startMs, time, date, today, tomorrow, dayTime, day) {
-        val day = when (SportsTimeLabels.dayOffset(startMs, System.currentTimeMillis())) {
-            0 -> today
-            1 -> tomorrow
-            else -> date(startMs)
-        }
-        String.format(dayTime, day, time(startMs))
+    // The device zone is part of the key: a zone change (auto time zone after boot, travel) re-labels the card.
+    val zone = java.util.TimeZone.getDefault()
+    return remember(range, listing, time, date, today, tomorrow, dayTime, single, rangeFormat, day, zone.id) {
+        val now = System.currentTimeMillis()
+        if (listing) SportsTimeLabels.listingLabel(range, now, zone, time, date, today, tomorrow, dayTime, single, rangeFormat)
+        else SportsTimeLabels.startLabel(range.first, now, zone, time, date, today, tomorrow, dayTime)
     }
 }
 
@@ -690,9 +704,10 @@ fun SportsEventDetails(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                val start = rememberStartLabel(event.startTimeMs)
+                val start = rememberEventStartLabel(event)
                 val info = listOfNotNull(
-                    if (event.status == SportsEventStatus.SCHEDULED) stringResource(R.string.sports_event_starts, start) else start,
+                    // A listing time is already labelled "TV listing …" (R1): never "Starts …".
+                    if (event.status == SportsEventStatus.SCHEDULED && !event.startIsListing) stringResource(R.string.sports_event_starts, start) else start,
                     event.venueName,
                     if (SportsEventPresentation.fromTvListings(event)) stringResource(R.string.sports_source_tv_listings) else null,
                 )
