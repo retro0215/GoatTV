@@ -130,7 +130,7 @@ val dataModule = module {
     // slate cache (survives navigation; last-known-good kept through failures). Event requests carry the
     // build's ?brand= (GoatTV: goat) so events include matched channels[]; the channel resolver verifies
     // every one against the user's ACTIVE Xtream source before it can be shown or played.
-    single { tv.own.owntv.features.sports.live.SportsApiClient(get()) }
+    single { tv.own.owntv.features.sports.live.SportsApiClient(get(), baseUrl = tv.own.owntv.BuildConfig.SPORTS_API_BASE_URL) }
     // Device-side Sports layer (scores / status / schedules for this device's own display): built into all four
     // brands; it runs only while the backend grants this brand the device feed (SportsFeedFlags, fails closed).
     single {

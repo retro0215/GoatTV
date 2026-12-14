@@ -436,6 +436,8 @@ android {
         // the objects are public). Production Cloudflare R2 custom domain; ping.bin and speedtest.bin are
         // derived from it (SpeedTestEndpoint). Never shown to customers or included in reports.
         buildConfigField("String", "SPEED_TEST_BASE_URL", "\"https://goattv-speed.net\"")
+        // Sports backend. Production value for every build; only GoatTV Test may override it (below).
+        buildConfigField("String", "SPORTS_API_BASE_URL", "\"https://goattv-sports-lnc6f.ondigitalocean.app\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -629,6 +631,14 @@ android {
             // Fixture mode code and assets exist only in src/tutorialTest; default OFF (adb switch). The values come
             // from the "buildTypes": { "tutorialTest": ... } entries in brand-features.json.
             brandFeatureBuildTypeFlags("tutorialTest")
+            // Isolated device tests against a LOCAL Sports test backend (adb reverse): `-Powntv.sportsTestBaseUrl=
+            // http://127.0.0.1:8787`. Loopback only; anything else fails the build. Unset = production backend.
+            (findProperty("owntv.sportsTestBaseUrl") as String?)?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->
+                require(Regex("^http://(127\\.0\\.0\\.1|localhost):[0-9]{2,5}$").matches(url)) {
+                    "owntv.sportsTestBaseUrl must be http://127.0.0.1:<port> or http://localhost:<port>"
+                }
+                buildConfigField("String", "SPORTS_API_BASE_URL", "\"$url\"")
+            }
             buildConfigField("boolean", "PUSHWOOSH_ENABLED", "false")
             buildConfigField("String", "SUPABASE_URL", "\"${isolatedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
             buildConfigField("String", "SUPABASE_ANON_KEY", "\"${isolatedKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
