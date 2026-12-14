@@ -155,7 +155,8 @@ internal object SportsSources {
 /**
  * Groups the playlist's sports categories into Sports rows: each matching category's channels go into its
  * section, in category order, each channel once per section (the first occurrence wins), and the sections
- * come out in their display order.
+ * come out in their display order. A category that names several leagues ([matchSportsSections]) is split by each
+ * channel's own name.
  *
  * PERF-006: the dedupe used to scan the section's whole list for every channel added (`list.none { … }`),
  * which is quadratic in the section size; this keeps one id set per section, so it is linear.
@@ -166,11 +167,22 @@ internal suspend fun buildSportsSections(
 ): List<SportsSectionData> {
     val sectionMap = LinkedHashMap<SportsSection, LinkedHashMap<Long, ChannelEntity>>()
     for ((id, name) in categories) {
-        val section = matchSportsSection(name) ?: continue
+        val sections = matchSportsSections(name)
+        if (sections.isEmpty()) continue
         val channels = channelsOf(id)
         if (channels.isEmpty()) continue
-        val byId = sectionMap.getOrPut(section) { LinkedHashMap() }
-        for (ch in channels) byId.putIfAbsent(ch.id, ch)
+        if (sections.size == 1) {
+            val byId = sectionMap.getOrPut(sections[0]) { LinkedHashMap() }
+            for (ch in channels) byId.putIfAbsent(ch.id, ch)
+            continue
+        }
+        // A category naming several leagues: each channel goes to the league its own name names (of those the category
+        // names). A channel that names none of them is left out of the league shelves (still in Live TV): filing it
+        // under the first league named is what put "NFL Multi Screen" channels on the NCAAF shelf.
+        for (ch in channels) {
+            val own = matchSportsSection(ch.name)?.takeIf { it in sections } ?: continue
+            sectionMap.getOrPut(own) { LinkedHashMap() }.putIfAbsent(ch.id, ch)
+        }
     }
     return SportsSection.entries.mapNotNull { sec ->
         sectionMap[sec]?.values?.toList()?.takeIf { it.isNotEmpty() }?.let { SportsSectionData(sec, it) }

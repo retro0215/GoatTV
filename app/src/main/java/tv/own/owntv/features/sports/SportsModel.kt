@@ -30,12 +30,12 @@ fun matchSportsSection(name: String): SportsSection? {
     if ("WNBA" in clean || "W N B A" in clean) return SportsSection.WNBA
 
     // 2. NCAAF / College Football (before NFL / generic football)
-    if ("NCAAF" in clean || "NCAA FOOTBALL" in clean || "COLLEGE FOOTBALL" in clean || "CFB" in clean) {
+    if ("NCAAF" in clean || "NCAA FOOTBALL" in clean || "COLLEGE FOOTBALL" in clean || hasWord(clean, "CFB")) {
         return SportsSection.NCAAF
     }
 
     // 3. NCAAB / College Basketball (before NBA)
-    if ("NCAAB" in clean || "NCAA BASKETBALL" in clean || "COLLEGE BASKETBALL" in clean || "CBB" in clean) {
+    if ("NCAAB" in clean || "NCAA BASKETBALL" in clean || "COLLEGE BASKETBALL" in clean || hasWord(clean, "CBB")) {
         return SportsSection.NCAAB
     }
 
@@ -67,7 +67,7 @@ fun matchSportsSection(name: String): SportsSection? {
     if ("SOCCER" in clean || "EPL" in clean || "PREMIER LEAGUE" in clean || "CHAMPIONS LEAGUE" in clean || "MLS" in clean || "LA LIGA" in clean || "SERIE A" in clean || "BUNDESLIGA" in clean || "LIGUE 1" in clean) {
         return SportsSection.SOCCER
     }
-    if ("FOOTBALL" in clean && !("NFL" in clean || "NCAA" in clean || "COLLEGE" in clean || "CFB" in clean || "AMERICAN" in clean)) {
+    if ("FOOTBALL" in clean && !("NFL" in clean || "NCAA" in clean || "COLLEGE" in clean || hasWord(clean, "CFB") || "AMERICAN" in clean)) {
         return SportsSection.SOCCER
     }
 
@@ -82,4 +82,20 @@ fun matchSportsSection(name: String): SportsSection? {
     }
 
     return null
+}
+
+/** [word] as a whole word of the cleaned (A-Z, 0-9, single spaces) name: "CFB" never matches inside another word. */
+private fun hasWord(clean: String, word: String): Boolean = clean.split(' ').any { it == word }
+
+/** Separators a provider uses to name several leagues in one category ("NFL & NCAAF Multi Screen", "NBA / WNBA"). */
+private val LEAGUE_SEPARATOR = Regex("\\s*(?:&|/|\\+|,|\\bAND\\b)\\s*", RegexOption.IGNORE_CASE)
+
+/**
+ * Every Sports section a category name names, in name order. A mixed provider category ("NFL & NCAAF Multi Screen 🏈",
+ * 13 Dec 2026 capture: 20 NFL multi-screen channels) names two leagues; [matchSportsSection] alone stops at its first
+ * rule (NCAAF before NFL), which filed every NFL channel on the NCAAF shelf. One section for an ordinary name.
+ */
+fun matchSportsSections(name: String): List<SportsSection> {
+    val parts = name.split(LEAGUE_SEPARATOR).mapNotNull { matchSportsSection(it) }.distinct()
+    return if (parts.size > 1) parts else listOfNotNull(matchSportsSection(name))
 }
