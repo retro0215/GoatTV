@@ -214,6 +214,35 @@ class SportsFastScoresTest {
         assertTrue(r.access.budget.tryTake(r.clock())) // and the summary gets it
     }
 
+    /** Game Stats priority (owner 14 Dec 2026): a waiting viewer-requested summary holds every scoreboard request back. */
+    @Test fun theScoreboardDefersWhileAViewerRequestedSummaryWaitsThenResumes() = runTest {
+        val r = rig { liveBoard() }
+        r.read()
+        start(r)
+        advanceTimeBy(3 * min); runCurrent() // today's leagues are in; live re-polls keep coming due
+        r.access.beginInteractive()
+        val before = r.t.urls.size
+        advanceTimeBy(min); runCurrent()
+        assertEquals("no scoreboard request while the summary waits", before, r.t.urls.size)
+        assertTrue(r.access.budget.tryTake(r.clock())) // the summary gets the token
+        r.access.endInteractive()
+        advanceTimeBy(15 * sec); runCurrent()
+        assertTrue("live-score sync resumes", r.t.urls.size > before)
+    }
+
+    @Test fun onceTodaysLeaguesAreInATokenIsAlwaysLeftForASummary() = runTest {
+        val r = rig { liveBoard() }
+        r.read()
+        start(r)
+        advanceTimeBy(3 * min); runCurrent()
+        val before = r.t.urls.size
+        repeat(40) {
+            advanceTimeBy(7 * sec); runCurrent()
+            assertEquals("a token is waiting for a summary", 0L, r.access.budget.millisUntilToken(r.clock()))
+        }
+        assertTrue("the scoreboard still polls: ${r.t.urls.size - before}", r.t.urls.size - before >= 20)
+    }
+
     @Test fun refusalStopsEverythingAndDropsEveryAnswer() = runTest {
         val r = rig { liveBoard() }
         r.read()
@@ -263,7 +292,9 @@ class SportsFastScoresTest {
         job.cancel() // Sports left the screen while the answers were on the wire
         advanceTimeBy(10 * sec); runCurrent()
         start(r)
-        advanceTimeBy(1 * sec); runCurrent()
+        // today at once; the other day when the next token frees (Game Stats priority keeps one token in the bucket
+        // once today is in)
+        advanceTimeBy(12 * sec); runCurrent()
         assertTrue(r.t.urls.drop(first.size).containsAll(first.take(2)))
     }
 

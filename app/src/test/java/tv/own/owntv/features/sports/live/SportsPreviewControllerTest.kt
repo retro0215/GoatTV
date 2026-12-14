@@ -122,4 +122,44 @@ class SportsPreviewControllerTest {
         assertFalse(controller.mode.value is SportsPreviewMode.EventVideo)
         assertEquals(3000L, SportsPreviewMode.EVENT_VIDEO_SETTLE_MS)
     }
+
+    // ---- Game Stats priority (owner 14 Dec 2026) ----
+
+    private fun holding(held: GameCenterDetail) = object : GameCenterDetailSource {
+        override suspend fun fetch(eventId: String): GameCenterFetch = source.fetch(eventId)
+        override fun cached(eventId: String): GameCenterDetail? = held.takeIf { it.eventId == eventId }
+    }
+
+    private val withStats = detail("evt_a").copy(lineScore = GameCenterLineScore.of(listOf("1", "2"), listOf("7", "3"), listOf("0", "14")))
+
+    @Test
+    fun `a detail the source still holds is shown at once and refreshed right after the settle`() {
+        val c = SportsPreviewController(scope, holding(withStats), detailWait = GameCenterTestData.skipSettleOnly)
+        c.onEventFocused(ev("evt_a"))
+        val shown = c.detail.value as GameCenterDetailState.Ready
+        assertEquals(withStats.lineScore, shown.detail.lineScore) // Game stats at once, before any answer
+        assertEquals(listOf("evt_a"), source.requested) // and the fresh one is asked
+        val fresh = withStats.copy(lineScore = GameCenterLineScore.of(listOf("1", "2", "3"), listOf("7", "3", "0"), listOf("0", "14", "3")))
+        source.pending.getValue("evt_a").complete(fresh)
+        assertEquals(fresh.lineScore, (c.detail.value as GameCenterDetailState.Ready).detail.lineScore)
+    }
+
+    @Test
+    fun `opening Game Details asks again at once when its stats are still to come`() {
+        controller.onEventFocused(ev("evt_a"))
+        // A snapshot without Game stats, to be refreshed in 30 s (the old re-ask): the loop waits.
+        source.pending.getValue("evt_a").complete(detail("evt_a").copy(refreshAfterMs = 30_000L))
+        assertEquals(listOf("evt_a"), source.requested)
+        controller.setModalOpen(true) { ev(it) }
+        assertEquals(listOf("evt_a", "evt_a"), source.requested) // now, not 30 s later
+        assertTrue(controller.detail.value is GameCenterDetailState.Ready) // what was shown stays meanwhile
+    }
+
+    @Test
+    fun `opening Game Details with its stats shown asks nothing more`() {
+        controller.onEventFocused(ev("evt_a"))
+        source.pending.getValue("evt_a").complete(withStats.copy(refreshAfterMs = 30_000L))
+        controller.setModalOpen(true) { ev(it) }
+        assertEquals(listOf("evt_a"), source.requested)
+    }
 }

@@ -41,8 +41,13 @@ class EspnGameCenterTest {
     private var allowed = true
     private val ref = SportsEspnRefs.Ref("nba", "401909452", NativeMatchState.POST, now - 3 * 3_600_000L)
 
+    /** Every token wait the client makes, in ms (virtual: it only moves [now]). */
+    private val waits = mutableListOf<Long>()
+    /** Runs at each virtual wait step (a scoreboard trying to take a token meanwhile). */
+    private var duringWait: () -> Unit = {}
+
     private fun client(t: EspnTransport, access: EspnAccess = EspnAccess(EspnRequestBudget(6, 3))) =
-        EspnSummaryClient(t, access, { allowed }, { now }, settle = {})
+        EspnSummaryClient(t, access, { allowed }, { now }, settle = {}, sleep = { ms -> waits += ms; now += ms; duringWait() })
 
     @Before fun setUp() = SportsEspnRefs.clear()
     @After fun tearDown() = SportsEspnRefs.clear()
@@ -114,16 +119,115 @@ class EspnGameCenterTest {
         assertEquals(EspnSummary.Phase.LIVE, got.summary.phase)
     }
 
+    /**
+     * WAS: with the burst spent by the scoreboard the summary got nothing ("summary nfl none: budget") and the Game
+     * Center asked again 30 s later. Game Stats priority (owner 14 Dec 2026): it waits for the NEXT token (one every
+     * 10 s at 6 a minute) and gets it; the total stays within the shared budget.
+     */
     @Test fun summariesShareTheSixPerMinuteBudgetWithTheScoreboard() = runBlocking {
         val access = EspnAccess(EspnRequestBudget(6, 3))
         val t = Espn { saved("nba") }
         val c = client(t, access)
+        val start = now
         repeat(3) { assertTrue(access.budget.tryTake(now)) } // the scoreboard spent the burst
-        assertEquals(EspnSummaryClient.Result.None, c.summary(ref, evt))
-        assertTrue(t.urls.isEmpty())
-        now += 10_000 // one token back
         assertTrue(c.summary(ref, evt) is EspnSummaryClient.Result.Got)
         assertEquals(1, t.urls.size)
+        assertTrue("served when the next token freed: ${now - start} ms", now - start <= 10_000)
+        assertFalse(access.budget.tryTake(now)) // nothing beyond the budget was spent
+    }
+
+    @Test fun aViewerRequestedSummaryGoesFirstWhileTheScoreboardYieldsEveryToken() = runBlocking {
+        val access = EspnAccess(EspnRequestBudget(6, 3))
+        val t = Espn { withState("in", "STATUS_IN_PROGRESS") }
+        val c = client(t, access)
+        // Routine scoreboard traffic drained the bucket (its own keep rules, during the first load).
+        while (access.budget.tryTake(now, keep = access.scoreboardKeep(now, loading = true))) Unit
+        var scoreboardTook = 0
+        var sawPending = false
+        duringWait = {
+            sawPending = sawPending || access.interactivePending
+            // the scoreboard keeps trying every wait step: it must defer while the summary waits
+            if (access.budget.tryTake(now, keep = access.scoreboardKeep(now, loading = true))) scoreboardTook++
+        }
+        val start = now
+        val got = c.summary(ref.copy(state = NativeMatchState.IN), evt)
+        assertTrue(got is EspnSummaryClient.Result.Got)
+        assertEquals(1, t.urls.size)
+        assertTrue(sawPending)
+        assertEquals("scoreboard deferred while the summary waited", 0, scoreboardTook)
+        assertTrue("within one token interval: ${now - start} ms", now - start <= 10_000)
+        assertFalse(access.interactivePending) // the scoreboard is free again
+    }
+
+    @Test fun theScoreboardLeavesAReservedTokenSoASummaryNeedsNoWait() = runBlocking {
+        val access = EspnAccess(EspnRequestBudget(6, 3))
+        val t = Espn { saved("nba") }
+        val c = client(t, access)
+        var scoreboard = 0
+        // After today's first answers the scheduled scoreboard keeps INTERACTIVE_RESERVE for summaries.
+        while (access.budget.tryTake(now, keep = access.scoreboardKeep(now, reserve = EspnAccess.INTERACTIVE_RESERVE))) scoreboard++
+        assertEquals(2, scoreboard)
+        assertTrue(c.summary(ref, evt) is EspnSummaryClient.Result.Got)
+        assertTrue("no wait: $waits", waits.isEmpty())
+    }
+
+    @Test fun theReserveNeverStopsTheScoreboardAtARemoteBurstOfOne() {
+        val access = EspnAccess(EspnRequestBudget(6, 3, limits = { 6 to 1 }))
+        assertEquals(0, access.scoreboardKeep(now, reserve = EspnAccess.INTERACTIVE_RESERVE))
+        access.detailWanted(now)
+        assertEquals(0, access.scoreboardKeep(now))
+        assertTrue(access.budget.tryTake(now, keep = access.scoreboardKeep(now, reserve = 1)))
+    }
+
+    @Test fun aTokenTooFarAwayIsNotWaitedForButAskedAgainWhenItFrees() = runBlocking {
+        val access = EspnAccess(EspnRequestBudget(6, 3, limits = { 2 to 1 })) // remotely lowered: one token per 30 s
+        val t = Espn { saved("nba") }
+        val c = client(t, access)
+        assertTrue(access.budget.tryTake(now))
+        assertEquals(EspnSummaryClient.Result.None, c.summary(ref, evt))
+        assertTrue("no long wait: $waits", waits.sum() <= EspnSummaryClient.MAX_TOKEN_WAIT_MS)
+        val retry = c.retryInMs()!!
+        assertTrue("retry when the token frees, not a fixed 30 s: $retry", retry in 1_000L..30_000L)
+        assertFalse(access.interactivePending)
+        now += retry
+        assertTrue(c.summary(ref, evt) is EspnSummaryClient.Result.Got)
+    }
+
+    @Test fun backingOffOrRefusedMeansNoRetrySoon() = runBlocking {
+        val access = EspnAccess(EspnRequestBudget(6, 3))
+        val c = client(Espn(code = 429, retryAfter = 600) { "" }, access)
+        c.summary(ref, evt)
+        assertNull(c.retryInMs())
+    }
+
+    @Test fun theLastSummaryIsShownAtOnceWhileAFreshOneIsAsked() = runBlocking {
+        val t = Espn { withState("in", "STATUS_IN_PROGRESS") }
+        val live = ref.copy(state = NativeMatchState.IN)
+        val src = DeviceSummaryGameCenterSource(Backend(GameCenterFetch.Failed()), client(t), { true }, { live }, { now })
+        assertNull("nothing held yet", src.cached(dev))
+        src.fetch(dev)
+        assertEquals(1, t.urls.size)
+        now += 60_000 // past the 25 s live reuse: a fetch would ask again ...
+        val held = src.cached(dev)!! // ... but the held summary shows at once, with no request
+        assertEquals(1, t.urls.size)
+        assertEquals(dev, held.eventId)
+        assertEquals(GameCenterPhase.LIVE, held.phase)
+        assertTrue(held.fromDevice)
+        assertFalse(held.stale)
+        now += 60_000
+        assertTrue("an older live summary is marked possibly delayed", src.cached(dev)!!.stale)
+        allowed = false
+        assertNull("never once the grant is off", src.cached(dev))
+    }
+
+    @Test fun aHeldSummaryOfAnEarlierStateIsNotShown() = runBlocking {
+        val t = Espn { withState("pre", "STATUS_SCHEDULED") }
+        var r = ref.copy(state = NativeMatchState.PRE)
+        val src = DeviceSummaryGameCenterSource(Backend(GameCenterFetch.Failed()), client(t), { true }, { r }, { now })
+        src.fetch(dev)
+        assertTrue(src.cached(dev) != null)
+        r = ref.copy(state = NativeMatchState.IN) // the scoreboard now says live
+        assertNull(src.cached(dev))
     }
 
     @Test fun anOpenGameCenterIsLeftATokenButTheScoreboardIsNeverStarved() = runBlocking {
@@ -240,18 +344,21 @@ class EspnGameCenterTest {
         assertTrue(source(Backend(pending), Espn(code = 500) { "" }).fetch(dev) is GameCenterFetch.Failed)
     }
 
-    @Test fun aBudgetShortSummaryIsAskedAgainIn30sNotOnTheBackendsSchedule() = runBlocking {
+    @Test fun aBudgetShortSummaryIsAskedAgainWhenATokenFreesNotOnTheBackendsSchedule() = runBlocking {
         // Device check 6 Dec: a stale PREGAME snapshot of a live game carried a 120 s hint, so the device summary
         // waited two minutes after a budget miss; a final's snapshot without a hint was never asked again.
+        // WAS: asked again in 30 s. Game Stats priority (14 Dec): when no token came in time (here the clock stands
+        // still), asked again when the next token frees (10 s at 6 a minute).
         val access = EspnAccess(EspnRequestBudget(6, 3))
         val t = Espn { saved("nba") }
         for (hint in listOf(120_000L, null)) {
             val behind = GameCenterFetch.Loaded(GameCenterDetail(evt, GameCenterAvailability.AVAILABLE, phase = GameCenterPhase.UPCOMING, refreshAfterMs = hint))
             repeat(3) { access.budget.tryTake(now) } // the scoreboard spent the burst
-            val s = DeviceSummaryGameCenterSource(Backend(behind), client(t, access), { true }, { ref }, { now })
+            val frozen = EspnSummaryClient(t, access, { allowed }, { now }, settle = {}, sleep = {})
+            val s = DeviceSummaryGameCenterSource(Backend(behind), frozen, { true }, { ref }, { now })
             val got = s.fetch(evt) as GameCenterFetch.Loaded
             assertEquals(GameCenterPhase.UPCOMING, got.detail.phase)
-            assertEquals(30_000L, got.detail.refreshAfterMs)
+            assertEquals(10_000L, got.detail.refreshAfterMs)
         }
         assertTrue(t.urls.isEmpty())
     }
@@ -293,15 +400,16 @@ class EspnGameCenterTest {
     @Test fun aLiveSummaryThatCouldNotBeRefreshedIsMarkedDelayed() = runBlocking {
         val access = EspnAccess(EspnRequestBudget(6, 3))
         val t = Espn { withState("in", "STATUS_IN_PROGRESS") }
-        val s = DeviceSummaryGameCenterSource(Backend(GameCenterFetch.Failed()), EspnSummaryClient(t, access, { true }, { now }, settle = {}), { true },
+        val s = DeviceSummaryGameCenterSource(Backend(GameCenterFetch.Failed()), EspnSummaryClient(t, access, { true }, { now }, settle = {}, sleep = {}), { true },
             { ref.copy(state = NativeMatchState.IN) }, { now })
         assertFalse((s.fetch(evt) as GameCenterFetch.Loaded).detail.stale)
         now += 100_000
-        repeat(3) { access.budget.tryTake(now) } // budget spent elsewhere
+        repeat(3) { access.budget.tryTake(now) } // budget spent elsewhere (and no token frees: the clock stands still)
         val late = s.fetch(evt) as GameCenterFetch.Loaded
         assertEquals(1, t.urls.size)
         assertTrue(late.detail.stale)
-        assertEquals(30_000L, late.detail.refreshAfterMs)
+        // WAS 30 s: asked again when the next token frees (10 s at 6 a minute)
+        assertEquals(10_000L, late.detail.refreshAfterMs)
     }
 
     // ---- which ESPN game an event is ------------------------------------------------------------------------

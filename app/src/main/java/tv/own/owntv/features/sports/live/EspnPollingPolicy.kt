@@ -75,6 +75,13 @@ object EspnPollingPolicy {
 /**
  * Everything every device ESPN request shares (scoreboard feed and Game Center summaries): the one [budget]
  * (6 a minute), the refusal stop (401/403: nothing more for the rest of the process) and the 429 back-off.
+ *
+ * Game Stats priority (owner 14 Dec 2026): a summary the viewer asked for (the focused game's Game Center, Game
+ * Details / Game stats) goes before routine scoreboard refreshes, without raising the total rate:
+ *  - the scheduled scoreboard always leaves [INTERACTIVE_RESERVE] token in the bucket once today's leagues are in
+ *    ([scoreboardKeep] with a reserve), so a summary usually finds a token at once;
+ *  - while a summary waits for a token ([beginInteractive] .. [endInteractive]) the scoreboard takes none at all
+ *    ([YIELD]), so the next token that frees is the summary's; the scoreboard is woken when it is done.
  */
 class EspnAccess(val budget: EspnRequestBudget = EspnRequestBudget.Unlimited) {
     @Volatile var refused: Boolean = false
@@ -83,6 +90,10 @@ class EspnAccess(val budget: EspnRequestBudget = EspnRequestBudget.Unlimited) {
         private set
     /** Last time an open Game Center asked for a summary: the scoreboard then leaves it one token. */
     @Volatile private var detailWantedAtMs: Long = Long.MIN_VALUE
+    /** Summaries waiting for a token right now: the scoreboard yields every token to them meanwhile. */
+    private val interactiveWaiting = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Called when the last waiting summary is done (the scheduled scoreboard wakes at once instead of at its next retry). */
+    @Volatile var onInteractiveDone: (() -> Unit)? = null
 
     fun blocked(now: Long): Boolean = refused || now < backoffUntilMs
 
@@ -96,8 +107,37 @@ class EspnAccess(val budget: EspnRequestBudget = EspnRequestBudget.Unlimited) {
 
     fun detailWanted(now: Long) { detailWantedAtMs = now }
 
-    /** Tokens the scoreboard must leave for an open Game Center (one, while one asked within the last minute). */
-    fun scoreboardKeep(now: Long): Int = if (detailWantedAtMs != Long.MIN_VALUE && now - detailWantedAtMs in 0 until 60_000L) 1 else 0
+    /** A viewer-requested summary is waiting for a token: the scoreboard takes none until [endInteractive]. */
+    fun beginInteractive() { interactiveWaiting.incrementAndGet() }
+
+    fun endInteractive() {
+        if (interactiveWaiting.decrementAndGet() <= 0) {
+            interactiveWaiting.set(0)
+            runCatching { onInteractiveDone?.invoke() }
+        }
+    }
+
+    val interactivePending: Boolean get() = interactiveWaiting.get() > 0
+
+    /**
+     * Tokens the scoreboard must leave in the bucket: everything ([YIELD]) while a viewer-requested summary waits;
+     * otherwise none while [loading] today's leagues, else the larger of [reserve] and one for a Game Center that asked
+     * within the last minute -- never so many that the scoreboard could not run at the current burst.
+     */
+    fun scoreboardKeep(now: Long, loading: Boolean = false, reserve: Int = 0): Int {
+        if (interactivePending) return YIELD
+        if (loading) return 0
+        val recent = detailWantedAtMs != Long.MIN_VALUE && now - detailWantedAtMs in 0 until 60_000L
+        val want = maxOf(reserve, if (recent) 1 else 0)
+        return want.coerceAtMost((budget.burstNow() - 1).coerceAtLeast(0))
+    }
+
+    companion object {
+        /** A scoreboard "keep" no bucket can satisfy: it takes nothing while a summary waits. */
+        const val YIELD = 1_000
+        /** Tokens the scheduled scoreboard always leaves for a viewer-requested summary (after today's first answers). */
+        const val INTERACTIVE_RESERVE = 1
+    }
 }
 
 /**
@@ -138,6 +178,10 @@ class EspnRequestBudget(
         credit -= TOKEN
         return true
     }
+
+    /** The burst in force now (remote reductions applied); [Int.MAX_VALUE] when unlimited. */
+    @Synchronized
+    fun burstNow(): Int = if (unlimited) Int.MAX_VALUE else rate().second
 
     /** Milliseconds until [tryTake] with [keep] can succeed (0 = now; [Long.MAX_VALUE] = never at this burst). Takes nothing. */
     @Synchronized

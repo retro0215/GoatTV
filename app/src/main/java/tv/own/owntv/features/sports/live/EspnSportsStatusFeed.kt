@@ -96,6 +96,10 @@ class EspnSportsStatusFeed(
     private val authorizedForMs: () -> Long = { Long.MAX_VALUE },
 ) : SportsStatusFeed {
     private val mutex = Mutex()
+    init {
+        // A viewer-requested summary that held the scoreboard back is done: pick the next league-day now.
+        if (scheduled) access.onInteractiveDone = { wakeSignal.trySend(Unit) }
+    }
     /** [restored]: read back from the persistent cache, not asked in this process yet. */
     private class LeagueCache(val atMs: Long, val matches: List<NativeSportsMatch>, val restored: Boolean = false)
     /** One cache entry / attempt time per league and ESPN day (yyyy-MM-dd, US/Eastern). */
@@ -471,10 +475,12 @@ class EspnSportsStatusFeed(
         val best = due.minWithOrNull(order(focus, isActive, cfg, now))
             ?: return Pick.Wait(nextDue.coerceIn(IDLE_WAIT_MS, MAX_WAIT_MS))
         val path = EspnScoreboard.pathFor(best.league) ?: return Pick.Wait(IDLE_WAIT_MS)
-        // While today's active leagues are still loading, the preview pane's Game Center gets no reserved token;
-        // after that, an open Game Center keeps one (its statistics stay on demand and timely).
+        // Game Stats priority: while a viewer-requested summary waits for a token the scoreboard takes none (it is woken
+        // when the summary is done). Otherwise, once today's active leagues are in, one token always stays in the bucket
+        // for a summary, so Game stats open at once; the sustained rate is unchanged (the reserve only lowers the burst
+        // the scoreboard itself can spend). While today is still loading nothing is held back.
         val todayPending = all.any { isActive(it.league) && it.today && it.key !in lastAttemptMs }
-        val keep = if (todayPending) 0 else access.scoreboardKeep(now)
+        val keep = access.scoreboardKeep(now, loading = todayPending, reserve = EspnAccess.INTERACTIVE_RESERVE)
         if (!access.budget.tryTake(now, keep)) {
             val ms = access.budget.millisUntilToken(now, keep)
             return Pick.Wait(if (ms == Long.MAX_VALUE) TOKEN_RETRY_MS else ms.coerceIn(MIN_WAIT_MS, TOKEN_RETRY_MS))

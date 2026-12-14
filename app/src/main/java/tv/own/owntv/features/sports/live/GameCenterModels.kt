@@ -166,6 +166,12 @@ sealed interface GameCenterFetch {
 fun interface GameCenterDetailSource {
     suspend fun fetch(eventId: String): GameCenterFetch
 
+    /**
+     * A detail for [eventId] already held in memory (any age), shown at once while [fetch] asks for a fresh one; null
+     * when there is none. Never does I/O.
+     */
+    fun cached(eventId: String): GameCenterDetail? = null
+
     companion object {
         /** No Game Center backend: every event is UNAVAILABLE without any I/O (tests, unsupported setups). */
         val None = GameCenterDetailSource { id -> GameCenterFetch.Loaded(GameCenterDetail(id, GameCenterAvailability.UNAVAILABLE)) }

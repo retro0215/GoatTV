@@ -63,6 +63,8 @@ class SportsPreviewController(
 
     private var detailJob: Job? = null
     private var videoJob: Job? = null
+    /** A Game Center request is on its way now (not waiting between requests). */
+    private var detailFetching = false
 
     /** Game Center responses for this Sports session (in memory only; freshness = backend refresh hint). */
     private val detailCache = GameCenterSessionCache(clock)
@@ -114,6 +116,10 @@ class SportsPreviewController(
                 autoVideo = false
                 _mode.value = SportsPreviewMode.EventGameCenter(current.eventId)
             }
+            // Game Stats priority: Game Details opened while its detail is missing or waiting for a retry asks again
+            // now (what is held stays on screen meanwhile), never at the end of the earlier retry wait.
+            val id = modalEventId
+            if (id != null && visible && !detailFetching && needsDetailNow(id)) loadDetail(id, immediate = true)
             return
         }
         val id = modalEventId
@@ -265,24 +271,33 @@ class SportsPreviewController(
      * request and the schedule; a late response for another event is never shown. Failures keep
      * whatever is shown (last good detail, or the basic event) and retry only on the normal schedule.
      */
-    private fun loadDetail(eventId: String) {
+    private fun loadDetail(eventId: String, immediate: Boolean = false) {
         detailJob?.cancel()
-        val cached = detailCache.get(eventId)
+        detailFetching = false
+        // Game Stats at once: with nothing from this session, a detail the source still holds in memory (the last
+        // device summary of this game) is shown now and refreshed right after the settle, as for a first request.
+        val cached = detailCache.get(eventId) ?: heldBySource(eventId)?.let { held ->
+            detailCache.put(held.copy(refreshAfterMs = 0L), deviceAllowed())
+            detailCache.get(eventId)
+        }
         _detail.value = cached?.let { stateFor(it.detail) } ?: GameCenterDetailState.Pending(eventId)
         if (!visible) return // BUG-022: no request while Sports is off screen; [onVisible] starts it
         detailJob = scope.launch {
             when (val wait = cached?.let { detailCache.millisUntilRefresh(eventId) }) {
-                null -> if (cached == null) detailWait(DETAIL_SETTLE_MS) else return@launch // final/unavailable: nothing to refresh
-                else -> detailWait(if (wait > 0) wait else DETAIL_SETTLE_MS)
+                null -> if (cached == null) detailWait(DETAIL_SETTLE_MS) else if (!immediate) return@launch // final/unavailable: nothing to refresh
+                else -> if (!immediate) detailWait(if (wait > 0) wait else DETAIL_SETTLE_MS)
             }
             var lastHintMs = cached?.detail?.refreshAfterMs
             while (focusedEventId() == eventId) {
+                detailFetching = true
                 val result = try {
                     source.fetch(eventId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     GameCenterFetch.Failed()
+                } finally {
+                    detailFetching = false
                 }
                 if (focusedEventId() != eventId) return@launch // focus moved on; obsolete
                 val next = when (result) {
@@ -307,6 +322,24 @@ class SportsPreviewController(
                 detailWait(next)
             }
         }
+    }
+
+    private fun heldBySource(eventId: String): GameCenterDetail? = try {
+        source.cached(eventId)?.takeIf {
+            it.eventId == eventId && it.availability == GameCenterAvailability.AVAILABLE && (deviceAllowed() || !it.fromDevice)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Game Details needs its detail now: nothing shown yet, or no Game stats yet while a refresh is still to come. */
+    private fun needsDetailNow(eventId: String): Boolean {
+        val shown = _detail.value
+        if (shown !is GameCenterDetailState.Ready || shown.eventId != eventId) return true
+        if (GameCenterPresentation.hasGameStats(shown.detail)) return false
+        return detailCache.millisUntilRefresh(eventId)?.let { it > 0 } ?: false
     }
 
     /**

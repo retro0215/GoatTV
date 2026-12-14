@@ -51,7 +51,12 @@ object SportsEspnRefs {
 
 /**
  * One ESPN game summary on demand (the open Game Center only), sharing the device feed's [EspnAccess]: the same
- * 6-a-minute budget (the scoreboard then leaves one token for it), the same 401/403 stop and 429 back-off.
+ * 6-a-minute budget, the same 401/403 stop and 429 back-off.
+ *
+ * Priority (owner 14 Dec 2026, Game Stats): every summary asked here is one the viewer wants now (the focused game,
+ * Game Details / Game stats). The scheduled scoreboard leaves a token for it; when none is there, it waits for the next
+ * one (at most [MAX_TOKEN_WAIT_MS]) while the scoreboard yields every token to it ([EspnAccess.beginInteractive]), and
+ * when even that is too far away (a remotely lowered rate) [retryInMs] says when a token frees, instead of a 30 s re-ask.
  *
  * Cache (memory only, per game): a final game is kept for the session ([MAX_FINALS], oldest dropped); a live
  * summary is reused for [LIVE_REUSE_MS]; a pre-game one for [PREGAME_REUSE_MS]. A summary describing an earlier
@@ -68,6 +73,8 @@ internal class EspnSummaryClient(
     private val settle: suspend () -> Unit = { delay(SETTLE_MS) },
     /** Remote settings may leave a league out of every device ESPN request ([SportsFeedConfig.disabledLeagues]). */
     private val leagueAllowed: (String) -> Boolean = { true },
+    /** Waits for a budget token (tests pass a virtual sleep). */
+    private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) {
     sealed interface Result {
         /** [fetchedAtMs]: when ESPN answered it (cache hits keep their original time). */
@@ -91,14 +98,17 @@ internal class EspnSummaryClient(
     @Volatile var requests: Int = 0
         private set
 
+    /** The last attempt found no token in time (only the budget was short): [retryInMs] follows the bucket. */
+    @Volatile private var lastMissBudget = false
+
     suspend fun summary(ref: SportsEspnRefs.Ref, eventId: String): Result = mutex.withLock {
         if (!networkAllowed()) {
-            cache.clear()
+            synchronized(cache) { cache.clear() }
             return@withLock Result.None
         }
         if (!leagueAllowed(ref.leagueId)) return@withLock Result.None
-        val key = ref.leagueId + "/" + ref.providerEventId
-        val cached = cache[key]
+        val key = keyOf(ref)
+        val cached = synchronized(cache) { cache[key] }
         val known = SportsEspnRefs.rank(ref.state)
         if (cached != null && reusable(cached, known, clock())) return@withLock Result.Got(hinted(retarget(cached.summary, eventId), cached, clock()), cached.atMs)
         val url = EspnSummary.url(ref.leagueId, ref.providerEventId) ?: return@withLock Result.None
@@ -107,8 +117,12 @@ internal class EspnSummaryClient(
         if (!networkAllowed()) return@withLock Result.None // withdrawn while waiting
         val now = clock()
         access.detailWanted(now) // the scoreboard leaves this Game Center a token from now on
+        lastMissBudget = false
         if (access.blocked(now)) return@withLock fallback.also { miss(ref, "blocked") }
-        if (!access.budget.tryTake(now)) return@withLock fallback.also { miss(ref, "budget") }
+        if (!takeToken()) {
+            lastMissBudget = !access.blocked(clock())
+            return@withLock fallback.also { miss(ref, "budget") }
+        }
         requests++
         val response = try {
             transport.get(url)
@@ -128,17 +142,67 @@ internal class EspnSummaryClient(
             // The re-check: a FINAL asked again at least FINAL_CONFIRM_MS after the first final is final for good.
             Entry(converted, now, since, confirmed = cached?.finalSinceMs != null && now - since >= FINAL_CONFIRM_MS)
         }
-        cache[key] = entry
+        synchronized(cache) { cache[key] = entry }
         Log.d(TAG, "summary ${ref.leagueId} ${converted.phase} (requests=$requests)")
         Result.Got(hinted(converted, entry, now), now)
     }
 
     fun clear() {
-        if (mutex.tryLock()) try { cache.clear() } finally { mutex.unlock() }
+        synchronized(cache) { cache.clear() }
+    }
+
+    private fun keyOf(ref: SportsEspnRefs.Ref): String = ref.leagueId + "/" + ref.providerEventId
+
+    /**
+     * A token for this viewer-requested summary: at once when the bucket has one (the scoreboard leaves one), else the
+     * next one within [MAX_TOKEN_WAIT_MS], with the scoreboard taking none meanwhile. False when it cannot come in time
+     * (or the grant / a refusal / a back-off intervenes).
+     */
+    private suspend fun takeToken(): Boolean {
+        if (access.budget.tryTake(clock())) return true
+        var waited = 0L
+        access.beginInteractive()
+        try {
+            while (true) {
+                val now = clock()
+                if (!networkAllowed() || access.blocked(now)) return false
+                if (access.budget.tryTake(now)) return true
+                val ms = access.budget.millisUntilToken(now).let { if (it == Long.MAX_VALUE) it else it.coerceAtLeast(MIN_TOKEN_POLL_MS) }
+                if (ms == Long.MAX_VALUE || waited + ms > MAX_TOKEN_WAIT_MS) return false
+                sleep(ms)
+                waited += ms
+            }
+        } finally {
+            access.endInteractive()
+        }
+    }
+
+    /**
+     * The last summary of this game held in memory, whatever its age, for showing at once while a fresh one is asked
+     * (null: none, the grant is off, the league is withdrawn, or it describes an earlier state than the scoreboard now
+     * reports). Never asks anything.
+     */
+    fun peek(ref: SportsEspnRefs.Ref, eventId: String): Result.Got? {
+        if (!networkAllowed() || !leagueAllowed(ref.leagueId)) return null
+        val e = synchronized(cache) { cache[keyOf(ref)] } ?: return null
+        if (rankOf(e.summary.phase) < SportsEspnRefs.rank(ref.state)) return null
+        return Result.Got(retarget(e.summary, eventId), e.atMs)
     }
 
     /** Whether a summary not had now may be had shortly (only the budget was short), so asking again soon is worth it. */
     fun mayAskSoon(): Boolean = networkAllowed() && !access.blocked(clock())
+
+    /**
+     * When to ask again after a summary was not had: when the next token frees if only the budget was short (at least
+     * [MIN_RETRY_MS], at most [RETRY_MS]), otherwise [RETRY_MS]; null when nothing can be had soon (refused, backing off,
+     * not granted).
+     */
+    fun retryInMs(): Long? {
+        if (!mayAskSoon()) return null
+        if (!lastMissBudget) return RETRY_MS
+        val ms = access.budget.millisUntilToken(clock())
+        return if (ms == Long.MAX_VALUE) RETRY_MS else ms.coerceIn(MIN_RETRY_MS, RETRY_MS)
+    }
 
     /** Counts and status codes only: never the game or its data. */
     private fun miss(ref: SportsEspnRefs.Ref, reason: String) = Log.d(TAG, "summary ${ref.leagueId} none: $reason (requests=$requests)")
@@ -176,6 +240,13 @@ internal class EspnSummaryClient(
         const val MAX_ENTRIES = 40
         /** With the preview's own settle and the backend answer first, about two seconds on a card before ESPN is asked. */
         const val SETTLE_MS = 1_200L
+        /** The longest a viewer-requested summary waits for a token (one token every 10 s at 6 a minute). */
+        const val MAX_TOKEN_WAIT_MS = 12_000L
+        private const val MIN_TOKEN_POLL_MS = 100L
+        /** Re-ask after a summary was not had: when a token frees, but not sooner than this ... */
+        const val MIN_RETRY_MS = 1_000L
+        /** ... and never later than this (the earlier fixed re-ask). */
+        const val RETRY_MS = 30_000L
 
         fun rankOf(p: EspnSummary.Phase): Int = when (p) {
             EspnSummary.Phase.PREGAME -> 0
@@ -203,8 +274,24 @@ internal class DeviceSummaryGameCenterSource(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : GameCenterDetailSource {
 
+    private fun refFor(eventId: String): SportsEspnRefs.Ref? =
+        if (enabled()) refs(eventId)?.takeIf { EspnSummary.url(it.leagueId, it.providerEventId) != null } else null
+
+    /**
+     * Game Stats at once: the last device summary of this game held in memory (any age; a live one older than
+     * [STALE_LIVE_MS] marked "may be delayed"), shown while the fresh answer is asked. Null without one.
+     */
+    override fun cached(eventId: String): GameCenterDetail? {
+        val ref = refFor(eventId) ?: return null
+        val got = summaries.peek(ref, eventId) ?: return null
+        val detail = GameCenterApi.toDomain(got.summary.dto)
+        if (detail.availability != GameCenterAvailability.AVAILABLE) return null
+        val lateLive = got.summary.phase == EspnSummary.Phase.LIVE && clock() - got.fetchedAtMs > STALE_LIVE_MS
+        return withScoreboard(if (lateLive) detail.copy(stale = true) else detail, ref).copy(fromDevice = true)
+    }
+
     override suspend fun fetch(eventId: String): GameCenterFetch {
-        val ref = if (enabled()) refs(eventId)?.takeIf { EspnSummary.url(it.leagueId, it.providerEventId) != null } else null
+        val ref = refFor(eventId)
         if (ref == null) return backend.fetch(eventId)
         val fromBackend = if (GameCenterApi.EVENT_ID.matches(eventId)) backend.fetch(eventId) else null
         val b = (fromBackend as? GameCenterFetch.Loaded)?.detail
@@ -228,18 +315,21 @@ internal class DeviceSummaryGameCenterSource(
                 if (b != null && b.availability == GameCenterAvailability.AVAILABLE && phaseRank(b.phase) > phaseRank(detail.phase)) {
                     GameCenterFetch.Loaded(withScoreboard(b, ref))
                 } else {
-                    GameCenterFetch.Loaded(withScoreboard(if (lateLive) detail.copy(stale = true) else detail, ref))
+                    // A live summary that could not be refreshed now (held one served): asked again when a token frees.
+                    GameCenterFetch.Loaded(withScoreboard(if (lateLive) retrySoon(detail.copy(stale = true)) else detail, ref))
                 }
             }
-            // The backend answer stands; when only the budget was short, ask again in 30 s, not on the backend's
-            // (often two-minute) schedule, and never stop asking because a stale snapshot said nothing more comes.
+            // The backend answer stands; ask again as soon as a token frees (at most 30 s), not on the backend's (often
+            // two-minute) schedule, and never stop asking because a stale snapshot said nothing more comes.
             EspnSummaryClient.Result.None -> (b?.let { GameCenterFetch.Loaded(retrySoon(withScoreboard(it, ref))) } ?: fromBackend)
-                ?: GameCenterFetch.Failed(NO_SUMMARY_RETRY_MS)
+                ?: GameCenterFetch.Failed(summaries.retryInMs() ?: NO_SUMMARY_RETRY_MS)
         }
     }
 
-    private fun retrySoon(d: GameCenterDetail): GameCenterDetail =
-        if (!summaries.mayAskSoon()) d else d.copy(refreshAfterMs = minOf(d.refreshAfterMs ?: NO_SUMMARY_RETRY_MS, NO_SUMMARY_RETRY_MS))
+    private fun retrySoon(d: GameCenterDetail): GameCenterDetail {
+        val retry = summaries.retryInMs() ?: return d
+        return d.copy(refreshAfterMs = minOf(d.refreshAfterMs ?: retry, retry))
+    }
 
     /**
      * Records and period scores from the latest scoreboard where the detail lacks them (the backend contract has no
