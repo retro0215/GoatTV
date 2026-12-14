@@ -1,5 +1,22 @@
 # Changelog
 
+## v4.6.5 — 2026-12-14
+
+One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.
+
+### Sports
+- ESPN-based Sports on every brand: live, upcoming and completed games with team and league logos, records, venues and broadcasts; NFL, NBA, WNBA, NHL, MLB, NCAA football and basketball, soccer leagues and UFC.
+- Game Center: Game Stats goes ahead of background refreshes; cached stats show at once; attendance, officials, probable pitchers and goalies, a Team stats tab, box-score totals and running scores.
+- Completed games stay listed at least 24 h and open without a linked channel; UFC cards read from the event calendar.
+- Live games in leagues without backend games refresh at the live pace while off screen.
+- Sports shelves hide explicit NO EVENT / OFFLINE placeholder channels; they stay in Live TV and Search.
+
+### Brand parity
+- Tabbed Search, the Favorites rail entry and the audio recovery and language features are enabled for every brand.
+
+### Player
+- mpv/Exo fallback and Retry: the recovery overlay clears once a late start succeeds.
+
 ## v4.6.3 — 2026-12-08
 
 All four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV) from the same app code. This release carries

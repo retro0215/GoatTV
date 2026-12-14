@@ -9,6 +9,82 @@
 > (e.g. `(community PR #40 by @codeVerine)`). Issue numbers that are part of a title (e.g. `(#57)`) are
 > fine; explanatory parentheticals are not. Descriptions belong in CHANGELOG.md, never here.
 
+## v4.6.5 — 2026-12-14
+
+### ✨ What's new
+
+- **🏈 Full Sports Experience**
+   Live scores, game clocks, team and league logos, records, venues and broadcasts for the NFL, NBA, WNBA, NHL, MLB, college football and basketball, soccer and UFC.
+- **📊 Faster Game Stats**
+   Box scores, player and team stats, scoring plays, attendance and officials open in seconds.
+- **🕒 Finished Games Stay Available**
+   Completed games and their stats stay in Sports for at least 24 hours, even without a channel.
+- **📺 Cleaner Sports Channels**
+   Channels showing no event stay out of the Sports shelves and come back when they carry a game.
+- **🔎 Tabbed Search and Favorites**
+   Search results grouped into tabs, and Favorites one click away in the side menu.
+- **🔊 Better Audio**
+   Sound recovers on its own after interruptions, and movies and series keep the audio language you pick.
+- **▶️ More Reliable Playback**
+   When a stream won't start, the app tries the other player automatically, and Retry reliably clears the error screen.
+
+## allaccess-v4.6.5 — 2026-12-14
+
+### ✨ What's new
+
+- **🏈 Full Sports Experience**
+   Live scores, game clocks, team and league logos, records, venues and broadcasts for the NFL, NBA, WNBA, NHL, MLB, college football and basketball, soccer and UFC.
+- **📊 Faster Game Stats**
+   Box scores, player and team stats, scoring plays, attendance and officials open in seconds.
+- **🕒 Finished Games Stay Available**
+   Completed games and their stats stay in Sports for at least 24 hours, even without a channel.
+- **📺 Cleaner Sports Channels**
+   Channels showing no event stay out of the Sports shelves and come back when they carry a game.
+- **🔎 Tabbed Search and Favorites**
+   Search results grouped into tabs, and Favorites one click away in the side menu.
+- **🔊 Better Audio**
+   Sound recovers on its own after interruptions, and movies and series keep the audio language you pick.
+- **▶️ More Reliable Playback**
+   When a stream won't start, the app tries the other player automatically, and Retry reliably clears the error screen.
+
+## 5star-v4.6.5 — 2026-12-14
+
+### ✨ What's new
+
+- **🏈 Full Sports Experience**
+   Live scores, game clocks, team and league logos, records, venues and broadcasts for the NFL, NBA, WNBA, NHL, MLB, college football and basketball, soccer and UFC.
+- **📊 Faster Game Stats**
+   Box scores, player and team stats, scoring plays, attendance and officials open in seconds.
+- **🕒 Finished Games Stay Available**
+   Completed games and their stats stay in Sports for at least 24 hours, even without a channel.
+- **📺 Cleaner Sports Channels**
+   Channels showing no event stay out of the Sports shelves and come back when they carry a game.
+- **🔎 Tabbed Search and Favorites**
+   Search results grouped into tabs, and Favorites one click away in the side menu.
+- **🔊 Better Audio**
+   Sound recovers on its own after interruptions, and movies and series keep the audio language you pick.
+- **▶️ More Reliable Playback**
+   When a stream won't start, the app tries the other player automatically, and Retry reliably clears the error screen.
+
+## supreme-v4.6.5 — 2026-12-14
+
+### ✨ What's new
+
+- **🏈 Full Sports Experience**
+   Live scores, game clocks, team and league logos, records, venues and broadcasts for the NFL, NBA, WNBA, NHL, MLB, college football and basketball, soccer and UFC.
+- **📊 Faster Game Stats**
+   Box scores, player and team stats, scoring plays, attendance and officials open in seconds.
+- **🕒 Finished Games Stay Available**
+   Completed games and their stats stay in Sports for at least 24 hours, even without a channel.
+- **📺 Cleaner Sports Channels**
+   Channels showing no event stay out of the Sports shelves and come back when they carry a game.
+- **🔎 Tabbed Search and Favorites**
+   Search results grouped into tabs, and Favorites one click away in the side menu.
+- **🔊 Better Audio**
+   Sound recovers on its own after interruptions, and movies and series keep the audio language you pick.
+- **▶️ More Reliable Playback**
+   When a stream won't start, the app tries the other player automatically, and Retry reliably clears the error screen.
+
 ## v4.6.3 — 2026-12-08
 
 ### ✨ What's new
