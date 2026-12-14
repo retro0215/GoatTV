@@ -357,8 +357,16 @@ class EspnSportsStatusFeed(
             .map { (k, c) -> SportsScoreCacheDay(k.league, k.day, c.atMs, c.matches.filter { it.fight == null }) }
     }
 
-    private fun dueMs(key: Key, inView: Boolean, active: Boolean, now: Long): Long =
-        maxOf(MIN_INTERVAL_MS, interval(cache[key]?.matches, inView, now), if (active || inView) 0L else config().inactiveMs)
+    /**
+     * A day holding a live / starting-soon game is re-polled at the live pace even in a league with no backend games
+     * ("inactive"): games the device feed found on its own must still go LIVE -> FINAL on time when their row is not
+     * on screen (4.6.x, onn 14 Dec 2026: a live NCAAB game waited five minutes, and would have waited the hour).
+     */
+    private fun dueMs(key: Key, inView: Boolean, active: Boolean, now: Long): Long {
+        val matches = cache[key]?.matches
+        val hotDay = matches?.any { hot(it, now) } == true
+        return maxOf(MIN_INTERVAL_MS, interval(matches, inView, now), if (active || inView || hotDay) 0L else config().inactiveMs)
+    }
 
     /** Fresh matches for one [league] and ESPN [day], or null (not requested now, refused, backing off, or failed). */
     private suspend fun fetchDay(key: Key, league: String, day: LocalDate, inView: Boolean, active: Boolean, now: Long): List<NativeSportsMatch>? {
@@ -384,7 +392,7 @@ class EspnSportsStatusFeed(
         board.eventDays?.let { eventDays[league] = it }
         val parsed = board.matches.map { stableUpdatedAt(it) }
         cache[key] = LeagueCache(now, parsed)
-        SportsTiming.scoreboard(league, key.day, response.code, parsed.size)
+        SportsTiming.scoreboard(league, key.day, response.code, parsed.size, board.eventDays, path.sportPath.startsWith("mma/"))
         return parsed
     }
 
@@ -472,7 +480,7 @@ class EspnSportsStatusFeed(
                 }
                 handled = true
             }
-            SportsTiming.scoreboard(pick.unit.league, pick.unit.key.day, response?.code, parsed?.size ?: -1)
+            SportsTiming.scoreboard(pick.unit.league, pick.unit.key.day, response?.code, parsed?.size ?: -1, board?.eventDays, pick.path.sportPath.startsWith("mma/"))
             if (clearDisk) withContext(NonCancellable + io) { scoreCache.clear() } else saveIfDue(force = false)
         } finally {
             withContext(NonCancellable) {

@@ -148,4 +148,58 @@ class SportsUfcMultiDayTest {
         assertTrue(games.any { it.providerEventId == "600061182" })
         assertTrue("never above the budget: ${t.days.size + t.others}", t.days.size + t.others <= 3 + 3 * 6)
     }
+
+    @Test fun oneOddCalendarEntryNeverCostsTheOtherCardsTheirDays() {
+        val root = JSONObject(finalCard)
+        val calendar = root.getJSONArray("leagues").getJSONObject(0).getJSONArray("calendar")
+        // a multi-day series, a backwards span and a non-object entry, as a December calendar may carry
+        calendar.put(JSONObject().put("label", "Fight Week").put("startDate", "2026-10-05T00:00Z").put("endDate", "2026-10-12T00:00Z"))
+        calendar.put(JSONObject().put("label", "bad").put("startDate", "2026-10-20T00:00Z").put("endDate", "2026-10-19T00:00Z"))
+        calendar.put("2026-10-25T00:00Z")
+        val days = EspnScoreboard.eventDaysOf(root)!!
+        assertEquals(9, days.size)
+        assertTrue(LocalDate.parse("2026-10-03") in days)
+        assertFalse(LocalDate.parse("2026-10-04") in days || LocalDate.parse("2026-10-19") in days)
+    }
+
+    @Test fun onlyAFightLeaguesCalendarIsReadAsCards() {
+        val ufc = requireNotNull(EspnScoreboard.pathFor("ufc"))
+        val nba = requireNotNull(EspnScoreboard.pathFor("nba"))
+        assertEquals(9, EspnScoreboard.parseBoard(finalCard, ufc, cardStart).eventDays?.size)
+        assertNull(EspnScoreboard.parseBoard(finalCard, nba, cardStart).eventDays)
+    }
+
+    /**
+     * onn 14 Dec 2026 (real ESPN only, no backend games): a live NCAAB game found by the device feed in a league with no
+     * backend games was re-asked only when its row was on screen, else at the inactive hourly pace. A day with a live game
+     * is now re-asked at the live pace (2 min off screen) whatever the backend lists, so LIVE -> FINAL happens on time.
+     */
+    @Test fun aLiveGameInALeagueWithoutBackendGamesIsReaskedAtTheLivePace() = runBlocking {
+        val board = JSONObject(res("board_ncaab_20261207.json"))
+        val e = board.getJSONArray("events").getJSONObject(0)
+        val start = ms(e.getString("date").replace("Z", ":00Z"))
+        val live = JSONObject().put("id", "2").put("name", "STATUS_IN_PROGRESS").put("state", "in").put("completed", false)
+            .put("description", "In Progress").put("detail", "15:10 - 1st Half").put("shortDetail", "15:10 - 1st")
+        val status = JSONObject().put("clock", 910.0).put("displayClock", "15:10").put("period", 1).put("type", live)
+        e.put("status", status)
+        e.getJSONArray("competitions").getJSONObject(0).put("status", JSONObject(status.toString()))
+        val body = board.toString()
+        var asked = 0
+        val t = object : EspnTransport {
+            override suspend fun get(url: String): EspnHttpResponse {
+                if ("/basketball/mens-college-basketball/" in url && "dates=20261207" in url) asked++
+                return EspnHttpResponse(200, null, if ("dates=20261207" in url) body else "{\"events\":[]}")
+            }
+        }
+        var now = start + 10 * 60_000L
+        val f = EspnSportsStatusFeed(t, { true }, { now }, active = { emptySet() })
+        val from = now - 6 * hour
+        val to = now + 6 * hour
+        val first = f.matches(setOf("ncaab"), from, to)
+        assertTrue(first.any { it.state == NativeMatchState.IN })
+        assertEquals(1, asked)
+        now += EspnPollingPolicy.LIVE_MS + 1_000L
+        f.matches(setOf("ncaab"), from, to)
+        assertEquals("re-asked at the live pace, not the inactive hour", 2, asked)
+    }
 }

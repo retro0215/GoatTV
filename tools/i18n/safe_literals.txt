@@ -1321,7 +1321,7 @@
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	media
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	mens-college-basketball
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	mlb
-1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	mma/
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	mma/
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	mma/ufc
 5	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	name
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	names
@@ -1382,6 +1382,7 @@
 1	mime	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	application/json
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	device feed not granted
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	espn feed unavailable
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	mma/
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	ufc
 4	empty	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	$g/$o
@@ -2266,16 +2267,19 @@
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsTeamDirectory.kt	[%_\\\\]
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsTeamDirectory.kt	\\s+
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/SportsTeamDirectory.kt	|
-1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
+2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	$league=${list.size}/L$live/F$final/S$scored
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	,
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	applied events=$events
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	backend path=$p code=${code ?: -1} bytes=$bytes ms=$ms
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	cardDays=${cardDays?.joinToString(",") ?: "none"}
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	error
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off withheld
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant on
-1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	none
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games$cards
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	slate $line
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	visible
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	\0

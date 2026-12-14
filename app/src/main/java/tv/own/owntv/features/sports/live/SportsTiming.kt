@@ -19,8 +19,11 @@ internal object SportsTiming {
         if (on()) Log.i(TAG, "visible")
     }
 
-    fun scoreboard(league: String, day: String, code: Int?, games: Int) {
-        if (on()) Log.i(TAG, "scoreboard league=$league day=$day code=${code ?: "error"} games=$games")
+    fun scoreboard(league: String, day: String, code: Int?, games: Int, cardDays: List<java.time.LocalDate>? = null, cardLeague: Boolean = false) {
+        if (!on()) return
+        // A fight league also logs the card days its answer listed ("none": no usable calendar), so the device shows them.
+        val cards = if (cardLeague) " cardDays=${cardDays?.joinToString(",") ?: "none"}" else ""
+        Log.i(TAG, "scoreboard league=$league day=$day code=${code ?: "error"} games=$games$cards")
     }
 
     /** One Sports backend request (path without query, status or null on failure, body size): traffic estimates. */

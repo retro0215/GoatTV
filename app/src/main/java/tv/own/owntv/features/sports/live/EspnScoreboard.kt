@@ -89,7 +89,8 @@ internal object EspnScoreboard {
         runCatching { leagueLogoOf(root) }.getOrNull()?.let { url ->
             NativeLeagueMap.goatLeagueId(path.leagueSlug)?.let { SportsDeviceLeagueLogos.record(it, url) }
         }
-        val eventDays = runCatching { eventDaysOf(root) }.getOrNull()
+        // Only a fight league lists its events as cards; every other calendar is ignored whatever its shape.
+        val eventDays = if (path.sportPath.startsWith("mma/")) runCatching { eventDaysOf(root) }.getOrNull() else null
         val events = root.optJSONArray("events") ?: return Board(emptyList(), eventDays)
         val out = ArrayList<NativeSportsMatch>()
         for (i in 0 until minOf(events.length(), MAX_EVENTS)) {
@@ -115,11 +116,13 @@ internal object EspnScoreboard {
         val calendar = league.optJSONArray("calendar") ?: return null
         val days = java.util.TreeSet<LocalDate>()
         for (i in 0 until minOf(calendar.length(), MAX_CALENDAR)) {
-            val o = calendar.optJSONObject(i) ?: return null
+            // A season / week calendar (nested entries) is not a card list at all.
+            val o = calendar.optJSONObject(i) ?: continue
             if (o.has("entries")) return null
             val start = parseTime(text(o, "startDate", 40)) ?: continue
             val end = parseTime(text(o, "endDate", 40)) ?: start
-            if (end - start !in 0..MAX_EVENT_SPAN_MS) return null
+            // One odd entry (a multi-day series, a bad span) is skipped: it never costs the other cards their days.
+            if (end - start !in 0..MAX_EVENT_SPAN_MS) continue
             days += espnDay(start)
         }
         return days.toList().takeIf { it.isNotEmpty() }
