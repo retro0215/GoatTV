@@ -110,6 +110,11 @@ class EspnSportsStatusFeed(
     private val inFlight = HashSet<Key>()
     /** providerEventId → (content key, first time that content was seen): stable updatedAt per real change. */
     private val seen = LinkedHashMap<String, Pair<String, Long>>()
+    /**
+     * League → ESPN days of its listed events (UFC cards), from its latest answer that had an event calendar
+     * ([EspnScoreboard.eventDaysOf]): such a sparse league is asked for exactly the days that hold its events ([leagueDays]).
+     */
+    private val eventDays = HashMap<String, List<LocalDate>>()
     /** True once ESPN refused this device (401/403): no further requests in this process (shared with summaries). */
     val refused: Boolean get() = access.refused
 
@@ -141,7 +146,7 @@ class EspnSportsStatusFeed(
         // One request = one league x one ESPN day (ESPN rejects date ranges). Today first, then yesterday, tomorrow.
         val days = EspnScoreboard.daysFor(fromMs, toMs, now)
         if (days.isEmpty()) return@withLock emptyList() // window outside yesterday..tomorrow: nothing to ask
-        prune(days.mapTo(HashSet()) { it.toString() })
+        prune(currentDays(wanted, days, fromMs, toMs, now))
         restorePersisted(now, days.mapTo(HashSet()) { it.toString() }, cfg)
         val previous = demand
         demand = Demand(wanted, fromMs, toMs)
@@ -154,7 +159,7 @@ class EspnSportsStatusFeed(
         val isActive = { league: String -> activeLeagues == null || league in activeLeagues }
         val onScreen = visible() // Sports not on screen: serve what we have, ask nothing
         // Request order when the budget is short (it is shared by every league-day): see [order].
-        val units = units(wanted, days, isActive, cfg, now, focus).sortedWith(order(focus, isActive, cfg, now))
+        val units = units(wanted, days, isActive, cfg, now, focus, fromMs, toMs).sortedWith(order(focus, isActive, cfg, now))
         val byId = LinkedHashMap<String, Pair<Long, NativeSportsMatch>>()
         var anyUsable = false
         for (u in units) {
@@ -194,12 +199,44 @@ class EspnSportsStatusFeed(
         val key = Key(league, day.toString())
     }
 
+    /**
+     * The days asked for a league that lists its events (UFC cards, [eventDays]): today (the calendar and a same-day
+     * card), every listed event day before today still inside the window (a card's finals stay start + 31 h: the window
+     * reaches back that far), and the next [UPCOMING_EVENT_DAYS] listed days ahead within the window (upcoming cards).
+     * Null for any other league ([EspnScoreboard.daysFor] applies).
+     */
+    private fun leagueDays(league: String, fromMs: Long, toMs: Long, now: Long): List<LocalDate>? {
+        val listed = eventDays[league] ?: return null
+        val today = EspnScoreboard.espnDay(now)
+        val inWindow = listed.filter { it != today && EspnScoreboard.overlaps(it, fromMs, toMs) }
+        val before = inWindow.filter { it.isBefore(today) }.sortedDescending()
+        val ahead = inWindow.filter { it.isAfter(today) }.sorted().take(UPCOMING_EVENT_DAYS)
+        return listOf(today) + before + ahead
+    }
+
+    /** Every day kept in memory now: the common days plus the event days of listing leagues. */
+    private fun currentDays(leagues: List<String>, days: List<LocalDate>, fromMs: Long, toMs: Long, now: Long): Set<String> {
+        val out = days.mapTo(HashSet()) { it.toString() }
+        for (league in leagues) leagueDays(league, fromMs, toMs, now)?.forEach { out += it.toString() }
+        return out
+    }
+
     /** Every league-day the screen needs, per [SportsFeedConfig] (today always; other days and inactive leagues if included). */
     private fun units(
         leagues: List<String>, days: List<LocalDate>, isActive: (String) -> Boolean, cfg: SportsFeedConfig, now: Long, focus: Set<String> = emptySet(),
+        fromMs: Long = Long.MIN_VALUE, toMs: Long = Long.MAX_VALUE,
     ): List<DayUnit> {
         val today = EspnScoreboard.espnDay(now)
         return leagues.filter { cfg.includeInactive || isActive(it) }.flatMap { league ->
+            // UFC 4.6.x fix (owner 14 Dec 2026): a card league is asked for the days that hold its cards, whatever today
+            // lists, so a Saturday card's finals stay for their full keep and upcoming cards show. Extra days come after
+            // the common ones (lowest priority: day before yesterday class 5, others 3 / 4 like yesterday / tomorrow).
+            leagueDays(league, fromMs, toMs, now)?.let { listed ->
+                return@flatMap listed.mapIndexedNotNull { i, day ->
+                    if ((day.isBefore(today) && !cfg.includeYesterday) || (day.isAfter(today) && !cfg.includeTomorrow)) null
+                    else DayUnit(league, day, days.indexOf(day).takeIf { it >= 0 } ?: (days.size + i), day == today)
+                }
+            }
             // Soccer competitions and UFC (ESPN parity, owner 14 Dec 2026; up to 40+ leagues): only today, unless the league
             // is active (backend games), on screen, or today's answer listed games. Keeps the shared budget for the rest.
             val wide = !extraLeague(league) || isActive(league) || league in focus ||
@@ -282,6 +319,7 @@ class EspnSportsStatusFeed(
     /** Forgets every answer in memory (grant gone, or refused). The persistent copy has its own rules. */
     private fun dropAll() {
         cache.clear()
+        eventDays.clear()
         SportsDeviceLeagueLogos.clear() // refused / grant gone: no more ESPN league images either
         lastAttemptMs.clear()
         restoredFromDisk = false
@@ -342,7 +380,9 @@ class EspnSportsStatusFeed(
         access.onStatus(response.code, response.retryAfterSeconds, now, MIN_BACKOFF_MS)
         if (access.refused) withContext(io) { scoreCache.clear() } // nothing device-derived stays on disk
         if (response.code !in 200..299) { SportsTiming.scoreboard(league, key.day, response.code, -1); return null }
-        val parsed = EspnScoreboard.parse(response.body, path, now).map { stableUpdatedAt(it) }
+        val board = EspnScoreboard.parseBoard(response.body, path, now)
+        board.eventDays?.let { eventDays[league] = it }
+        val parsed = board.matches.map { stableUpdatedAt(it) }
         cache[key] = LeagueCache(now, parsed)
         SportsTiming.scoreboard(league, key.day, response.code, parsed.size)
         return parsed
@@ -413,9 +453,10 @@ class EspnSportsStatusFeed(
                 null
             }
             val done = clock()
-            val parsed = if (response != null && response.code in 200..299) {
-                runCatching { EspnScoreboard.parse(response.body, pick.path, done) }.getOrNull()
+            val board = if (response != null && response.code in 200..299) {
+                runCatching { EspnScoreboard.parseBoard(response.body, pick.path, done) }.getOrNull()
             } else null
+            val parsed = board?.matches
             var clearDisk = false
             mutex.withLock {
                 if (response != null) access.onStatus(response.code, response.retryAfterSeconds, done, MIN_BACKOFF_MS)
@@ -423,6 +464,7 @@ class EspnSportsStatusFeed(
                     // ESPN refused this device: nothing device-derived is kept, in memory or on disk.
                     access.refused -> { dropAll(); clearDisk = true; _revision.value++ }
                     parsed != null && networkAllowed() -> {
+                        board?.eventDays?.let { eventDays[pick.unit.league] = it }
                         cache[pick.unit.key] = LeagueCache(done, parsed.map { stableUpdatedAt(it) })
                         unsaved = true
                         _revision.value++
@@ -458,12 +500,12 @@ class EspnSportsStatusFeed(
         if (inFlight.size >= MAX_IN_FLIGHT) return Pick.Wait(MAX_WAIT_MS) // an answer wakes us
         val days = EspnScoreboard.daysFor(d.fromMs, d.toMs, now)
         if (days.isEmpty()) return Pick.Wait(MAX_WAIT_MS)
-        prune(days.mapTo(HashSet()) { it.toString() })
+        prune(currentDays(d.leagues, days, d.fromMs, d.toMs, now))
         val focus = inView()
         val activeLeagues = active()
         val isActive = { league: String -> activeLeagues == null || league in activeLeagues }
         val cfg = config()
-        val all = units(d.leagues.filter { cfg.allows(it) }, days, isActive, cfg, now, focus)
+        val all = units(d.leagues.filter { cfg.allows(it) }, days, isActive, cfg, now, focus, d.fromMs, d.toMs)
         var nextDue = Long.MAX_VALUE
         val due = all.filter { u ->
             if (u.key in inFlight) return@filter false
@@ -507,6 +549,8 @@ class EspnSportsStatusFeed(
         const val INACTIVE_INTERVAL_MS = 60 * 60_000L
         /** At most this many scoreboard requests on the wire at once (the budget still decides how many in total). */
         const val MAX_IN_FLIGHT = 2
+        /** Upcoming event days asked ahead for a league that lists its events (UFC: the next two cards). */
+        const val UPCOMING_EVENT_DAYS = 2
         /** A league-day overdue this long is promoted next to live re-polls (no starvation). */
         const val STARVE_MS = 2 * 60_000L
         private const val SOON_MS = 30 * 60_000L

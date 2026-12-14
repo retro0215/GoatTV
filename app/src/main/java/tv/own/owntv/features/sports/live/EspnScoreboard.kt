@@ -66,27 +66,63 @@ internal object EspnScoreboard {
      */
     fun daysFor(fromMs: Long, toMs: Long, nowMs: Long): List<LocalDate> {
         val today = espnDay(nowMs)
-        return listOf(today, today.minusDays(1), today.plusDays(1), today.minusDays(2)).filter { d ->
-            val start = d.atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
-            val end = d.plusDays(1).atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
-            start <= toMs && end > fromMs
-        }
+        return listOf(today, today.minusDays(1), today.plusDays(1), today.minusDays(2)).filter { overlaps(it, fromMs, toMs) }
     }
 
+    /** The ESPN (US/Eastern) day [d] overlaps [fromMs, toMs]. */
+    fun overlaps(d: LocalDate, fromMs: Long, toMs: Long): Boolean {
+        val start = d.atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
+        val end = d.plusDays(1).atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
+        return start <= toMs && end > fromMs
+    }
+
+    /** One scoreboard answer: its games and, for a league that lists its events ([eventDaysOf]), the days of those events. */
+    data class Board(val matches: List<NativeSportsMatch>, val eventDays: List<LocalDate>? = null)
+
     /** Parses one scoreboard body; malformed input → empty list (never throws). */
-    fun parse(body: String, path: LeaguePath, fetchedAtMs: Long): List<NativeSportsMatch> {
-        if (body.length > MAX_BODY_CHARS) return emptyList()
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+    fun parse(body: String, path: LeaguePath, fetchedAtMs: Long): List<NativeSportsMatch> = parseBoard(body, path, fetchedAtMs).matches
+
+    /** [parse], plus the league's event calendar when it has one (UFC cards). Never throws. */
+    fun parseBoard(body: String, path: LeaguePath, fetchedAtMs: Long): Board {
+        if (body.length > MAX_BODY_CHARS) return Board(emptyList())
+        val root = runCatching { JSONObject(body) }.getOrNull() ?: return Board(emptyList())
         runCatching { leagueLogoOf(root) }.getOrNull()?.let { url ->
             NativeLeagueMap.goatLeagueId(path.leagueSlug)?.let { SportsDeviceLeagueLogos.record(it, url) }
         }
-        val events = root.optJSONArray("events") ?: return emptyList()
+        val eventDays = runCatching { eventDaysOf(root) }.getOrNull()
+        val events = root.optJSONArray("events") ?: return Board(emptyList(), eventDays)
         val out = ArrayList<NativeSportsMatch>()
         for (i in 0 until minOf(events.length(), MAX_EVENTS)) {
             val e = events.optJSONObject(i) ?: continue
             runCatching { match(e, path, fetchedAtMs) }.getOrNull()?.let(out::add)
         }
-        return out
+        return Board(out, eventDays)
+    }
+
+    private const val MAX_CALENDAR = 400
+    private const val MAX_EVENT_SPAN_MS = 2 * 24 * 3_600_000L
+
+    /**
+     * The ESPN days of a league's listed events: `leagues[0].calendar` when `calendarType` is "list" and every entry is
+     * ONE event (`label`, `startDate`, `endDate` within two days, no nested `entries`), as ESPN's mma/ufc scoreboard
+     * lists its cards ("UFC Fight Night: Rosas Jr. vs. Barcelos", startDate 2026-09-27T00:00Z -> 26 Sep US/Eastern).
+     * Season / week calendars (NFL, college football, cups: entries with nested weeks or long spans) and day calendars
+     * (plain dates) are not event lists: null. Sorted, distinct; null when there is no usable entry.
+     */
+    internal fun eventDaysOf(root: JSONObject): List<LocalDate>? {
+        val league = root.optJSONArray("leagues")?.optJSONObject(0) ?: return null
+        if (league.optString("calendarType") != "list") return null
+        val calendar = league.optJSONArray("calendar") ?: return null
+        val days = java.util.TreeSet<LocalDate>()
+        for (i in 0 until minOf(calendar.length(), MAX_CALENDAR)) {
+            val o = calendar.optJSONObject(i) ?: return null
+            if (o.has("entries")) return null
+            val start = parseTime(text(o, "startDate", 40)) ?: continue
+            val end = parseTime(text(o, "endDate", 40)) ?: start
+            if (end - start !in 0..MAX_EVENT_SPAN_MS) return null
+            days += espnDay(start)
+        }
+        return days.toList().takeIf { it.isNotEmpty() }
     }
 
     /** Only ESPN's league-logo image host; anything else in `leagues[0].logos` is ignored. */
