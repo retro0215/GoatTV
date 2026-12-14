@@ -85,6 +85,13 @@ internal object SportsHybridDiscovery {
             if (nowMs != null && SportsGameExpiry.isExpired(m, league, nowMs)) continue // stuck "in progress": never shown (P0-c)
             val event = toEvent(m, league) ?: continue
             if (!ids.add(event.id)) continue
+            if (m.fight != null) {
+                // A fight card: a backend card of the league within 12 h already shows it (cards are days apart).
+                val card = backendList.firstOrNull { it.leagueId == league && !it.isTeamEvent && abs(it.startTimeMs - m.startTimeMs) <= DEDUPE_WINDOW_MS }
+                if (card != null) { onDropped?.invoke(m, card.id, Blocker.DUPLICATE); continue }
+                out += Discovered(m, event)
+                continue
+            }
             val paired = pairedWith[m]?.let { byId[it] }
             if (paired != null && covers(paired, m)) { onDropped?.invoke(m, paired.id, Blocker.PAIRED); continue }
             val blocker = backendList.firstOrNull { it.leagueId == league && it.id != paired?.id && blocks(it, m) }
@@ -136,6 +143,7 @@ internal object SportsHybridDiscovery {
     }
 
     fun toEvent(m: NativeSportsMatch, leagueId: String): SportsEvent? {
+        if (m.fight != null) return fightEvent(m, leagueId)
         val home = team(m.home) ?: return null
         val away = team(m.away) ?: return null
         val status = SportsStatusOverlay.statusOf(m.state)
@@ -174,6 +182,27 @@ internal object SportsHybridDiscovery {
         val straight = sameTeam(lh, ch) && sameTeam(la, ca)
         val swapped = sameTeam(lh, ca) && sameTeam(la, ch)
         return straight != swapped
+    }
+
+    /** A device UFC card: the card name as the title, no teams, the bouts ([SportsFightUi] shows it unchanged). */
+    private fun fightEvent(m: NativeSportsMatch, leagueId: String): SportsEvent? {
+        val title = m.title?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val status = SportsStatusOverlay.statusOf(m.state)
+        return SportsEvent(
+            id = deviceEventId(m),
+            leagueId = leagueId,
+            title = title,
+            away = null,
+            home = null,
+            startTimeMs = m.startTimeMs,
+            status = status,
+            statusDetail = if (status == SportsEventStatus.SCHEDULED) null else SportsStatusOverlay.cleanDetail(m.detail),
+            venueName = m.venue,
+            priority = 0,
+            broadcasts = m.broadcasts.map { SportsBroadcast(it.name, "TV", marketName(it.market), null) },
+            updatedAtMs = m.updatedAtMs,
+            fight = m.fight,
+        )
     }
 
     /** The feed's market letter as the API's broadcast market (national when the feed does not say). */

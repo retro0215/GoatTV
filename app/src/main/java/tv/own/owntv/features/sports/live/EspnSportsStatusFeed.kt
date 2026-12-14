@@ -150,7 +150,7 @@ class EspnSportsStatusFeed(
         val isActive = { league: String -> activeLeagues == null || league in activeLeagues }
         val onScreen = visible() // Sports not on screen: serve what we have, ask nothing
         // Request order when the budget is short (it is shared by every league-day): see [order].
-        val units = units(wanted, days, isActive, cfg, now).sortedWith(order(focus, isActive, cfg, now))
+        val units = units(wanted, days, isActive, cfg, now, focus).sortedWith(order(focus, isActive, cfg, now))
         val byId = LinkedHashMap<String, Pair<Long, NativeSportsMatch>>()
         var anyUsable = false
         for (u in units) {
@@ -191,11 +191,18 @@ class EspnSportsStatusFeed(
     }
 
     /** Every league-day the screen needs, per [SportsFeedConfig] (today always; other days and inactive leagues if included). */
-    private fun units(leagues: List<String>, days: List<LocalDate>, isActive: (String) -> Boolean, cfg: SportsFeedConfig, now: Long): List<DayUnit> {
+    private fun units(
+        leagues: List<String>, days: List<LocalDate>, isActive: (String) -> Boolean, cfg: SportsFeedConfig, now: Long, focus: Set<String> = emptySet(),
+    ): List<DayUnit> {
         val today = EspnScoreboard.espnDay(now)
         return leagues.filter { cfg.includeInactive || isActive(it) }.flatMap { league ->
+            // Soccer competitions and UFC (ESPN parity, owner 14 Dec 2026; up to 40+ leagues): only today, unless the league
+            // is active (backend games), on screen, or today's answer listed games. Keeps the shared budget for the rest.
+            val wide = !extraLeague(league) || isActive(league) || league in focus ||
+                cache[Key(league, today.toString())]?.matches?.isNotEmpty() == true
             days.mapIndexedNotNull { rank, day ->
-                if ((day.isBefore(today) && !cfg.includeYesterday) || (day.isAfter(today) && !cfg.includeTomorrow)) null
+                if (day != today && !wide) null
+                else if ((day.isBefore(today) && !cfg.includeYesterday) || (day.isAfter(today) && !cfg.includeTomorrow)) null
                 else DayUnit(league, day, rank, day == today)
             }
         }
@@ -249,9 +256,14 @@ class EspnSportsStatusFeed(
             else -> 4
         }
         if (base <= 1 || base == 5) return base
+        // Soccer / UFC not on screen: after every US league's first answers (low priority, ESPN parity).
+        if (extraLeague(u.league) && u.league !in focus && base < 3) return 3
         val dueAt = if (last == null) demandSinceMs else last + dueMs(u.key, u.league in focus, active, now)
         return if (now - dueAt >= STARVE_MS) 1 else base
     }
+
+    /** Leagues beyond the 7 US team leagues (soccer, UFC): asked more sparingly ([units]). */
+    private fun extraLeague(league: String): Boolean = NativeLeagueMap.isSoccer(league) || league == "ufc"
 
     private fun hot(m: NativeSportsMatch, now: Long): Boolean =
         m.state == NativeMatchState.IN || m.state == NativeMatchState.DELAYED ||
@@ -446,7 +458,7 @@ class EspnSportsStatusFeed(
         val activeLeagues = active()
         val isActive = { league: String -> activeLeagues == null || league in activeLeagues }
         val cfg = config()
-        val all = units(d.leagues.filter { cfg.allows(it) }, days, isActive, cfg, now)
+        val all = units(d.leagues.filter { cfg.allows(it) }, days, isActive, cfg, now, focus)
         var nextDue = Long.MAX_VALUE
         val due = all.filter { u ->
             if (u.key in inFlight) return@filter false

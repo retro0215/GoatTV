@@ -35,7 +35,7 @@ class EspnSummaryTest {
     // ---- every league, real finals --------------------------------------------------------------------------
 
     @Test fun everyLeaguesRealFinalConverts() {
-        assertEquals(EspnScoreboard.supportedLeagueIds, all.toSet())
+        assertEquals(NativeLeagueMap.teamLeagueIds, all.toSet()) // WAS supportedLeagueIds; soccer: SportsEspnParityRecordingsTest
         for (league in all) {
             val c = convert(league)
             assertEquals(league, EspnSummary.Phase.FINAL, c.phase)
@@ -178,13 +178,13 @@ class EspnSummaryTest {
     @Test fun unusableBodiesAndIdsGiveNothing() {
         assertNull(EspnSummary.convert("not json", "nba", id))
         assertNull(EspnSummary.convert("{}", "nba", id))
-        assertNull(EspnSummary.convert(saved("nba"), "epl", id)) // no soccer in the device feed
+        assertNull(EspnSummary.convert(saved("nba"), "ncaaw", id)) // WAS "epl" (14 Dec 2026: soccer is on the device feed now); an unmapped league keeps the check
         assertNull(EspnSummary.convert(saved("nba"), "ufc", id))
         assertEquals("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401909452", EspnSummary.url("nba", "401909452"))
         assertEquals("https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=401925704", EspnSummary.url("ncaab", "401925704"))
         assertNull(EspnSummary.url("nba", "401909452&x=1"))
         assertNull(EspnSummary.url("nba", ""))
-        assertNull(EspnSummary.url("epl", "1"))
+        assertNull(EspnSummary.url("ncaaw", "1")) // WAS "epl" (soccer summaries are on the device since 14 Dec 2026)
     }
 
     @Test fun boxColumnsFollowTheStatedLabelsNotTheKeys() {

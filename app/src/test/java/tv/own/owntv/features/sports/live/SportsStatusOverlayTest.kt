@@ -173,10 +173,11 @@ class SportsStatusOverlayTest {
         assertNull(out.home!!.score); assertEquals("10", out.away!!.score)
     }
 
-    @Test fun soccerAndFightCardsAreExcluded() {
-        val soccer = event("evt_soc000000000001", league = "epl")
+    @Test fun unmappedLeaguesAndFightCardsAreExcluded() {
+        // WAS soccerAndFightCardsAreExcluded with "epl" / "eng.1": soccer is on the device feed since 14 Dec 2026 (ESPN parity)
+        val soccer = event("evt_soc000000000001", league = "ncaaw")
         val fight = event("evt_ufc000000000001", league = "ufc", fight = SportsFight(emptyList()))
-        val out = SportsStatusOverlay.overlay(listOf(soccer, fight), listOf(match(slug = "eng.1"), match()))
+        val out = SportsStatusOverlay.overlay(listOf(soccer, fight), listOf(match(slug = "womens-college-basketball"), match()))
         assertSame(soccer, out[0]); assertSame(fight, out[1])
     }
 

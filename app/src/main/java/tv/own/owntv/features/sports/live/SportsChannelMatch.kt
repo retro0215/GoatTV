@@ -52,7 +52,7 @@ internal object SportsChannelMatch {
     /** The request item for [c] (compact JSON, deterministic), or null when it must not be sent. */
     fun item(c: SportsLinkCandidate, now: Long): String? {
         val m = c.match
-        if (c.event.leagueId !in NativeLeagueMap.supportedLeagueIds) return null
+        if (c.event.leagueId !in NativeLeagueMap.teamLeagueIds) return null
         if (m.startTimeMs < now - PAST_MS || m.startTimeMs > now + FUTURE_MS) return null
         val home = team(m.home) ?: return null
         val away = team(m.away) ?: return null

@@ -116,6 +116,7 @@ object SportsStatusOverlay {
         val farByMatch = HashMap<NativeSportsMatch, MutableList<String>>()
         val context by lazy { RematchContext(slate, matches) }
         for (m in matches) {
+            if (m.fight != null) continue // a device fight card is never paired with a team game
             val league = NativeLeagueMap.goatLeagueId(m.leagueSlug) ?: continue
             for (e in candidates[league].orEmpty()) {
                 val gap = abs(e.startTimeMs - m.startTimeMs)

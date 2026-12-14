@@ -1,0 +1,140 @@
+{
+ "leagues": [],
+ "events": [
+  {
+   "id": "600060740",
+   "uid": "s:3301~l:3321~e:600060740",
+   "date": "2026-10-06T23:00Z",
+   "name": "Dana White's Contender Series: Season 10, Week 9",
+   "shortName": "Dana White's Contender Series",
+   "season": {
+    "year": 2026,
+    "type": 2,
+    "slug": "regular-season"
+   },
+   "status": {
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Scheduled",
+     "shortDetail": "Scheduled"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401891664",
+     "uid": "s:3301~l:3321~e:600060740~c:401891664",
+     "date": "2026-10-06T23:00Z",
+     "format": {
+      "regulation": {
+       "periods": 3
+      }
+     },
+     "status": {
+      "clock": 0,
+      "displayClock": "-",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Tue, October 6th at 7:00 PM EDT",
+       "shortDetail": "10/6 - 7:00 PM EDT"
+      }
+     },
+     "venue": {
+      "id": "6176",
+      "fullName": "Meta APEX",
+      "address": {
+       "city": "Las Vegas",
+       "state": "NV",
+       "country": "USA"
+      },
+      "indoor": true
+     },
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Paramount+"
+       ]
+      }
+     ],
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "4",
+        "shortName": "Streaming"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Paramount+"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ],
+     "competitors": [
+      {
+       "id": "2431356",
+       "uid": "s:3301~a:2431356",
+       "type": "athlete",
+       "order": 2,
+       "winner": false,
+       "athlete": {
+        "fullName": "TBA",
+        "displayName": "TBA",
+        "shortName": "O. TBA",
+        "flag": {
+         "href": "https://www.espn.com/i/teamlogos/countries/500/blank.png",
+         "alt": "default",
+         "rel": [
+          "default-flag"
+         ]
+        }
+       }
+      },
+      {
+       "id": "4402367",
+       "uid": "s:3301~a:4402367",
+       "type": "athlete",
+       "order": 1,
+       "winner": false,
+       "athlete": {
+        "fullName": "Opponent TBA",
+        "displayName": "Opponent TBA",
+        "shortName": "O. TBA",
+        "flag": {
+         "href": "https://www.espn.com/i/teamlogos/countries/500/blank.png",
+         "alt": "default",
+         "rel": [
+          "default-flag"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "venues": [
+    {
+     "id": "6176",
+     "fullName": "Meta APEX",
+     "address": {
+      "city": "Las Vegas",
+      "state": "NV",
+      "country": "USA"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -117,7 +117,8 @@ class EspnScoreboardTest {
             assertTrue(u, Regex("""scoreboard\?dates=\d{8}(&groups=\d+)?$""").containsMatchIn(u))
             assertFalse(u, u.contains("-2026") || u.contains("limit="))
         }
-        assertNull(EspnScoreboard.pathFor("epl")) // soccer and fights are not part of the layer
+        assertNull(EspnScoreboard.pathFor("ncaaw")) // WAS "epl": soccer and UFC are on the device feed since 14 Dec 2026
+        assertEquals("soccer/eng.1", EspnScoreboard.pathFor("epl")?.sportPath)
         assertEquals(NativeLeagueMap.supportedLeagueIds, EspnScoreboard.supportedLeagueIds)
         for (id in EspnScoreboard.supportedLeagueIds) assertEquals(id, NativeLeagueMap.goatLeagueId(EspnScoreboard.pathFor(id)!!.leagueSlug))
     }
@@ -178,7 +179,8 @@ class EspnScoreboardTest {
             ("ncaaf" to "20261205") to 5, ("ncaab" to "20261207") to 20, ("nfl" to "20261207") to 1, ("nba" to "20261205") to 2,
             ("nhl" to "20261207") to 4, ("wnba" to "20261205") to 0, ("mlb" to "20261205") to 0,
         )
-        assertEquals(EspnScoreboard.supportedLeagueIds, expected.keys.map { it.first }.toSet())
+        // WAS every supported league; soccer and UFC (14 Dec 2026) are covered by SportsEspnParityRecordingsTest
+        assertEquals(NativeLeagueMap.teamLeagueIds, expected.keys.map { it.first }.toSet())
         for ((k, n) in expected) {
             val ms = board(k.first, k.second)
             assertEquals("${k.first} ${k.second}", n, ms.size)

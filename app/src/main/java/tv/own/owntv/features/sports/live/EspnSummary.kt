@@ -9,7 +9,9 @@ import org.json.JSONObject
  * ([GameCenterResponseDto] → [GameCenterApi.toDomain]). A Kotlin port of the Sports backend's converter
  * (sports-service `espn_gamecenter.ts` + its public mapping), for the US team sports the device feed covers:
  * same stat keys, labels, ordering, line-score labels and scoring-play periods, so a device summary looks
- * exactly like a backend one. Soccer and fight cards are not covered (the device feed has no soccer).
+ * exactly like a backend one. Soccer (ESPN parity P0-a, owner 14 Dec 2026) follows the backend's soccer rules: team stats
+ * with possession and pass accuracy, the rosters as one "Players" box group, goals from `keyEvents` as scoring plays, no
+ * line score. Fight cards have no Game Center (as before 2 Dec).
  *
  * Every section is optional and only filled from what the summary states; nothing is computed except the
  * selections the backend also makes (baseball leaders from the box score, hockey power play "goals/chances").
@@ -19,14 +21,14 @@ internal object EspnSummary {
     private const val TAG = "SportsGameCenter"
 
 
-    enum class Sport { FOOTBALL, BASKETBALL, HOCKEY, BASEBALL }
+    enum class Sport { FOOTBALL, BASKETBALL, HOCKEY, BASEBALL, SOCCER }
 
     fun sportOf(leagueId: String): Sport? = when (leagueId) {
         "nfl", "ncaaf" -> Sport.FOOTBALL
         "nba", "wnba", "ncaab" -> Sport.BASKETBALL
         "nhl" -> Sport.HOCKEY
         "mlb" -> Sport.BASEBALL
-        else -> null
+        else -> if (NativeLeagueMap.isSoccer(leagueId)) Sport.SOCCER else null
     }
 
     private val NUMERIC_ID = Regex("^\\d{1,15}$")
@@ -82,13 +84,14 @@ internal object EspnSummary {
                 Phase.PREGAME -> PREGAME_REFRESH_SECONDS
                 else -> null
             },
-            situation = if (phase == Phase.LIVE) situationOf(sport, j, comp, sideOf) else null,
+            situation = if (phase == Phase.LIVE && sport != Sport.SOCCER) situationOf(sport, j, comp, sideOf) else null,
             teamStats = if (phase == Phase.PREGAME) emptyList() else teamStatsOf(sport, j, sideOf),
             leaders = leadersOf(sport, j, phase, sideOf),
             lineScoreExtras = extras,
-            boxScore = if (phase == Phase.PREGAME) emptyMap() else boxScoreOf(j, sideOf),
+            boxScore = if (phase == Phase.PREGAME) emptyMap() else if (sport == Sport.SOCCER) soccerBoxScoreOf(j, sideOf) else boxScoreOf(j, sideOf),
             scoring = if (phase == Phase.PREGAME) emptyList() else scoringOf(sport, j, sideOf),
-            lineScore = if (played) lineScoreOf(leagueId, competitor("away"), competitor("home")) else null,
+            // Soccer line scores are unreliable (backend rule): none.
+            lineScore = if (played && sport != Sport.SOCCER) lineScoreOf(leagueId, competitor("away"), competitor("home")) else null,
             awayRecord = EspnScoreboard.recordOf(competitor("away").optJSONArray("record")),
             homeRecord = EspnScoreboard.recordOf(competitor("home").optJSONArray("record")),
         )
@@ -114,7 +117,7 @@ internal object EspnSummary {
      * "2OT"â€¦ (hockey: "OT", then "SO"). Regulation: 9 innings, 3 hockey periods, 2 college basketball halves, else 4.
      */
     fun lineLabels(leagueId: String, count: Int): List<String>? {
-        val sport = sportOf(leagueId) ?: return null
+        val sport = sportOf(leagueId)?.takeIf { it != Sport.SOCCER } ?: return null // soccer: no line score (backend rule)
         val regulation = when {
             sport == Sport.BASEBALL -> 9
             sport == Sport.HOCKEY -> 3
@@ -193,6 +196,16 @@ internal object EspnSummary {
             Spec("takeaways", "takeaways", "Takeaways"),
             Spec("giveaways", "giveaways", "Giveaways"),
         ),
+        Sport.SOCCER to listOf(
+            Spec("shots", "totalShots", "Shots"),
+            Spec("shotsOnTarget", "shotsOnTarget", "Shots on Target"),
+            Spec("corners", "wonCorners", "Corners"),
+            Spec("fouls", "foulsCommitted", "Fouls"),
+            Spec("yellowCards", "yellowCards", "Yellow Cards"),
+            Spec("redCards", "redCards", "Red Cards"),
+            Spec("offsides", "offsides", "Offsides"),
+            Spec("saves", "saves", "Saves"),
+        ),
     )
 
     private class BaseballSpec(val group: String, val key: String, val from: String, val label: String)
@@ -250,6 +263,21 @@ internal object EspnSummary {
             val home = pp("home")
             val away = pp("away")
             if (home != null || away != null) out.add(minOf(1, out.size), GameCenterResponseDto.StatDto("powerPlay", "Power Play", away, home))
+        }
+        if (sport == Sport.SOCCER) {
+            // Possession first (a percentage number), pass accuracy last from the counts (backend rule).
+            fun pct(v: String?): String? = v?.toDoubleOrNull()?.let { Math.round(it).toString() + "%" }
+            val ph = pct(flat("home", "possessionPct"))
+            val pa = pct(flat("away", "possessionPct"))
+            if (ph != null || pa != null) out.add(0, GameCenterResponseDto.StatDto("possession", "Possession", pa, ph))
+            fun acc(side: String): String? {
+                val a = flat(side, "accuratePasses")?.toDoubleOrNull() ?: return null
+                val t = flat(side, "totalPasses")?.toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+                return Math.round(a / t * 100).toString() + "%"
+            }
+            val ah = acc("home")
+            val aa = acc("away")
+            if (ah != null || aa != null) out += GameCenterResponseDto.StatDto("passAccuracy", "Pass Accuracy", aa, ah)
         }
         return out
     }
@@ -393,6 +421,34 @@ internal object EspnSummary {
         return out
     }
 
+    private val SOCCER_COLUMNS = listOf(
+        "totalGoals" to "G", "goalAssists" to "A", "totalShots" to "SH", "shotsOnTarget" to "SOT",
+        "foulsCommitted" to "FC", "yellowCards" to "YC", "redCards" to "RC", "saves" to "SV",
+    )
+
+    /** Soccer: each side's roster (players who took the field: starters and subs who came on) as one "Players" group. */
+    private fun soccerBoxScoreOf(j: JSONObject, sideOf: (String?) -> String?): Map<GameCenterSide, List<GameCenterResponseDto.BoxGroupDto>> {
+        val out = LinkedHashMap<GameCenterSide, List<GameCenterResponseDto.BoxGroupDto>>()
+        for (r in j.optJSONArray("rosters").objects()) {
+            val ha = r.str("homeAway")
+            val side = when (if (ha == "home" || ha == "away") ha else sideOf(r.optJSONObject("team")?.str("id"))) {
+                "away" -> GameCenterSide.AWAY
+                "home" -> GameCenterSide.HOME
+                else -> continue
+            }
+            val rows = r.optJSONArray("roster").objects()
+                .filter { it.opt("starter") == true || it.opt("subbedIn") == true }
+                .mapNotNull { e ->
+                    val name = playerName(e.optJSONObject("athlete")) ?: return@mapNotNull null
+                    val stats = e.optJSONArray("stats").objects()
+                    name to SOCCER_COLUMNS.map { (from, _) -> stats.firstOrNull { it.str("name") == from }?.str("displayValue", 8) }
+                }
+            if (rows.isEmpty()) continue
+            out[side] = listOf(GameCenterResponseDto.BoxGroupDto("Players", SOCCER_COLUMNS.map { it.second }, rows))
+        }
+        return out
+    }
+
     // ---- scoring plays -------------------------------------------------------------------------------------
 
     const val MAX_SCORING = 40
@@ -429,6 +485,16 @@ internal object EspnSummary {
                 )
             }
             Sport.BASKETBALL -> Unit // every basket is a scoring play: the line score covers it
+            // Goals (not shoot-out kicks) from keyEvents, with the minute.
+            Sport.SOCCER -> for (k in j.optJSONArray("keyEvents").objects()) {
+                if (k.opt("scoringPlay") != true || k.opt("shootout") == true) continue
+                out += GameCenterResponseDto.ScoringDto(
+                    sideOf(k.optJSONObject("team")?.str("id")),
+                    null,
+                    k.optJSONObject("clock")?.str("displayValue", 12),
+                    k.str("shortText", 160) ?: k.str("text", 240) ?: "Goal",
+                )
+            }
         }
         return out.takeLast(MAX_SCORING)
     }
@@ -456,7 +522,7 @@ internal object EspnSummary {
                 onFirst = live?.base("onFirst"), onSecond = live?.base("onSecond"), onThird = live?.base("onThird"),
                 lastPlay = live?.optJSONObject("lastPlay")?.str("text", 240),
             )
-            Sport.BASKETBALL, Sport.HOCKEY -> GameCenterResponseDto.SituationDto(
+            Sport.BASKETBALL, Sport.HOCKEY, Sport.SOCCER -> GameCenterResponseDto.SituationDto(
                 kind = if (sport == Sport.HOCKEY) "hockey" else "basketball", possession = null, downDistance = null,
                 balls = null, strikes = null, outs = null, onFirst = null, onSecond = null, onThird = null,
                 lastPlay = j.optJSONArray("plays").objects().lastOrNull()?.str("text", 240),

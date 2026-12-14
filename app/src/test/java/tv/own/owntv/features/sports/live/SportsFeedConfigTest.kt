@@ -54,7 +54,7 @@ class SportsFeedConfigTest {
 
     @Test fun leagueListsAcceptOnlySupportedIds() {
         assertEquals(listOf("nba", "nfl"), cfg("""{"version":1,"leaguePriority":["nba","nfl","nba"]}""").leaguePriority)
-        assertEquals(emptyList<String>(), cfg("""{"version":1,"leaguePriority":["nba","epl"]}""").leaguePriority) // unknown id
+        assertEquals(emptyList<String>(), cfg("""{"version":1,"leaguePriority":["nba","ncaaw"]}""").leaguePriority) // unknown id (WAS "epl", supported since 14 Dec 2026)
         assertEquals(setOf("wnba", "mlb"), cfg("""{"version":1,"disabledLeagues":["wnba","mlb"]}""").disabledLeagues)
         assertEquals(emptySet<String>(), cfg("""{"version":1,"disabledLeagues":["wnba",3]}""").disabledLeagues)
         assertEquals(emptySet<String>(), cfg("""{"version":1,"disabledLeagues":"wnba"}""").disabledLeagues)

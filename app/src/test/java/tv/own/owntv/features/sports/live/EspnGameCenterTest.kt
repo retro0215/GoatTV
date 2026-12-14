@@ -286,7 +286,7 @@ class EspnGameCenterTest {
         val t = Espn { saved("nba") }
         assertSame(pending, source(Backend(pending), t, enabled = false).fetch(evt))
         assertSame(pending, source(Backend(pending), t, refFor = null).fetch(evt))
-        assertSame(pending, source(Backend(pending), t, refFor = ref.copy(leagueId = "epl")).fetch(evt))
+        assertSame(pending, source(Backend(pending), t, refFor = ref.copy(leagueId = "ncaaw")).fetch(evt)) // WAS "epl" (14 Dec 2026: soccer is on the device feed now); an unmapped league keeps the check
         assertTrue(t.urls.isEmpty())
     }
 
@@ -311,7 +311,7 @@ class EspnGameCenterTest {
             NativeCompetitor("Boston Celtics", "Celtics", "BOS", "80"), now)
         SportsEspnRefs.record(evt, m)
         assertEquals(SportsEspnRefs.Ref("nba", "401909452", NativeMatchState.IN, now), SportsEspnRefs.get(evt))
-        SportsEspnRefs.record(dev, m.copy(leagueSlug = "eng.1")) // not a supported league: ignored
+        SportsEspnRefs.record(dev, m.copy(leagueSlug = "womens-college-basketball")) // not a supported league: ignored (WAS "eng.1")
         assertNull(SportsEspnRefs.get(dev))
         repeat(700) { SportsEspnRefs.record("evt_$it", m) }
         assertNull(SportsEspnRefs.get(evt)) // oldest dropped

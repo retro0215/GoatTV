@@ -33,7 +33,9 @@ internal object EspnScoreboard {
         "wnba" to LeaguePath("wnba", "basketball/wnba", null),
         "nhl" to LeaguePath("nhl", "hockey/nhl", null),
         "mlb" to LeaguePath("mlb", "baseball/mlb", null),
-    )
+        // ESPN parity (owner 14 Dec 2026): UFC fight cards and the soccer competitions, as the backend asked them.
+        "ufc" to LeaguePath("ufc", "mma/ufc", null),
+    ) + NativeLeagueMap.SOCCER.mapValues { (_, code) -> LeaguePath(code, "soccer/$code", null) }
 
     fun pathFor(goatLeagueId: String): LeaguePath? = PATHS[goatLeagueId]
 
@@ -109,6 +111,7 @@ internal object EspnScoreboard {
     }
 
     private fun match(e: JSONObject, path: LeaguePath, fetchedAtMs: Long): NativeSportsMatch? {
+        if (path.sportPath.startsWith("mma/")) return fightCard(e, path, fetchedAtMs)
         val id = text(e, "id", 64) ?: return null
         val competitions = e.optJSONArray("competitions") ?: return null
         if (competitions.length() != 1) return null
@@ -163,6 +166,123 @@ internal object EspnScoreboard {
             title = noteOf(c),
         )
     }
+
+    /**
+     * A UFC card (one competition per bout) → a match carrying [NativeSportsMatch.fight], a port of the backend's
+     * `mapEvent` + `mapBouts` / `mapFighter` (sports-service espn.ts): the card's own status (event.status), the card name
+     * as the title, bouts in provider order (placeholder "TBA" bouts skipped), weight class, scheduled rounds, round and
+     * clock once started, main event (`status.featured`, else the last bout), winner and method once final, fighters with
+     * record, country and flag (a.espncdn.com only; ESPN's blank stand-in flag means none). No bouts → null.
+     */
+    private fun fightCard(e: JSONObject, path: LeaguePath, fetchedAtMs: Long): NativeSportsMatch? {
+        val id = text(e, "id", 64) ?: return null
+        val competitions = e.optJSONArray("competitions") ?: return null
+        val comps = (0 until minOf(competitions.length(), MAX_BOUTS)).mapNotNull { competitions.optJSONObject(it) }
+        val start = parseTime(text(e, "date", 40)) ?: comps.firstOrNull()?.let { parseTime(text(it, "date", 40)) } ?: return null
+        val statusType = e.optJSONObject("status")?.optJSONObject("type") ?: comps.firstOrNull()?.optJSONObject("status")?.optJSONObject("type")
+        val state = stateOf(statusType)
+        val bouts = ArrayList<SportsBout>()
+        var lastKept = false
+        comps.forEachIndexed { i, c ->
+            val bout = boutOf(c, bouts.size + 1) ?: return@forEachIndexed
+            if (i == comps.size - 1) lastKept = true
+            bouts += bout
+        }
+        if (bouts.isEmpty()) return null
+        val fight = if (lastKept && bouts.none { it.mainEvent }) SportsFight(bouts.dropLast(1) + bouts.last().copy(mainEvent = true)) else SportsFight(bouts)
+        val blank = NativeCompetitor("", null, null, null)
+        return NativeSportsMatch(
+            providerEventId = id,
+            leagueSlug = path.leagueSlug,
+            startTimeMs = start,
+            state = state,
+            detail = detailOf(statusType, state),
+            home = blank,
+            away = blank,
+            updatedAtMs = fetchedAtMs,
+            broadcasts = comps.flatMap { broadcastsOf(it) }.distinctBy { it.name.lowercase() + "|" + it.market }.take(NativeSportsMatch.MAX_BROADCASTS),
+            venue = comps.firstOrNull()?.optJSONObject("venue")?.let { text(it, "fullName", MAX_TEXT) },
+            title = (text(e, "name", 160) ?: text(e, "shortName", 160))?.takeIf { !CONTROL.containsMatchIn(it) },
+            fight = fight,
+        )
+    }
+
+    private fun boutOf(c: JSONObject, order: Int): SportsBout? {
+        val arr = c.optJSONArray("competitors") ?: return null
+        if (arr.length() != 2) return null
+        val competitors = (0 until 2).mapNotNull { arr.optJSONObject(it) }.sortedBy { it.optInt("order", 0) }
+        if (competitors.size != 2) return null
+        val fighters = competitors.map { fighterOf(it) ?: return null }
+        if (competitors[0].optString("id") == competitors[1].optString("id")) return null // the same athlete twice
+        if (fighters.any { isPlaceholderFighter(it.name) }) return null
+        val st = c.optJSONObject("status")
+        val boutState = SportsStatusOverlay.statusOf(stateOf(st?.optJSONObject("type")))
+        val started = boutState == SportsEventStatus.LIVE || boutState == SportsEventStatus.FINAL || boutState == SportsEventStatus.DELAYED
+        val round = st?.optInt("period", 0) ?: 0
+        val winner = competitors.indexOfFirst { it.optBoolean("winner", false) }
+        val periods = c.optJSONObject("format")?.optJSONObject("regulation")?.optInt("periods", 0) ?: 0
+        val details = c.optJSONArray("details")
+        val texts = (0 until (details?.length() ?: 0)).mapNotNull { details!!.optJSONObject(it)?.optJSONObject("type")?.let { t -> text(t, "text", 80) } }
+        return SportsBout(
+            order = order,
+            weightClass = c.optJSONObject("type")?.let { text(it, "abbreviation", 40) },
+            scheduledRounds = periods.takeIf { it > 0 },
+            startTimeMs = parseTime(text(c, "date", 40)),
+            status = boutState,
+            round = if (started && round > 0) round else null,
+            clock = if (started) st?.let { text(it, "displayClock", 8) } else null,
+            mainEvent = st?.optBoolean("featured", false) == true,
+            fighters = fighters,
+            winner = if (boutState == SportsEventStatus.FINAL && (winner == 0 || winner == 1)) winner else null,
+            method = if (boutState == SportsEventStatus.FINAL) fightMethod(texts) else null,
+        )
+    }
+
+    private fun fighterOf(c: JSONObject): SportsFighter? {
+        val athlete = c.optJSONObject("athlete") ?: return null
+        val id = text(c, "id", 32)?.takeIf { ATHLETE_ID.matches(it) } ?: return null
+        val name = text(athlete, "displayName", 80) ?: text(athlete, "fullName", 80) ?: return null
+        val flag = athlete.optJSONObject("flag")
+        val rel = flag?.optJSONArray("rel")
+        val href = flag?.let { text(it, "href", MAX_LOGO_URL) }
+        val blankFlag = (0 until (rel?.length() ?: 0)).any { rel!!.opt(it) == "default-flag" } || href?.endsWith("/blank.png", ignoreCase = true) == true
+        val country = flag?.let { text(it, "alt", 40) }
+        return SportsFighter(
+            id = null, // GoatTV fighter ids come only from the backend; the badge colour falls back to the name
+            name = name,
+            shortName = text(athlete, "shortName", 60),
+            record = recordOf(c.optJSONArray("records")),
+            country = if (blankFlag || country.equals("default", ignoreCase = true)) null else country,
+            flagUrl = if (blankFlag) null else href?.takeIf { it.startsWith(LEAGUE_LOGO_HOST) && it.none { ch -> ch.isWhitespace() || ch.isISOControl() } },
+        )
+    }
+
+    /** Backend `fightMethod`: only the codes seen in real answers ("Unofficial Winner Kotko" → "KO/TKO"); never a guess. */
+    internal fun fightMethod(texts: List<String>): String? {
+        for (t in texts) {
+            val m = UNOFFICIAL_WINNER.find(t.trim()) ?: continue
+            val code = m.groupValues[1].trim().lowercase()
+            return when {
+                code == "kotko" -> "KO/TKO"
+                code.startsWith("submission") -> "Submission"
+                code.startsWith("decision") -> "Decision"
+                else -> null
+            }
+        }
+        return null
+    }
+
+    /** Backend `isPlaceholderFighterName`: "TBA", "Opponent TBA" … (whole name only). */
+    internal fun isPlaceholderFighter(name: String): Boolean {
+        val n = name.lowercase().replace(NON_ALNUM, " ").trim().removePrefix("opponent ").trim()
+        return n in PLACEHOLDER_NAMES
+    }
+
+    private const val MAX_BOUTS = 30
+    private val ATHLETE_ID = Regex("^\\d{1,20}$")
+    private val UNOFFICIAL_WINNER = Regex("^Unofficial Winner\\s+(.+)$", RegexOption.IGNORE_CASE)
+    private val NON_ALNUM = Regex("[^a-z0-9]+")
+    private val PLACEHOLDER_NAMES = setOf("tbd", "tba", "tbc", "to be determined", "to be announced", "to be confirmed")
 
     /** The first `notes[].headline` ("College Football Playoff Semifinal at the Orange Bowl", "NLWC - Game 2"). */
     internal fun noteOf(c: JSONObject): String? {

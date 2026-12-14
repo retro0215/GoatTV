@@ -66,7 +66,7 @@ class EspnSportsStatusFeedTest {
         val t = FakeTransport { ok(saved("scoreboard_ncaab_2026-02-14")) }
         var now = slateDay
         val f = feed(t, { now })
-        val first = f.matches(setOf("ncaab", "epl"), from, to) // epl: not an ESPN-layer league → never requested
+        val first = f.matches(setOf("ncaab", "ncaaw"), from, to) // ncaaw: not an ESPN-layer league → never requested (WAS "epl")
         assertEquals(4, first.size)
         assertEquals(
             listOf("20260214", "20260215").map {

@@ -1,0 +1,580 @@
+{
+ "leagues": [
+  {
+   "name": "English Premier League",
+   "slug": "eng.1",
+   "abbreviation": "Premier League",
+   "season": {
+    "year": 2026,
+    "startDate": "2026-06-01T04:00Z",
+    "endDate": "2027-06-01T03:59Z",
+    "displayName": "2026-27 English Premier League",
+    "type": {
+     "id": "1",
+     "type": 14308,
+     "name": "2026-27 English Premier League",
+     "abbreviation": "2026-27 English Premier League"
+    }
+   },
+   "calendarType": "day",
+   "calendarIsWhitelist": true,
+   "calendar": [
+    "2026-08-21T07:00Z",
+    "2026-08-22T07:00Z",
+    "2026-08-23T07:00Z",
+    "2026-08-24T07:00Z",
+    "2026-08-28T07:00Z",
+    "2026-08-29T07:00Z",
+    "2026-08-30T07:00Z",
+    "2026-08-31T07:00Z",
+    "2026-09-04T07:00Z",
+    "2026-09-05T07:00Z",
+    "2026-09-06T07:00Z",
+    "2026-09-12T07:00Z",
+    "2026-09-13T07:00Z",
+    "2026-09-14T07:00Z",
+    "2026-09-18T07:00Z",
+    "2026-09-19T07:00Z",
+    "2026-09-20T07:00Z",
+    "2026-10-10T07:00Z",
+    "2026-10-11T07:00Z",
+    "2026-10-12T07:00Z",
+    "2026-10-17T07:00Z",
+    "2026-10-18T07:00Z",
+    "2026-10-19T07:00Z",
+    "2026-10-23T07:00Z",
+    "2026-10-24T07:00Z",
+    "2026-10-25T07:00Z",
+    "2026-10-31T07:00Z",
+    "2026-11-01T07:00Z",
+    "2026-11-02T08:00Z",
+    "2026-11-06T08:00Z",
+    "2026-11-07T08:00Z",
+    "2026-11-08T08:00Z",
+    "2026-11-21T08:00Z",
+    "2026-11-22T08:00Z",
+    "2026-11-23T08:00Z",
+    "2026-11-27T08:00Z",
+    "2026-11-28T08:00Z",
+    "2026-11-29T08:00Z",
+    "2026-12-02T08:00Z",
+    "2026-12-05T08:00Z",
+    "2026-12-12T08:00Z",
+    "2026-12-19T08:00Z",
+    "2026-12-26T08:00Z",
+    "2026-12-27T08:00Z",
+    "2026-12-29T08:00Z",
+    "2026-12-30T08:00Z",
+    "2027-01-01T08:00Z",
+    "2027-01-02T08:00Z",
+    "2027-01-03T08:00Z",
+    "2027-01-05T08:00Z",
+    "2027-01-06T08:00Z",
+    "2027-01-07T08:00Z",
+    "2027-01-16T08:00Z",
+    "2027-01-23T08:00Z",
+    "2027-01-30T08:00Z",
+    "2027-02-06T08:00Z",
+    "2027-02-10T08:00Z",
+    "2027-02-20T08:00Z",
+    "2027-02-27T08:00Z",
+    "2027-03-03T08:00Z",
+    "2027-03-13T08:00Z",
+    "2027-03-20T07:00Z",
+    "2027-04-10T07:00Z",
+    "2027-04-17T07:00Z",
+    "2027-04-24T07:00Z",
+    "2027-05-01T07:00Z",
+    "2027-05-08T07:00Z",
+    "2027-05-15T07:00Z",
+    "2027-05-23T07:00Z",
+    "2027-05-30T07:00Z"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "id": "401879269",
+   "date": "2026-09-19T11:30Z",
+   "name": "Aston Villa at Tottenham Hotspur",
+   "shortName": "AVL @ TOT",
+   "season": {
+    "year": 2026,
+    "type": 14308,
+    "slug": "2026-27-english-premier-league"
+   },
+   "competitions": [
+    {
+     "id": "401879269",
+     "date": "2026-09-19T11:30Z",
+     "notes": [],
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "1",
+        "shortName": "TV"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "USA Net"
+       },
+       "lang": "en",
+       "region": "us"
+      },
+      {
+       "type": {
+        "id": "4",
+        "shortName": "STREAMING"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Universo"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ],
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "USA Net",
+        "Universo"
+       ]
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Tottenham Hotspur Stadium"
+     },
+     "competitors": [
+      {
+       "id": "367",
+       "homeAway": "home",
+       "score": "2",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "367",
+        "displayName": "Tottenham Hotspur",
+        "shortDisplayName": "Spurs",
+        "name": "Tottenham Hotspur",
+        "abbreviation": "TOT",
+        "location": "Tottenham Hotspur",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/367.png"
+       }
+      },
+      {
+       "id": "362",
+       "homeAway": "away",
+       "score": "3",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "362",
+        "displayName": "Aston Villa",
+        "shortDisplayName": "Aston Villa",
+        "name": "Aston Villa",
+        "abbreviation": "AVL",
+        "location": "Aston Villa",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/362.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401879274",
+   "date": "2026-09-19T14:00Z",
+   "name": "Arsenal at Brighton & Hove Albion",
+   "shortName": "ARS @ BHA",
+   "season": {
+    "year": 2026,
+    "type": 14308,
+    "slug": "2026-27-english-premier-league"
+   },
+   "competitions": [
+    {
+     "id": "401879274",
+     "date": "2026-09-19T14:00Z",
+     "notes": [],
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "1",
+        "shortName": "TV"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "USA Net"
+       },
+       "lang": "en",
+       "region": "us"
+      },
+      {
+       "type": {
+        "id": "1",
+        "shortName": "TV"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Tele"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ],
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "USA Net",
+        "Tele"
+       ]
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "American Express Stadium"
+     },
+     "competitors": [
+      {
+       "id": "331",
+       "homeAway": "home",
+       "score": "3",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "331",
+        "displayName": "Brighton & Hove Albion",
+        "shortDisplayName": "Brighton",
+        "name": "Brighton & Hove Albion",
+        "abbreviation": "BHA",
+        "location": "Brighton & Hove Albion",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png"
+       }
+      },
+      {
+       "id": "359",
+       "homeAway": "away",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "359",
+        "displayName": "Arsenal",
+        "shortDisplayName": "Arsenal",
+        "name": "Arsenal",
+        "abbreviation": "ARS",
+        "location": "Arsenal",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401878778",
+   "date": "2026-09-19T14:00Z",
+   "name": "Ipswich Town at Everton",
+   "shortName": "IPS @ EVE",
+   "season": {
+    "year": 2026,
+    "type": 14308,
+    "slug": "2026-27-english-premier-league"
+   },
+   "competitions": [
+    {
+     "id": "401878778",
+     "date": "2026-09-19T14:00Z",
+     "notes": [],
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "4",
+        "shortName": "STREAMING"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Peacock"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ],
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Peacock"
+       ]
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Hill Dickinson Stadium"
+     },
+     "competitors": [
+      {
+       "id": "368",
+       "homeAway": "home",
+       "score": "1",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "368",
+        "displayName": "Everton",
+        "shortDisplayName": "Everton",
+        "name": "Everton",
+        "abbreviation": "EVE",
+        "location": "Everton",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png"
+       }
+      },
+      {
+       "id": "373",
+       "homeAway": "away",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "373",
+        "displayName": "Ipswich Town",
+        "shortDisplayName": "Ipswich",
+        "name": "Ipswich Town",
+        "abbreviation": "IPS",
+        "location": "Ipswich Town",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401879271",
+   "date": "2026-09-19T14:00Z",
+   "name": "Hull City at Newcastle United",
+   "shortName": "HUL @ NEW",
+   "season": {
+    "year": 2026,
+    "type": 14308,
+    "slug": "2026-27-english-premier-league"
+   },
+   "competitions": [
+    {
+     "id": "401879271",
+     "date": "2026-09-19T14:00Z",
+     "notes": [],
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "4",
+        "shortName": "STREAMING"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Peacock"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ],
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Peacock"
+       ]
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "St. James' Park"
+     },
+     "competitors": [
+      {
+       "id": "361",
+       "homeAway": "home",
+       "score": "2",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "361",
+        "displayName": "Newcastle United",
+        "shortDisplayName": "Newcastle",
+        "name": "Newcastle United",
+        "abbreviation": "NEW",
+        "location": "Newcastle United",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/361.png"
+       }
+      },
+      {
+       "id": "306",
+       "homeAway": "away",
+       "score": "1",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "306",
+        "displayName": "Hull City",
+        "shortDisplayName": "Hull",
+        "name": "Hull City",
+        "abbreviation": "HUL",
+        "location": "Hull City",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401879270",
+   "date": "2026-09-19T16:30Z",
+   "name": "Coventry City at Nottingham Forest",
+   "shortName": "COV @ NFO",
+   "season": {
+    "year": 2026,
+    "type": 14308,
+    "slug": "2026-27-english-premier-league"
+   },
+   "competitions": [
+    {
+     "id": "401879270",
+     "date": "2026-09-19T16:30Z",
+     "notes": [],
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "1",
+        "shortName": "TV"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "NBC"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ],
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "NBC"
+       ]
+      }
+     ],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "The City Ground"
+     },
+     "competitors": [
+      {
+       "id": "393",
+       "homeAway": "home",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "393",
+        "displayName": "Nottingham Forest",
+        "shortDisplayName": "Nottm Forest",
+        "name": "Nottingham Forest",
+        "abbreviation": "NFO",
+        "location": "Nottingham Forest",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png"
+       }
+      },
+      {
+       "id": "388",
+       "homeAway": "away",
+       "score": "1",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "388",
+        "displayName": "Coventry City",
+        "shortDisplayName": "Coventry",
+        "name": "Coventry City",
+        "abbreviation": "COV",
+        "location": "Coventry City",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "_comment": "ESPN soccer eng.1.20260919.json — captured 2026-10-02, trimmed to the fields the adapter reads."
+}

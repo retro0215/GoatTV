@@ -1,0 +1,438 @@
+{
+ "leagues": [
+  {
+   "name": "Portuguese Primeira Liga",
+   "slug": "por.1",
+   "abbreviation": "Portuguese Liga",
+   "season": {
+    "year": 2026,
+    "startDate": "2026-07-01T04:00Z",
+    "endDate": "2027-07-01T03:59Z",
+    "displayName": "2026-27 Portuguese Primeira Liga",
+    "type": {
+     "id": "1",
+     "type": 14361,
+     "name": "2026-27 Portuguese Primeira Liga",
+     "abbreviation": "2026-27"
+    }
+   },
+   "calendarType": "day",
+   "calendarIsWhitelist": true,
+   "calendar": [
+    "2026-08-07T07:00Z",
+    "2026-08-08T07:00Z",
+    "2026-08-09T07:00Z",
+    "2026-08-10T07:00Z",
+    "2026-08-14T07:00Z",
+    "2026-08-15T07:00Z",
+    "2026-08-16T07:00Z",
+    "2026-08-17T07:00Z",
+    "2026-08-22T07:00Z",
+    "2026-08-23T07:00Z",
+    "2026-08-24T07:00Z",
+    "2026-08-28T07:00Z",
+    "2026-08-29T07:00Z",
+    "2026-08-30T07:00Z",
+    "2026-08-31T07:00Z",
+    "2026-09-04T07:00Z",
+    "2026-09-05T07:00Z",
+    "2026-09-06T07:00Z",
+    "2026-09-07T07:00Z",
+    "2026-09-09T07:00Z",
+    "2026-09-10T07:00Z",
+    "2026-09-12T07:00Z",
+    "2026-09-13T07:00Z",
+    "2026-09-14T07:00Z",
+    "2026-09-19T07:00Z",
+    "2026-09-20T07:00Z",
+    "2026-10-09T07:00Z",
+    "2026-10-10T07:00Z",
+    "2026-10-11T07:00Z",
+    "2026-10-12T07:00Z",
+    "2026-10-19T07:00Z",
+    "2026-10-23T07:00Z",
+    "2026-10-24T07:00Z",
+    "2026-10-25T07:00Z",
+    "2026-10-26T07:00Z",
+    "2026-10-30T07:00Z",
+    "2026-10-31T07:00Z",
+    "2026-11-01T07:00Z",
+    "2026-11-02T08:00Z",
+    "2026-11-06T08:00Z",
+    "2026-11-07T08:00Z",
+    "2026-11-08T08:00Z",
+    "2026-11-27T08:00Z",
+    "2026-11-28T08:00Z",
+    "2026-11-29T08:00Z",
+    "2026-11-30T08:00Z",
+    "2026-12-04T08:00Z",
+    "2026-12-05T08:00Z",
+    "2026-12-06T08:00Z",
+    "2026-12-07T08:00Z",
+    "2026-12-11T08:00Z",
+    "2026-12-12T08:00Z",
+    "2026-12-13T08:00Z",
+    "2026-12-14T08:00Z",
+    "2026-12-20T08:00Z",
+    "2026-12-27T08:00Z",
+    "2027-01-04T08:00Z",
+    "2027-01-10T08:00Z",
+    "2027-01-17T08:00Z",
+    "2027-01-24T08:00Z",
+    "2027-01-31T08:00Z",
+    "2027-02-07T08:00Z",
+    "2027-02-14T08:00Z",
+    "2027-02-21T08:00Z",
+    "2027-02-28T08:00Z",
+    "2027-03-07T08:00Z",
+    "2027-03-14T08:00Z",
+    "2027-03-21T07:00Z",
+    "2027-04-04T07:00Z",
+    "2027-04-11T07:00Z",
+    "2027-04-18T07:00Z",
+    "2027-04-25T07:00Z",
+    "2027-05-02T07:00Z",
+    "2027-05-09T07:00Z",
+    "2027-05-16T07:00Z"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "id": "401885398",
+   "date": "2026-11-08T15:30Z",
+   "name": "Académico de Viseu at C.D. Nacional",
+   "shortName": "ACV @ CDN",
+   "season": {
+    "year": 2026,
+    "type": 14361,
+    "slug": "2026-27-portuguese-primeira-liga"
+   },
+   "competitions": [
+    {
+     "id": "401885398",
+     "date": "2026-11-08T15:30Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Estádio da Madeira"
+     },
+     "competitors": [
+      {
+       "id": "3472",
+       "homeAway": "home",
+       "score": "1",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "3472",
+        "displayName": "C.D. Nacional",
+        "shortDisplayName": "Nacional",
+        "name": "C.D. Nacional",
+        "abbreviation": "CDN",
+        "location": "C.D. Nacional",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3472.png"
+       }
+      },
+      {
+       "id": "21607",
+       "homeAway": "away",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "21607",
+        "displayName": "Académico de Viseu",
+        "shortDisplayName": "Académico",
+        "name": "Académico de Viseu",
+        "abbreviation": "ACV",
+        "location": "Académico de Viseu",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/21607.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401885396",
+   "date": "2026-11-08T15:30Z",
+   "name": "Gil Vicente at Santa Clara",
+   "shortName": "GVFC @ CDSC",
+   "season": {
+    "year": 2026,
+    "type": 14361,
+    "slug": "2026-27-portuguese-primeira-liga"
+   },
+   "competitions": [
+    {
+     "id": "401885396",
+     "date": "2026-11-08T15:30Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Estádio de São Miguel"
+     },
+     "competitors": [
+      {
+       "id": "12215",
+       "homeAway": "home",
+       "score": "1",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "12215",
+        "displayName": "Santa Clara",
+        "shortDisplayName": "Santa Clara",
+        "name": "Santa Clara",
+        "abbreviation": "CDSC",
+        "location": "Santa Clara",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/12215.png"
+       }
+      },
+      {
+       "id": "3699",
+       "homeAway": "away",
+       "score": "2",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "3699",
+        "displayName": "Gil Vicente",
+        "shortDisplayName": "Gil Vicente",
+        "name": "Gil Vicente",
+        "abbreviation": "GVFC",
+        "location": "Gil Vicente",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3699.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401885394",
+   "date": "2026-11-08T18:00Z",
+   "name": "FC Porto at Vitória de Guimaraes",
+   "shortName": "FCP @ VSC",
+   "season": {
+    "year": 2026,
+    "type": 14361,
+    "slug": "2026-27-portuguese-primeira-liga"
+   },
+   "competitions": [
+    {
+     "id": "401885394",
+     "date": "2026-11-08T18:00Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Estádio D. Afonso Henriques"
+     },
+     "competitors": [
+      {
+       "id": "5309",
+       "homeAway": "home",
+       "score": "1",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "5309",
+        "displayName": "Vitória de Guimaraes",
+        "shortDisplayName": "Vitória ",
+        "name": "Vitória de Guimaraes",
+        "abbreviation": "VSC",
+        "location": "Vitória de Guimaraes",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/5309.png"
+       }
+      },
+      {
+       "id": "437",
+       "homeAway": "away",
+       "score": "2",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "437",
+        "displayName": "FC Porto",
+        "shortDisplayName": "FC Porto",
+        "name": "FC Porto",
+        "abbreviation": "FCP",
+        "location": "FC Porto",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/437.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401885401",
+   "date": "2026-11-08T20:30Z",
+   "name": "Benfica at Estrela",
+   "shortName": "SLB @ EST",
+   "season": {
+    "year": 2026,
+    "type": 14361,
+    "slug": "2026-27-portuguese-primeira-liga"
+   },
+   "competitions": [
+    {
+     "id": "401885401",
+     "date": "2026-11-08T20:30Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Estádio José Gomes"
+     },
+     "competitors": [
+      {
+       "id": "21610",
+       "homeAway": "home",
+       "score": "2",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "21610",
+        "displayName": "Estrela",
+        "shortDisplayName": "Estrela",
+        "name": "Estrela",
+        "abbreviation": "EST",
+        "location": "Estrela",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/21610.png"
+       }
+      },
+      {
+       "id": "1929",
+       "homeAway": "away",
+       "score": "3",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "1929",
+        "displayName": "Benfica",
+        "shortDisplayName": "Benfica",
+        "name": "Benfica",
+        "abbreviation": "SLB",
+        "location": "Benfica",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/1929.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401885397",
+   "date": "2026-11-08T20:30Z",
+   "name": "Braga at Rio Ave",
+   "shortName": "SCB @ RAFC",
+   "season": {
+    "year": 2026,
+    "type": 14361,
+    "slug": "2026-27-portuguese-primeira-liga"
+   },
+   "competitions": [
+    {
+     "id": "401885397",
+     "date": "2026-11-08T20:30Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Estádio do Rio Ave"
+     },
+     "competitors": [
+      {
+       "id": "3822",
+       "homeAway": "home",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "3822",
+        "displayName": "Rio Ave",
+        "shortDisplayName": "Rio Ave",
+        "name": "Rio Ave",
+        "abbreviation": "RAFC",
+        "location": "Rio Ave",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3822.png"
+       }
+      },
+      {
+       "id": "2994",
+       "homeAway": "away",
+       "score": "1",
+       "winner": true,
+       "type": "team",
+       "team": {
+        "id": "2994",
+        "displayName": "Braga",
+        "shortDisplayName": "Braga",
+        "name": "Braga",
+        "abbreviation": "SCB",
+        "location": "Braga",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2994.png"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "_comment": "ESPN soccer por.1 scoreboard?dates=20261108 — captured 2026-11-17, trimmed to the fields the adapter reads."
+}

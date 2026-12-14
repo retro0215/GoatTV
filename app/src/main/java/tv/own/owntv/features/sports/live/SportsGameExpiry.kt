@@ -38,6 +38,9 @@ internal object SportsGameExpiry {
     )
     private const val DEFAULT_MAX_MINUTES = 240L // backend DEFAULT_MAX_HOURS = 4
 
+    /** The longest maximum game length of any sport (an MMA / boxing card, 7 h): the backend's FINALS_PAST_MS base. */
+    val LONGEST_GAME_MS: Long = MAX_GAME_MINUTES.values.max() * 60_000L
+
     /** League id → sport for leagues the device knows without a backend league list (device layer leagues). */
     private val KNOWN_SPORTS: Map<String, String> = mapOf(
         "nba" to "basketball", "wnba" to "basketball", "ncaab" to "basketball", "ncaaw" to "basketball",
@@ -46,7 +49,7 @@ internal object SportsGameExpiry {
     )
 
     fun sportOf(leagueId: String, leagues: Collection<SportsLeague>): String? =
-        leagues.firstOrNull { it.id == leagueId }?.sport?.lowercase() ?: KNOWN_SPORTS[leagueId]
+        leagues.firstOrNull { it.id == leagueId }?.sport?.lowercase() ?: KNOWN_SPORTS[leagueId] ?: NativeLeagueMap.sportOf(leagueId)
 
     fun maxGameMs(sport: String?, delayed: Boolean): Long =
         (MAX_GAME_MINUTES[sport?.lowercase()] ?: DEFAULT_MAX_MINUTES) * 60_000L * (if (delayed) 2 else 1)
@@ -97,7 +100,7 @@ internal object SportsGameExpiry {
             NativeMatchState.DELAYED -> SportsEventStatus.DELAYED
             else -> return false
         }
-        if (nowMs <= m.startTimeMs + maxGameMs(leagueId?.let { KNOWN_SPORTS[it] }, status == SportsEventStatus.DELAYED) + EXPIRY_MARGIN_MS) return false
+        if (nowMs <= m.startTimeMs + maxGameMs(leagueId?.let { KNOWN_SPORTS[it] ?: NativeLeagueMap.sportOf(it) }, status == SportsEventStatus.DELAYED) + EXPIRY_MARGIN_MS) return false
         // A game read back from a cache counts from when it was fetched, never from a later re-read.
         val updated = minOf(m.updatedAtMs, m.cachedAtMs ?: Long.MAX_VALUE)
         return !(updated > 0 && nowMs - updated in 0..FRESH_MS)

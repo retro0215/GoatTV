@@ -1,0 +1,416 @@
+{
+ "leagues": [
+  {
+   "name": "International Friendly",
+   "slug": "fifa.friendly",
+   "abbreviation": "Men's International Friendly",
+   "season": {
+    "year": 2026,
+    "startDate": "2026-01-01T05:00Z",
+    "endDate": "2027-01-01T04:59Z",
+    "displayName": "2026 International Friendly",
+    "type": {
+     "id": "1",
+     "type": 13708,
+     "name": "2026 International Friendly",
+     "abbreviation": "2026 Int. Friendly"
+    }
+   },
+   "calendarType": "day",
+   "calendarIsWhitelist": true,
+   "calendar": [
+    "2026-01-17T08:00Z",
+    "2026-01-18T08:00Z",
+    "2026-01-22T08:00Z",
+    "2026-01-25T08:00Z",
+    "2026-01-26T08:00Z",
+    "2026-02-25T08:00Z",
+    "2026-03-15T07:00Z",
+    "2026-03-25T07:00Z",
+    "2026-03-26T07:00Z",
+    "2026-03-27T07:00Z",
+    "2026-03-28T07:00Z",
+    "2026-03-29T07:00Z",
+    "2026-03-30T07:00Z",
+    "2026-03-31T07:00Z",
+    "2026-05-16T07:00Z",
+    "2026-05-21T07:00Z",
+    "2026-05-22T07:00Z",
+    "2026-05-26T07:00Z",
+    "2026-05-27T07:00Z",
+    "2026-05-28T07:00Z",
+    "2026-05-29T07:00Z",
+    "2026-05-30T07:00Z",
+    "2026-05-31T07:00Z",
+    "2026-06-01T07:00Z",
+    "2026-06-02T07:00Z",
+    "2026-06-03T07:00Z",
+    "2026-06-04T07:00Z",
+    "2026-06-05T07:00Z",
+    "2026-06-06T07:00Z",
+    "2026-06-07T07:00Z",
+    "2026-06-08T07:00Z",
+    "2026-06-09T07:00Z",
+    "2026-06-10T07:00Z",
+    "2026-06-11T07:00Z",
+    "2026-09-17T07:00Z",
+    "2026-09-18T07:00Z",
+    "2026-09-21T07:00Z",
+    "2026-09-23T07:00Z",
+    "2026-09-24T07:00Z",
+    "2026-09-25T07:00Z",
+    "2026-09-26T07:00Z",
+    "2026-09-27T07:00Z",
+    "2026-09-28T07:00Z",
+    "2026-09-29T07:00Z",
+    "2026-09-30T07:00Z",
+    "2026-10-01T07:00Z",
+    "2026-10-02T07:00Z",
+    "2026-10-03T07:00Z",
+    "2026-10-04T07:00Z",
+    "2026-10-05T07:00Z",
+    "2026-10-06T07:00Z",
+    "2026-11-12T08:00Z",
+    "2026-11-13T08:00Z",
+    "2026-11-14T08:00Z",
+    "2026-11-16T08:00Z",
+    "2026-11-17T08:00Z"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "id": "401902634",
+   "date": "2026-10-02T11:00Z",
+   "name": "Venezuela at South Korea",
+   "shortName": "VEN @ KOR",
+   "season": {
+    "year": 2026,
+    "type": 13708,
+    "slug": "2026-international-friendly"
+   },
+   "competitions": [
+    {
+     "id": "401902634",
+     "date": "2026-10-02T11:00Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "detail": "FT",
+       "shortDetail": "FT",
+       "description": "Full Time"
+      }
+     },
+     "venue": {
+      "fullName": "Ulsan Munsu Football Stadium"
+     },
+     "competitors": [
+      {
+       "id": "451",
+       "homeAway": "home",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "451",
+        "displayName": "South Korea",
+        "shortDisplayName": "South Korea",
+        "name": "South Korea",
+        "abbreviation": "KOR",
+        "location": "South Korea",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/kors.png"
+       }
+      },
+      {
+       "id": "213",
+       "homeAway": "away",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "213",
+        "displayName": "Venezuela",
+        "shortDisplayName": "Venezuela",
+        "name": "Venezuela",
+        "abbreviation": "VEN",
+        "location": "Venezuela",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/ven.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401914141",
+   "date": "2026-10-02T11:35Z",
+   "name": "Palestine at China",
+   "shortName": "PLE @ CHN",
+   "season": {
+    "year": 2026,
+    "type": 13708,
+    "slug": "2026-international-friendly"
+   },
+   "competitions": [
+    {
+     "id": "401914141",
+     "date": "2026-10-02T11:35Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_SECOND_HALF",
+       "state": "in",
+       "completed": false,
+       "detail": "60'",
+       "shortDetail": "60'",
+       "description": "Second Half"
+      }
+     },
+     "venue": {
+      "fullName": "Chongqing Longxing Football Stadium"
+     },
+     "competitors": [
+      {
+       "id": "658",
+       "homeAway": "home",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "658",
+        "displayName": "China",
+        "shortDisplayName": "China",
+        "name": "China",
+        "abbreviation": "CHN",
+        "location": "China",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/chn.png"
+       }
+      },
+      {
+       "id": "6167",
+       "homeAway": "away",
+       "score": "4",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "6167",
+        "displayName": "Palestine",
+        "shortDisplayName": "Palestine",
+        "name": "Palestine",
+        "abbreviation": "PLE",
+        "location": "Palestine",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/pal.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401918509",
+   "date": "2026-10-02T13:00Z",
+   "name": "Uganda at Congo DR",
+   "shortName": "UGA @ COD",
+   "season": {
+    "year": 2026,
+    "type": 13708,
+    "slug": "2026-international-friendly"
+   },
+   "competitions": [
+    {
+     "id": "401918509",
+     "date": "2026-10-02T13:00Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Fri, October 2nd at 9:00 AM EDT",
+       "shortDetail": "Scheduled",
+       "description": "Scheduled"
+      }
+     },
+     "competitors": [
+      {
+       "id": "2850",
+       "homeAway": "home",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "2850",
+        "displayName": "Congo DR",
+        "shortDisplayName": "Congo DR",
+        "name": "Congo DR",
+        "abbreviation": "COD",
+        "location": "Congo DR",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/rdc.png"
+       }
+      },
+      {
+       "id": "4211",
+       "homeAway": "away",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "4211",
+        "displayName": "Uganda",
+        "shortDisplayName": "Uganda",
+        "name": "Uganda",
+        "abbreviation": "UGA",
+        "location": "Uganda",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/uga.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401923178",
+   "date": "2026-10-02T15:00Z",
+   "name": "Sri Lanka at Mauritius",
+   "shortName": "SRI @ MRI",
+   "season": {
+    "year": 2026,
+    "type": 13708,
+    "slug": "2026-international-friendly"
+   },
+   "competitions": [
+    {
+     "id": "401923178",
+     "date": "2026-10-02T15:00Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Fri, October 2nd at 11:00 AM EDT",
+       "shortDetail": "Scheduled",
+       "description": "Scheduled"
+      }
+     },
+     "venue": {
+      "fullName": "Cote d'Or National Sports Complex"
+     },
+     "competitors": [
+      {
+       "id": "5534",
+       "homeAway": "home",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "5534",
+        "displayName": "Mauritius",
+        "shortDisplayName": "Mauritius",
+        "name": "Mauritius",
+        "abbreviation": "MRI",
+        "location": "Mauritius",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/mri.png"
+       }
+      },
+      {
+       "id": "5782",
+       "homeAway": "away",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "5782",
+        "displayName": "Sri Lanka",
+        "shortDisplayName": "Sri Lanka",
+        "name": "Sri Lanka",
+        "abbreviation": "SRI",
+        "location": "Sri Lanka",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/sri.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401913267",
+   "date": "2026-10-03T00:00Z",
+   "name": "Paraguay at Colombia",
+   "shortName": "PAR @ COL",
+   "season": {
+    "year": 2026,
+    "type": 13708,
+    "slug": "2026-international-friendly"
+   },
+   "competitions": [
+    {
+     "id": "401913267",
+     "date": "2026-10-03T00:00Z",
+     "notes": [],
+     "geoBroadcasts": [],
+     "broadcasts": [],
+     "status": {
+      "type": {
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "detail": "Fri, October 2nd at 8:00 PM EDT",
+       "shortDetail": "Scheduled",
+       "description": "Scheduled"
+      }
+     },
+     "venue": {
+      "fullName": "Sports Illustrated Stadium"
+     },
+     "competitors": [
+      {
+       "id": "208",
+       "homeAway": "home",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "208",
+        "displayName": "Colombia",
+        "shortDisplayName": "Colombia",
+        "name": "Colombia",
+        "abbreviation": "COL",
+        "location": "Colombia",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/col.png"
+       }
+      },
+      {
+       "id": "210",
+       "homeAway": "away",
+       "score": "0",
+       "winner": false,
+       "type": "team",
+       "team": {
+        "id": "210",
+        "displayName": "Paraguay",
+        "shortDisplayName": "Paraguay",
+        "name": "Paraguay",
+        "abbreviation": "PAR",
+        "location": "Paraguay",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/par.png"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "_comment": "ESPN soccer fifa.friendly — captured 2026-10-02, trimmed to the fields the adapter reads."
+}

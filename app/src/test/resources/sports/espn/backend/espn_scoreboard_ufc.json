@@ -1,0 +1,333 @@
+{
+ "events": [
+  {
+   "id": "600061182",
+   "date": "2026-10-03T20:00Z",
+   "name": "UFC 332: Silva vs. Wang",
+   "shortName": "UFC 332",
+   "season": {
+    "year": 2026,
+    "type": 2,
+    "slug": "regular-season"
+   },
+   "competitions": [
+    {
+     "id": "401907089",
+     "date": "2026-10-03T20:00Z",
+     "endDate": "2026-10-03T20:00Z",
+     "type": {
+      "id": "969",
+      "abbreviation": "Welterweight"
+     },
+     "neutralSite": false,
+     "venue": {
+      "id": "3093",
+      "fullName": "Delta Center",
+      "address": {
+       "city": "Salt Lake City",
+       "state": "UT",
+       "country": "USA"
+      },
+      "indoor": true
+     },
+     "competitors": [
+      {
+       "id": "2504639",
+       "type": "athlete",
+       "order": 1,
+       "winner": false,
+       "athlete": {
+        "fullName": "Court McGee",
+        "displayName": "Court McGee",
+        "shortName": "C. McGee",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+         "alt": "USA",
+         "rel": [
+          "country-flag"
+         ]
+        }
+       }
+      },
+      {
+       "id": "5290958",
+       "type": "athlete",
+       "order": 2,
+       "winner": false,
+       "athlete": {
+        "fullName": "Eric Nolan",
+        "displayName": "Eric Nolan",
+        "shortName": "E. Nolan",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+         "alt": "USA",
+         "rel": [
+          "country-flag"
+         ]
+        }
+       }
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "-",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, October 3rd at 4:00 PM EDT",
+       "shortDetail": "10/3 - 4:00 PM EDT"
+      }
+     },
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Paramount+"
+       ]
+      }
+     ],
+     "broadcast": "Paramount+",
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "4",
+        "shortName": "Streaming"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Paramount+"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ]
+    },
+    {
+     "id": "401912275",
+     "date": "2026-10-03T20:00Z",
+     "endDate": "2026-10-03T20:00Z",
+     "type": {
+      "id": "972",
+      "abbreviation": "Middleweight"
+     },
+     "neutralSite": false,
+     "venue": {
+      "id": "3093",
+      "fullName": "Delta Center",
+      "address": {
+       "city": "Salt Lake City",
+       "state": "UT",
+       "country": "USA"
+      },
+      "indoor": true
+     },
+     "competitors": [
+      {
+       "id": "4001851",
+       "type": "athlete",
+       "order": 1,
+       "winner": false,
+       "athlete": {
+        "fullName": "Marvin Vettori",
+        "displayName": "Marvin Vettori",
+        "shortName": "M. Vettori",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/ita.png",
+         "alt": "Italy",
+         "rel": [
+          "country-flag"
+         ]
+        }
+       }
+      },
+      {
+       "id": "4412813",
+       "type": "athlete",
+       "order": 2,
+       "winner": false,
+       "athlete": {
+        "fullName": "Ismail Naurdiev",
+        "displayName": "Ismail Naurdiev",
+        "shortName": "I. Naurdiev",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/mar.png",
+         "alt": "Morocco",
+         "rel": [
+          "country-flag"
+         ]
+        }
+       }
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "-",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, October 3rd at 4:00 PM EDT",
+       "shortDetail": "10/3 - 4:00 PM EDT"
+      }
+     },
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Paramount+"
+       ]
+      }
+     ],
+     "broadcast": "Paramount+",
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "4",
+        "shortName": "Streaming"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Paramount+"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ]
+    },
+    {
+     "id": "401917346",
+     "date": "2026-10-03T20:00Z",
+     "endDate": "2026-10-03T20:00Z",
+     "type": {
+      "id": "986",
+      "abbreviation": "Lightweight"
+     },
+     "neutralSite": false,
+     "venue": {
+      "id": "3093",
+      "fullName": "Delta Center",
+      "address": {
+       "city": "Salt Lake City",
+       "state": "UT",
+       "country": "USA"
+      },
+      "indoor": true
+     },
+     "competitors": [
+      {
+       "id": "2335687",
+       "type": "athlete",
+       "order": 1,
+       "winner": false,
+       "athlete": {
+        "fullName": "Rafael Dos Anjos",
+        "displayName": "Rafael Dos Anjos",
+        "shortName": "R. Dos Anjos",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+         "alt": "Brazil",
+         "rel": [
+          "country-flag"
+         ]
+        }
+       }
+      },
+      {
+       "id": "4018757",
+       "type": "athlete",
+       "order": 2,
+       "winner": false,
+       "athlete": {
+        "fullName": "Alexander Hernandez",
+        "displayName": "Alexander Hernandez",
+        "shortName": "A. Hernandez",
+        "flag": {
+         "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+         "alt": "USA",
+         "rel": [
+          "country-flag"
+         ]
+        }
+       }
+      }
+     ],
+     "status": {
+      "clock": 0,
+      "displayClock": "-",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, October 3rd at 4:00 PM EDT",
+       "shortDetail": "10/3 - 4:00 PM EDT"
+      }
+     },
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Paramount+"
+       ]
+      }
+     ],
+     "broadcast": "Paramount+",
+     "geoBroadcasts": [
+      {
+       "type": {
+        "id": "4",
+        "shortName": "Streaming"
+       },
+       "market": {
+        "id": "1",
+        "type": "National"
+       },
+       "media": {
+        "shortName": "Paramount+"
+       },
+       "lang": "en",
+       "region": "us"
+      }
+     ]
+    }
+   ],
+   "venues": [
+    {
+     "id": "3093",
+     "fullName": "Delta Center",
+     "address": {
+      "city": "Salt Lake City",
+      "state": "UT",
+      "country": "USA"
+     }
+    }
+   ],
+   "status": {
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Scheduled",
+     "shortDetail": "Scheduled"
+    }
+   }
+  }
+ ]
+}

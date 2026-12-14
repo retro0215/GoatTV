@@ -86,15 +86,40 @@ data class NativeSportsMatch(
     val venue: String? = null,
     /** `competitions[0].notes[].headline` (bowl / playoff / tournament note) when stated. */
     val title: String? = null,
+    /**
+     * A UFC fight card (ESPN `mma/ufc`: one competition per bout): its bouts in the shape the backend sent before 2 Dec.
+     * [home] / [away] are then blank placeholders (never paired, never linked); [title] is the card name.
+     */
+    val fight: SportsFight? = null,
 ) {
     companion object {
         const val MAX_BROADCASTS = 8
     }
 }
 
-/** Native league slugs → GoatTV league ids (team sports only; soccer and fight cards are excluded). */
+/**
+ * Native league slugs → GoatTV league ids: the 7 US team leagues, UFC fight cards, and (ESPN parity P0-a, owner 14 Dec
+ * 2026) the soccer competitions, with the backend's own league ids and ESPN codes (`sports-service/src/core/providers/
+ * espn.ts` ESPN_LEAGUES). A competition is asked only when the backend lists it as enabled.
+ */
 object NativeLeagueMap {
-    private val SLUGS = mapOf(
+    /** GoatTV soccer league id → ESPN soccer code (`soccer/<code>`). */
+    val SOCCER: Map<String, String> = mapOf(
+        "epl" to "eng.1", "efl-championship" to "eng.2", "fa-cup" to "eng.fa", "efl-cup" to "eng.league_cup",
+        "laliga" to "esp.1", "copa-del-rey" to "esp.copa_del_rey", "serie-a" to "ita.1", "coppa-italia" to "ita.coppa_italia",
+        "bundesliga" to "ger.1", "dfb-pokal" to "ger.dfb_pokal", "ligue-1" to "fra.1", "coupe-de-france" to "fra.coupe_de_france",
+        "ucl" to "uefa.champions", "uel" to "uefa.europa", "uecl" to "uefa.europa.conf", "uefa-super-cup" to "uefa.super_cup",
+        "mls" to "usa.1", "liga-mx" to "mex.1", "leagues-cup" to "concacaf.leagues.cup", "concacaf-cc" to "concacaf.champions",
+        "gold-cup" to "concacaf.gold", "world-cup" to "fifa.world", "wcq-uefa" to "fifa.worldq.uefa",
+        "wcq-conmebol" to "fifa.worldq.conmebol", "wcq-concacaf" to "fifa.worldq.concacaf", "wcq-afc" to "fifa.worldq.afc",
+        "wcq-caf" to "fifa.worldq.caf", "wcq-playoff" to "fifa.wcq.ply", "euro" to "uefa.euro", "euro-qual" to "uefa.euroq",
+        "nations-league" to "uefa.nations", "copa-america" to "conmebol.america", "friendlies" to "fifa.friendly",
+        "libertadores" to "conmebol.libertadores", "sudamericana" to "conmebol.sudamericana", "brasileirao" to "bra.1",
+        "liga-argentina" to "arg.1", "saudi-pro-league" to "ksa.1", "liga-portugal" to "por.1", "nwsl" to "usa.nwsl",
+        "wsl" to "eng.w.1", "liga-f" to "esp.w.1", "uwcl" to "uefa.wchampions", "womens-world-cup" to "fifa.wwc",
+    )
+
+    private val SLUGS: Map<String, String> = mapOf(
         "college-football" to "ncaaf",
         "mens-college-basketball" to "ncaab",
         "nfl" to "nfl",
@@ -102,11 +127,29 @@ object NativeLeagueMap {
         "wnba" to "wnba",
         "nhl" to "nhl",
         "mlb" to "mlb",
-    )
+        "ufc" to "ufc",
+    ) + SOCCER.entries.associate { (id, code) -> code to id }
 
     fun goatLeagueId(slug: String): String? = SLUGS[slug.trim().lowercase()]
 
     val supportedLeagueIds: Set<String> = SLUGS.values.toSet()
+
+    /** The 7 US team leagues: the only ones the backend channel match accepts (soccer is behind a backend flag, off). */
+    val teamLeagueIds: Set<String> = supportedLeagueIds - SOCCER.keys - setOf("ufc")
+
+    fun isSoccer(leagueId: String?): Boolean = leagueId != null && leagueId in SOCCER
+
+    /** The sport of a device-feed league (game length rules), without a backend league list. */
+    fun sportOf(leagueId: String?): String? = when {
+        leagueId == null -> null
+        leagueId in SOCCER -> "soccer"
+        leagueId == "ufc" -> "mma"
+        leagueId == "nfl" || leagueId == "ncaaf" -> "football"
+        leagueId == "nhl" -> "hockey"
+        leagueId == "mlb" -> "baseball"
+        leagueId == "nba" || leagueId == "wnba" || leagueId == "ncaab" -> "basketball"
+        else -> null
+    }
 }
 
 /**

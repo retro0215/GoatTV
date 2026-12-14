@@ -112,7 +112,7 @@ class SportsScoreCacheTest {
         val f = FileSportsScoreCache(file)
         file.writeText("{not json"); assertTrue(f.load().isEmpty()); assertFalse(file.exists())
         file.writeText("""{"v":2,"days":[]}"""); assertTrue(f.load().isEmpty())
-        file.writeText("""{"v":1,"days":[{"league":"epl","day":"2026-12-08","at":1,"games":[]}]}"""); assertTrue(f.load().isEmpty())
+        file.writeText("""{"v":1,"days":[{"league":"ncaaw","day":"2026-12-08","at":1,"games":[]}]}"""); assertTrue(f.load().isEmpty())
         val huge = (1..6000).map { match("$it", NativeMatchState.POST, 0L, "1".repeat(40)) }
         f.save(listOf(SportsScoreCacheDay("nba", "2026-12-08", 1L, huge)))
         assertFalse(file.exists()) // over 512 KB: not written
