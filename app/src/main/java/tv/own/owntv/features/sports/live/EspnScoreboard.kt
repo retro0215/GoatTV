@@ -177,6 +177,7 @@ internal object EspnScoreboard {
                 record = recordOf(o.optJSONArray("records")),
                 lineScores = if (scored) lineScoresOf(o.optJSONArray("linescores")) else emptyList(),
                 logoUrl = teamLogoOf(team),
+                probables = probablesOf(o.optJSONArray("probables")),
             )
             val side = text(team, "id", 32) to competitor
             when (text(o, "homeAway", 8)) {
@@ -416,6 +417,25 @@ internal object EspnScoreboard {
         val total = all.firstOrNull { text(it, "type", 16) == "total" } ?: all.firstOrNull { text(it, "name", 16) == "overall" } ?: return null
         return text(total, "summary", 12)?.takeIf { RECORD.matches(it) }
     }
+
+    /**
+     * `competitors[].probables[]`: role (`displayName`), player (`athlete.displayName` / `fullName`) and the stated stat
+     * line (`record`, "(0-0, 1.29)" shown without its brackets). At most [MAX_PROBABLES]; names only, never ids or URLs.
+     */
+    internal fun probablesOf(list: JSONArray?): List<NativeProbable> {
+        if (list == null) return emptyList()
+        return (0 until list.length()).mapNotNull { i ->
+            val p = list.optJSONObject(i) ?: return@mapNotNull null
+            val athlete = p.optJSONObject("athlete") ?: return@mapNotNull null
+            val name = (text(athlete, "displayName", MAX_TEXT) ?: text(athlete, "fullName", MAX_TEXT))
+                ?.takeIf { !CONTROL.containsMatchIn(it) } ?: return@mapNotNull null
+            val label = text(p, "displayName", 40) ?: return@mapNotNull null
+            val stat = text(p, "record", 24)?.removePrefix("(")?.removeSuffix(")")?.trim()?.takeIf { it.isNotEmpty() && !CONTROL.containsMatchIn(it) }
+            NativeProbable(label, name, stat)
+        }.take(MAX_PROBABLES)
+    }
+
+    private const val MAX_PROBABLES = 2
 
     /** Period scores in order; a period without a plain number (not played yet, "X") is null. At most 12. */
     internal fun lineScoresOf(lines: JSONArray?): List<String?> {

@@ -22,6 +22,9 @@ object SportsEspnRefs {
         val homeRecord: String? = null,
         val awayLine: List<String?> = emptyList(),
         val homeLine: List<String?> = emptyList(),
+        /** Scoreboard probable starters (with their stated stat lines), each side only when stated. */
+        val awayProbables: List<NativeProbable> = emptyList(),
+        val homeProbables: List<NativeProbable> = emptyList(),
     )
 
     private const val MAX = 600
@@ -33,6 +36,7 @@ object SportsEspnRefs {
     fun record(eventId: String, m: NativeSportsMatch) {
         val league = NativeLeagueMap.goatLeagueId(m.leagueSlug) ?: return
         refs[eventId] = Ref(league, m.providerEventId, m.state, m.startTimeMs, m.away.record, m.home.record, m.away.lineScores, m.home.lineScores)
+            .copy(awayProbables = m.away.probables, homeProbables = m.home.probables)
     }
 
     @Synchronized
@@ -348,7 +352,10 @@ internal class DeviceSummaryGameCenterSource(
             scoreboardLine != null && scoreboardLine.labels.size > d.lineScore.labels.size -> scoreboardLine
             else -> d.lineScore
         }
-        return d.copy(lineScore = line, awayRecord = d.awayRecord ?: ref.awayRecord, homeRecord = d.homeRecord ?: ref.homeRecord)
+        return d.copy(
+            lineScore = line, awayRecord = d.awayRecord ?: ref.awayRecord, homeRecord = d.homeRecord ?: ref.homeRecord,
+            probables = GameCenterProbables.withScoreboard(d, ref),
+        )
     }
 
     private fun phaseRank(p: GameCenterPhase?): Int = when (p) {
@@ -362,5 +369,25 @@ internal class DeviceSummaryGameCenterSource(
         /** A live summary older than this (no budget to refresh it) is shown marked "may be delayed". */
         const val STALE_LIVE_MS = 90_000L
         const val NO_SUMMARY_RETRY_MS = 30_000L
+    }
+}
+
+/**
+ * Probable starters from the scoreboard for a game not yet played: they fill a detail that states none, and give the
+ * stated stat line ("0-0, 1.29") to the same player in a detail that has no line for him. Never once play has started.
+ */
+internal object GameCenterProbables {
+    fun withScoreboard(d: GameCenterDetail, ref: SportsEspnRefs.Ref): List<GameCenterProbable> {
+        if (ref.state != NativeMatchState.PRE || (d.phase != null && d.phase != GameCenterPhase.UPCOMING)) return d.probables
+        val board = ref.awayProbables.map { GameCenterSide.AWAY to it } + ref.homeProbables.map { GameCenterSide.HOME to it }
+        if (board.isEmpty()) return d.probables
+        if (d.probables.isEmpty()) {
+            return board.map { (side, p) -> GameCenterProbable(side, p.label, p.name, p.summary) }.take(GameCenterApi.MAX_PROBABLES)
+        }
+        return d.probables.map { p ->
+            if (p.summary != null) p
+            else board.firstOrNull { (side, b) -> side == p.side && b.name.equals(p.athleteName, ignoreCase = true) }
+                ?.let { p.copy(summary = it.second.summary) } ?: p
+        }
     }
 }

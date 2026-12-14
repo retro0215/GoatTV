@@ -171,7 +171,9 @@ class GameCenterLineScoreRecordsTest {
 
     @Test fun gameStatsIsOfferedOnlyWithSomethingToShow() {
         assertFalse(GameCenterPresentation.hasGameStats(null))
-        assertFalse(GameCenterPresentation.hasGameStats(detail(stats = listOf(stat("a")))))
+        // Restored fields (14 Dec 2026): the full team comparison has its own Game stats tab.
+        assertTrue(GameCenterPresentation.hasGameStats(detail(stats = listOf(stat("a")))))
+        assertFalse(GameCenterPresentation.hasGameStats(detail()))
         assertTrue(GameCenterPresentation.hasGameStats(detail().copy(lineScore = line4)))
         assertTrue(GameCenterPresentation.hasGameStats(detail().copy(scoring = listOf(GameCenterScoringPlay("Q1", "4:00", GameCenterSide.AWAY, "TD")))))
         val dnpOnly = GameCenterPlayerGroup(GameCenterSide.AWAY, "Players", listOf("MIN", "PTS"), listOf(GameCenterPlayerRow("A. Bench", emptyList())))

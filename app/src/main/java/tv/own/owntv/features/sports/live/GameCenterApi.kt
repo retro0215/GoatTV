@@ -29,7 +29,15 @@ internal data class GameCenterResponseDto(
     /** Device summaries only (the backend contract has no records). */
     val awayRecord: String? = null,
     val homeRecord: String? = null,
+    /** `gameCenter.gameInfo` (venue, attendance, officials); null when absent. */
+    val gameInfo: GameInfoDto? = null,
+    /** `gameCenter.probables` (pre-game starters). */
+    val probables: List<ProbableDto> = emptyList(),
 ) {
+    data class GameInfoDto(val venue: String?, val attendance: Int?, val officials: List<String>)
+
+    data class ProbableDto(val side: String, val label: String, val name: String, val summary: String?)
+
     data class LineScoreDto(val labels: List<String>, val away: List<String?>, val home: List<String?>)
 
     data class SituationDto(
@@ -55,9 +63,22 @@ internal data class GameCenterResponseDto(
 
     data class LeadersDto(val scope: String?, val categories: List<LeaderCategoryDto>)
 
-    data class BoxGroupDto(val label: String, val columns: List<String>, val rows: List<Pair<String, List<String?>>>)
+    data class BoxGroupDto(
+        val label: String,
+        val columns: List<String>,
+        val rows: List<Pair<String, List<String?>>>,
+        /** Team totals, one cell per column, when stated. */
+        val totals: List<String?>? = null,
+    )
 
-    data class ScoringDto(val side: String?, val period: String?, val clock: String?, val text: String)
+    data class ScoringDto(
+        val side: String?,
+        val period: String?,
+        val clock: String?,
+        val text: String,
+        val awayScore: String? = null,
+        val homeScore: String? = null,
+    )
 }
 
 internal object GameCenterApi {
@@ -119,7 +140,22 @@ internal object GameCenterApi {
                 }
             },
             scoring = gc.optJSONArray("scoring").objects().mapNotNull { p ->
-                GameCenterResponseDto.ScoringDto(p.str("side"), p.str("period"), p.str("clock"), p.str("text") ?: return@mapNotNull null)
+                GameCenterResponseDto.ScoringDto(
+                    p.str("side"), p.str("period"), p.str("clock"), p.str("text") ?: return@mapNotNull null,
+                    awayScore = p.str("awayScore"), homeScore = p.str("homeScore"),
+                )
+            },
+            gameInfo = gc.optJSONObject("gameInfo")?.let { g ->
+                GameCenterResponseDto.GameInfoDto(
+                    venue = g.str("venue"),
+                    attendance = g.int("attendance"),
+                    officials = g.optJSONArray("officials").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { i -> (a!!.opt(i) as? String)?.trim()?.takeIf { it.isNotEmpty() } } },
+                )
+            },
+            probables = gc.optJSONArray("probables").objects().mapNotNull { p ->
+                val side = p.str("side")?.takeIf { it == "away" || it == "home" } ?: return@mapNotNull null
+                val name = p.optJSONObject("player")?.str("name") ?: return@mapNotNull null
+                GameCenterResponseDto.ProbableDto(side, p.str("label") ?: return@mapNotNull null, name, p.str("summary"))
             },
         )
     }.getOrNull()
@@ -147,14 +183,36 @@ internal object GameCenterApi {
             // Season leaders (pre-game) are never presented as this game's leaders.
             leaders = if (dto.leaders?.scope == "GAME") dto.leaders.categories.mapNotNull(::gameLeader) else emptyList(),
             playerGroups = dto.boxScore.flatMap { (side, groups) ->
-                groups.map { g -> GameCenterPlayerGroup(side, g.label, g.columns, g.rows.map { (name, values) -> GameCenterPlayerRow(name, values.map { it.orEmpty() }) }) }
+                groups.map { g ->
+                    GameCenterPlayerGroup(
+                        side, g.label, g.columns, g.rows.map { (name, values) -> GameCenterPlayerRow(name, values.map { it.orEmpty() }) },
+                        // Totals only when they line up with the columns and say something.
+                        totals = g.totals?.takeIf { t -> t.size == g.columns.size && t.any { !it.isNullOrBlank() } }?.map { it.orEmpty() },
+                    )
+                }
             },
-            scoring = dto.scoring.map { GameCenterScoringPlay(it.period, it.clock, side(it.side), it.text) },
+            scoring = dto.scoring.map {
+                // A running score only as a pair: one side alone would read as a made-up "0".
+                val both = !it.awayScore.isNullOrBlank() && !it.homeScore.isNullOrBlank()
+                GameCenterScoringPlay(it.period, it.clock, side(it.side), it.text, it.awayScore.takeIf { both }, it.homeScore.takeIf { both })
+            },
             lineScore = dto.lineScore?.let { GameCenterLineScore.of(it.labels, it.away, it.home) },
             awayRecord = dto.awayRecord,
             homeRecord = dto.homeRecord,
+            gameInfo = dto.gameInfo?.let { GameCenterGameInfo.of(it.venue, it.attendance, it.officials) },
+            // Probable starters belong to a game not yet played (backend rule: pre-game snapshots only).
+            probables = if (phase == null || phase == GameCenterPhase.UPCOMING) probables(dto.probables) else emptyList(),
         )
     }
+
+    private fun probables(list: List<GameCenterResponseDto.ProbableDto>): List<GameCenterProbable> =
+        list.mapNotNull { p ->
+            val s = side(p.side) ?: return@mapNotNull null
+            GameCenterProbable(s, p.label.trim(), p.name.trim(), p.summary?.trim()?.takeIf { it.isNotEmpty() })
+        }.distinctBy { it.side to it.athleteName }.take(MAX_PROBABLES)
+
+    /** At most one or two per side in practice; a bound keeps a malformed answer from flooding the panel. */
+    const val MAX_PROBABLES = 4
 
     /** `gameCenter.phase` (PREGAME, LIVE, FINAL, OTHER); null when absent or unknown to this version. */
     fun phaseOf(raw: String?): GameCenterPhase? = when (raw) {
@@ -247,7 +305,8 @@ internal object GameCenterApi {
             val values = r.optJSONArray("values")
             name to (0 until (values?.length() ?: 0)).map { i -> values!!.opt(i)?.takeIf { it != JSONObject.NULL }?.toString() }
         }
-        return GameCenterResponseDto.BoxGroupDto(label, columns, rows)
+        val totals = g.optJSONArray("totals")?.let { t -> (0 until t.length()).map { i -> t.opt(i)?.takeIf { it != JSONObject.NULL }?.toString() } }
+        return GameCenterResponseDto.BoxGroupDto(label, columns, rows, totals)
     }
 
     /** A JSON array of short strings / numbers (or nulls) â†’ its cells (null for anything else). */

@@ -171,6 +171,22 @@
     <string name="sports_gc_winner">Winner: <xliff:g id="name">%1$s</xliff:g></string>
     <!-- Translators: Game Center: the network showing the event, e.g. "On ESPN". -->
     <string name="sports_gc_where_on">On <xliff:g id="network">%1$s</xliff:g></string>
+    <!-- Translators: Game details: paid attendance as stated by the provider, e.g. "Attendance 23,753". -->
+    <string name="sports_gc_attendance">Attendance <xliff:g id="count">%1$s</xliff:g></string>
+    <!-- Translators: Game details: the game's referees / umpires, e.g. "Officials: Jen Pawol, James Hoye". -->
+    <string name="sports_gc_officials">Officials: <xliff:g id="names">%1$s</xliff:g></string>
+    <!-- Translators: Heading for the listed probable starting pitchers of an upcoming baseball game. -->
+    <string name="sports_gc_probable_pitchers">Probable pitchers</string>
+    <!-- Translators: Heading for the listed probable starting goalies of an upcoming hockey game. -->
+    <string name="sports_gc_probable_goalies">Probable goalies</string>
+    <!-- Translators: Probables line: role heading, then the players, e.g. "Probable pitchers: NYM Sean Manaea  ·  WSH DJ Herz". -->
+    <string name="sports_gc_probables_line"><xliff:g id="role">%1$s</xliff:g>: <xliff:g id="players">%2$s</xliff:g></string>
+    <!-- Translators: One probable starter: team abbreviation, then player name, e.g. "NYM Sean Manaea". -->
+    <string name="sports_gc_probable_player"><xliff:g id="team">%1$s</xliff:g> <xliff:g id="name">%2$s</xliff:g></string>
+    <!-- Translators: A player with the stat line the provider states, e.g. "Sean Manaea (0-0, 4.05)". -->
+    <string name="sports_gc_player_stats"><xliff:g id="name">%1$s</xliff:g> (<xliff:g id="stats">%2$s</xliff:g>)</string>
+    <!-- Translators: Box score: the label of the team totals row. -->
+    <string name="sports_gc_box_totals">Totals</string>
     <!-- Translators: Title of the dialog listing the TV channels an event can be watched on. -->
     <string name="sports_watch_title">Where to watch</string>
     <!-- Translators: Title of the same dialog when picking the channel to add to Multiscreen. -->

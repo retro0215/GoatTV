@@ -426,8 +426,12 @@ private fun InfoPanel(event: SportsEvent, preview: GameCenterPreview, modifier: 
                 Text(boutLine.joinToString(sep), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        event.venueName?.takeIf { it.isNotBlank() }?.let {
+        preview.venue?.let {
             Text(it, style = MaterialTheme.typography.bodyLarge, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // Before the game: probable starters (MLB pitchers, NHL goalies), only when stated.
+        probableLines(event, preview.probables).forEach {
+            Text(it, style = MaterialTheme.typography.labelLarge, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Detail still on its way: one quiet line, never a spinner over the pane.
         if (preview.detailPending && preview.phase != GameCenterPhase.INTERRUPTED) {

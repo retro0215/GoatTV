@@ -159,7 +159,7 @@ internal object SportsHybridDiscovery {
             statusDetail = if (status == SportsEventStatus.SCHEDULED) null else SportsStatusOverlay.cleanDetail(m.detail),
             venueName = m.venue,
             priority = 0,
-            broadcasts = m.broadcasts.map { SportsBroadcast(it.name, "TV", marketName(it.market), null) },
+            broadcasts = m.broadcasts.map(::feedBroadcast),
             updatedAtMs = m.updatedAtMs,
             channels = emptyList(),
             fight = null,
@@ -199,11 +199,14 @@ internal object SportsHybridDiscovery {
             statusDetail = if (status == SportsEventStatus.SCHEDULED) null else SportsStatusOverlay.cleanDetail(m.detail),
             venueName = m.venue,
             priority = 0,
-            broadcasts = m.broadcasts.map { SportsBroadcast(it.name, "TV", marketName(it.market), null) },
+            broadcasts = m.broadcasts.map(::feedBroadcast),
             updatedAtMs = m.updatedAtMs,
             fight = m.fight,
         )
     }
+
+    /** A feed broadcast as the API's (TV, market from the feed's letter, no network key). */
+    internal fun feedBroadcast(b: NativeBroadcast): SportsBroadcast = SportsBroadcast(b.name, "TV", marketName(b.market), null)
 
     /** The feed's market letter as the API's broadcast market (national when the feed does not say). */
     private fun marketName(m: String?): String = when (m) {
@@ -222,6 +225,7 @@ internal object SportsHybridDiscovery {
             abbreviation = c.abbreviation?.trim()?.take(MAX_NAME)?.takeIf { it.isNotEmpty() },
             logoUrl = c.logoUrl,
             score = null,
+            record = c.record,
         )
     }
 

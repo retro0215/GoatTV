@@ -84,7 +84,41 @@ private fun LineRow(team: String?, cells: List<String?>, total: String?, style: 
     }
 }
 
-private enum class StatsTab { AWAY, HOME, SCORING }
+private enum class StatsTab { TEAM, AWAY, HOME, SCORING }
+
+/**
+ * Probable starters as display lines, one per role ("Probable pitchers: NYM Sean Manaea (0-0, 4.05)  ·  WSH DJ Herz").
+ * Stat lines only as stated; empty when there are none.
+ */
+@Composable
+internal fun probableLines(event: SportsEvent, probables: List<GameCenterProbable>): List<String> {
+    if (probables.isEmpty()) return emptyList()
+    val sep = stringResource(R.string.sports_list_separator)
+    return GameCenterPresentation.probablesByRole(probables).map { (label, list) ->
+        val role = when (label) {
+            GameCenterProbable.PITCHER -> stringResource(R.string.sports_gc_probable_pitchers)
+            GameCenterProbable.GOALIE -> stringResource(R.string.sports_gc_probable_goalies)
+            else -> label
+        }
+        val players = list.map { p ->
+            val named = p.summary?.let { stringResource(R.string.sports_gc_player_stats, p.athleteName, it) } ?: p.athleteName
+            val team = (if (p.side == GameCenterSide.AWAY) event.away else event.home)?.let { it.abbreviation ?: it.shortName }
+            team?.let { stringResource(R.string.sports_gc_probable_player, it, named) } ?: named
+        }
+        stringResource(R.string.sports_gc_probables_line, role, players.joinToString(sep))
+    }
+}
+
+/** Attendance and officials as one line ("Attendance 23,753  ·  Officials: …"); null when neither is stated. */
+@Composable
+internal fun gameInfoLine(info: GameCenterGameInfo?): String? {
+    if (info == null) return null
+    val parts = listOfNotNull(
+        info.attendance?.let { stringResource(R.string.sports_gc_attendance, java.text.NumberFormat.getIntegerInstance().format(it)) },
+        GameCenterPresentation.officialsLine(info)?.let { stringResource(R.string.sports_gc_officials, it) },
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(stringResource(R.string.sports_list_separator))
+}
 
 /**
  * Game Details → Game stats: the full period table, each team's box score and the scoring plays (no play-by-play).
@@ -94,6 +128,7 @@ private enum class StatsTab { AWAY, HOME, SCORING }
 internal fun SportsGameStatsPanel(event: SportsEvent, detail: GameCenterDetail, onDismiss: () -> Unit) {
     BackHandler { onDismiss() }
     val tabs = buildList {
+        if (GameCenterPresentation.fullTeamStats(detail.teamStats).isNotEmpty() || GameCenterPresentation.visibleLeaders(detail.leaders, Int.MAX_VALUE).isNotEmpty()) add(StatsTab.TEAM)
         if (detail.playerGroups.any { it.side == GameCenterSide.AWAY && GameCenterPresentation.boxRows(it).isNotEmpty() }) add(StatsTab.AWAY)
         if (detail.playerGroups.any { it.side == GameCenterSide.HOME && GameCenterPresentation.boxRows(it).isNotEmpty() }) add(StatsTab.HOME)
         if (detail.scoring.isNotEmpty()) add(StatsTab.SCORING)
@@ -133,6 +168,7 @@ internal fun SportsGameStatsPanel(event: SportsEvent, detail: GameCenterDetail, 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     tabs.forEachIndexed { i, tab ->
                         val label = when (tab) {
+                            StatsTab.TEAM -> stringResource(R.string.sports_gc_team_stats)
                             StatsTab.AWAY -> event.away?.name.orEmpty()
                             StatsTab.HOME -> event.home?.name.orEmpty()
                             StatsTab.SCORING -> stringResource(R.string.sports_gc_scoring)
@@ -142,6 +178,7 @@ internal fun SportsGameStatsPanel(event: SportsEvent, detail: GameCenterDetail, 
                 }
                 ScrollArea(Modifier.fillMaxWidth().height(300.dp), key = selected) {
                     when (selected) {
+                        StatsTab.TEAM.name -> TeamStats(event, detail)
                         StatsTab.AWAY.name -> BoxScore(detail.playerGroups.filter { it.side == GameCenterSide.AWAY })
                         StatsTab.HOME.name -> BoxScore(detail.playerGroups.filter { it.side == GameCenterSide.HOME })
                         StatsTab.SCORING.name -> ScoringPlays(event, detail.scoring)
@@ -229,10 +266,56 @@ private fun BoxGroup(g: GameCenterPlayerGroup) {
                 for (i in cols) Text(r.values[i], style = MaterialTheme.typography.labelMedium, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
         }
+        // The team totals as stated (blank cells stay blank).
+        g.totals?.takeIf { it.size == g.columns.size }?.let { totals ->
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.sports_gc_box_totals), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(NAME_WEIGHT))
+                for (i in cols) Text(totals[i], style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }
 
 private const val NAME_WEIGHT = 3.2f
+
+/** Every team comparison (away | label | home), then each category's game leader: only stated values. */
+@Composable
+private fun TeamStats(event: SportsEvent, detail: GameCenterDetail) {
+    val stats = GameCenterPresentation.fullTeamStats(detail.teamStats)
+    if (stats.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(event.away?.abbreviation ?: event.away?.shortName.orEmpty(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.sports_gc_team_stats).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(2f))
+                Text(event.home?.abbreviation ?: event.home?.shortName.orEmpty(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+            }
+            for (st in stats) {
+                key(st.key) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(st.away.orEmpty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(st.labelRes?.let { stringResource(it) } ?: st.label, style = MaterialTheme.typography.labelLarge, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(2f))
+                        Text(st.home.orEmpty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = CardText, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+    val leaders = GameCenterPresentation.visibleLeaders(detail.leaders, Int.MAX_VALUE)
+    if (leaders.isNotEmpty()) {
+        val sep = stringResource(R.string.sports_list_separator)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.sports_gc_leaders).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, maxLines = 1)
+            for (l in leaders) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(l.label, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(150.dp))
+                    Text(GameCenterPresentation.leaderTeam(event, l)?.abbreviation.orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, modifier = Modifier.width(52.dp))
+                    Text(l.athleteName, style = MaterialTheme.typography.labelLarge, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(l.statParts.joinToString(sep), style = MaterialTheme.typography.labelMedium, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.4f))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ScoringPlays(event: SportsEvent, plays: List<GameCenterScoringPlay>) {
@@ -250,6 +333,14 @@ private fun ScoringPlays(event: SportsEvent, plays: List<GameCenterScoringPlay>)
             }
             Text(team.orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(52.dp))
             Text(p.text, style = MaterialTheme.typography.bodyMedium, color = CardText, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // The score after the play, away first (as the period table), only when both are stated.
+            if (p.awayScore != null && p.homeScore != null) {
+                Text(
+                    stringResource(R.string.sports_score_line, p.awayScore, p.homeScore),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, modifier = Modifier.widthIn(min = 56.dp),
+                    textAlign = TextAlign.End,
+                )
+            }
         }
     }
 }

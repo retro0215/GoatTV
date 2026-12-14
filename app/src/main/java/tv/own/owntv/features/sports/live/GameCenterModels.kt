@@ -34,6 +34,10 @@ data class GameCenterDetail(
     /** Overall win-loss records ("15-8", "17-10-1"), each only when stated. */
     val awayRecord: String? = null,
     val homeRecord: String? = null,
+    /** Venue, attendance and officials (backend `gameInfo`, ESPN summary `gameInfo`); null when none is stated. */
+    val gameInfo: GameCenterGameInfo? = null,
+    /** Pre-game probable starters (MLB pitchers, NHL goalies) as stated; empty once play starts or when not stated. */
+    val probables: List<GameCenterProbable> = emptyList(),
     /**
      * Built or enriched by this device's own ESPN data (summary, scoreboard line or records). Such a detail is
      * dropped as soon as the remote switch withdraws the device feed, and never held in place of a newer answer then.
@@ -133,7 +137,39 @@ data class GameCenterPlayerGroup(
     val label: String,
     val columns: List<String>,
     val rows: List<GameCenterPlayerRow>,
+    /** The group's team totals row as stated (one cell per column, blanks allowed); null when not stated. */
+    val totals: List<String>? = null,
 )
+
+/** Game facts, each only when stated: venue name, paid attendance (> 0), officials' names in provider order. */
+@Immutable
+data class GameCenterGameInfo(val venue: String?, val attendance: Int?, val officials: List<String>) {
+    companion object {
+        const val MAX_OFFICIALS = 10
+
+        /** Null when nothing usable is stated (no zero attendance, no blank names). */
+        fun of(venue: String?, attendance: Int?, officials: List<String>): GameCenterGameInfo? {
+            val v = venue?.trim()?.takeIf { it.isNotEmpty() }
+            val a = attendance?.takeIf { it > 0 }
+            val o = officials.map { it.replace(WHITESPACE, " ").trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_OFFICIALS)
+            return if (v == null && a == null && o.isEmpty()) null else GameCenterGameInfo(v, a, o)
+        }
+
+        private val WHITESPACE = Regex("\\s+")
+    }
+}
+
+/**
+ * A probable starter. [label] is the provider's role name ("Probable Starting Pitcher"); [summary] the stat line when
+ * stated ("0-0, 1.29"), never computed.
+ */
+@Immutable
+data class GameCenterProbable(val side: GameCenterSide, val label: String, val athleteName: String, val summary: String? = null) {
+    companion object {
+        const val PITCHER = "Probable Starting Pitcher"
+        const val GOALIE = "Probable Starting Goalie"
+    }
+}
 
 @Immutable
 data class GameCenterPlayerRow(val athleteName: String, val values: List<String>)
@@ -144,6 +180,9 @@ data class GameCenterScoringPlay(
     val clock: String?,
     val side: GameCenterSide?,
     val text: String,
+    /** The score after the play as stated (football, hockey, baseball); null when not stated (soccer). */
+    val awayScore: String? = null,
+    val homeScore: String? = null,
 )
 
 /** One Game Center request's outcome. */

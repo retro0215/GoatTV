@@ -94,6 +94,9 @@ internal object EspnSummary {
             lineScore = if (played && sport != Sport.SOCCER) lineScoreOf(leagueId, competitor("away"), competitor("home")) else null,
             awayRecord = EspnScoreboard.recordOf(competitor("away").optJSONArray("record")),
             homeRecord = EspnScoreboard.recordOf(competitor("home").optJSONArray("record")),
+            gameInfo = gameInfoOf(j),
+            // Backend rule: probable starters only for a game not yet played.
+            probables = if (phase == Phase.PREGAME) probablesOf(competitors) else emptyList(),
         )
         Converted(dto, phase)
     }.getOrNull()
@@ -414,7 +417,9 @@ internal object EspnSummary {
                 // Shape only (group name and sizes), never names or values: why a group shows no lines.
                 if (unaligned > 0) Log.d(TAG, "box $groupKey labels=${labels.size} unaligned=$unaligned/${rows.size}")
                 if (rows.isEmpty()) continue
-                groups += GameCenterResponseDto.BoxGroupDto(GROUP_LABELS[groupKey] ?: groupKey, labels, rows)
+                val t = g.optJSONArray("totals")
+                val totals = (0 until (t?.length() ?: 0)).map { t!!.strAt(it, 12) }.takeIf { it.size == labels.size }
+                groups += GameCenterResponseDto.BoxGroupDto(GROUP_LABELS[groupKey] ?: groupKey, labels, rows, totals)
             }
             if (groups.isNotEmpty()) out[side] = groups
         }
@@ -464,6 +469,8 @@ internal object EspnSummary {
                     n?.let { if (it <= 4) "Q$it" else "OT" },
                     p.optJSONObject("clock")?.str("displayValue", 12),
                     text,
+                    awayScore = p.str("awayScore", 6),
+                    homeScore = p.str("homeScore", 6),
                 )
             }
             Sport.HOCKEY, Sport.BASEBALL -> for (p in j.optJSONArray("plays").objects()) {
@@ -482,6 +489,8 @@ internal object EspnSummary {
                     label,
                     if (sport == Sport.HOCKEY) p.optJSONObject("clock")?.str("displayValue", 12) else null,
                     text,
+                    awayScore = p.str("awayScore", 6),
+                    homeScore = p.str("homeScore", 6),
                 )
             }
             Sport.BASKETBALL -> Unit // every basket is a scoring play: the line score covers it
@@ -497,6 +506,32 @@ internal object EspnSummary {
             }
         }
         return out.takeLast(MAX_SCORING)
+    }
+
+    // ---- game info and probables (backend gameInfoOf / probablesOf) -------------------------------------------
+
+    private fun gameInfoOf(j: JSONObject): GameCenterResponseDto.GameInfoDto? {
+        val gi = j.optJSONObject("gameInfo") ?: return null
+        val officials = gi.optJSONArray("officials").objects().mapNotNull { it.str("displayName", 80) ?: it.str("fullName", 80) }
+        return GameCenterResponseDto.GameInfoDto(
+            venue = gi.optJSONObject("venue")?.str("fullName", 120),
+            attendance = gi.num("attendance")?.takeIf { it in 1..Int.MAX_VALUE }?.toInt(),
+            officials = officials.take(GameCenterGameInfo.MAX_OFFICIALS),
+        )
+    }
+
+    private fun probablesOf(competitors: List<JSONObject>): List<GameCenterResponseDto.ProbableDto> {
+        val out = ArrayList<GameCenterResponseDto.ProbableDto>()
+        for (c in competitors) {
+            val side = c.str("homeAway")?.takeIf { it == "home" || it == "away" } ?: continue
+            for (p in c.optJSONArray("probables").objects()) {
+                val name = playerName(p.optJSONObject("athlete")) ?: continue
+                // The summary states no stat line for a probable (backend: summary null); the scoreboard's is added later.
+                val label = p.str("displayName", 40) ?: continue // the role names the line; none stated: not shown
+                out += GameCenterResponseDto.ProbableDto(side, label, name, null)
+            }
+        }
+        return out
     }
 
     // ---- live situation ------------------------------------------------------------------------------------

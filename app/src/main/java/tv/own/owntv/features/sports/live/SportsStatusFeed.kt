@@ -55,7 +55,12 @@ data class NativeCompetitor(
     val lineScores: List<String?> = emptyList(),
     /** ESPN team logo (`team.logo` / `team.logos[0].href`), a.espncdn.com only; the badge is the fallback. */
     val logoUrl: String? = null,
+    /** Probable starters as the scoreboard lists them (MLB pitchers, NHL goalies); empty when not stated. */
+    val probables: List<NativeProbable> = emptyList(),
 )
+
+/** A scoreboard probable: role name ("Probable Starting Pitcher"), player name and stat line ("0-0, 1.29") when stated. */
+data class NativeProbable(val label: String, val name: String, val summary: String?)
 
 /**
  * One match from a native feed. [providerEventId] is kept for diagnostics only: it is never sent

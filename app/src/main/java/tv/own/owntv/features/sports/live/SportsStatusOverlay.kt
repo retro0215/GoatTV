@@ -73,8 +73,23 @@ object SportsStatusOverlay {
      */
     internal fun applyPaired(e: SportsEvent, m: NativeSportsMatch, withSchedule: Boolean = false): SportsEvent? {
         val o = oriented(e, m)
-        return apply(o, m, withSchedule) ?: o.takeIf { it !== e }
+        return withFeedInfo(apply(o, m, withSchedule) ?: o, m).takeIf { it !== e && it != e }
     }
+
+    /**
+     * ESPN facts the card lacks, each only when the feed states it: both teams' records (cards and Game Center), and the
+     * venue / broadcasts when the backend sent none. [e] itself when nothing changes. [e] is in [m]'s orientation.
+     */
+    internal fun withFeedInfo(e: SportsEvent, m: NativeSportsMatch): SportsEvent {
+        if (m.fight != null) return e
+        val home = e.home?.let { t -> m.home.record?.takeIf { it != t.record }?.let { t.copy(record = it) } ?: t }
+        val away = e.away?.let { t -> m.away.record?.takeIf { it != t.record }?.let { t.copy(record = it) } ?: t }
+        val venue = e.venueName?.takeIf { it.isNotBlank() } ?: m.venue
+        val broadcasts = e.broadcasts.ifEmpty { m.broadcasts.map { SportsHybridDiscovery.feedBroadcast(it) } }
+        if (home === e.home && away === e.away && venue == e.venueName && broadcasts == e.broadcasts) return e
+        return e.copy(home = home, away = away, venueName = venue, broadcasts = broadcasts)
+    }
+
 
     /** [e] with its sides swapped when they are [reversed] relative to [m]; else [e] itself. */
     internal fun oriented(e: SportsEvent, m: NativeSportsMatch): SportsEvent =

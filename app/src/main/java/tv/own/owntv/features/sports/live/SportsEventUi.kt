@@ -402,6 +402,10 @@ private fun TeamLine(team: SportsTeam, event: SportsEvent, isHome: Boolean) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        // The overall record, before the score, only when stated (the name keeps its room first).
+        team.record?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, softWrap = false)
+        }
         if (event.showsScores) {
             Text(
                 text = team.score ?: stringResource(R.string.sports_score_unknown),
@@ -426,6 +430,9 @@ private fun FeaturedTeam(team: SportsTeam, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
+        team.record?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -679,9 +686,9 @@ fun SportsEventDetails(
                     }
                     if (event.isTeamEvent) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            DetailTeam(event.away!!, detail?.awayRecord, Modifier.weight(1f))
+                            DetailTeam(event.away!!, GameCenterPresentation.record(detail?.awayRecord, event.away), Modifier.weight(1f))
                             MatchupCenter(event, compact = false, modifier = Modifier.widthIn(min = 120.dp))
-                            DetailTeam(event.home!!, detail?.homeRecord, Modifier.weight(1f))
+                            DetailTeam(event.home!!, GameCenterPresentation.record(detail?.homeRecord, event.home), Modifier.weight(1f))
                         }
                     } else {
                         EventHeadline(event, maxLines = 2, large = true)
@@ -708,7 +715,7 @@ fun SportsEventDetails(
                 val info = listOfNotNull(
                     // A listing time is already labelled "TV listing …" (R1): never "Starts …".
                     if (event.status == SportsEventStatus.SCHEDULED && !event.startIsListing) stringResource(R.string.sports_event_starts, start) else start,
-                    event.venueName,
+                    GameCenterPresentation.venue(event, detail),
                     if (SportsEventPresentation.fromTvListings(event)) stringResource(R.string.sports_source_tv_listings) else null,
                 )
                 Text(
@@ -718,6 +725,14 @@ fun SportsEventDetails(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Attendance / officials and (before the game) probable starters, each only when stated.
+                val facts = listOfNotNull(gameInfoLine(detail?.gameInfo)) +
+                    (if (event.isTeamEvent && GameCenterPresentation.phase(event) == GameCenterPhase.UPCOMING) probableLines(event, detail?.probables.orEmpty()) else emptyList())
+                if (facts.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        facts.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

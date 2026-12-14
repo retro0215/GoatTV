@@ -35,6 +35,10 @@ data class GameCenterPreview(
     /** Overall records under the team names, each only when stated. */
     val awayRecord: String? = null,
     val homeRecord: String? = null,
+    /** Upcoming team games: probable starters as stated (MLB pitchers, NHL goalies); empty otherwise. */
+    val probables: List<GameCenterProbable> = emptyList(),
+    /** The event's venue, else the detail's `gameInfo` venue; null when neither states one. */
+    val venue: String? = null,
 ) {
     val hasStats: Boolean get() = teamStats.isNotEmpty()
     val hasLeaders: Boolean get() = leaders.isNotEmpty()
@@ -92,10 +96,27 @@ internal object GameCenterPresentation {
             detailPending = detailState is GameCenterDetailState.Pending && detailState.eventId == event.id,
             stale = detail?.stale == true,
             lineScore = lineScore?.takeIf { teamStats.isNotEmpty() }, // shown in the stats column only
-            awayRecord = detail?.awayRecord?.takeIf { layout == GameCenterLayout.MATCHUP },
-            homeRecord = detail?.homeRecord?.takeIf { layout == GameCenterLayout.MATCHUP },
+            awayRecord = record(detail?.awayRecord, event.away).takeIf { layout == GameCenterLayout.MATCHUP },
+            homeRecord = record(detail?.homeRecord, event.home).takeIf { layout == GameCenterLayout.MATCHUP },
+            probables = detail?.probables.orEmpty().takeIf { phase == GameCenterPhase.UPCOMING && layout == GameCenterLayout.MATCHUP }.orEmpty(),
+            venue = venue(event, detail),
         )
     }
+
+    /** The detail's record, else the card's own (device scoreboard); null when neither states one. */
+    fun record(fromDetail: String?, team: SportsTeam?): String? =
+        fromDetail?.takeIf { it.isNotBlank() } ?: team?.record?.takeIf { it.isNotBlank() }
+
+    /** The event's venue, else the Game Center `gameInfo` venue (same game); null when neither states one. */
+    fun venue(event: SportsEvent, detail: GameCenterDetail?): String? =
+        event.venueName?.takeIf { it.isNotBlank() } ?: detail?.takeIf { it.eventId == event.id }?.gameInfo?.venue
+
+    /** Officials as one line ("A, B, C"); null when none are stated. */
+    fun officialsLine(info: GameCenterGameInfo?): String? = info?.officials?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+
+    /** Probables grouped by role, in stated order (away before home within a role). */
+    fun probablesByRole(probables: List<GameCenterProbable>): List<Pair<String, List<GameCenterProbable>>> =
+        probables.groupBy { it.label }.map { (label, list) -> label to list.sortedBy { it.side.ordinal } }
 
     /** At most this many stat columns per box-score table fit the Game stats panel on a TV. */
     const val MAX_BOX_COLUMNS = 14
@@ -129,7 +150,12 @@ internal object GameCenterPresentation {
     /** Game Details' "Game stats" is offered when the detail has a period table, a box score or scoring plays. */
     fun hasGameStats(detail: GameCenterDetail?): Boolean =
         detail != null && detail.availability == GameCenterAvailability.AVAILABLE &&
-            (detail.lineScore != null || detail.playerGroups.any { boxRows(it).isNotEmpty() } || detail.scoring.isNotEmpty())
+            (detail.lineScore != null || detail.playerGroups.any { boxRows(it).isNotEmpty() } || detail.scoring.isNotEmpty() ||
+                fullTeamStats(detail.teamStats).isNotEmpty() || visibleLeaders(detail.leaders, Int.MAX_VALUE).isNotEmpty())
+
+    /** Game stats' Team tab: every comparison with a label and at least one stated value, in backend order. */
+    fun fullTeamStats(stats: List<GameCenterTeamStat>): List<GameCenterTeamStat> =
+        stats.filter { (it.label.isNotBlank() || it.labelRes != null) && (!it.away.isNullOrBlank() || !it.home.isNullOrBlank()) }
 
     /**
      * The glance comparisons per sport, by GoatTV stat key, where the backend's full order (most useful
@@ -153,8 +179,8 @@ internal object GameCenterPresentation {
     }
 
     /** First [MAX_LEADERS] leaders with a name and a stat line (a value and/or a summary). */
-    fun visibleLeaders(leaders: List<GameCenterLeader>): List<GameCenterLeader> =
-        leaders.filter { it.athleteName.isNotBlank() && it.label.isNotBlank() && it.statParts.isNotEmpty() }.take(MAX_LEADERS)
+    fun visibleLeaders(leaders: List<GameCenterLeader>, max: Int = MAX_LEADERS): List<GameCenterLeader> =
+        leaders.filter { it.athleteName.isNotBlank() && it.label.isNotBlank() && it.statParts.isNotEmpty() }.take(max)
 
     /**
      * Detail period/clock when the Game Center supplies them, otherwise the event's own status

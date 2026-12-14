@@ -22,3 +22,4 @@ SportsCompletedGamesFlowTest). summary_<x>.json = gamecenter/<x>.json there.
 - soccer_friendly_live.json, soccer_concacaf_pens.json, soccer_epl_matchday_final.json, soccer_por_matchday_final.json
 - summary_live_ncaaf(_scoring), summary_live_nhl(_goal)  live captures 2026-10-02
 - summary_epl_post, summary_ucl_post (shoot-out), summary_mls_post, summary_liga-mx_post  soccer finals
+- summary_mlb_pre  MLB pre-game summary (probable starting pitcher; copied 14 Dec 2026 for the restored-fields tests)

@@ -67,6 +67,8 @@ data class SportsTeam(
      * see [SportsArtworkPolicy]). False (today's backend) → the custom team badge only; the logo is never requested.
      */
     val logoApproved: Boolean = false,
+    /** Overall win-loss record ("15-8", "17-10-1") from this device's ESPN scoreboard, only when stated (cards, Game Center). */
+    val record: String? = null,
 )
 
 @Immutable
