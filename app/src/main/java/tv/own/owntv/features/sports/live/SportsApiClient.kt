@@ -33,6 +33,12 @@ class SportsApiClient(
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .callTimeout(15, TimeUnit.SECONDS)
+        // Every Sports request is an idempotent GET. The shared client disables OkHttp's connection-failure retry (sync
+        // retries on its own), so a pooled keep-alive connection the server had already closed (the API closes idle
+        // connections after 5 s; the app polls every 30 s) failed the refresh at once — onn 14 Dec: every other
+        // /sports/events call, which marked the slate stale and flipped empty leagues to "temporarily unavailable".
+        // One transparent retry on a fresh connection; the call timeout still bounds the whole request.
+        .retryOnConnectionFailure(true)
         .build()
 
     suspend fun home(): SportsApiResult<SportsHomePayload> = get(homePath(brand), SportsApiParser::parseHome)
