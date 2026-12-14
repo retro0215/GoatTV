@@ -122,7 +122,7 @@ class SportsLiveStore(
 
         val updated: SportsSlate? = if (needsHome) {
             when (val r = api.home()) {
-                is SportsApiResult.Success -> withExtendedSports(SportsSlateLogic.fromHome(r.value, now), slate, now)
+                is SportsApiResult.Success -> withExtendedSports(SportsSlateLogic.fromHome(r.value, now, slate), slate, now)
                 is SportsApiResult.RateLimited -> { retryAfterMs = r.retryAfterSeconds * 1000; null }
                 else -> null
             }
@@ -131,7 +131,7 @@ class SportsLiveStore(
                 is SportsApiResult.Success -> SportsSlateLogic.mergeDelta(slate, r.value, now)
                 // Cursor too old / rejected: start over from /home rather than guessing.
                 is SportsApiResult.Rejected -> (api.home() as? SportsApiResult.Success)?.let {
-                    withExtendedSports(SportsSlateLogic.fromHome(it.value, now), slate, now)
+                    withExtendedSports(SportsSlateLogic.fromHome(it.value, now, slate), slate, now)
                 }
                 is SportsApiResult.RateLimited -> { retryAfterMs = r.retryAfterSeconds * 1000; null }
                 is SportsApiResult.Unavailable -> null
@@ -189,7 +189,8 @@ class SportsLiveStore(
     private suspend fun withExtendedSports(fresh: SportsSlate, previous: SportsSlate?, now: Long): SportsSlate {
         var result = fresh
         for (sport in SportsSlateLogic.extendedSports(fresh.leagues)) {
-            val from = now - SportsSlateLogic.HOME_PAST_MS
+            // Back far enough for the sport's completed games (within the API's 14-day range).
+            val from = now - SportsSlateLogic.extendedPastMs(sport)
             val to = now + (SportsSlateLogic.EXTENDED_WINDOWS[sport] ?: SportsSlateLogic.EXTENDED_FUTURE_MS)
             result = when (val r = api.eventsForSport(sport, from, to)) {
                 is SportsApiResult.Success -> SportsSlateLogic.mergeExtended(result, r.value.events, now)

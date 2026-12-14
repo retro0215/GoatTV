@@ -419,7 +419,17 @@ internal class StatusOverlaySportsApi(
         val r = base.home()
         if (r !is SportsApiResult.Success) return r
         return mutex.withLock {
+            // Completed backend games older than the /home window stay known (the screen keeps them for their keep
+            // window): they still pair with, and so hide, the device feed's copy of the same final.
+            val now0 = clock()
+            val keptFinals = apiEvents.values.filter { e ->
+                e.startTimeMs < now0 - SportsSlateLogic.HOME_PAST_MS &&
+                    SportsSlateLogic.keepsFinal(emitted[e.id] ?: e, sportOf(e.leagueId, r.value.leagues), now0)
+            }.associateBy { it.id }
+            val keptEmitted = keptFinals.keys.mapNotNull { id -> emitted[id]?.let { id to it } }.toMap()
             apiEvents.clear(); emitted.clear(); supplemental.clear(); loadedUntil.clear()
+            val fresh = r.value.events.mapTo(HashSet()) { it.id }
+            keptFinals.values.filter { it.id !in fresh }.forEach { apiEvents[it.id] = it; keptEmitted[it.id]?.let { e -> emitted[it.id] = e } }
             reloadNeeded = false
             homeLoadedOn = enabled()
             if (!homeLoadedOn) { overlayActive = false; resetHybrid(); return@withLock r }
@@ -487,7 +497,7 @@ internal class StatusOverlaySportsApi(
                 ?: return@withLock SportsApiResult.Success(r.value.copy(events = incoming + changed)) // feed down: keep as is
             val foundIds = found.mapTo(HashSet()) { it.id }
             val gone = supplemental.values.filter {
-                it.id !in foundIds && it.id !in apiEvents && it.startTimeMs >= now - SportsSlateLogic.HOME_PAST_MS
+                it.id !in foundIds && it.id !in apiEvents && SportsSlateLogic.inWindow(it, sportOf(it.leagueId), now)
             }
             if (gone.isNotEmpty()) {
                 // A discovered game is now a backend game, was resolved, or left the feed. The since-feed
@@ -557,7 +567,7 @@ internal class StatusOverlaySportsApi(
     private suspend fun process(events: List<SportsEvent>, hybrid: Boolean): List<SportsEvent> {
         val now = clock()
         events.forEach { apiEvents[it.id] = it }
-        apiEvents.values.removeAll { it.startTimeMs < now - SportsSlateLogic.HOME_PAST_MS }
+        apiEvents.values.removeAll { !SportsSlateLogic.inWindow(emitted[it.id] ?: it, sportOf(it.leagueId), now) }
         val out = overlaid(events, hybrid)
         out.forEach { emitted[it.id] = it }
         return out
@@ -583,8 +593,12 @@ internal class StatusOverlaySportsApi(
      */
     private suspend fun discovered(now: Long, only: Set<String>?, askBackend: Boolean = true): List<SportsEvent>? {
         // Games read back from the persistent cache carry no broadcasts: they never add or link games.
-        val matches = feedMatches(now, emptyList())?.filter { it.cachedAtMs == null } ?: return null
-        val from = now - SportsSlateLogic.HOME_PAST_MS
+        // Before the /home window only completed games (kept 24 h after they end) are discovered.
+        val matches = feedMatches(now, emptyList())?.filter { m ->
+            m.cachedAtMs == null && (m.startTimeMs >= now - SportsSlateLogic.HOME_PAST_MS ||
+                (m.state == NativeMatchState.POST && m.startTimeMs >= now - SportsSlateLogic.finalKeepMs(NativeLeagueMap.goatLeagueId(m.leagueSlug)?.let { sportOf(it) })))
+        } ?: return null
+        val from = now - SportsSlateLogic.DEVICE_FINAL_LOOKBACK_MS
         val windows = loadedUntil.filterKeys { only == null || it in only }.mapValues { (_, until) -> from..until }
         val known = apiEvents.values.toList()
         val dropped = ArrayList<SportsDroppedGame>()
@@ -686,7 +700,8 @@ internal class StatusOverlaySportsApi(
             lastFeedAttemptMs = now
             lastFeedLeagues = ids
             val horizon = ids.maxOf { futureWindowMs(it) }
-            val from = now - SportsSlateLogic.HOME_PAST_MS - SportsStatusOverlay.START_TOLERANCE_MS
+            // Completed games stay 24 h after they end: the feed looks back that far (ESPN day -2 only when needed).
+            val from = now - maxOf(SportsSlateLogic.HOME_PAST_MS + SportsStatusOverlay.START_TOLERANCE_MS, SportsSlateLogic.DEVICE_FINAL_LOOKBACK_MS)
             val to = now + horizon + SportsStatusOverlay.START_TOLERANCE_MS
             val fresh = try {
                 withTimeoutOrNull(feedTimeoutMs) { feed.matches(ids, from, to) }
@@ -704,6 +719,8 @@ internal class StatusOverlaySportsApi(
         }
         return c?.takeIf { now - it.atMs in 0..FEED_MAX_STALE_MS }?.matches
     }
+
+    private fun sportOf(leagueId: String, from: List<SportsLeague> = leagues): String? = SportsGameExpiry.sportOf(leagueId, from)
 
     private fun futureWindowMs(leagueId: String): Long =
         leagues.firstOrNull { it.id == leagueId }?.sport?.let { SportsSlateLogic.EXTENDED_WINDOWS[it] }

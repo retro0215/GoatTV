@@ -129,10 +129,13 @@ class EspnScoreboardTest {
 
     @Test fun daysAreTodayYesterdayTomorrowInEasternTime() {
         val now = ms("2026-12-06T09:45:00Z") // 04:45 ET, Sunday 6 Dec
+        // The day before yesterday comes last, only while the window reaches into it (completed games kept 24 h after
+        // they end, owner 14 Dec 2026). WAS: never asked.
         assertEquals(
-            listOf(LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 7)),
+            listOf(LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 4)),
             EspnScoreboard.daysFor(now - wide, now + wide, now),
         )
+        assertEquals(3, EspnScoreboard.daysFor(now - 24 * 3_600_000L, now + wide, now).size)
         // 03:00 UTC on 7 Dec is still 6 Dec in New York.
         assertEquals(LocalDate.of(2026, 12, 6), EspnScoreboard.espnDay(ms("2026-12-07T03:00:00Z")))
         // Only days overlapping the window are asked for.
@@ -144,7 +147,7 @@ class EspnScoreboardTest {
         val after = ms("2026-12-07T05:00:00Z")  // 00:00:00 ET, 7 Dec
         assertEquals(LocalDate.of(2026, 12, 6), EspnScoreboard.daysFor(before - wide, before + wide, before).first())
         assertEquals(
-            listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 8)),
+            listOf(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 5)),
             EspnScoreboard.daysFor(after - wide, after + wide, after),
         )
     }
@@ -156,10 +159,10 @@ class EspnScoreboardTest {
         val spring = ms("2026-03-08T12:00:00Z")
         // A window ending 1 s before 9 Mar (EDT) starts excludes tomorrow; at the boundary it is included.
         assertEquals(
-            listOf(LocalDate.of(2026, 3, 8), LocalDate.of(2026, 3, 7)),
+            listOf(LocalDate.of(2026, 3, 8), LocalDate.of(2026, 3, 7), LocalDate.of(2026, 3, 6)),
             EspnScoreboard.daysFor(spring - wide, ms("2026-03-09T03:59:59Z"), spring),
         )
-        assertEquals(3, EspnScoreboard.daysFor(spring - wide, ms("2026-03-09T04:00:00Z"), spring).size)
+        assertEquals(4, EspnScoreboard.daysFor(spring - wide, ms("2026-03-09T04:00:00Z"), spring).size)
         // Fall back: 1 Nov 2026 is 25 h long (04:00Z .. 05:00Z next day).
         assertEquals(LocalDate.of(2026, 11, 1), EspnScoreboard.espnDay(ms("2026-11-02T04:59:59Z")))
         assertEquals(LocalDate.of(2026, 11, 2), EspnScoreboard.espnDay(ms("2026-11-02T05:00:00Z")))

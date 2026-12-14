@@ -269,6 +269,6 @@ class SportsScoreCacheTest {
         assertNull(fresh.scoreAsOfMs)
         val src = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
         val overlay = File(src, "tv/own/owntv/features/sports/live/SportsStatusOverlay.kt").readText()
-        assertTrue(overlay.contains("feedMatches(now, emptyList())?.filter { it.cachedAtMs == null }"))
+        assertTrue(overlay.contains("feedMatches(now, emptyList())?.filter { m ->\n            m.cachedAtMs == null &&"))
     }
 }

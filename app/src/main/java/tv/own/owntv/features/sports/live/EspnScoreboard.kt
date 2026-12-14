@@ -58,11 +58,13 @@ internal object EspnScoreboard {
 
     /**
      * ESPN days the device asks for: yesterday, today and tomorrow (US/Eastern, DST-aware) that overlap
-     * [fromMs, toMs], in request priority order: today first, then yesterday (late games / finals), then tomorrow.
+     * [fromMs, toMs], in request priority order: today first, then yesterday (late games / finals), then tomorrow; and
+     * the day before yesterday last, only while [fromMs] reaches into it (completed games stay 24 h after they end, so a
+     * late game two Eastern days ago is still listed for the first hours after midnight).
      */
     fun daysFor(fromMs: Long, toMs: Long, nowMs: Long): List<LocalDate> {
         val today = espnDay(nowMs)
-        return listOf(today, today.minusDays(1), today.plusDays(1)).filter { d ->
+        return listOf(today, today.minusDays(1), today.plusDays(1), today.minusDays(2)).filter { d ->
             val start = d.atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
             val end = d.plusDays(1).atStartOfDay(ESPN_ZONE).toInstant().toEpochMilli()
             start <= toMs && end > fromMs

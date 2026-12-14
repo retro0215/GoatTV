@@ -212,8 +212,9 @@ class SportsSoccerTest {
         store.refresh()
         assertEquals(listOf("home", "sport:football", "sport:soccer"), api.calls)
         val (from, to) = api.lastWindow!!
-        assertEquals(now - SportsSlateLogic.HOME_PAST_MS, from)
-        assertTrue(to - from <= 14 * 24 * 3_600_000L + SportsSlateLogic.HOME_PAST_MS)
+        // completed games: back as far as the API's 14-day range allows with the 13-day look-ahead (WAS: 18 h)
+        assertEquals(now - SportsSlateLogic.extendedPastMs("soccer"), from)
+        assertTrue(to - from < 14 * 24 * 3_600_000L)
         val slate = (store.state.value as SportsLiveState.Content).slate
         assertEquals(setOf("evt_nfl", "evt_mls_final", "evt_epl", "evt_ucl"), slate.eventsById.keys)
     }

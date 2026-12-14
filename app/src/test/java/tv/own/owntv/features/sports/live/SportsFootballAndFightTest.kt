@@ -62,7 +62,8 @@ class SportsFootballAndFightTest {
         val store = SportsLiveStore(api) { now }
         store.refresh()
         val (from, to) = api.windows.getValue("football")
-        assertEquals(now - SportsSlateLogic.HOME_PAST_MS, from)
+        // back far enough for completed games (24 h after they end); WAS: the 18 h /home look-back
+        assertEquals(now - SportsSlateLogic.extendedPastMs("football"), from)
         assertEquals(now + 7 * SportsSlateLogic.DAY_MS, to)
         assertEquals(now + 13 * SportsSlateLogic.DAY_MS, api.windows.getValue("soccer").second) // soccer unchanged
         assertEquals(now + 13 * SportsSlateLogic.DAY_MS, api.windows.getValue("mma").second)

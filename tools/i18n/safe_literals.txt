@@ -2010,6 +2010,7 @@
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	v
 2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	\\s+
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	baseball
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	boxing
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	football
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	league:$leagueId

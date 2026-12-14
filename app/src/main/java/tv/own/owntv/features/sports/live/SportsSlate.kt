@@ -59,7 +59,7 @@ internal object SportsSlateLogic {
      * Keyed by sport, never by competition: newly enabled competitions appear without an app update.
      */
     /**
-     * Extended windows per sport (look-ahead from now; the look-back is always [HOME_PAST_MS]).
+     * Extended windows per sport (look-ahead from now; the look-back is [extendedPastMs]: completed games included).
      *  - soccer 13 days: fixtures are days apart;
      *  - football 7 days: complete weekly slates (Sunday NFL / Saturday NCAAF) even on a Friday,
      *    when /sports/home's 48 h window would show only part of them;
@@ -77,6 +77,43 @@ internal object SportsSlateLogic {
 
     /** Sports rendered as ONE row across all their competitions (each card keeps its competition label). */
     val GROUPED_SPORTS: Set<String> = setOf("soccer", "mma", "boxing")
+
+    /**
+     * Completed games (owner 14 Dec 2026): a FINAL game stays listed at least 24 h after it ENDS. The end is not sent, so
+     * a final is kept while its start is within [FINAL_KEEP_MS] + the sport's maximum game length
+     * ([SportsGameExpiry.maxGameMs]): about 26.75 h (soccer) to 29 h (baseball) after the start, 31 h for fight cards.
+     * A game stuck LIVE is never a final: [SportsGameExpiry] drops it as before.
+     */
+    const val FINAL_KEEP_MS = 24 * 3_600_000L
+
+    /** How long after its start a FINAL game of [sport] stays listed. */
+    fun finalKeepMs(sport: String?): Long = FINAL_KEEP_MS + SportsGameExpiry.maxGameMs(sport, delayed = false)
+
+    /** The device feed's look-back: finals of its leagues (football 4.5 h, baseball 5 h longest) for the whole keep. */
+    val DEVICE_FINAL_LOOKBACK_MS: Long = FINAL_KEEP_MS + SportsGameExpiry.maxGameMs("baseball", delayed = false)
+
+    /** [e] is a completed game still inside its keep window. */
+    fun keepsFinal(e: SportsEvent, sport: String?, nowMs: Long): Boolean =
+        e.status == SportsEventStatus.FINAL && e.startTimeMs >= nowMs - finalKeepMs(sport)
+
+    /** [e] still belongs on the screen by time: started within [HOME_PAST_MS], or a final inside its keep window. */
+    fun inWindow(e: SportsEvent, sport: String?, nowMs: Long): Boolean =
+        e.startTimeMs >= nowMs - HOME_PAST_MS || keepsFinal(e, sport, nowMs)
+
+    /** Estimated end of a game (start + the sport's maximum length): orders completed games, most recent end first. */
+    fun estimatedEndMs(e: SportsEvent, sport: String?): Long = e.startTimeMs + SportsGameExpiry.maxGameMs(sport, delayed = false)
+
+    /**
+     * Look-back of an extended per-sport fetch: the final keep window, but never past the API's 14-day range
+     * ([MAX_RANGE_MS]) together with the sport's look-ahead (soccer / fight cards: 13 days ahead leave about 23 h).
+     */
+    fun extendedPastMs(sport: String): Long {
+        val ahead = EXTENDED_WINDOWS[sport] ?: EXTENDED_FUTURE_MS
+        return maxOf(HOME_PAST_MS, minOf(finalKeepMs(sport), MAX_RANGE_MS - ahead - 3_600_000L))
+    }
+
+    /** Backend MAX_RANGE_MS (`sports-service/src/core/api.ts`): the longest from..to an events request may ask. */
+    const val MAX_RANGE_MS = 14 * DAY_MS
 
     /** Soccer look-ahead (kept for existing callers/tests). */
     const val EXTENDED_FUTURE_MS = 13 * DAY_MS
@@ -124,15 +161,31 @@ internal object SportsSlateLogic {
     private fun withExtended(slate: SportsSlate, events: List<SportsEvent>): SportsSlate =
         if (events.isEmpty()) slate else slate.copy(extendedIds = slate.extendedIds + events.map { it.id }.filter { it in slate.eventsById })
 
-    fun fromHome(home: SportsHomePayload, nowMs: Long): SportsSlate = SportsSlate(
-        leagues = home.leagues,
-        popularIds = home.popular.distinct(),
+    /**
+     * [previous]: the slate being replaced. Its backend (`evt_`) FINAL games that started before the /home window
+     * ([HOME_PAST_MS]; /home cannot list them, so their absence says nothing) and are still inside their keep window
+     * ([keepsFinal]) stay: a completed game is listed for at least 24 h after it ends. Device-only games are not carried:
+     * the device feed lists its own finals again.
+     */
+    fun fromHome(home: SportsHomePayload, nowMs: Long, previous: SportsSlate? = null): SportsSlate {
         // Stuck games (P0-c) never enter the slate, whatever the backend sent.
-        eventsById = home.events.filterNot { SportsGameExpiry.isExpired(it, home.leagues, nowMs) }.associateBy { it.id },
-        cursor = home.cursor,
-        homeLoadedAtMs = nowMs,
-        lastSuccessMs = nowMs,
-    )
+        val events = LinkedHashMap<String, SportsEvent>()
+        home.events.filterNot { SportsGameExpiry.isExpired(it, home.leagues, nowMs) }.forEach { events[it.id] = it }
+        val leagueIds = home.leagues.mapTo(HashSet()) { it.id }
+        previous?.eventsById?.values?.forEach { e ->
+            if (e.id !in events && !SportsHybridDiscovery.isDeviceEventId(e.id) && e.leagueId in leagueIds &&
+                e.startTimeMs < nowMs - HOME_PAST_MS && keepsFinal(e, SportsGameExpiry.sportOf(e.leagueId, home.leagues), nowMs)
+            ) events[e.id] = e
+        }
+        return SportsSlate(
+            leagues = home.leagues,
+            popularIds = home.popular.distinct(),
+            eventsById = events,
+            cursor = home.cursor,
+            homeLoadedAtMs = nowMs,
+            lastSuccessMs = nowMs,
+        )
+    }
 
     /**
      * Merge an incremental `/sports/events?since=` page. The backend cursor deliberately overlaps
@@ -176,7 +229,8 @@ internal object SportsSlateLogic {
 
     /**
      * Drop events the backend window no longer covers. The since-feed never reports removals, so an
-     * event that started more than 18h ago (and isn't still live/delayed) is removed client-side.
+     * event that started more than 18h ago (and isn't still live/delayed) is removed client-side; a FINAL game stays
+     * for its keep window ([keepsFinal]: at least 24 h after it ends).
      * A live/delayed game is exempt only while it is not stuck ([SportsGameExpiry], P0-c): past the sport's
      * maximum length + 2 h with no change for 30 min it is dropped, never kept as live and never made FINAL.
      */
@@ -184,13 +238,13 @@ internal object SportsSlateLogic {
         events.filterValues { e ->
             if (SportsGameExpiry.isExpired(e, leagues, nowMs)) return@filterValues false
             e.status == SportsEventStatus.LIVE || e.status == SportsEventStatus.DELAYED ||
-                e.startTimeMs >= nowMs - HOME_PAST_MS
+                inWindow(e, SportsGameExpiry.sportOf(e.leagueId, leagues), nowMs)
         }
 
     /**
      * Popular Events (backend `popular[]` order, ids that no longer exist skipped) followed by one row
      * per league in backend league order. Within a league: live first, then upcoming by start time, then
-     * finished (most recent first). Stuck games ([SportsGameExpiry]) are never listed, also between refreshes.
+     * completed (most recent end first; a final stays for its keep window, [keepsFinal]). Stuck games ([SportsGameExpiry]) are never listed, also between refreshes.
      *
      * [includeEmptyLeagues] (P0-c; the screen passes it while no search is active): every enabled league (and grouped
      * sport) with no games gets a row with NO events, which the screen renders as a header plus a localized
@@ -228,7 +282,12 @@ internal object SportsSlateLogic {
     ): List<SportsEventSection> {
         val knownLeagues = slate.leagues.associateBy { it.id }
         // Offline (no successful refresh for a while): the slate's age drops the overtime grace (SportsGameExpiry).
-        val showable: (SportsEvent) -> Boolean = { e -> nowMs == null || !SportsGameExpiry.isExpired(e, slate.leagues, nowMs, slate.lastSuccessMs) }
+        // A frozen slate also lets a completed game go once its keep window is over.
+        val showable: (SportsEvent) -> Boolean = { e ->
+            nowMs == null || (!SportsGameExpiry.isExpired(e, slate.leagues, nowMs, slate.lastSuccessMs) &&
+                (e.status != SportsEventStatus.FINAL || keepsFinal(e, SportsGameExpiry.sportOf(e.leagueId, slate.leagues), nowMs)))
+        }
+        val rowOrder = rowOrder(slate.leagues)
         val matches: (SportsEvent) -> Boolean =
             if (query.isBlank()) showable else { e -> showable(e) && matchesQuery(e, query, knownLeagues[e.leagueId]) }
         val out = ArrayList<SportsEventSection>()
@@ -251,13 +310,13 @@ internal object SportsSlateLogic {
                 } += leagueId
                 continue
             }
-            rows += SportsEventSection("league:$leagueId", league?.shortName ?: leagueId.uppercase(), league, events.sortedWith(LEAGUE_ROW_ORDER))
+            rows += SportsEventSection("league:$leagueId", league?.shortName ?: leagueId.uppercase(), league, events.sortedWith(rowOrder))
         }
         val filled = rows.map { row ->
             if (!row.key.startsWith("sport:")) return@map row
             val sport = row.key.removePrefix("sport:")
             val leagueIds = groups.getValue(sport)
-            val sportEvents = leagueIds.flatMap { byLeague[it].orEmpty() }.sortedWith(LEAGUE_ROW_ORDER)
+            val sportEvents = leagueIds.flatMap { byLeague[it].orEmpty() }.sortedWith(rowOrder)
             SportsEventSection(
                 key = row.key,
                 title = sportTitles[sport] ?: sport.replaceFirstChar { it.uppercase() },
@@ -279,18 +338,26 @@ internal object SportsSlateLogic {
         return out
     }
 
-    private val LEAGUE_ROW_ORDER: Comparator<SportsEvent> = compareBy<SportsEvent> {
-        when (it.status) {
-            SportsEventStatus.LIVE, SportsEventStatus.DELAYED -> 0
-            SportsEventStatus.SCHEDULED, SportsEventStatus.UNKNOWN -> 1
-            SportsEventStatus.POSTPONED -> 2
-            SportsEventStatus.FINAL, SportsEventStatus.CANCELED -> 3
-        }
-    }.thenComparator { a, b ->
-        // upcoming: soonest first; finished: most recent first
-        if (a.status == SportsEventStatus.FINAL || a.status == SportsEventStatus.CANCELED) b.startTimeMs.compareTo(a.startTimeMs)
-        else a.startTimeMs.compareTo(b.startTimeMs)
-    }.thenBy { it.id }
+    /**
+     * Row order (owner 14 Dec 2026): 1 live, 2 upcoming (soonest first; postponed after), 3 completed, most recently
+     * ENDED first ([estimatedEndMs]: start + the sport's maximum length, so a long game that started earlier but ended
+     * later in a mixed row is first).
+     */
+    internal fun rowOrder(leagues: List<SportsLeague>): Comparator<SportsEvent> {
+        val end = { e: SportsEvent -> estimatedEndMs(e, SportsGameExpiry.sportOf(e.leagueId, leagues)) }
+        return compareBy<SportsEvent> {
+            when (it.status) {
+                SportsEventStatus.LIVE, SportsEventStatus.DELAYED -> 0
+                SportsEventStatus.SCHEDULED, SportsEventStatus.UNKNOWN -> 1
+                SportsEventStatus.POSTPONED -> 2
+                SportsEventStatus.FINAL, SportsEventStatus.CANCELED -> 3
+            }
+        }.thenComparator { a, b ->
+            // upcoming: soonest first; completed: most recent end first
+            if (a.status == SportsEventStatus.FINAL || a.status == SportsEventStatus.CANCELED) end(b).compareTo(end(a))
+            else a.startTimeMs.compareTo(b.startTimeMs)
+        }.thenBy { it.id }
+    }
 
     /**
      * Search across team name / short name / abbreviation, event title and competition name / short

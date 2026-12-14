@@ -240,6 +240,8 @@ class EspnSportsStatusFeed(
         val last = lastAttemptMs[u.key]
         val base = when {
             cached != null && cached.any { hot(it, now) } -> 1
+            // The day before yesterday holds only completed games kept on screen: lowest priority, never starved up.
+            u.day.isBefore(EspnScoreboard.espnDay(now).minusDays(1)) -> return 5
             !active -> 5
             today && last == null -> 0
             today -> 2

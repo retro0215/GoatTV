@@ -56,7 +56,8 @@ class SportsSlateLogicTest {
         val slate = SportsSlateLogic.fromHome(
             home(
                 listOf(
-                    event("evt_old", status = "FINAL", start = "2026-10-01T10:00:00Z"),
+                    // A final stays 24 h after it ends (owner 14 Dec 2026), so "aged out" is now two days old.
+                    event("evt_old", status = "FINAL", start = "2026-09-30T10:00:00Z"),
                     event("evt_old_live", status = "LIVE", start = "2026-10-01T10:00:00Z"),
                     event("evt_recent", status = "FINAL", start = "2026-10-01T20:00:00Z"),
                 ),
