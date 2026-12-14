@@ -139,9 +139,30 @@ data class SportsEvent(
     val sourceNote: String? = null,
     /** SB-070: the backend could not confirm the stored status (served as UNKNOWN). */
     val statusStale: Boolean = false,
+    /**
+     * Where [startTimeMs] comes from (`timeSource`): [TIME_SOURCE_LISTING] = a provider TV-listing time (a broadcast or
+     * stream start, often the pre-game), never the official start. Null = the official schedule.
+     */
+    val timeSource: String? = null,
+    /** `timeUncertain`: the provider's listings disagree; [listedStartsMs] holds every listed time. */
+    val timeUncertain: Boolean = false,
+    /** `listedStarts`: every listed start of an uncertain listing game (epoch ms, ascending, distinct). */
+    val listedStartsMs: List<Long> = emptyList(),
+    /**
+     * R3 (owner, 14 Dec 2026): the device feed (ESPN, authoritative) paired with this game and applied its official start,
+     * status and score. A TV-listings game confirmed this way is no longer listing-only: it keeps its channels, and
+     * shows ESPN's start, live state and score.
+     */
+    val feedConfirmed: Boolean = false,
 ) {
-    /** A TV-listings game (no score source at all): never a score, never a LIVE badge, never overlaid by device data. */
-    val isListingOnly: Boolean get() = source == SOURCE_CATALOG
+    /**
+     * A TV-listings game (no score source at all) that the device feed has not confirmed ([feedConfirmed]): never a
+     * score, never a LIVE badge.
+     */
+    val isListingOnly: Boolean get() = source == SOURCE_CATALOG && !feedConfirmed
+
+    /** R1: [startTimeMs] is a provider listing time, shown as "TV listing …", never as the start. */
+    val startIsListing: Boolean get() = !feedConfirmed && (timeSource == TIME_SOURCE_LISTING || isListingOnly)
 
     val isLive: Boolean get() = status == SportsEventStatus.LIVE && !isListingOnly
 
@@ -165,6 +186,9 @@ data class SportsEvent(
     companion object {
         /** `source` of a P1-a provider-catalog schedule game. */
         const val SOURCE_CATALOG = "catalog"
+
+        /** `timeSource` of a start taken from provider TV listings (backend TIME_SOURCE_LISTING). */
+        const val TIME_SOURCE_LISTING = "provider_listing"
     }
 }
 

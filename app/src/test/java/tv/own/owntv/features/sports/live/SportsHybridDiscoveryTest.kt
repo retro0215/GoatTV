@@ -89,10 +89,15 @@ class SportsHybridDiscoveryTest {
         val cases = listOf(
             match(home = uga, away = ala),                                    // same game
             match(home = ala, away = uga),                                    // home/away swapped (neutral site)
-            match(home = uga, away = ala, start = kickoff + 6 * hour),        // moved by 6 h
+            match(home = uga, away = ala, start = kickoff + 3 * hour),        // moved by 3 h (the pairing tolerance)
             match(home = comp("UGA Dawgs", null, "UGA"), away = comp("Bama", null, "ALA")), // abbreviations only
         )
         for (m in cases) assertTrue(m.toString(), SportsHybridDiscovery.discover(backend, listOf(m), homeWindow).isEmpty())
+        // WAS: an upcoming game moved by 6 h was also suppressed (12 h dedupe). R4 (owner, 14 Dec 2026): a backend game
+        // blocks only a game it could have paired (3 h), so the real time is shown beside the stale card.
+        assertEquals(1, SportsHybridDiscovery.discover(backend, listOf(match(home = uga, away = ala, start = kickoff + 6 * hour)), homeWindow).size)
+        // ...and once that game is live, the stale card pairs with it (R5): no device copy.
+        assertTrue(SportsHybridDiscovery.discover(backend, listOf(match(home = uga, away = ala, start = kickoff + 6 * hour, state = NativeMatchState.IN)), homeWindow).isEmpty())
         // A different game between the same teams (13 h apart) is not suppressed.
         assertEquals(1, SportsHybridDiscovery.discover(backend, listOf(match(home = uga, away = ala, start = kickoff + 13 * hour)), homeWindow).size)
     }
@@ -134,9 +139,14 @@ class SportsHybridDiscoveryTest {
         assertEquals(kickoff + 90 * 60_000L, out.startTimeMs)
         assertEquals(e.id, out.id); assertEquals(e.channels, out.channels); assertEquals(SportsEventStatus.SCHEDULED, out.status)
         assertNull(SportsStatusOverlay.apply(e, moved)) // status-only overlay never moves times
-        // A started game keeps its listed start.
+        // WAS: a started game kept its listed start. Owner rule (14 Dec 2026): ESPN's official start wins once the feed
+        // moves the game forward (R5), in both modes.
         val live = SportsStatusOverlay.apply(e, moved.copy(state = NativeMatchState.IN), withSchedule = true)!!
-        assertEquals(kickoff, live.startTimeMs)
+        assertEquals(kickoff + 90 * 60_000L, live.startTimeMs)
+        assertEquals(kickoff + 90 * 60_000L, SportsStatusOverlay.apply(e, moved.copy(state = NativeMatchState.IN))!!.startTimeMs)
+        // A live card that is already live keeps its start (no forward move).
+        val liveCard = e.copy(status = SportsEventStatus.LIVE)
+        assertEquals(kickoff, SportsStatusOverlay.apply(liveCard, moved.copy(state = NativeMatchState.IN, detail = "Q2"), withSchedule = true)!!.startTimeMs)
     }
 
     @Test fun backendLinksAreValidatedOnTheDevice() {

@@ -96,10 +96,15 @@ class SportsTeamIdentityTest {
 
     @Test fun discoveryTreatsAnAmbiguousIdentityAsAlreadyListed() {
         // Backend lists PV vs Southern; the feed's PV vs "SOU"-Grambling at the same time could be the same game
-        // under another name: it is NOT added (no duplicate), and nothing is paired or linked to it either.
+        // under another name: an UPCOMING one is NOT added (no duplicate), and nothing is paired or linked to it either.
         val backend = event("evt_pvsouthern000000001", pv, southernTeam)
         val ambiguous = match(pvComp, comp("Grambling State Tigers", "Grambling", "SOU"))
-        assertTrue(SportsHybridDiscovery.discover(listOf(backend), listOf(ambiguous), window).isEmpty())
+        val upcoming = ambiguous.copy(state = NativeMatchState.PRE, detail = null)
+        assertTrue(SportsHybridDiscovery.discover(listOf(backend), listOf(upcoming), window).isEmpty())
+        assertTrue(SportsStatusOverlay.pair(listOf(backend), listOf(ambiguous)).isEmpty())
+        // WAS: a LIVE ambiguous game was hidden too. R4 (owner, 14 Dec 2026): an ambiguous identity never hides a live or
+        // final game: it is shown as a device game (unpaired; the backend card is left as it is).
+        assertEquals(SportsEventStatus.LIVE, SportsHybridDiscovery.discover(listOf(backend), listOf(ambiguous), window).single().event.status)
         // A clearly different game is added.
         val other = match(comp("Alcorn State Braves", "Alcorn St", "ALCN"), comp("Jackson State Tigers", "Jackson St", "JKST"), id = "402")
         assertEquals(1, SportsHybridDiscovery.discover(listOf(backend), listOf(other), window).size)

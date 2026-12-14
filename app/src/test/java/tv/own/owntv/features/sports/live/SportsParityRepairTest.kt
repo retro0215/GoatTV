@@ -329,7 +329,11 @@ class SportsParityRepairTest {
         assertFalse(normal.isListingOnly); assertTrue(normal.showsScores); assertFalse(SportsEventPresentation.fromTvListings(normal))
     }
 
-    @Test fun catalogGamesKeepTheirChannelLinksAndAreNeverOverlaidByDeviceData() {
+    /**
+     * WAS: catalog games were never overlaid by device data. R3 (owner, 14 Dec 2026): the device feed (ESPN) pairs with a
+     * catalog game of the SAME teams within 3 h and applies its start, live state and score; the listing channels stay.
+     */
+    @Test fun catalogGamesKeepTheirChannelLinksAndTakeTheFeedsLiveStateWhenPaired() {
         val e = SportsFixtures.parsed(catalogJson("SCHEDULED")).copy(startTimeMs = now - 10 * min, updatedAtMs = now - h)
         assertEquals(listOf("123"), e.channels.map { it.remoteId })
         assertEquals(
@@ -337,8 +341,14 @@ class SportsParityRepairTest {
             SportsEventPresentation.detailActions(verifiedChannelCount = 1, channelsEnabled = true),
         )
         val live = match("9", NativeMatchState.IN, now - 10 * min, now)
-        assertTrue(SportsStatusOverlay.pair(listOf(e), listOf(live)).isEmpty())
-        assertSame(e, SportsStatusOverlay.overlay(listOf(e), listOf(live)).single())
+        assertEquals(e.id, SportsStatusOverlay.pair(listOf(e), listOf(live)).keys.single())
+        val confirmed = SportsStatusOverlay.overlay(listOf(e), listOf(live)).single()
+        assertTrue(confirmed.isLive); assertTrue(confirmed.showsScores); assertTrue(confirmed.feedConfirmed)
+        assertEquals("99", confirmed.home!!.score)
+        assertEquals(listOf("123"), confirmed.channels.map { it.remoteId })
+        // A different matchup (other teams) never pairs with the catalog game.
+        val other = live.copy(home = competitor("Chicago Bulls", "Bulls", "CHI", "1"))
+        assertSame(e, SportsStatusOverlay.overlay(listOf(e), listOf(other)).single())
         // The same game from an ingested source IS overlaid (control).
         val ingested = e.copy(id = "evt_0123456789abcdef0123", source = null, sourceNote = null)
         assertNotEquals(ingested, SportsStatusOverlay.overlay(listOf(ingested), listOf(live)).single())

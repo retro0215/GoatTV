@@ -10,9 +10,18 @@ import kotlin.math.abs
  * A feed match becomes a device event only when:
  *  - its league maps to an enabled GoatTV league whose backend window is loaded ([discover] windows);
  *  - it is not canceled and has a provider id and both team names;
- *  - no backend event of that league has the same two teams (either side, loose name match) within
- *    [DEDUPE_WINDOW_MS]: when in doubt the game is NOT added (a missing game beats a duplicate);
+ *  - no backend event already represents it (R4, owner 14 Dec 2026; [Blocker]):
+ *     - a backend event the overlay pairs with it ([SportsStatusOverlay.pair]: SAME identity, unique, within
+ *       [SportsStatusOverlay.START_TOLERANCE_MS], or a stale card within [SportsStatusOverlay.STALE_PAIR_MS] the feed is
+ *       ahead of, TV-listings games included) and whose shown card carries the feed's state ([covers]);
+ *     - a not-started feed game: any backend event of the league with possibly the same two teams (either side, SAME
+ *       or AMBIGUOUS) within [SportsStatusOverlay.START_TOLERANCE_MS] (a missing upcoming game beats a duplicate);
+ *     - a LIVE / DELAYED / FINAL feed game: only a backend card of the SAME two teams (either side) within
+ *       [SportsStatusOverlay.START_TOLERANCE_MS] that already shows it live or final. An ambiguous identity, a
+ *       TV-listings card or a stale SCHEDULED card never hides a live or final game (never zero cards);
  *  - no other match already produced the same game (feed duplicates).
+ * Before R4 any backend event of the pair within [DEDUPE_WINDOW_MS] (12 h; catalog games and ambiguous identities
+ * included) hid the feed game, which hid live games behind stale or listing cards (EVENT-TIME-INVESTIGATION Q2).
  *
  * A device event: stable `dev_` id derived from league + provider event id (a moved start time keeps
  * the id), no channels of its own (detail actions = Close only), no broadcasts, priority 0 (never Popular).
@@ -42,6 +51,9 @@ internal object SportsHybridDiscovery {
         return "dev_" + hex.substring(0, 20)
     }
 
+    /** Why a feed game was not added ([discover]'s `onDropped`, GoatTV Test trace only). */
+    enum class Blocker { PAIRED, DUPLICATE, LIVE_CARD, FEED_DUPLICATE }
+
     /**
      * Device events for [matches] that the backend ([backend]) does not have. [windows]: GoatTV league
      * id → the start-time range whose backend events are loaded (only there can duplicates be ruled out).
@@ -52,8 +64,15 @@ internal object SportsHybridDiscovery {
         windows: Map<String, LongRange>,
         /** The overlay's clock for the stuck-game check (always passed in production); null = no check. */
         nowMs: Long? = null,
+        /** Told each feed game that is not added because an event already represents it (diagnostics only). */
+        onDropped: ((match: NativeSportsMatch, byEventId: String, why: Blocker) -> Unit)? = null,
     ): List<Discovered> {
         if (matches.isEmpty() || windows.isEmpty()) return emptyList()
+        val backendList = backend.toList()
+        val byId = backendList.associateBy { it.id }
+        // The overlay's own pairing over the same games: a paired feed game is shown through its backend card.
+        val pairedWith = HashMap<NativeSportsMatch, String>()
+        SportsStatusOverlay.pair(backendList, matches).forEach { (id, m) -> pairedWith[m] = id }
         val out = ArrayList<Discovered>()
         val ids = HashSet<String>()
         for (m in matches.sortedBy { it.providerEventId }) {
@@ -63,11 +82,54 @@ internal object SportsHybridDiscovery {
             if (nowMs != null && SportsGameExpiry.isExpired(m, league, nowMs)) continue // stuck "in progress": never shown (P0-c)
             val event = toEvent(m, league) ?: continue
             if (!ids.add(event.id)) continue
-            if (backend.any { it.leagueId == league && sameGame(it, m, DEDUPE_WINDOW_MS) }) continue
-            if (out.any { it.event.leagueId == league && sameGame(it.event, m, SportsStatusOverlay.START_TOLERANCE_MS) }) continue
+            val paired = pairedWith[m]?.let { byId[it] }
+            if (paired != null && covers(paired, m)) { onDropped?.invoke(m, paired.id, Blocker.PAIRED); continue }
+            val blocker = backendList.firstOrNull { it.leagueId == league && it.id != paired?.id && blocks(it, m) }
+            if (blocker != null) {
+                onDropped?.invoke(m, blocker.id, if (started(m)) Blocker.LIVE_CARD else Blocker.DUPLICATE)
+                continue
+            }
+            val dup = out.firstOrNull { it.event.leagueId == league && sameGame(it.event, m, SportsStatusOverlay.START_TOLERANCE_MS) }
+            if (dup != null) { onDropped?.invoke(m, dup.event.id, Blocker.FEED_DUPLICATE); continue }
             out += Discovered(m, event)
         }
         return out
+    }
+
+    private fun started(m: NativeSportsMatch): Boolean =
+        m.state == NativeMatchState.IN || m.state == NativeMatchState.DELAYED || m.state == NativeMatchState.POST
+
+    /**
+     * The paired backend card shows [m] (R4): the overlay applies the feed's state to it, or the card already shows that
+     * state (or a later one: live / delayed for a live game, final for any). A paired card the feed's state cannot reach
+     * (a backend POSTPONED / CANCELED card while ESPN plays the game) does not hide the feed game.
+     */
+    internal fun covers(e: SportsEvent, m: NativeSportsMatch): Boolean {
+        if (SportsStatusOverlay.apply(e, m, withSchedule = true) != null) return true
+        return !started(m) || showsPlay(e, SportsStatusOverlay.statusOf(m.state))
+    }
+
+    /** The card already shows a played game at least as far as [target] (never a TV-listings card). */
+    private fun showsPlay(e: SportsEvent, target: SportsEventStatus): Boolean {
+        if (e.isListingOnly) return false
+        if (e.status == SportsEventStatus.FINAL) return true
+        val live = e.status == SportsEventStatus.LIVE || e.status == SportsEventStatus.DELAYED
+        return live && (target == SportsEventStatus.LIVE || target == SportsEventStatus.DELAYED)
+    }
+
+    /** An unpaired backend event [e] hides feed game [m] (R4 rules in the class comment). */
+    private fun blocks(e: SportsEvent, m: NativeSportsMatch): Boolean {
+        if (abs(e.startTimeMs - m.startTimeMs) > SportsStatusOverlay.START_TOLERANCE_MS) return false
+        if (!started(m)) return sameGame(e, m, SportsStatusOverlay.START_TOLERANCE_MS)
+        return sameTeams(e, m) && showsPlay(e, SportsStatusOverlay.statusOf(m.state))
+    }
+
+    /** Both teams the SAME identity, either orientation (no AMBIGUOUS). */
+    private fun sameTeams(e: SportsEvent, m: NativeSportsMatch): Boolean {
+        val h = e.home ?: return false
+        val a = e.away ?: return false
+        return (SportsStatusOverlay.sameTeam(h, m.home) && SportsStatusOverlay.sameTeam(a, m.away)) ||
+            (SportsStatusOverlay.sameTeam(h, m.away) && SportsStatusOverlay.sameTeam(a, m.home))
     }
 
     fun toEvent(m: NativeSportsMatch, leagueId: String): SportsEvent? {
@@ -125,8 +187,9 @@ internal object SportsHybridDiscovery {
 
     /**
      * Possibly the same game (either side) within [toleranceMs]: both teams SAME or AMBIGUOUS
-     * ([SportsStatusOverlay.teamIdentity]). Used only to decide NOT to add a device game, so an ambiguous identity
-     * errs towards "already there" (a missing game beats a duplicate); it never pairs, links or attaches anything.
+     * ([SportsStatusOverlay.teamIdentity]). Used only to decide NOT to add a NOT-STARTED device game (or a feed
+     * duplicate), so an ambiguous identity errs towards "already there" (a missing upcoming game beats a duplicate); it
+     * never pairs, links or attaches anything, and never hides a live or final game (R4).
      */
     private fun sameGame(e: SportsEvent, m: NativeSportsMatch, toleranceMs: Long): Boolean {
         if (abs(e.startTimeMs - m.startTimeMs) > toleranceMs) return false

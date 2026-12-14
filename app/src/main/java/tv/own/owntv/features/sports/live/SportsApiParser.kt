@@ -127,7 +127,24 @@ internal object SportsApiParser {
             source = source,
             sourceNote = o.optStringOrNull("sourceNote")?.take(80),
             statusStale = o.optBoolean("statusStale", false),
+            timeSource = o.optStringOrNull("timeSource")?.lowercase()?.take(MAX_TIME_SOURCE),
+            // Only a real JSON true counts (the backend sends the field only when true).
+            timeUncertain = o.opt("timeUncertain") == true,
+            listedStartsMs = parseListedStarts(o.optJSONArray("listedStarts")),
         )
+    }
+
+    private const val MAX_TIME_SOURCE = 32
+    private const val MAX_LISTED_STARTS = 8
+
+    /** `listedStarts` (ISO instants): unparseable entries dropped; ascending, distinct, at most [MAX_LISTED_STARTS]. */
+    internal fun parseListedStarts(arr: JSONArray?): List<Long> {
+        if (arr == null) return emptyList()
+        val out = java.util.TreeSet<Long>()
+        for (i in 0 until minOf(arr.length(), MAX_LISTED_STARTS * 4)) {
+            parseIsoUtcMs(arr.opt(i) as? String)?.let { out += it }
+        }
+        return out.take(MAX_LISTED_STARTS)
     }
 
     /** `fight: {bouts:[…]}` on fight cards. Malformed bouts are dropped individually; no bouts → null. */

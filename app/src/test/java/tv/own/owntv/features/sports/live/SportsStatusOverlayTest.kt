@@ -111,15 +111,36 @@ class SportsStatusOverlayTest {
         assertTrue(out.all { it.status == SportsEventStatus.SCHEDULED })
     }
 
+    /**
+     * Outside 3 h a feed game in the SAME state never pairs. WAS: no pairing outside 3 h at all. R5 (owner, 14 Dec 2026):
+     * a live / final feed game pairs with a stale SCHEDULED card up to [SportsStatusOverlay.STALE_PAIR_MS] (12 h).
+     */
     @Test fun startTimeOutsideToleranceDoesNotPair() {
         val e = event("evt_sec000000000001")
-        val m = match(start = kickoff + SportsStatusOverlay.START_TOLERANCE_MS + 1)
-        assertEquals(SportsEventStatus.SCHEDULED, SportsStatusOverlay.overlay(listOf(e), listOf(m)).single().status)
+        val pre = match(start = kickoff + SportsStatusOverlay.START_TOLERANCE_MS + 1, state = NativeMatchState.PRE, detail = null)
+        assertSame(e, SportsStatusOverlay.overlay(listOf(e), listOf(pre), withSchedule = true).single())
+        val live = match(start = kickoff + SportsStatusOverlay.START_TOLERANCE_MS + 1)
+        val out = SportsStatusOverlay.overlay(listOf(e), listOf(live)).single()
+        assertEquals(SportsEventStatus.LIVE, out.status)
+        assertEquals(live.startTimeMs, out.startTimeMs)
+        val tooFar = match(start = kickoff + SportsStatusOverlay.STALE_PAIR_MS + 1)
+        assertEquals(SportsEventStatus.SCHEDULED, SportsStatusOverlay.overlay(listOf(e), listOf(tooFar)).single().status)
     }
 
+    /**
+     * Same-state changes (score, clock) need newer feed data. WAS: any change needed newer data. Owner rule (14 Dec 2026):
+     * ESPN wins for live / final status, so a forward state move applies whatever the update times.
+     */
     @Test fun olderFeedDataNeverOverridesTheApi() {
-        val e = event("evt_sec000000000001", updated = t0)
-        assertNull(SportsStatusOverlay.apply(e, match(updated = t0)))
+        val liveApi = event("evt_sec000000000001", status = SportsEventStatus.LIVE, updated = t0).let {
+            it.copy(home = it.home!!.copy(score = "21"), away = it.away!!.copy(score = "20"))
+        }
+        assertNull(SportsStatusOverlay.apply(liveApi, match(updated = t0)))
+        assertNull(SportsStatusOverlay.apply(liveApi, match(updated = t0 - 1)))
+        val scheduled = event("evt_sec000000000001", updated = t0)
+        assertEquals(SportsEventStatus.LIVE, SportsStatusOverlay.apply(scheduled, match(updated = t0 - 60_000))!!.status)
+        assertEquals(SportsEventStatus.FINAL, SportsStatusOverlay.apply(liveApi, match(state = NativeMatchState.POST, updated = t0 - 1))!!.status)
+        assertEquals(t0, SportsStatusOverlay.apply(scheduled, match(updated = t0 - 60_000))!!.updatedAtMs) // never goes back
     }
 
     @Test fun neverMovesBackwardOrOverridesApiFinal() {
