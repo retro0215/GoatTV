@@ -285,9 +285,9 @@ private fun TeamStats(event: SportsEvent, detail: GameCenterDetail) {
     if (stats.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(event.away?.abbreviation ?: event.away?.shortName.orEmpty(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.sports_gc_team_stats).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(2f))
-                Text(event.home?.abbreviation ?: event.home?.shortName.orEmpty(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(event.away?.abbreviation ?: event.away?.shortName.orEmpty(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.sports_gc_team_stats).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(2f))
+                Text(event.home?.abbreviation ?: event.home?.shortName.orEmpty(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             for (st in stats) {
                 key(st.key) {
@@ -304,11 +304,11 @@ private fun TeamStats(event: SportsEvent, detail: GameCenterDetail) {
     if (leaders.isNotEmpty()) {
         val sep = stringResource(R.string.sports_list_separator)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.sports_gc_leaders).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, maxLines = 1)
+            Text(stringResource(R.string.sports_gc_leaders).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             for (l in leaders) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(l.label, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(150.dp))
-                    Text(GameCenterPresentation.leaderTeam(event, l)?.abbreviation.orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, modifier = Modifier.width(52.dp))
+                    Text(GameCenterPresentation.leaderTeam(event, l)?.abbreviation.orEmpty(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(52.dp))
                     Text(l.athleteName, style = MaterialTheme.typography.labelLarge, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(l.statParts.joinToString(sep), style = MaterialTheme.typography.labelMedium, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.4f))
                 }
@@ -337,7 +337,7 @@ private fun ScoringPlays(event: SportsEvent, plays: List<GameCenterScoringPlay>)
             if (p.awayScore != null && p.homeScore != null) {
                 Text(
                     stringResource(R.string.sports_score_line, p.awayScore, p.homeScore),
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, modifier = Modifier.widthIn(min = 56.dp),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 56.dp),
                     textAlign = TextAlign.End,
                 )
             }

@@ -404,7 +404,7 @@ private fun TeamLine(team: SportsTeam, event: SportsEvent, isHome: Boolean) {
         )
         // The overall record, before the score, only when stated (the name keeps its room first).
         team.record?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, softWrap = false)
+            Text(it, style = MaterialTheme.typography.labelMedium, color = CardTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
         }
         if (event.showsScores) {
             Text(
