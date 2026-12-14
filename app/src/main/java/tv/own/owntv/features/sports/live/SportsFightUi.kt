@@ -2,8 +2,6 @@ package tv.own.owntv.features.sports.live
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,11 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import tv.own.owntv.R
 import tv.own.owntv.ui.components.FocusableSurface
 import tv.own.owntv.ui.components.OwnTVIcon
@@ -87,7 +81,7 @@ fun SportsFightCard(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    CompetitionChip(SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase())
+                    CompetitionChip(SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase(), league, event.leagueId)
                     EventStatusChip(event)
                 }
                 Text(
@@ -143,30 +137,17 @@ private fun FighterLine(fighter: SportsFighter, winner: Boolean, size: Dp) {
     }
 }
 
-/** Country flag when supplied (never a stretched image), otherwise the fighter's initials. */
+/** The fighter's initials on the shared Sports badge (colour from the fighter id). */
 @Composable
 fun FighterBadge(fighter: SportsFighter, size: Dp) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!fighter.flagUrl.isNullOrBlank()) {
-            AsyncImage(model = fighter.flagUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Text(
-                text = SportsEventPresentation.initials(fighter.name),
-                style = if (size >= 56.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = FightText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    // The shared Sports badge with the fighter's initials (no flag request: person images carry no approval hint).
+    SportsPersonBadge(
+        id = fighter.id,
+        name = fighter.name,
+        initials = SportsEventPresentation.initials(fighter.name),
+        imageUrl = fighter.flagUrl,
+        size = size,
+    )
 }
 
 /** Result line for a completed bout ("KO/TKO · R1 1:02") or null; only provider-stated parts. */

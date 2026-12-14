@@ -50,7 +50,8 @@ object SportsStatusOverlay {
 
     /** GoatTV event id → its uniquely paired native match. */
     internal fun pair(events: List<SportsEvent>, matches: List<NativeSportsMatch>): Map<String, NativeSportsMatch> {
-        val candidates = events.filter { it.isTeamEvent && it.fight == null && it.leagueId in NativeLeagueMap.supportedLeagueIds }
+        // TV-listings games (source "catalog") are never overlaid: no device score or LIVE state on them, ever.
+        val candidates = events.filter { it.isTeamEvent && it.fight == null && !it.isListingOnly && it.leagueId in NativeLeagueMap.supportedLeagueIds }
             .groupBy { it.leagueId }
         val byEvent = HashMap<String, MutableList<NativeSportsMatch>>()
         val byMatch = HashMap<NativeSportsMatch, MutableList<String>>()
@@ -187,7 +188,9 @@ fun SportsApi.withStatusOverlay(
     onRef: (eventId: String, match: NativeSportsMatch) -> Unit = { _, _ -> },
     /** Told the supported leagues whose backend games look live now (first-load priority of the device feed). */
     onLiveLeagues: (Set<String>) -> Unit = {},
-): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef, onLiveLeagues)
+    /** Backend team directory: identity + artwork for device-discovered games (P1-d); null = none attached. */
+    teams: SportsTeamDirectory? = null,
+): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef, onLiveLeagues, teams)
 
 const val FEED_MIN_INTERVAL_MS = 15_000L
 const val FEED_MAX_STALE_MS = 10 * 60_000L
@@ -205,6 +208,7 @@ internal class StatusOverlaySportsApi(
     /** Told which ESPN game each emitted event is (paired backend events, discovered and linked games). */
     private val onRef: (eventId: String, match: NativeSportsMatch) -> Unit = { _, _ -> },
     private val onLiveLeagues: (Set<String>) -> Unit = {},
+    private val teams: SportsTeamDirectory? = null,
 ) : SportsApi {
     private val mutex = Mutex()
     /** Last API version of each event (window-pruned), and what we last emitted for it. */
@@ -395,10 +399,22 @@ internal class StatusOverlaySportsApi(
         val from = now - SportsSlateLogic.HOME_PAST_MS
         val windows = loadedUntil.filterKeys { only == null || it in only }.mapValues { (_, until) -> from..until }
         val known = apiEvents.values.toList()
-        val found = withContext(Dispatchers.Default) { SportsHybridDiscovery.discover(known, matches, windows) }
-        val out = SportsChannelMatch.withoutConflicts(linked(found, now, askBackend).distinctBy { it.id }, apiEvents.values)
+        val found = withContext(Dispatchers.Default) { SportsHybridDiscovery.discover(known, matches, windows, now) }
+        val out = withTeams(SportsChannelMatch.withoutConflicts(linked(found, now, askBackend).distinctBy { it.id }, apiEvents.values), now, askBackend)
         if (out.isNotEmpty()) overlayActive = true
         return out
+    }
+
+    /** Backend team identity + artwork for device games; any failure or timeout keeps them as they are. */
+    private suspend fun withTeams(events: List<SportsEvent>, now: Long, askBackend: Boolean): List<SportsEvent> {
+        val directory = teams ?: return events
+        return try {
+            withTimeoutOrNull(feedTimeoutMs) { directory.resolve(events, now, askBackend) } ?: events
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            events
+        }
     }
 
     /** [askBackend] false: only answers already held are used (a device-only update never calls the backend). */
@@ -452,8 +468,15 @@ internal class StatusOverlaySportsApi(
     private fun linkKey(m: NativeSportsMatch): String =
         listOf(m.leagueSlug, m.startTimeMs, m.home.displayName, m.away.displayName, m.detail == "TBD", m.broadcasts).toString()
 
+    /**
+     * The feed's games without stuck ones ([SportsGameExpiry], P0-c): a device game still "in progress" past its sport's
+     * maximum length + 2 h with no change for 30 min neither makes a backend game live nor becomes a discovered game.
+     */
+    private suspend fun feedMatches(now: Long, extraLeagues: Collection<String>): List<NativeSportsMatch>? =
+        feedMatchesRaw(now, extraLeagues)?.filterNot { SportsGameExpiry.isExpired(it, NativeLeagueMap.goatLeagueId(it.leagueSlug), now) }
+
     /** One feed request per refresh for every enabled supported league (cached; last good on failure). */
-    private suspend fun feedMatches(now: Long, extraLeagues: Collection<String>): List<NativeSportsMatch>? {
+    private suspend fun feedMatchesRaw(now: Long, extraLeagues: Collection<String>): List<NativeSportsMatch>? {
         val ids: Set<String> = (leagues.map { it.id } + extraLeagues)
             .filterTo(TreeSet()) { it in NativeLeagueMap.supportedLeagueIds }
         if (ids.isEmpty()) return null

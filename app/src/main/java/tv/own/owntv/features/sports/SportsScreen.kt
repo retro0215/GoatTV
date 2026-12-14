@@ -35,14 +35,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -279,19 +277,13 @@ fun SportsScreen(
                     // BUG-025: the last focused channel outlives a profile switch; its name, logo and picture must not.
                     val currentChannel = previewChannel?.takeIf { channelAccess != null && vm.mayPlay(it) }
                     if (currentChannel != null) {
-                        if (!currentChannel.displayLogoUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = currentChannel.displayLogoUrl,
-                                contentDescription = null,
-                                modifier = Modifier.size(90.dp),
-                            )
-                        } else {
-                            OwnTVIcon(
-                                icon = OwnTVIcon.LIVE_TV,
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(48.dp),
-                            )
-                        }
+                        // The customer's own playlist / EPG logo; its initials while missing, loading or broken.
+                        tv.own.owntv.features.sports.live.SportsChannelArtwork(
+                            name = currentChannel.name,
+                            logoUrl = currentChannel.displayLogoUrl,
+                            size = 90.dp,
+                            shape = RoundedCornerShape(12.dp),
+                        )
                         if (previewPlaying) {
                             ExoPreviewSurface(
                                 engine = liveVm.previewEngine,
@@ -680,7 +672,12 @@ private fun SportsEventsArea(
             val mmaTitle = stringResource(R.string.sports_section_mma)
             val boxingTitle = stringResource(R.string.sports_section_boxing)
             val eventSections = remember(state.slate, query, popularTitle, soccerTitle, mmaTitle, boxingTitle) {
-                SportsSlateLogic.sections(state.slate, query, popularTitle, mapOf("soccer" to soccerTitle, "mma" to mmaTitle, "boxing" to boxingTitle))
+                // P0-c: enabled leagues without games keep a row with an empty state (not while searching).
+                SportsSlateLogic.sections(
+                    state.slate, query, popularTitle, mapOf("soccer" to soccerTitle, "mma" to mmaTitle, "boxing" to boxingTitle),
+                    nowMs = System.currentTimeMillis(),
+                    includeEmptyLeagues = query.isBlank(),
+                )
             }
             val leaguesById = remember(state.slate.leagues) { state.slate.leagues.associateBy { it.id } }
             if (state.stale) {
@@ -691,7 +688,7 @@ private fun SportsEventsArea(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            if (eventSections.isEmpty()) {
+            if (eventSections.none { !it.isEmptyLeague }) {
                 Text(
                     text = stringResource(R.string.sports_events_empty),
                     style = MaterialTheme.typography.bodyLarge,
@@ -702,15 +699,20 @@ private fun SportsEventsArea(
             eventSections.forEach { section ->
                 // Keyed by section so an inserted/removed row never re-creates (and unfocuses) the others.
                 key(section.key) {
-                    SportsEventRow(
-                        section = section,
-                        leaguesById = leaguesById,
-                        onEventClick = onEventClick,
-                        onFocused = onFocused,
-                        onEventFocused = onEventFocused,
-                        restorer = restorer,
-                        okGestures = okGestures,
-                    )
+                    if (section.isEmptyLeague) {
+                        // Not focusable: D-pad moves straight past it (no focus trap on an empty row).
+                        tv.own.owntv.features.sports.live.SportsEmptyLeagueRow(section)
+                    } else {
+                        SportsEventRow(
+                            section = section,
+                            leaguesById = leaguesById,
+                            onEventClick = onEventClick,
+                            onFocused = onFocused,
+                            onEventFocused = onEventFocused,
+                            restorer = restorer,
+                            okGestures = okGestures,
+                        )
+                    }
                 }
             }
         }
@@ -800,31 +802,13 @@ private fun SportsChannelCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            val logo = channel.displayLogoUrl
-            if (!logo.isNullOrBlank()) {
-                AsyncImage(
-                    model = logo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.surfaceContainerHighest),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    OwnTVIcon(
-                        icon = OwnTVIcon.LIVE_TV,
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            }
+            // The customer's own playlist / EPG logo; the channel's initials while missing, loading or broken.
+            tv.own.owntv.features.sports.live.SportsChannelArtwork(
+                name = channel.name,
+                logoUrl = channel.displayLogoUrl,
+                size = 56.dp,
+                shape = RoundedCornerShape(8.dp),
+            )
 
             Spacer(Modifier.height(8.dp))
 

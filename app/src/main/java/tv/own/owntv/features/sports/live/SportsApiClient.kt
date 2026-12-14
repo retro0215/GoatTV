@@ -51,6 +51,13 @@ class SportsApiClient(
         get(eventsForSportPath(sport, fromMs, toMs, brand), SportsApiParser::parseEventsPage)
 
     /**
+     * Our backend's team directory (`/sports/teams?league=[&q=]`): identity and artwork for device-discovered games
+     * ([SportsTeamDirectory]). Public, unbranded (teams are the same for every brand); cancellable.
+     */
+    internal suspend fun teams(league: String, q: String?): SportsApiResult<List<SportsDirectoryTeam>> =
+        getCancellable(teamsPath(league, q), SportsApiParser::parseTeamsPage)
+
+    /**
      * One event's Game Center (`/sports/events/{evt_id}/game-center`). Cancelling the calling coroutine
      * cancels the HTTP call itself, so a card the user has already left never keeps a request alive.
      */
@@ -133,6 +140,9 @@ class SportsApiClient(
         private const val TAG = "SportsApi"
 
         internal fun homePath(brand: String?): String = withBrand("/sports/home", brand)
+
+        internal fun teamsPath(league: String, q: String?): String =
+            "/sports/teams?league=" + URLEncoder.encode(league, "UTF-8") + (q?.let { "&q=" + URLEncoder.encode(it, "UTF-8") } ?: "")
 
         internal fun channelMatchPath(brand: String, q: String): String =
             "/sports/channels/match?brand=" + URLEncoder.encode(brand, "UTF-8") + "&q=" + URLEncoder.encode(q, "UTF-8")

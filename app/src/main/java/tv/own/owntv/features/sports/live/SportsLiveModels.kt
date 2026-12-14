@@ -21,6 +21,10 @@ data class SportsLeague(
     val competitionType: String? = null,
     val region: String? = null,
     val gender: String? = null,
+    /** League mark when the backend serves one (`logoUrl`; null today): the row header shows it, else just the name. */
+    val logoUrl: String? = null,
+    /** True only when the backend marks the league logo's source approved; else the in-app league badge only. */
+    val logoApproved: Boolean = false,
 )
 
 @Immutable
@@ -32,6 +36,18 @@ data class SportsTeam(
     val logoUrl: String?,
     /** Score as sent by the API (a string); null while scheduled. Use [SportsEvent.showsScores]. */
     val score: String?,
+    /**
+     * Fallback colour slot (`art.palette`, 0 until [SportsArtworkStyle.PALETTE_SIZE]) when the backend sends one; null →
+     * a deterministic slot from the team id / name ([SportsArtworkStyle.teamPalette]). Same in every brand.
+     */
+    val paletteIndex: Int? = null,
+    /** Fallback badge text from the backend (`art.abbr`), when sent; else the abbreviation / name. */
+    val artAbbreviation: String? = null,
+    /**
+     * True only when the backend marks [logoUrl]'s source approved (`logoApproved: true` or `art.source: "approved"`;
+     * see [SportsArtworkPolicy]). False (today's backend) → the custom team badge only; the logo is never requested.
+     */
+    val logoApproved: Boolean = false,
 )
 
 @Immutable
@@ -95,12 +111,25 @@ data class SportsEvent(
     val fight: SportsFight? = null,
     /** A live score from this device's persistent score cache: when it was fetched (shown as "As of"). Null = current. */
     val scoreAsOfMs: Long? = null,
+    /**
+     * Where the backend got this game: null for ingested games, [SOURCE_CATALOG] for a game listed only in the provider's
+     * TV listings (P1-a catalog schedule: never live, no scores, status SCHEDULED until start then UNKNOWN + stale).
+     */
+    val source: String? = null,
+    /** The backend's own note for [source] ("Schedule from TV listings"); the app shows its localized wording. */
+    val sourceNote: String? = null,
+    /** SB-070: the backend could not confirm the stored status (served as UNKNOWN). */
+    val statusStale: Boolean = false,
 ) {
-    val isLive: Boolean get() = status == SportsEventStatus.LIVE
+    /** A TV-listings game (no score source at all): never a score, never a LIVE badge, never overlaid by device data. */
+    val isListingOnly: Boolean get() = source == SOURCE_CATALOG
+
+    val isLive: Boolean get() = status == SportsEventStatus.LIVE && !isListingOnly
 
     /** Scores are only meaningful once play has started — never show a scheduled placeholder "0". */
     val showsScores: Boolean
-        get() = (status == SportsEventStatus.LIVE || status == SportsEventStatus.FINAL || status == SportsEventStatus.DELAYED) &&
+        get() = !isListingOnly &&
+            (status == SportsEventStatus.LIVE || status == SportsEventStatus.FINAL || status == SportsEventStatus.DELAYED) &&
             (home?.score != null || away?.score != null)
 
     val isTeamEvent: Boolean get() = home != null && away != null
@@ -113,6 +142,11 @@ data class SportsEvent(
                 ?: visual.firstOrNull { it.type.equals("TV", ignoreCase = true) }
                 ?: visual.firstOrNull()
         }
+
+    companion object {
+        /** `source` of a P1-a provider-catalog schedule game. */
+        const val SOURCE_CATALOG = "catalog"
+    }
 }
 
 /** A fighter as the API sends it (GoatTV id; provider ids never reach the app). */

@@ -10,25 +10,30 @@ import okhttp3.OkHttpClient
 import tv.own.owntv.BuildConfig
 
 /**
- * Independent switches for the device-side Sports layer. Three build gates (BuildConfig, set in
- * app/build.gradle.kts), each also limited to the GoatTV brand:
+ * Independent switches for the device-side Sports layer. Build gates (BuildConfig, generated from
+ * app/brand-features.json), the same in all four brands since the owner's Sports parity decision (13 Dec 2026):
  *  - SPORTS_FEED_OVERLAY: live status / scores over backend games ([withStatusOverlay]);
  *  - SPORTS_FEED_HYBRID: plus device-discovered games (needs the overlay);
  *  - SPORTS_ESPN_NETWORK: live ESPN requests; there is no runtime way to turn it on beyond the build gate.
  *  - SPORTS_FEED_CHANNEL_MATCH: backend channel match for discovered games (SB-069 Option C; needs hybrid and a
  *    branded build).
- * Shipped values (4.6.3 customer activation): all four true in the GoatTV brand (debug/release) and in GoatTV Test
- * (`tutorialTest`); all false for 5Star, AllAccess and Supreme TV. Every device-side request also needs the
- * backend's remote grant ([SportsDeviceFeedRemote]), which fails closed.
+ * Every gate also needs a valid backend brand id ([SportsChannelFeature.BRAND]): the grant below is asked for that
+ * brand, and an unbranded build has no layer at all.
+ *
+ * Which brands actually RUN the layer is decided at runtime, server-side, per brand: every device-side request
+ * needs the backend's remote grant ([SportsDeviceFeedRemote]; backend SPORTS_DEVICE_FEED + SPORTS_DEVICE_FEED_BRANDS,
+ * default goat), which fails closed. No grant, an expired grant, an unreachable backend or an invalid answer all
+ * mean OFF: no device score, no discovered game and ZERO ESPN requests ([network], [OkHttpEspnTransport]).
  *
  * Rollback: a runtime kill switch ([SportsFeedSwitch], debuggable builds only) can turn the overlay or
  * hybrid mode OFF, never on beyond the build gate; the next Sports refresh reloads /home without any
  * device-side data. Setting the build gates false removes the layer from the wiring entirely.
  */
 object SportsFeedFlags {
-    private val goat: Boolean get() = BuildConfig.SPORTS_CHANNEL_BRAND == "goat"
+    /** The build names a valid backend brand: the grant is asked (and given) per brand, so an unbranded build has none. */
+    private val branded: Boolean get() = SportsChannelFeature.ENABLED
 
-    val overlayBuild: Boolean get() = BuildConfig.SPORTS_FEED_OVERLAY && goat
+    val overlayBuild: Boolean get() = BuildConfig.SPORTS_FEED_OVERLAY && branded
     val hybridBuild: Boolean get() = overlayBuild && BuildConfig.SPORTS_FEED_HYBRID
     val networkBuild: Boolean get() = overlayBuild && BuildConfig.SPORTS_ESPN_NETWORK
     val matchBuild: Boolean get() = hybridBuild && BuildConfig.SPORTS_FEED_CHANNEL_MATCH && SportsChannelFeature.ENABLED
@@ -112,22 +117,26 @@ object SportsFeedWiring {
         context: Context,
         /** The backend channel match ([SportsApiClient.channelMatch]); used only when its build gate is on. */
         channelMatch: (suspend (String) -> SportsApiResult<List<SportsChannelMatch.Answer>>)? = null,
+        /** The backend team directory ([SportsApiClient.teams]): artwork for device-discovered games (hybrid only). */
+        teams: (suspend (String, String?) -> SportsApiResult<List<SportsDirectoryTeam>>)? = null,
     ): SportsApi {
         if (!SportsFeedFlags.overlayBuild) return base // every customer build: the unchanged backend path
         SportsFeedFlags.switch = SportsFeedSwitch(context)
         // Remote kill switch: every successful /sports/home answer carries the current grant (fail closed).
         val granted = DeviceFeedGrantRecorder(base)
-        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(granted, feedFor(sharedClient, context), linkerFor(channelMatch))
+        val directory = if (SportsFeedFlags.hybridBuild && teams != null) SportsTeamDirectory(teams) else null
+        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(granted, feedFor(sharedClient, context), linkerFor(channelMatch), directory)
         // GoatTV Test only: fixture mode can replace the feed and the channel match at runtime (default off).
         val recorded = RecordingSportsApi(granted)
         return decorate(
             recorded,
             FixtureSwitchingFeed(feedFor(sharedClient, context), recorded::lastEvents),
             FixtureSwitchingLinker(linkerFor(channelMatch), recorded::lastEvents),
+            directory,
         )
     }
 
-    /** The channel-match linker only when its build gate is on (never at present); otherwise nothing is sent. */
+    /** The channel-match linker only when its build gate is on; otherwise nothing is sent. */
     internal fun linkerFor(channelMatch: (suspend (String) -> SportsApiResult<List<SportsChannelMatch.Answer>>)?): SportsDiscoveryLinker =
         if (SportsFeedFlags.matchBuild && channelMatch != null) BackendChannelMatchLinker(channelMatch) else SportsDiscoveryLinker.None
 
@@ -139,7 +148,11 @@ object SportsFeedWiring {
 
     @Synchronized
     private fun espn(sharedClient: OkHttpClient): Espn = espn ?: run {
-        val transport = OkHttpEspnTransport(sharedClient, OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME))
+        val transport = OkHttpEspnTransport(
+            sharedClient,
+            OkHttpEspnTransport.userAgent(BuildConfig.BRAND_UA, BuildConfig.VERSION_NAME),
+            allowed = SportsFeedFlags::network, // last check before every ESPN call (fail closed)
+        )
         SportsDeviceFeedRemote.onDisabled(transport::cancelAll) // kill switch off: abandon calls in flight
         // One budget for every device ESPN request (scoreboard days and summaries), one refusal / back-off state.
         // The grant's settings may lower the rate (never raise it: the 6/min, burst 3 ceiling is fixed here).
@@ -229,7 +242,12 @@ object SportsFeedWiring {
         if (!SportsFeedFlags.networkBuild) production
         else DeviceSummaryGameCenterSource(production, espn(sharedClient).summaries, enabled = SportsFeedFlags::network)
 
-    internal fun decorate(base: SportsApi, feed: SportsStatusFeed, linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None): SportsApi =
+    internal fun decorate(
+        base: SportsApi,
+        feed: SportsStatusFeed,
+        linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None,
+        teams: SportsTeamDirectory? = null,
+    ): SportsApi =
         base.withStatusOverlay(
             feed = feed,
             enabled = SportsFeedFlags::overlay,
@@ -239,6 +257,7 @@ object SportsFeedWiring {
             onActiveLeagues = { SportsFeedFocus.activeLeagues = it },
             onRef = { id, m -> if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m) },
             onLiveLeagues = { SportsFeedFocus.liveLeagues = it },
+            teams = teams,
         )
 
     private fun remoteLimits(): Pair<Int, Int> = SportsDeviceFeedRemote.config().let { it.perMinute to it.burst }

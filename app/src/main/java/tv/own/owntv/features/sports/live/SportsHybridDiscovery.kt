@@ -15,8 +15,8 @@ import kotlin.math.abs
  *  - no other match already produced the same game (feed duplicates).
  *
  * A device event: stable `dev_` id derived from league + provider event id (a moved start time keeps
- * the id), no channels of its own (detail actions = Close only), no broadcasts, priority 0 (never Popular),
- * no logos, no team ids. Channels come only from the backend channel match ([SportsDiscoveryLinker]) and are
+ * the id), no channels of its own (detail actions = Close only), no broadcasts, priority 0 (never Popular).
+ * Team ids and logos come only from the backend team directory ([SportsTeamDirectory]), never from the feed. Channels come only from the backend channel match ([SportsDiscoveryLinker]) and are
  * verified locally before Watch / Select Channel / Multiscreen offer them. Game Center treats non-`evt_` ids
  * as unavailable without any request ([GameCenterApiSource]).
  */
@@ -50,6 +50,8 @@ internal object SportsHybridDiscovery {
         backend: Collection<SportsEvent>,
         matches: List<NativeSportsMatch>,
         windows: Map<String, LongRange>,
+        /** The overlay's clock for the stuck-game check (always passed in production); null = no check. */
+        nowMs: Long? = null,
     ): List<Discovered> {
         if (matches.isEmpty() || windows.isEmpty()) return emptyList()
         val out = ArrayList<Discovered>()
@@ -58,6 +60,7 @@ internal object SportsHybridDiscovery {
             val league = NativeLeagueMap.goatLeagueId(m.leagueSlug) ?: continue
             val window = windows[league] ?: continue
             if (m.startTimeMs !in window || m.state == NativeMatchState.CANCELED || m.providerEventId.isBlank()) continue
+            if (nowMs != null && SportsGameExpiry.isExpired(m, league, nowMs)) continue // stuck "in progress": never shown (P0-c)
             val event = toEvent(m, league) ?: continue
             if (!ids.add(event.id)) continue
             if (backend.any { it.leagueId == league && sameGame(it, m, DEDUPE_WINDOW_MS) }) continue

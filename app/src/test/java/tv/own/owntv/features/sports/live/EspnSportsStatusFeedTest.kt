@@ -160,7 +160,7 @@ class EspnSportsStatusFeedTest {
             })
             .build()
         val ua = OkHttpEspnTransport.userAgent("GoatTV", "4.6.2")
-        val transport = OkHttpEspnTransport(shared, ua)
+        val transport = OkHttpEspnTransport(shared, ua, allowed = { true })
         val url = EspnScoreboard.url(EspnScoreboard.pathFor("mlb")!!, java.time.LocalDate.of(2026, 2, 14))
         val r = transport.get(url)
         assertEquals(200, r.code)

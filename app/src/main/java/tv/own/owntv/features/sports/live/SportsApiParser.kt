@@ -74,6 +74,8 @@ internal object SportsApiParser {
                 competitionType = o.optStringOrNull("competitionType"),
                 region = o.optStringOrNull("region"),
                 gender = o.optStringOrNull("gender"),
+                logoUrl = o.optStringOrNull("logoUrl")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                logoApproved = logoApproved(o),
             )
         }
         return out.sortedWith(compareBy<SportsLeague> { it.order }.thenBy { it.id })
@@ -99,14 +101,21 @@ internal object SportsApiParser {
         val title = o.optStringOrNull("title")
         // An event with neither participants nor a title has nothing to render.
         if (home == null && away == null && title == null) return null
+        val source = o.optStringOrNull("source")?.lowercase()
+        val listing = source == SportsEvent.SOURCE_CATALOG
+        val status = SportsEventStatus.parse(o.optStringOrNull("status")).let {
+            // A TV-listings game is never live or final (nothing confirms it started or ended): defensive, whatever
+            // a future backend sends.
+            if (listing && it != SportsEventStatus.SCHEDULED && it != SportsEventStatus.POSTPONED && it != SportsEventStatus.CANCELED) SportsEventStatus.UNKNOWN else it
+        }
         return SportsEvent(
             id = id,
             leagueId = leagueId,
             title = title,
-            away = away,
-            home = home,
+            away = if (listing) away?.copy(score = null) else away,
+            home = if (listing) home?.copy(score = null) else home,
             startTimeMs = start,
-            status = SportsEventStatus.parse(o.optStringOrNull("status")),
+            status = status,
             statusDetail = o.optStringOrNull("statusDetail"),
             venueName = o.optStringOrNull("venueName"),
             priority = o.optInt("priority", 0),
@@ -114,6 +123,9 @@ internal object SportsApiParser {
             updatedAtMs = parseIsoUtcMs(o.optStringOrNull("updatedAt")) ?: 0L,
             channels = parseChannels(o.optJSONArray("channels")),
             fight = o.optJSONObject("fight")?.let(::parseFight),
+            source = source,
+            sourceNote = o.optStringOrNull("sourceNote")?.take(80),
+            statusStale = o.optBoolean("statusStale", false),
         )
     }
 
@@ -155,8 +167,9 @@ internal object SportsApiParser {
         return if (bouts.isEmpty()) null else SportsFight(bouts.sortedBy { it.order })
     }
 
-    private fun parseTeam(o: JSONObject): SportsTeam? {
+    internal fun parseTeam(o: JSONObject): SportsTeam? {
         val name = o.optStringOrNull("name") ?: o.optStringOrNull("shortName") ?: return null
+        val art = o.optJSONObject("art")
         return SportsTeam(
             id = o.optStringOrNull("id"),
             name = name,
@@ -169,8 +182,35 @@ internal object SportsApiParser {
                 is Number -> s.toString()
                 else -> s.toString().trim().takeIf { it.isNotEmpty() && it != "null" }
             },
+            // Optional fallback hints (artwork design 4.2; absent from today's backend): validated, else ignored.
+            paletteIndex = art?.opt("palette")?.let { it as? Int }?.takeIf { it in 0 until SportsArtworkStyle.PALETTE_SIZE },
+            artAbbreviation = art?.optStringOrNull("abbr")?.take(4),
+            logoApproved = logoApproved(o),
         )
     }
+
+    /**
+     * The backend's artwork approval hint (planned; absent today → false → badge only): `logoApproved: true` (a real
+     * JSON boolean, nothing else) or `art.source: "approved"`. Anything else (ESPN links, missing, malformed) is not.
+     */
+    internal fun logoApproved(o: JSONObject): Boolean =
+        (o.opt("logoApproved") as? Boolean) == true ||
+            o.optJSONObject("art")?.optStringOrNull("source")?.trim()?.equals(ART_SOURCE_APPROVED, ignoreCase = true) == true
+
+    const val ART_SOURCE_APPROVED = "approved"
+
+    /** `GET /sports/teams` → the team directory entries (league id required; logo URL exactly as served). */
+    fun parseTeamsPage(body: String): List<SportsDirectoryTeam>? = runCatching {
+        val arr = JSONObject(body).optJSONArray("teams") ?: return null
+        val out = ArrayList<SportsDirectoryTeam>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val leagueId = o.optStringOrNull("leagueId") ?: continue
+            val team = parseTeam(o) ?: continue
+            out += SportsDirectoryTeam(leagueId, team.copy(score = null))
+        }
+        out
+    }.getOrNull()
 
     private fun parseBroadcasts(arr: JSONArray?): List<SportsBroadcast> {
         if (arr == null) return emptyList()

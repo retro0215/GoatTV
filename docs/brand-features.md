@@ -51,16 +51,20 @@ Feature tests assert through the test helper `core/brand/BrandFeatureManifest.kt
 
 | Flag | Brands | Reason | Status |
 |---|---|---|---|
-| `SPORTS_FEED_OVERLAY` | goat (and tutorialTest) | Sports device layer. Customer activation was approved for GoatTV only (b0fa0b92, 4.6.3); `SportsFeedFlags` also requires `SPORTS_CHANNEL_BRAND == "goat"`. | **releaseBlocking**: the Sports reliability project decides four-brand Sports parity |
-| `SPORTS_FEED_HYBRID` | goat (and tutorialTest) | same | releaseBlocking |
-| `SPORTS_ESPN_NETWORK` | goat (and tutorialTest) | same | releaseBlocking |
-| `SPORTS_FEED_CHANNEL_MATCH` | goat (and tutorialTest) | same | releaseBlocking |
+| _(none)_ | | | |
+
+There are no feature exceptions. The four Sports device-layer switches (`SPORTS_FEED_OVERLAY`, `SPORTS_FEED_HYBRID`, `SPORTS_ESPN_NETWORK`, `SPORTS_FEED_CHANNEL_MATCH`) became `shared` (true) for all four brands on 13 Dec 2026 (owner: "Sports parity; ESPN activation per brand stays server-side"). `SportsFeedFlags` no longer checks `SPORTS_CHANNEL_BRAND == "goat"`; it only needs a valid backend brand id, which every brand has.
 
 Shared but tutorialTest-only: `SPORTS_FEED_FIXTURES` (off in every customer build). Off everywhere: `SPORTS_FEED_PERSIST`.
 
-To clear a Sports exception, the Sports project does one of two things:
-- changes it to `shared`; or
-- gets the owner's approval to keep it, records that approval, and sets `releaseBlocking` to false.
+### Operational, server-side (not a build difference): the Sports device-feed grant
+
+All four APKs contain the same Sports code. Whether a brand's devices actually **run** the device layer (live device scores, device-discovered games, device ESPN scoreboard requests, the channel match for discovered games) is decided by the Sports backend, per brand, at runtime:
+
+- `SPORTS_DEVICE_FEED=on|off` (default off) and `SPORTS_DEVICE_FEED_BRANDS` (comma list; **default `goat`**).
+- Every `/sports/home` and `/sports/events` answer carries `deviceFeed`; it is a grant only when the switch is on **and** the request's `?brand=` is in the list. Every other answer is `{enabled:false}`.
+- The app fails closed: no grant, `{enabled:false}`, an expired grant (2-minute lifetime, counted on the device's monotonic clock), an unreachable backend or an invalid answer all mean OFF, with zero ESPN requests (`SportsFeedFlags.network()`, re-checked inside `OkHttpEspnTransport` before every call).
+- Adding a brand to `SPORTS_DEVICE_FEED_BRANDS` is an owner decision (ESPN authorization for that brand) and is reversible without an app release. It is the owner's operational control, not a brand-features.json entry.
 
 ## Intentional identity differences (not features)
 
@@ -90,3 +94,4 @@ Infrastructure booleans (`DEBUG`, `ISOLATED_TEST_BUILD`, `PUSHWOOSH_ENABLED`, `D
 
 - 4.6.2–4.6.3: seven features stayed GoatTV-only as "GoatTV first" and were never promoted: `NAV_FAVORITES_SEARCH_TABS`, `AUDIO_STEREO_RECOVERY`, `VOD_AUDIO_SELECTION_CARRY`, `VOD_MAIN_AUDIO_GUARD`, `LIVE_MAIN_AUDIO_GUARD`, `AUDIO_OUTPUT_RECOVERY`, `VIDEO_ONLY_DECODER_ORDER`. Root cause: FOUR-BRAND-PARITY-AUDIT, 13 Dec 2026.
 - BP1 (13 Dec 2026, owner-approved): all seven became `shared` for all four brands.
+- Sports parity (13 Dec 2026, owner-approved): the four Sports device-layer switches became `shared`; per-brand activation moved entirely to the server-side grant above.

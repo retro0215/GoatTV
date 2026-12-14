@@ -503,8 +503,18 @@ class EspnSportsStatusFeed(
  * OkHttp transport for [EspnSportsStatusFeed]. Derived from the app's shared client (TLS roots, the
  * user's own proxy / DNS settings) but with an explicit, honest User-Agent ([userAgent]), so the shared
  * client's player-style default is never used, no cookies, and short timeouts.
+ *
+ * The single choke point of every device ESPN request (scoreboards and Game Center summaries share this one
+ * transport): [allowed] (production: [SportsFeedFlags.network], i.e. build gate AND a currently valid backend grant
+ * for this brand) is checked immediately before each call is created. When it is false no call is made at all; the
+ * caller sees an [IOException] (a failed request), so callers that already checked keep working unchanged and a
+ * grant that lapsed in between cannot leak a request (fail closed).
  */
-class OkHttpEspnTransport(sharedClient: OkHttpClient, private val userAgent: String) : EspnTransport {
+class OkHttpEspnTransport(
+    sharedClient: OkHttpClient,
+    private val userAgent: String,
+    private val allowed: () -> Boolean,
+) : EspnTransport {
     private val http: OkHttpClient = sharedClient.newBuilder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -521,6 +531,7 @@ class OkHttpEspnTransport(sharedClient: OkHttpClient, private val userAgent: Str
     private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<okhttp3.Call>()
 
     override suspend fun get(url: String): EspnHttpResponse = withContext(Dispatchers.IO) {
+        if (!allowed()) throw IOException("device feed not granted") // no call is created
         val call = http.newCall(request(url))
         inFlight += call
         try {

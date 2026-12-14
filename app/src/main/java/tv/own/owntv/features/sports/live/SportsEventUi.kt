@@ -3,7 +3,6 @@ package tv.own.owntv.features.sports.live
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +34,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,7 +42,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import tv.own.owntv.R
 import tv.own.owntv.ui.components.FocusableSurface
 import tv.own.owntv.ui.components.OwnTVIcon
@@ -113,6 +109,7 @@ fun SportsEventRow(
             subtitle = section.competitions.mapNotNull { SportsEventPresentation.competitionLabel(it) }
                 .takeIf { it.size > 1 }
                 ?.joinToString(stringResource(R.string.sports_list_separator)),
+            league = section.league,
         )
         LazyRow(
             state = listState,
@@ -178,9 +175,9 @@ fun SportsEventRow(
     }
 }
 
-/** Section heading shared by event rows and the Sports Channels section. */
+/** Section heading shared by event rows and the Sports Channels section; a league row leads with its league badge. */
 @Composable
-fun SportsRowHeader(title: String, subtitle: String? = null, prominent: Boolean = false) {
+fun SportsRowHeader(title: String, subtitle: String? = null, prominent: Boolean = false, league: SportsLeague? = null) {
     val colors = OwnTVTheme.colors
     Row(
         modifier = Modifier.padding(start = 6.dp),
@@ -194,7 +191,8 @@ fun SportsRowHeader(title: String, subtitle: String? = null, prominent: Boolean 
                 .clip(RoundedCornerShape(2.dp))
                 .background(colors.primary),
         )
-        Text(
+        if (league != null) SportsLeagueBadge(league, league.id, height = if (prominent) 32.dp else 28.dp)
+        if (league == null || !title.equals(SportsLeagueBadgeStyle.label(league, league.id), ignoreCase = true)) Text(
             text = title,
             style = if (prominent) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
@@ -214,6 +212,30 @@ fun SportsRowHeader(title: String, subtitle: String? = null, prominent: Boolean 
     }
 }
 
+/**
+ * An enabled league (or grouped sport) with no games right now (P0-c): its header and a localized "No games
+ * scheduled" line. Nothing in it is focusable, so D-pad Up / Down moves straight to the neighbouring rows and focus
+ * can never be trapped on an empty row.
+ */
+@Composable
+fun SportsEmptyLeagueRow(section: SportsEventSection, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SportsRowHeader(
+            title = section.title,
+            subtitle = section.competitions.mapNotNull { SportsEventPresentation.competitionLabel(it) }
+                .takeIf { it.size > 1 }
+                ?.joinToString(stringResource(R.string.sports_list_separator)),
+            league = section.league,
+        )
+        Text(
+            text = stringResource(R.string.sports_league_no_games),
+            style = MaterialTheme.typography.bodyLarge,
+            color = OwnTVTheme.colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, top = 2.dp, bottom = 10.dp),
+        )
+    }
+}
+
 /** Popular Events: larger, cinematic matchup card. */
 @Composable
 fun SportsFeaturedCard(
@@ -223,8 +245,8 @@ fun SportsFeaturedCard(
     modifier: Modifier = Modifier,
 ) {
     val kind = SportsEventPresentation.visualKind(league, event.leagueId)
-    val awayAccent = rememberTeamAccent(event.away?.logoUrl)
-    val homeAccent = rememberTeamAccent(event.home?.logoUrl)
+    val awayAccent = rememberTeamAccent(event.away)
+    val homeAccent = rememberTeamAccent(event.home)
     FocusableSurface(
         onClick = onClick,
         modifier = modifier.width(FeaturedCardWidth).height(FeaturedCardHeight),
@@ -245,7 +267,7 @@ fun SportsFeaturedCard(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                CardTopRow(event, SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase())
+                CardTopRow(event, league, SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase())
                 if (event.isTeamEvent) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         FeaturedTeam(event.away!!, Modifier.weight(1f))
@@ -272,8 +294,8 @@ fun SportsEventCard(
     modifier: Modifier = Modifier,
 ) {
     val kind = SportsEventPresentation.visualKind(league, event.leagueId)
-    val awayAccent = rememberTeamAccent(event.away?.logoUrl)
-    val homeAccent = rememberTeamAccent(event.home?.logoUrl)
+    val awayAccent = rememberTeamAccent(event.away)
+    val homeAccent = rememberTeamAccent(event.home)
     FocusableSurface(
         onClick = onClick,
         modifier = modifier.width(StandardCardWidth).height(StandardCardHeight),
@@ -294,7 +316,7 @@ fun SportsEventCard(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                CardTopRow(event, if (showCompetition) SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase() else null)
+                CardTopRow(event, league, if (showCompetition) SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase() else null)
                 if (event.isTeamEvent) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         TeamLine(event.away!!, event, isHome = false)
@@ -310,29 +332,26 @@ fun SportsEventCard(
 }
 
 @Composable
-private fun CardTopRow(event: SportsEvent, competition: String?) {
+private fun CardTopRow(event: SportsEvent, league: SportsLeague?, competition: String?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (competition != null) CompetitionChip(competition) else Spacer(Modifier.width(1.dp))
+        if (competition != null) CompetitionChip(competition, league, event.leagueId) else Spacer(Modifier.width(1.dp))
         EventStatusChip(event)
     }
 }
 
-/** Subtle competition identity ("EPL", "UCL", "Liga MX", "NFL"). */
+/** Competition identity ("EPL", "UCL", "Liga MX", "NFL"): the league badge (sport glyph + label, brand colours). */
 @Composable
-fun CompetitionChip(label: String) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+fun CompetitionChip(label: String, league: SportsLeague?, leagueId: String) {
+    SportsLeagueBadge(
+        label = label,
+        glyph = SportsLeagueBadgeStyle.glyph(league, leagueId),
+        logoUrl = SportsArtworkPolicy.leagueLogoUrl(league),
+        height = 24.dp,
+    )
 }
 
 @Composable
@@ -340,9 +359,9 @@ private fun TeamLine(team: SportsTeam, event: SportsEvent, isHome: Boolean) {
     val loser = event.status == SportsEventStatus.FINAL && event.showsScores && isLoser(event, isHome)
     val textColor = if (loser) CardTextMuted else CardText
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TeamLogo(team, size = 34.dp)
+        TeamLogo(team, size = 40.dp)
         Text(
-            text = team.shortName ?: team.name,
+            text = SportsArtworkStyle.displayName(team, roomChars = 20),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = if (loser) FontWeight.Medium else FontWeight.SemiBold,
             color = textColor,
@@ -366,11 +385,11 @@ private fun FeaturedTeam(team: SportsTeam, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         TeamLogo(team, size = 60.dp)
         Text(
-            text = team.shortName ?: team.name,
+            text = team.name,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = CardText,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
@@ -417,10 +436,11 @@ private fun EventHeadline(event: SportsEvent, maxLines: Int, large: Boolean) {
     )
 }
 
-/** Bottom line: the backend note (leg / shootout result) and the primary broadcast. */
+/** Bottom line: the backend note (leg / shootout result), "Schedule from TV listings" and the primary broadcast. */
 @Composable
 private fun CardFooter(event: SportsEvent, centered: Boolean) {
-    val parts = listOfNotNull(SportsEventPresentation.note(event), event.primaryBroadcast?.name)
+    val listings = if (SportsEventPresentation.fromTvListings(event)) stringResource(R.string.sports_source_tv_listings) else null
+    val parts = listOfNotNull(SportsEventPresentation.note(event), listings, event.primaryBroadcast?.name)
     Text(
         text = parts.joinToString(stringResource(R.string.sports_list_separator)),
         style = MaterialTheme.typography.labelMedium,
@@ -439,45 +459,13 @@ private fun isLoser(event: SportsEvent, isHome: Boolean): Boolean {
     return if (isHome) home < away else away < home
 }
 
-/** Team logo at its natural aspect ratio (never stretched) in fixed bounds; initials when absent. */
+/**
+ * The team's artwork everywhere in Sports: the custom team badge ([SportsTeamBadge]), the permanent default in every
+ * brand. An approved official logo ([SportsArtworkPolicy]) covers it only once it has loaded.
+ */
 @Composable
 fun TeamLogo(team: SportsTeam, size: Dp) {
-    if (!team.logoUrl.isNullOrBlank()) {
-        // Light disc behind the mark: many team logos are navy/brown/black and vanish on dark cards.
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(LogoDisc)
-                .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                model = team.logoUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.padding(size / 8).fillMaxSize(),
-            )
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.14f))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = (team.abbreviation ?: team.name).take(3).uppercase(),
-                style = if (size >= 56.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = CardText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    SportsTeamBadge(team, size)
 }
 
 /**
@@ -609,8 +597,8 @@ fun SportsEventDetails(
     }
     BackHandler { onDismiss() }
     val kind = SportsEventPresentation.visualKind(league, event.leagueId)
-    val awayAccent = rememberTeamAccent(event.away?.logoUrl)
-    val homeAccent = rememberTeamAccent(event.home?.logoUrl)
+    val awayAccent = rememberTeamAccent(event.away)
+    val homeAccent = rememberTeamAccent(event.home)
     val sep = stringResource(R.string.sports_list_separator)
 
     Box(
@@ -673,6 +661,7 @@ fun SportsEventDetails(
                 val info = listOfNotNull(
                     if (event.status == SportsEventStatus.SCHEDULED) stringResource(R.string.sports_event_starts, start) else start,
                     event.venueName,
+                    if (SportsEventPresentation.fromTvListings(event)) stringResource(R.string.sports_source_tv_listings) else null,
                 )
                 Text(
                     text = info.joinToString(sep),

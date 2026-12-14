@@ -62,51 +62,31 @@
     },
     {
       "flag": "SPORTS_FEED_OVERLAY",
-      "status": "exception",
-      "default": false,
-      "brands": { "goat": true },
-      "buildTypes": { "tutorialTest": true },
-      "summary": "Sports device layer: live status overlay on backend games.",
-      "reason": "Owner approved customer activation for GoatTV only (b0fa0b92, 4.6.3). SportsFeedFlags also requires SPORTS_CHANNEL_BRAND == goat. Four-brand Sports parity is decided inside the Sports reliability project (Track A), not here.",
-      "approval": "Owner 2026-12-08 (GoatTV only).",
-      "releaseBlocking": true,
-      "resolution": "Sports project must promote this to shared or the owner must approve keeping it as a documented exception before the combined release."
+      "status": "shared",
+      "value": true,
+      "summary": "Sports device layer: live status overlay on backend games. Runs only while the backend grants this brand the device feed (SPORTS_DEVICE_FEED + SPORTS_DEVICE_FEED_BRANDS, default goat; fails closed).",
+      "approval": "Owner 2026-12-13 (Sports parity; ESPN activation per brand stays server-side)"
     },
     {
       "flag": "SPORTS_FEED_HYBRID",
-      "status": "exception",
-      "default": false,
-      "brands": { "goat": true },
-      "buildTypes": { "tutorialTest": true },
-      "summary": "Sports device layer: device-discovered games merged with backend games.",
-      "reason": "Same as SPORTS_FEED_OVERLAY.",
-      "approval": "Owner 2026-12-08 (GoatTV only).",
-      "releaseBlocking": true,
-      "resolution": "Decided in the Sports reliability project."
+      "status": "shared",
+      "value": true,
+      "summary": "Sports device layer: device-discovered games merged with backend games (same backend grant).",
+      "approval": "Owner 2026-12-13 (Sports parity; ESPN activation per brand stays server-side)"
     },
     {
       "flag": "SPORTS_ESPN_NETWORK",
-      "status": "exception",
-      "default": false,
-      "brands": { "goat": true },
-      "buildTypes": { "tutorialTest": true },
-      "summary": "Sports device layer: device scoreboard network requests (still need the backend grant).",
-      "reason": "Same as SPORTS_FEED_OVERLAY.",
-      "approval": "Owner 2026-12-08 (GoatTV only).",
-      "releaseBlocking": true,
-      "resolution": "Decided in the Sports reliability project."
+      "status": "shared",
+      "value": true,
+      "summary": "Sports device layer: device scoreboard network requests. Zero requests unless the backend grant for this brand is currently valid.",
+      "approval": "Owner 2026-12-13 (Sports parity; ESPN activation per brand stays server-side)"
     },
     {
       "flag": "SPORTS_FEED_CHANNEL_MATCH",
-      "status": "exception",
-      "default": false,
-      "brands": { "goat": true },
-      "buildTypes": { "tutorialTest": true },
-      "summary": "Sports device layer: SB-069 Option C channel match for device-discovered games.",
-      "reason": "Same as SPORTS_FEED_OVERLAY.",
-      "approval": "Owner 2026-12-08 (GoatTV only).",
-      "releaseBlocking": true,
-      "resolution": "Decided in the Sports reliability project."
+      "status": "shared",
+      "value": true,
+      "summary": "Sports device layer: SB-069 Option C channel match for device-discovered games (same backend grant).",
+      "approval": "Owner 2026-12-13 (Sports parity; ESPN activation per brand stays server-side)"
     },
     {
       "flag": "SPORTS_FEED_FIXTURES",

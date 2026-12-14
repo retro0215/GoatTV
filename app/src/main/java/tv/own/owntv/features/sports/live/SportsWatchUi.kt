@@ -73,7 +73,6 @@ fun SportsWhereToWatchDialog(
     BackHandler { onDismiss() }
     val rows = remember(event, state) { state.channels?.let { SportsWatchPresentation.rows(event, it, state.selectedChannelId) } }
     LaunchedEffect(rows == null, rows.isNullOrEmpty()) { runCatching { firstFocus.requestFocus() } }
-    val sep = stringResource(R.string.sports_list_separator)
     val matchup = if (event.isTeamEvent) {
         listOfNotNull(event.away?.shortName ?: event.away?.name, stringResource(R.string.sports_event_at), event.home?.shortName ?: event.home?.name).joinToString(" ")
     } else {
@@ -94,8 +93,14 @@ fun SportsWhereToWatchDialog(
                 color = colors.onSurfaceVariant,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Same league and team badges as the cards (never focusable; the channel rows below keep focus).
+                SportsLeagueBadge(league, event.leagueId, height = 28.dp)
+                if (event.isTeamEvent) {
+                    event.away?.let { TeamLogo(it, size = 36.dp) }
+                    event.home?.let { TeamLogo(it, size = 36.dp) }
+                }
                 Text(
-                    text = listOfNotNull(SportsEventPresentation.competitionLabel(league), matchup.takeIf { it.isNotBlank() }).joinToString(sep),
+                    text = matchup,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onSurface,
@@ -172,7 +177,8 @@ private fun WatchRowButton(row: SportsWatchRow, onClick: () -> Unit, modifier: M
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OwnTVIcon(icon = OwnTVIcon.LIVE_TV, tint = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            // The customer's own playlist logo; the channel's initials while it is missing, loading or broken.
+            SportsChannelArtwork(name = row.name, logoUrl = row.logoUrl, size = 36.dp, shape = RoundedCornerShape(6.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = row.name,

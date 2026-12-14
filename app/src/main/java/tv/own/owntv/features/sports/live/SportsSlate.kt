@@ -35,7 +35,10 @@ data class SportsEventSection(
     val events: List<SportsEvent>,
     /** Sport groups: the competitions present in the row, in backend order (row subtitle). */
     val competitions: List<SportsLeague> = emptyList(),
-)
+) {
+    /** An enabled league / sport with no games right now: rendered as an empty state, never focusable (P0-c). */
+    val isEmptyLeague: Boolean get() = key != SportsSlateLogic.POPULAR_KEY && events.isEmpty()
+}
 
 internal object SportsSlateLogic {
 
@@ -93,7 +96,7 @@ internal object SportsSlateLogic {
             val existing = merged[incoming.id]
             if (existing == null || incoming.updatedAtMs >= existing.updatedAtMs) merged[incoming.id] = incoming
         }
-        return slate.copy(eventsById = prune(merged, nowMs))
+        return slate.copy(eventsById = prune(merged, nowMs, slate.leagues))
     }
 
     /** Keeps [previous]'s events of [sport] that [fresh] lacks (an extended fetch failed: last-known-good). */
@@ -118,7 +121,8 @@ internal object SportsSlateLogic {
     fun fromHome(home: SportsHomePayload, nowMs: Long): SportsSlate = SportsSlate(
         leagues = home.leagues,
         popularIds = home.popular.distinct(),
-        eventsById = home.events.associateBy { it.id },
+        // Stuck games (P0-c) never enter the slate, whatever the backend sent.
+        eventsById = home.events.filterNot { SportsGameExpiry.isExpired(it, home.leagues, nowMs) }.associateBy { it.id },
         cursor = home.cursor,
         homeLoadedAtMs = nowMs,
         lastSuccessMs = nowMs,
@@ -137,7 +141,7 @@ internal object SportsSlateLogic {
             if (existing == null || incoming.updatedAtMs >= existing.updatedAtMs) merged[incoming.id] = incoming
         }
         return slate.copy(
-            eventsById = prune(merged, nowMs),
+            eventsById = prune(merged, nowMs, slate.leagues),
             cursor = delta.cursor,
             lastSuccessMs = nowMs,
         )
@@ -154,30 +158,38 @@ internal object SportsSlateLogic {
         val merged = LinkedHashMap(slate.eventsById)
         merged.keys.removeAll(remove)
         for (e in restore) if (e.id in merged) merged[e.id] = e
-        return slate.copy(eventsById = prune(merged, nowMs))
+        return slate.copy(eventsById = prune(merged, nowMs, slate.leagues))
     }
 
     fun mergeDevice(slate: SportsSlate, events: List<SportsEvent>, nowMs: Long): SportsSlate {
         if (events.isEmpty()) return slate
         val merged = LinkedHashMap(slate.eventsById)
         for (incoming in events) merged[incoming.id] = incoming
-        return slate.copy(eventsById = prune(merged, nowMs))
+        return slate.copy(eventsById = prune(merged, nowMs, slate.leagues))
     }
 
     /**
      * Drop events the backend window no longer covers. The since-feed never reports removals, so an
      * event that started more than 18h ago (and isn't still live/delayed) is removed client-side.
+     * A live/delayed game is exempt only while it is not stuck ([SportsGameExpiry], P0-c): past the sport's
+     * maximum length + 2 h with no change for 30 min it is dropped, never kept as live and never made FINAL.
      */
-    fun prune(events: Map<String, SportsEvent>, nowMs: Long): Map<String, SportsEvent> =
+    fun prune(events: Map<String, SportsEvent>, nowMs: Long, leagues: List<SportsLeague> = emptyList()): Map<String, SportsEvent> =
         events.filterValues { e ->
+            if (SportsGameExpiry.isExpired(e, leagues, nowMs)) return@filterValues false
             e.status == SportsEventStatus.LIVE || e.status == SportsEventStatus.DELAYED ||
                 e.startTimeMs >= nowMs - HOME_PAST_MS
         }
 
     /**
      * Popular Events (backend `popular[]` order, ids that no longer exist skipped) followed by one row
-     * per league in backend league order. Leagues with no events are omitted. Within a league: live
-     * first, then upcoming by start time, then finished (most recent first).
+     * per league in backend league order. Within a league: live first, then upcoming by start time, then
+     * finished (most recent first). Stuck games ([SportsGameExpiry]) are never listed, also between refreshes.
+     *
+     * [includeEmptyLeagues] (P0-c; the screen passes it while no search is active): every enabled league (and grouped
+     * sport) with no games gets a row with NO events, which the screen renders as a header plus a localized
+     * "No games scheduled" line (nothing focusable, so D-pad moves straight past it). Empty rows follow the rows with
+     * games, in the same preferred order. Without it (search), leagues with no events are omitted as before.
      */
     fun sections(
         slate: SportsSlate,
@@ -185,10 +197,14 @@ internal object SportsSlateLogic {
         popularTitle: String,
         /** Localized row titles for [GROUPED_SPORTS] (sport → title); missing → capitalized sport id. */
         sportTitles: Map<String, String> = emptyMap(),
+        /** The screen's clock for the stuck-game check between refreshes; null = no check (the slate is already pruned). */
+        nowMs: Long? = null,
+        includeEmptyLeagues: Boolean = false,
     ): List<SportsEventSection> {
         val knownLeagues = slate.leagues.associateBy { it.id }
+        val showable: (SportsEvent) -> Boolean = { e -> nowMs == null || !SportsGameExpiry.isExpired(e, slate.leagues, nowMs) }
         val matches: (SportsEvent) -> Boolean =
-            if (query.isBlank()) { _ -> true } else { e -> matchesQuery(e, query, knownLeagues[e.leagueId]) }
+            if (query.isBlank()) showable else { e -> showable(e) && matchesQuery(e, query, knownLeagues[e.leagueId]) }
         val out = ArrayList<SportsEventSection>()
         val popular = slate.popularIds.mapNotNull { slate.eventsById[it] }.filter(matches)
         if (popular.isNotEmpty()) out += SportsEventSection(POPULAR_KEY, popularTitle, null, popular)
@@ -199,7 +215,7 @@ internal object SportsSlateLogic {
         val groups = LinkedHashMap<String, MutableList<String>>() // sport → league ids in backend order
         for (leagueId in orderedLeagueIds) {
             val events = byLeague[leagueId].orEmpty()
-            if (events.isEmpty()) continue
+            if (events.isEmpty() && !includeEmptyLeagues) continue
             val league = knownLeagues[leagueId]
             val sport = league?.sport
             if (sport != null && sport in GROUPED_SPORTS) {
@@ -215,18 +231,24 @@ internal object SportsSlateLogic {
             if (!row.key.startsWith("sport:")) return@map row
             val sport = row.key.removePrefix("sport:")
             val leagueIds = groups.getValue(sport)
+            val sportEvents = leagueIds.flatMap { byLeague[it].orEmpty() }.sortedWith(LEAGUE_ROW_ORDER)
             SportsEventSection(
                 key = row.key,
                 title = sportTitles[sport] ?: sport.replaceFirstChar { it.uppercase() },
                 league = null,
-                events = leagueIds.flatMap { byLeague[it].orEmpty() }.sortedWith(LEAGUE_ROW_ORDER),
-                competitions = leagueIds.mapNotNull { knownLeagues[it] },
+                events = sportEvents,
+                // An empty group lists every enabled competition; a filled one only those with games.
+                competitions = leagueIds.filter { sportEvents.isEmpty() || byLeague[it].orEmpty().isNotEmpty() }.mapNotNull { knownLeagues[it] },
             )
         }
         val rank = { key: String -> PREFERRED_ROW_ORDER.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it } }
-        // Stable: preferred rows in the preferred order, then every other row in backend order.
+        // Stable: rows with games first, then empty rows; each in the preferred order, then backend order.
         out += filled.withIndex()
-            .sortedWith(compareBy<IndexedValue<SportsEventSection>> { rank(it.value.key) }.thenBy { it.index })
+            .sortedWith(
+                compareBy<IndexedValue<SportsEventSection>> { if (it.value.events.isEmpty()) 1 else 0 }
+                    .thenBy { rank(it.value.key) }
+                    .thenBy { it.index },
+            )
             .map { it.value }
         return out
     }

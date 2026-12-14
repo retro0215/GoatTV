@@ -81,6 +81,17 @@ private object SportsTeamAccentCache {
     fun put(url: String, argb: Int?) { cache.put(url, argb ?: NONE) }
 }
 
+/**
+ * The team's accent colour without requesting anything the owner has not approved: an approved official logo's dominant
+ * colour ([SportsArtworkPolicy]); otherwise (the default) the team badge's own colour from its verified id.
+ */
+@Composable
+internal fun rememberTeamAccent(team: SportsTeam?): Color? {
+    if (team == null) return null
+    val approved = SportsArtworkPolicy.teamLogoUrl(team)
+    return if (approved != null) rememberTeamAccent(approved) else Color(SportsArtworkStyle.PALETTE[SportsArtworkStyle.teamPalette(team)])
+}
+
 /** The team's accent color for [logoUrl], or null (no logo / monochrome / not loaded yet). */
 @Composable
 internal fun rememberTeamAccent(logoUrl: String?): Color? {

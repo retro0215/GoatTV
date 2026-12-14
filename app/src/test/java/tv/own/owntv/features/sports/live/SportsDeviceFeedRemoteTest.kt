@@ -133,7 +133,7 @@ class SportsDeviceFeedRemoteTest {
             while (!chain.call().isCanceled() && System.currentTimeMillis() < deadline) Thread.sleep(10)
             throw IOException("Canceled")
         }.build()
-        val transport = OkHttpEspnTransport(shared, OkHttpEspnTransport.userAgent("GoatTV", "test"))
+        val transport = OkHttpEspnTransport(shared, OkHttpEspnTransport.userAgent("GoatTV", "test"), allowed = { true })
         val pending = async(Dispatchers.IO) { runCatching { transport.get("https://example.invalid/scoreboard") } }
         assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals(1, transport.inFlightCount)

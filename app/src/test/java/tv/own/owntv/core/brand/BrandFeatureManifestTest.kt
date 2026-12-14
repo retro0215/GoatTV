@@ -72,17 +72,16 @@ class BrandFeatureManifestTest {
         }
     }
 
-    @Test fun `the Sports device layer is the only feature exception, owned by the Sports project and release-blocking`() {
-        val exceptions = BrandFeatureManifest.features.filter { it.status == "exception" }
-        assertEquals(
-            setOf("SPORTS_FEED_OVERLAY", "SPORTS_FEED_HYBRID", "SPORTS_ESPN_NETWORK", "SPORTS_FEED_CHANNEL_MATCH"),
-            exceptions.map { it.flag }.toSet(),
-        )
-        for (f in exceptions) {
-            assertEquals(mapOf("goat" to true), f.brands)
-            assertFalse(f.default)
-            assertTrue("${f.flag} blocks the release until the Sports project resolves it", f.releaseBlocking)
-        }
+    @Test fun `no feature exceptions are left and nothing blocks the release gate`() {
+        // Sports parity (owner, 13 Dec 2026): the four Sports device switches are shared by all four brands. Which
+        // brand actually runs the device layer is an operational, server-side grant (SPORTS_DEVICE_FEED_BRANDS),
+        // not a build difference.
+        assertEquals(emptyList<String>(), BrandFeatureManifest.features.filter { it.status == "exception" }.map { it.flag })
+        assertEquals(emptyList<String>(), BrandFeatureManifest.features.filter { it.status == "experimental" }.map { it.flag })
+        assertEquals(emptyList<String>(), BrandFeatureManifest.features.filter { it.releaseBlocking }.map { it.flag })
+        val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()
+        assertEquals(emptyList<String>(), BrandFeatureManifest.features.filter { it.raw.optString("reviewBy").let { r -> r.isNotBlank() && r < today } }.map { it.flag })
+        assertTrue(BrandFeatureManifest.assertSharedOn("SPORTS_FEED_OVERLAY", "SPORTS_FEED_HYBRID", "SPORTS_ESPN_NETWORK", "SPORTS_FEED_CHANNEL_MATCH"))
     }
 
     @Test fun `every documented exception is listed in docs brand-features md`() {

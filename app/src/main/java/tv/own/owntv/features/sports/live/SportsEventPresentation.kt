@@ -33,6 +33,14 @@ internal object SportsEventPresentation {
     }
 
     fun status(event: SportsEvent): Status = when (event.status) {
+        // TV-listings games never show LIVE / Final / Delayed (nothing confirms them): their listed start time.
+        SportsEventStatus.LIVE, SportsEventStatus.FINAL, SportsEventStatus.DELAYED, SportsEventStatus.UNKNOWN, SportsEventStatus.SCHEDULED
+            -> if (event.isListingOnly) Status.Scheduled else liveOrFinal(event)
+        SportsEventStatus.POSTPONED -> Status.Postponed
+        SportsEventStatus.CANCELED -> Status.Canceled
+    }
+
+    private fun liveOrFinal(event: SportsEvent): Status = when (event.status) {
         SportsEventStatus.LIVE -> {
             val detail = event.statusDetail?.trim()?.takeIf { it.isNotEmpty() }
             val halftime = detail != null && (detail.equals("HT", ignoreCase = true) || detail.equals("Halftime", ignoreCase = true))
@@ -56,6 +64,12 @@ internal object SportsEventPresentation {
             else -> null
         }
     }
+
+    /**
+     * The game comes from the provider's TV listings only (backend `source: "catalog"`, or any `sourceNote`): the
+     * card and the details panel say so ("Schedule from TV listings", localized in the UI).
+     */
+    fun fromTvListings(event: SportsEvent): Boolean = event.isListingOnly || event.sourceNote != null
 
     /**
      * Secondary line from the backend title for team events: leg ("1st Leg"), a shootout result

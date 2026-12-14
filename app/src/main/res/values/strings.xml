@@ -102,6 +102,10 @@
     <string name="sports_events_unavailable">Live scores are temporarily unavailable. Retrying automatically.</string>
     <string name="sports_events_stale">Scores may be out of date. Retrying automatically.</string>
     <string name="sports_events_empty">No games are scheduled right now.</string>
+    <!-- A league row with no games right now (shown under the league name). -->
+    <string name="sports_league_no_games">No games scheduled</string>
+    <!-- A game known only from the TV provider's listings: no live score or status is available for it. -->
+    <string name="sports_source_tv_listings">Schedule from TV listings</string>
     <string name="sports_event_broadcasts">Where it’s on</string>
     <string name="sports_event_no_broadcasts">No broadcast information yet.</string>
     <string name="sports_event_starts">Starts <xliff:g id="time">%1$s</xliff:g></string>

@@ -1,10 +1,12 @@
 package tv.own.owntv.features.sports.live
 
 import androidx.compose.runtime.Immutable
+import tv.own.owntv.core.database.entity.ChannelEntity
+import tv.own.owntv.core.epg.displayLogoUrl
 
 /**
  * One Where to Watch entry as shown to the user: channel name, the network / category where useful
- * and a 4K/UHD tag. Deliberately carries NO implementation details (remote id, EPG id, confidence,
+ * a 4K/UHD tag and the local playlist logo. Deliberately carries NO implementation details (remote id, EPG id, confidence,
  * match reason, provider namespace, Sports channel id).
  */
 @Immutable
@@ -18,6 +20,8 @@ data class SportsWatchRow(
     val uhd: Boolean,
     /** The feed the user already picked for this event this session. */
     val selected: Boolean,
+    /** The channel's logo from the customer's OWN playlist / EPG (local [ChannelEntity.displayLogoUrl]); never the backend's. */
+    val logoUrl: String? = null,
 )
 
 /** Compact scoreboard drawn over event video for a few seconds (event data only — no Game Center I/O). */
@@ -51,6 +55,7 @@ internal object SportsWatchPresentation {
                 category = r.ref.category?.takeIf { it.isNotBlank() },
                 uhd = isUhd(r.channel.name) || isUhd(r.ref.name),
                 selected = r.channel.id == selectedChannelId,
+                logoUrl = r.channel.displayLogoUrl,
             )
         }
 

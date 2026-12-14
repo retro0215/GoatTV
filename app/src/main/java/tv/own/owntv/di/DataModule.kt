@@ -131,12 +131,12 @@ val dataModule = module {
     // build's ?brand= (GoatTV: goat) so events include matched channels[]; the channel resolver verifies
     // every one against the user's ACTIVE Xtream source before it can be shown or played.
     single { tv.own.owntv.features.sports.live.SportsApiClient(get()) }
-    // Device-side Sports layer (scores / status / schedules for this device's own display): the unchanged
-    // backend API in every customer build; GoatTV Test only when its build gates are on (SportsFeedFlags).
+    // Device-side Sports layer (scores / status / schedules for this device's own display): built into all four
+    // brands; it runs only while the backend grants this brand the device feed (SportsFeedFlags, fails closed).
     single {
         val client = get<tv.own.owntv.features.sports.live.SportsApiClient>()
         tv.own.owntv.features.sports.live.SportsLiveStore(
-            tv.own.owntv.features.sports.live.SportsFeedWiring.api(client.asSportsApi(), get(), androidContext(), client::channelMatch),
+            tv.own.owntv.features.sports.live.SportsFeedWiring.api(client.asSportsApi(), get(), androidContext(), client::channelMatch, client::teams),
             fastRefresh = tv.own.owntv.features.sports.live.SportsFeedWiring::fastRefresh,
             onDeviceApplied = tv.own.owntv.features.sports.live.SportsTiming::applied,
             renewWithinMs = tv.own.owntv.features.sports.live.SportsFeedWiring::grantRenewMs,

@@ -24,50 +24,40 @@ class SportsFeedWiringTest {
 
     // ---- flags + wiring --------------------------------------------------------------------------
 
-    @Test fun customerBuildsGetTheUnchangedBackendApi() {
-        if (tv.own.owntv.BuildConfig.BUILD_TYPE == "tutorialTest" || tv.own.owntv.BuildConfig.SPORTS_CHANNEL_BRAND == "goat") {
-            // GoatTV Test, and the GoatTV customer brand since the 4.6.3 activation: everything built in, but nothing
-            // runs without a backend grant.
-            assertTrue(SportsFeedFlags.overlayBuild); assertTrue(SportsFeedFlags.hybridBuild)
-            assertTrue(SportsFeedFlags.networkBuild); assertTrue(SportsFeedFlags.matchBuild)
-            SportsDeviceFeedRemote.reset()
-            assertFalse(SportsFeedFlags.overlay()); assertFalse(SportsFeedFlags.network()) // no grant -> off
+    @Test fun everyBrandBuildsTheSameLayerButNothingRunsWithoutTheBackendGrant() {
+        // Sports parity (owner, 13 Dec 2026): GoatTV, AllAccess, 5Star Ultra, Supreme TV and GoatTV Test all build the
+        // device layer in. Whether it RUNS is the backend's per-brand grant (SPORTS_DEVICE_FEED_BRANDS, default goat).
+        assertTrue(SportsChannelFeature.ENABLED) // every flavor names its backend brand id
+        assertTrue(SportsFeedFlags.overlayBuild); assertTrue(SportsFeedFlags.hybridBuild)
+        assertTrue(SportsFeedFlags.networkBuild); assertTrue(SportsFeedFlags.matchBuild)
+        SportsDeviceFeedRemote.reset()
+        try {
+            assertFalse(SportsFeedFlags.overlay()); assertFalse(SportsFeedFlags.hybrid())
+            assertFalse(SportsFeedFlags.network()) // no grant -> no ESPN request
             assertFalse(SportsFeedFlags.channelMatch()) // no grant, no fixture installed in unit tests
-            return
+            assertFalse(SportsNativeOverlayFeature.ENABLED); assertFalse(SportsHybridFeature.ENABLED)
+        } finally {
+            SportsDeviceFeedRemote.reset()
         }
-        // 5Star, AllAccess and Supreme TV: every gate is off.
-        assertFalse(SportsFeedFlags.overlayBuild); assertFalse(SportsFeedFlags.hybridBuild); assertFalse(SportsFeedFlags.networkBuild)
-        assertFalse(SportsNativeOverlayFeature.ENABLED); assertFalse(SportsHybridFeature.ENABLED)
-        val base = object : SportsApi {
-            override suspend fun home() = error("unused")
-            override suspend fun eventsSince(cursor: String) = error("unused")
-            override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long) = error("unused")
-        }
-        assertSame(base, SportsFeedWiring.api(base, OkHttpClient(), mockk(relaxed = true)))
-        assertSame(SportsStatusFeed.Disabled, SportsFeedWiring.feedFor(OkHttpClient()))
-        // No channel-match linker either, even with a backend call at hand: nothing device-side is sent.
-        assertFalse(SportsFeedFlags.matchBuild); assertFalse(SportsFeedFlags.channelMatch())
-        assertSame(SportsDiscoveryLinker.None, SportsFeedWiring.linkerFor { error("must not be called") })
-        assertSame(base, SportsFeedWiring.api(base, OkHttpClient(), mockk(relaxed = true)) { error("must not be called") })
     }
 
-    @Test fun sportsGatesAreOnOnlyInGoatTvAndGoatTvTest() {
+    @Test fun sportsGatesAreSharedByAllFourBrands() {
         // Declared once in app/brand-features.json (FOUR-BRAND-FEATURE-PARITY BP2) and generated into BuildConfig.
-        // 4.6.3 customer activation: on for the goat brand (applicationId tv.own.owntv) and the tutorialTest build
-        // type only (runtime still needs the backend grant). 5Star, AllAccess and Supreme TV keep the false default.
-        val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.substringAfter("create(\"goat\") {\n            dimension = \"brand\"").substringBefore("\n        }").contains("applicationId = \"tv.own.owntv\""))
         for (gate in listOf("SPORTS_FEED_OVERLAY", "SPORTS_FEED_HYBRID", "SPORTS_ESPN_NETWORK", "SPORTS_FEED_CHANNEL_MATCH")) {
             val f = BrandFeatureManifest.feature(gate)
-            assertEquals(gate, "exception", f.status)
-            assertFalse(gate, f.default)
-            assertEquals(gate, mapOf("goat" to true), f.brands)
-            assertEquals(gate, mapOf("tutorialTest" to true), f.buildTypes)
-            for (brand in listOf("allaccess", "fivestar", "supreme")) {
-                for (type in listOf("debug", "release")) assertFalse("$gate $brand $type", f.valueFor(brand, type))
+            assertEquals(gate, "shared", f.status)
+            assertTrue(gate, f.default)
+            assertTrue(gate, f.brands.isEmpty())
+            assertTrue(gate, f.raw.optString("approval").contains("Sports parity"))
+            for (brand in listOf("goat", "allaccess", "fivestar", "supreme")) {
+                for (type in listOf("debug", "release", "tutorialTest")) assertTrue("$gate $brand $type", f.valueFor(brand, type))
             }
             BrandFeatureManifest.assertNotHandWritten(gate)
         }
+        // The hard brand check is gone: only the backend brand id being valid (needed to ask for the grant) remains.
+        val flags = File("src/main/java/tv/own/owntv/features/sports/live/SportsFeedFlags.kt").readText()
+        assertFalse(flags.contains("== \"goat\""))
+        assertTrue(flags.contains("val overlayBuild: Boolean get() = BuildConfig.SPORTS_FEED_OVERLAY && branded"))
         // Saved-data fixtures never reach a customer build (see also fixtureModeExistsOnlyInTheGoatTvTestBuild).
         assertFalse(BrandFeatureManifest.feature("SPORTS_FEED_FIXTURES").valueFor("goat", "release"))
     }

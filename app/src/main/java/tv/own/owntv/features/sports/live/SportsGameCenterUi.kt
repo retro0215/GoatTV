@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +42,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import tv.own.owntv.R
 
 /**
@@ -67,8 +65,8 @@ fun SportsGameCenterPreview(
 
 @Composable
 private fun GameCenterBody(event: SportsEvent, league: SportsLeague?, preview: GameCenterPreview) {
-    val awayAccent = rememberTeamAccent(event.away?.logoUrl)
-    val homeAccent = rememberTeamAccent(event.home?.logoUrl)
+    val awayAccent = rememberTeamAccent(event.away)
+    val homeAccent = rememberTeamAccent(event.home)
     // Focus moved to another event: the content fades/slides in over ~160ms. Restarting on every key
     // (LaunchedEffect cancels the previous run) means rapid D-pad never queues animations.
     val enter = remember { Animatable(1f) }
@@ -108,7 +106,7 @@ private fun GameCenterBody(event: SportsEvent, league: SportsLeague?, preview: G
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val title = if (preview.layout == GameCenterLayout.FIGHT) event.title else null
-                    CompetitionChip(title ?: SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase())
+                    CompetitionChip(title ?: SportsEventPresentation.competitionLabel(league) ?: event.leagueId.uppercase(), league, event.leagueId)
                     GameCenterStatusChip(event, preview)
                 }
                 when (preview.layout) {
@@ -236,7 +234,7 @@ private fun GameCenterTeam(team: SportsTeam, hasBall: Boolean, record: String?, 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (hasBall) Box(Modifier.size(7.dp).clip(CircleShape).background(PossessionAmber))
             Text(
-                text = team.abbreviation ?: team.shortName ?: team.name,
+                text = SportsArtworkStyle.displayName(team, roomChars = 16),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = CardText,
@@ -387,27 +385,14 @@ private fun LeadersColumn(event: SportsEvent, leaders: List<GameCenterLeader>, m
 /** Small circular headshot when supplied; otherwise initials (the preview never depends on photos). */
 @Composable
 private fun LeaderBadge(leader: GameCenterLeader, size: Dp) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!leader.headshotUrl.isNullOrBlank()) {
-            AsyncImage(model = leader.headshotUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Text(
-                text = GameCenterPresentation.leaderInitials(leader),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = CardText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    SportsPersonBadge(
+        id = null,
+        name = leader.athleteName,
+        initials = GameCenterPresentation.leaderInitials(leader),
+        imageUrl = leader.headshotUrl,
+        size = size,
+        kind = SportsArtworkKind.HEADSHOT,
+    )
 }
 
 /** Upcoming / no stats yet: start time, venue and where it's on — intentional, never an empty table. */
