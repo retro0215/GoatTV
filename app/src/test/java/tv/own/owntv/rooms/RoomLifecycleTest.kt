@@ -112,9 +112,11 @@ class RoomLifecycleTest {
         val history = mutableListOf<SyncedRoomMessage>()
         var historyGate: CompletableDeferred<Unit>? = null
         var subscribeFails = false
-        val subscribed = mutableListOf<String>()
-        val left = mutableListOf<String>()
-        var historyFetches = 0
+        // Thread-safe: the real-dispatcher test writes these on the session's thread while the test thread polls them
+        // (a plain ArrayList threw ConcurrentModificationException in waitFor, seen once on Supreme 2026-12-13).
+        val subscribed: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+        val left: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+        @Volatile var historyFetches = 0
         val connected = MutableStateFlow(true)
         val live = MutableSharedFlow<SyncedRoomMessage>(extraBufferCapacity = 16)
         override suspend fun fetchHistoryMessages(roomId: String): RoomResult<List<SyncedRoomMessage>> {
