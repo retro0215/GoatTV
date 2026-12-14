@@ -43,8 +43,9 @@ class SportsArtworkBadgeTest {
             // ... and without any record at all: still a label and a glyph (trophy for an unknown sport), never empty.
             assertTrue(SportsLeagueBadgeStyle.label(null, id).isNotBlank())
             SportsLeagueBadgeStyle.glyph(null, id)
-            // No league logo is requested unless the backend marks it approved.
-            assertNull(SportsArtworkPolicy.leagueLogoUrl(league.copy(logoUrl = "https://a.example/$id.png")))
+            // A served league logo is requested (ESPN artwork authorized, 14 Dec); none served → the badge.
+            assertEquals("https://a.example/$id.png", SportsArtworkPolicy.leagueLogoUrl(league.copy(logoUrl = "https://a.example/$id.png")))
+            assertNull(SportsArtworkPolicy.leagueLogoUrl(league))
         }
     }
 
@@ -108,20 +109,26 @@ class SportsArtworkBadgeTest {
         assertEquals("soccer.celtic", home.id)
         assertEquals("CEL", SportsArtworkStyle.teamBadge(home))
         assertEquals(SportsArtworkStyle.paletteIndex("soccer.celtic"), SportsArtworkStyle.teamPalette(home))
-        assertFalse(home.logoApproved)
-        assertNull(SportsArtworkPolicy.teamLogoUrl(home)) // served, but not approved: never requested
+        // The directory record's logo (the 970 stored team-logo mappings) is the device game's primary artwork.
+        assertEquals("https://api.example/celtic.png", SportsArtworkPolicy.teamLogoUrl(home))
     }
 
-    // ---- approval-gated logo hook (14 Dec) ----------------------------------------------------------------------
+    // ---- logo policy (owner 14 Dec: ESPN data and artwork authorized; real logos primary, badges fallback) --------
 
-    @Test fun teamLogosAreRequestedOnlyWhenTheBackendApprovesTheSource() {
+    @Test fun servedEspnLogosArePrimaryAndBadgesAreTheFallback() {
         val mode = SportsArtworkPolicy.mode
         try {
-            assertEquals(SportsArtworkPolicy.Mode.APPROVED_ONLY, mode) // the default
+            assertEquals(SportsArtworkPolicy.Mode.SERVED, mode) // the default in every brand
             val espn = team("Boston Celtics", id = "nba.bos", logo = "https://a.espncdn.com/i/teamlogos/nba/500/bos.png")
-            assertNull(SportsArtworkPolicy.teamLogoUrl(espn)) // today's backend: no hint → badge only, nothing fetched
+            assertEquals("https://a.espncdn.com/i/teamlogos/nba/500/bos.png", SportsArtworkPolicy.teamLogoUrl(espn))
+            assertNull(SportsArtworkPolicy.teamLogoUrl(espn.copy(logoUrl = null))) // no logo → badge
+            assertEquals("https://a.example/flag.png", SportsArtworkPolicy.personImageUrl("https://a.example/flag.png"))
             val approved = espn.copy(logoUrl = "https://art.example/nba.bos.png", logoApproved = true)
+            // The older switches still work.
+            SportsArtworkPolicy.mode = SportsArtworkPolicy.Mode.APPROVED_ONLY
+            assertNull(SportsArtworkPolicy.teamLogoUrl(espn))
             assertEquals("https://art.example/nba.bos.png", SportsArtworkPolicy.teamLogoUrl(approved))
+            assertNull(SportsArtworkPolicy.personImageUrl("https://a.example/flag.png"))
             SportsArtworkPolicy.mode = SportsArtworkPolicy.Mode.BADGE_ONLY
             assertNull(SportsArtworkPolicy.teamLogoUrl(approved))
             assertNull(SportsArtworkPolicy.personImageUrl("https://a.example/flag.png"))
@@ -143,11 +150,12 @@ class SportsArtworkBadgeTest {
             """{"cursor":"c","events":[],"leagues":[{"id":"nba","name":"NBA","logoUrl":"https://x.example/nba.png","logoApproved":true},{"id":"nfl","name":"NFL","logoUrl":"https://x.example/nfl.png"}]}""",
         )!!
         assertEquals(listOf(true, false), home.leagues.map { it.logoApproved })
+        // Default mode: both served league logos are used, approved or not.
         assertEquals("https://x.example/nba.png", SportsArtworkPolicy.leagueLogoUrl(home.leagues[0]))
-        assertNull(SportsArtworkPolicy.leagueLogoUrl(home.leagues[1]))
+        assertEquals("https://x.example/nfl.png", SportsArtworkPolicy.leagueLogoUrl(home.leagues[1]))
     }
 
-    @Test fun noScreenRequestsATeamLogoOrAccentWithoutApproval() {
+    @Test fun everyScreenTakesTeamArtworkThroughThePolicy() {
         val root = java.io.File("src/main/java/tv/own/owntv/features/sports")
         val files = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         // Team artwork and accents go through the policy: no screen passes team.logoUrl to an image or the accent loader.

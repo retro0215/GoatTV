@@ -494,7 +494,7 @@ private fun isLoser(event: SportsEvent, isHome: Boolean): Boolean {
 
 /**
  * The team's artwork everywhere in Sports: the custom team badge ([SportsTeamBadge]), the permanent default in every
- * brand. An approved official logo ([SportsArtworkPolicy]) covers it only once it has loaded.
+ * brand. The served team logo ([SportsArtworkPolicy]) covers it only once it has loaded.
  */
 @Composable
 fun TeamLogo(team: SportsTeam, size: Dp) {

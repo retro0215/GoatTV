@@ -178,30 +178,39 @@ internal object SportsArtworkFailures {
 }
 
 /**
- * Which artwork URLs the app may request at all (owner, 14 Dec 2026: custom badges are the permanent default team
- * and league artwork in all four brands). A runtime switch, not a build flag, so it is identical in every brand.
+ * Which artwork URLs the app may request (owner, 14 Dec 2026: GoatTV is authorized to use ESPN data and artwork; real
+ * team and league logos are the primary artwork again in all four brands, custom badges only the fallback). A runtime
+ * switch, not a build flag, so it is identical in every brand.
  *
- * Default [Mode.APPROVED_ONLY]: a team / league / fighter image is requested ONLY when the backend marks its source as
- * approved (`logoApproved: true`, or an `art.source` naming the approved source, see [SportsTeam.logoApproved]).
- * Today's backend sends neither, so the default path draws badges only and makes no team-logo request at all. The
- * customer's own channel logos (their playlist / EPG) are not third-party artwork and are always allowed.
+ * Default [Mode.SERVED]: the logo URL the backend (or the team directory) serves is requested, as before the
+ * December outage; the badge stays visible until it loads and remains when there is no URL or the image fails
+ * ([SportsArtworkLoad]). [Mode.APPROVED_ONLY] / [Mode.BADGE_ONLY] are kept as switches. The customer's own channel
+ * logos (their playlist / EPG) are always allowed.
  */
 internal object SportsArtworkPolicy {
     enum class Mode {
         /** Never request team / league / fighter images (badges only). */
         BADGE_ONLY,
-        /** Default: only images whose source the backend marks approved. */
+        /** Only images whose source the backend marks approved (`logoApproved` / `art.source: "approved"`). */
         APPROVED_ONLY,
+        /** Default: every served logo / fighter image (ESPN artwork authorized); badges as the fallback. */
+        SERVED,
     }
 
-    @Volatile var mode: Mode = Mode.APPROVED_ONLY
+    @Volatile var mode: Mode = Mode.SERVED
 
-    fun teamLogoUrl(team: SportsTeam?): String? = team?.logoUrl?.takeIf { mode == Mode.APPROVED_ONLY && team.logoApproved }
+    private fun allowed(approved: Boolean): Boolean = when (mode) {
+        Mode.SERVED -> true
+        Mode.APPROVED_ONLY -> approved
+        Mode.BADGE_ONLY -> false
+    }
 
-    fun leagueLogoUrl(league: SportsLeague?): String? = league?.logoUrl?.takeIf { mode == Mode.APPROVED_ONLY && league.logoApproved }
+    fun teamLogoUrl(team: SportsTeam?): String? = team?.logoUrl?.takeIf { allowed(team.logoApproved) }
 
-    /** Fighter flags and leader headshots carry no approval hint in the API today: badges (initials) only. */
-    fun personImageUrl(url: String?): String? = url.takeIf { false }
+    fun leagueLogoUrl(league: SportsLeague?): String? = league?.logoUrl?.takeIf { allowed(league.logoApproved) }
+
+    /** Fighter flags (as before the outage) and leader headshots (Game Center keeps its own host rule). */
+    fun personImageUrl(url: String?): String? = url.takeIf { mode == Mode.SERVED }
 }
 
 /** An http(s) URL worth asking Coil for (not blank, not suppressed after a failure this session). */
@@ -313,8 +322,8 @@ private fun BadgeText(text: String, size: Dp, color: Color) {
 
 /**
  * The team badge: its abbreviation (from the team record) on a stable colour from the verified team id (two clubs
- * sharing an abbreviation get their own colours), on [SportsBadgeSurface]. An approved official logo
- * ([SportsArtworkPolicy]) covers it only once it has loaded; today none is requested.
+ * sharing an abbreviation get their own colours), on [SportsBadgeSurface]. The served team logo
+ * ([SportsArtworkPolicy]) covers it only once it has loaded.
  */
 @Composable
 fun SportsTeamBadge(team: SportsTeam, size: Dp) {
