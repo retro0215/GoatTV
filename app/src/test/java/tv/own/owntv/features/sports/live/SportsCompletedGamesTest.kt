@@ -66,7 +66,8 @@ class SportsCompletedGamesTest {
         assertEquals(28 * hour, SportsSlateLogic.finalKeepMs("hockey"))
         assertEquals(29 * hour, SportsSlateLogic.finalKeepMs("baseball"))
         assertEquals(26 * hour + 45 * minute, SportsSlateLogic.finalKeepMs("soccer"))
-        assertEquals(29 * hour, SportsSlateLogic.DEVICE_FINAL_LOOKBACK_MS)
+        // WAS: 29 h (baseball, the longest device sport); UFC is on the device feed now (7 h card): 31 h, the backend's FINALS_PAST_MS
+        assertEquals(31 * hour, SportsSlateLogic.DEVICE_FINAL_LOOKBACK_MS)
         // extended fetches stay inside the API's 14-day range
         assertEquals(28 * hour + 30 * minute, SportsSlateLogic.extendedPastMs("football"))
         for (sport in SportsSlateLogic.EXTENDED_SPORTS) {

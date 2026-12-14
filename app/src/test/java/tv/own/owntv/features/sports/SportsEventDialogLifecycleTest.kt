@@ -191,4 +191,33 @@ class SportsEventDialogLifecycleTest {
         val vmSrc = src("live/SportsEventsViewModel.kt")
         assertTrue("every slate change reconciles the dialogs", vmSrc.contains("viewModelScope.launch { state.collect { closeOrphanedModals() } }"))
     }
+    /**
+     * Owner addendum 14 Dec 2026: a completed game opens Game Details (its Game stats) on OK, never a dead "no channels"
+     * Where to Watch, for a backend final with `channels: []` and for a device (dev_) final alike; live games keep
+     * Where to Watch.
+     */
+    @Test fun `OK on a completed game opens Game Details even with zero channels`() {
+        val backendFinal = early.copy(channels = emptyList())
+        val deviceFinal = GameCenterTestData.game(id = "dev_nhl_401802700", status = SportsEventStatus.FINAL, awayScore = "3", homeScore = "2")
+        slateFlow.value = slate(backendFinal, deviceFinal, late, later)
+        val vm = vm()
+        for (final in listOf(backendFinal, deviceFinal)) {
+            assertTrue(SportsEventsViewModel.okOpensGameDetails(final))
+            vm.onEventOk(final); settle()
+            assertEquals(final.id, vm.selectedEventId.value)
+            assertNull("no Where to Watch for a completed game", vm.whereToWatch.value)
+            assertTrue(vm.isEventModalOpen)
+            vm.closeEvent(); settle()
+        }
+        vm.onEventOk(late); settle()
+        assertEquals("a live game still opens Where to Watch", "late", vm.whereToWatch.value?.eventId)
+        assertNull(vm.selectedEventId.value)
+        // a game that went final since the card was drawn: the latest state decides
+        vm.closeWhereToWatch(); settle()
+        slateFlow.value = slate(backendFinal, deviceFinal, late.copy(status = SportsEventStatus.FINAL), later); settle()
+        vm.onEventOk(late); settle()
+        assertEquals("late", vm.selectedEventId.value)
+        val screen = File("src/main/java/tv/own/owntv/features/sports/SportsScreen.kt").let { if (it.exists()) it else File("app/" + it.path) }.readText()
+        assertTrue("single OK goes through onEventOk", screen.contains("eventsVm.onEventOk(event)"))
+    }
 }

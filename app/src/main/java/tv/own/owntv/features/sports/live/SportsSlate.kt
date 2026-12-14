@@ -89,8 +89,11 @@ internal object SportsSlateLogic {
     /** How long after its start a FINAL game of [sport] stays listed. */
     fun finalKeepMs(sport: String?): Long = FINAL_KEEP_MS + SportsGameExpiry.maxGameMs(sport, delayed = false)
 
-    /** The device feed's look-back: finals of its leagues (football 4.5 h, baseball 5 h longest) for the whole keep. */
-    val DEVICE_FINAL_LOOKBACK_MS: Long = FINAL_KEEP_MS + SportsGameExpiry.maxGameMs("baseball", delayed = false)
+    /**
+     * The device feed's look-back: finals of its leagues for the whole keep, the longest sport included (a UFC card,
+     * 7 h: 31 h, the backend's FINALS_PAST_MS).
+     */
+    val DEVICE_FINAL_LOOKBACK_MS: Long = FINAL_KEEP_MS + SportsGameExpiry.LONGEST_GAME_MS
 
     /** [e] is a completed game still inside its keep window. */
     fun keepsFinal(e: SportsEvent, sport: String?, nowMs: Long): Boolean =
@@ -291,7 +294,9 @@ internal object SportsSlateLogic {
         val matches: (SportsEvent) -> Boolean =
             if (query.isBlank()) showable else { e -> showable(e) && matchesQuery(e, query, knownLeagues[e.leagueId]) }
         val out = ArrayList<SportsEventSection>()
-        val popular = slate.popularIds.mapNotNull { slate.eventsById[it] }.filter(matches)
+        // Popular keeps the backend's popularity order inside each phase, but live and upcoming games always come before
+        // completed ones (owner 14 Dec 2026); completed: most recent end first. Search results are these same rows.
+        val popular = slate.popularIds.mapNotNull { slate.eventsById[it] }.filter(matches).sortedWith(popularOrder(slate.leagues))
         if (popular.isNotEmpty()) out += SportsEventSection(POPULAR_KEY, popularTitle, null, popular)
 
         val byLeague = slate.eventsById.values.filter(matches).groupBy { it.leagueId }
@@ -343,16 +348,24 @@ internal object SportsSlateLogic {
      * ENDED first ([estimatedEndMs]: start + the sport's maximum length, so a long game that started earlier but ended
      * later in a mixed row is first).
      */
+    private fun phaseRank(e: SportsEvent): Int = when (e.status) {
+        SportsEventStatus.LIVE, SportsEventStatus.DELAYED -> 0
+        SportsEventStatus.SCHEDULED, SportsEventStatus.UNKNOWN -> 1
+        SportsEventStatus.POSTPONED -> 2
+        SportsEventStatus.FINAL, SportsEventStatus.CANCELED -> 3
+    }
+
+    /** Popular: phase first (live, upcoming, postponed, completed); stable, so popularity order stays within a phase. */
+    internal fun popularOrder(leagues: List<SportsLeague>): Comparator<SportsEvent> {
+        val end = { e: SportsEvent -> estimatedEndMs(e, SportsGameExpiry.sportOf(e.leagueId, leagues)) }
+        return compareBy<SportsEvent> { phaseRank(it) }.thenComparator { a, b ->
+            if (phaseRank(a) == 3) end(b).compareTo(end(a)) else 0
+        }
+    }
+
     internal fun rowOrder(leagues: List<SportsLeague>): Comparator<SportsEvent> {
         val end = { e: SportsEvent -> estimatedEndMs(e, SportsGameExpiry.sportOf(e.leagueId, leagues)) }
-        return compareBy<SportsEvent> {
-            when (it.status) {
-                SportsEventStatus.LIVE, SportsEventStatus.DELAYED -> 0
-                SportsEventStatus.SCHEDULED, SportsEventStatus.UNKNOWN -> 1
-                SportsEventStatus.POSTPONED -> 2
-                SportsEventStatus.FINAL, SportsEventStatus.CANCELED -> 3
-            }
-        }.thenComparator { a, b ->
+        return compareBy<SportsEvent> { phaseRank(it) }.thenComparator { a, b ->
             // upcoming: soonest first; completed: most recent end first
             if (a.status == SportsEventStatus.FINAL || a.status == SportsEventStatus.CANCELED) end(b).compareTo(end(a))
             else a.startTimeMs.compareTo(b.startTimeMs)

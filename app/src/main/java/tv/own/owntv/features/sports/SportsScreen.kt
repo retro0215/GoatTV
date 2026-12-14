@@ -212,7 +212,7 @@ fun SportsScreen(
                 blocked = { eventsVm.isEventModalOpen },
                 onSingle = { event, requester ->
                     eventReturnFocus = requester
-                    eventsVm.openWhereToWatch(event, SportsWhereToWatchPurpose.WATCH)
+                    eventsVm.onEventOk(event) // a completed game: Game Details at once
                 },
                 onDouble = { event -> eventsVm.toggleEventVideo(event) },
                 onLong = { event, requester ->

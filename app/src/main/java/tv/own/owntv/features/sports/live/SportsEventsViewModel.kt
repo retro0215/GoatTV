@@ -126,8 +126,11 @@ class SportsEventsViewModel(
         return resolution.accepted
     }
 
-    private companion object {
-        const val TAG = "SportsChannels"
+    companion object {
+        private const val TAG = "SportsChannels"
+
+        /** A completed game: OK opens its Game Details (stats) instead of Where to Watch. */
+        fun okOpensGameDetails(e: SportsEvent): Boolean = e.status == SportsEventStatus.FINAL
     }
 
     /** BUG-026: why an event has no channel to offer, when the customer can do something about it. */
@@ -157,6 +160,16 @@ class SportsEventsViewModel(
                 _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, list, preview.selectedFeedFor(event.id), needsActivePlaylist = choose)
             }
         }
+    }
+
+    /**
+     * Single OK on an event card (event channels on). A completed game (owner 14 Dec 2026) opens Game Details with its
+     * Game stats (final score, box score, team and player stats, summary) at once, never a "no channels" Where to
+     * Watch: finals past ~18 h come with no channels at all. Every other game opens Where to Watch.
+     */
+    fun onEventOk(event: SportsEvent) {
+        if (okOpensGameDetails(latestEvent(event.id) ?: event)) openEvent(event.id)
+        else openWhereToWatch(event, SportsWhereToWatchPurpose.WATCH)
     }
 
     fun closeWhereToWatch() {
