@@ -185,6 +185,47 @@ abstract class VerifyBrandFeatures : DefaultTask() {
     }
 }
 
+/**
+ * BP3 build provenance. CI sets OWNTV_BUILD_COMMIT (falling back to GITHUB_SHA); a local build without either records
+ * "unknown". Release-gated builds refuse anything that is not a full 40-character commit SHA.
+ */
+val buildCommit: String =
+    (System.getenv("OWNTV_BUILD_COMMIT")?.takeIf { it.isNotBlank() } ?: System.getenv("GITHUB_SHA")?.takeIf { it.isNotBlank() } ?: "unknown")
+        .trim().lowercase()
+
+abstract class GenerateBuildInfo : DefaultTask() {
+    @get:Input abstract val commit: Property<String>
+    @get:Input abstract val brand: Property<String>
+    @get:Input abstract val buildType: Property<String>
+    @get:Input abstract val applicationId: Property<String>
+    @get:Input abstract val versionName: Property<String>
+    @get:Input abstract val versionCode: Property<Int>
+    @get:Input abstract val requireCommit: Property<Boolean>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val sha = commit.get()
+        if (requireCommit.get() && !Regex("[0-9a-f]{40}").matches(sha)) {
+            throw GradleException("Release-gated build needs OWNTV_BUILD_COMMIT (or GITHUB_SHA) set to the full 40-character commit SHA; got '$sha'.")
+        }
+        fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        val json = listOf(
+            "schemaVersion" to "1",
+            "commit" to q(sha),
+            "brand" to q(brand.get()),
+            "buildType" to q(buildType.get()),
+            "applicationId" to q(applicationId.get()),
+            "versionName" to q(versionName.get()),
+            "versionCode" to versionCode.get().toString(),
+            "releaseGate" to requireCommit.get().toString(),
+        ).joinToString(",\n", "{\n", "\n}\n") { "  ${q(it.first)}: ${it.second}" }
+        val dir = outputDir.get().asFile
+        dir.mkdirs()
+        dir.resolve("owntv-build-info.json").writeText(json)
+    }
+}
+
 // Load local.properties for the Pushwoosh Device API Token (not committed).
 val localProperties = Properties().apply {
     val f = rootProject.file("local.properties")
@@ -756,6 +797,28 @@ androidComponents {
             stamp.set(layout.buildDirectory.file("brandFeatures/${variant.name}.txt"))
         }
         tasks.matching { it.name == "pre${variantName}Build" }.configureEach { dependsOn(verify) }
+    }
+
+    // FOUR-BRAND-FEATURE-PARITY (BP3): every APK carries assets/owntv-build-info.json (source commit, brand, package,
+    // version) so the release workflow and .github/scripts/brand_release.py can prove that the four brand APKs of a
+    // release come from the same commit and version. Not a BuildConfig field: nothing in the app reads it.
+    onVariants { variant ->
+        val brand = variant.productFlavors.find { it.first == "brand" }?.second ?: ""
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val output = variant.outputs.first()
+        val buildInfo = tasks.register<GenerateBuildInfo>("generateBuildInfo$variantName") {
+            group = "build"
+            description = "Writes assets/owntv-build-info.json for ${variant.name}."
+            commit.set(buildCommit)
+            this.brand.set(brand)
+            buildType.set(variant.buildType ?: "")
+            applicationId.set(variant.applicationId)
+            versionName.set(output.versionName.map { it ?: "" }.orElse(""))
+            versionCode.set(output.versionCode.map { it ?: 0 }.orElse(0))
+            requireCommit.set(brandFeatureReleaseGate)
+            outputDir.set(layout.buildDirectory.dir("generated/buildInfo/${variant.name}"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(buildInfo, GenerateBuildInfo::outputDir)
     }
 
     // Disable google-services tasks for variants without Pushwoosh to prevent "missing JSON" errors.

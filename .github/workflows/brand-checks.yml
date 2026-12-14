@@ -1,0 +1,139 @@
+name: Four-brand checks
+
+# Reusable (workflow_call only). Unit tests and lint for ALL FOUR brands, one matrix leg per brand, plus the
+# release-configuration self-test. Called by android.yml (pushes, pull requests, tags, manual runs) and by
+# release-four-brands.yml. Before BP3 the checks ran for goat only on every non-manual event
+# (FOUR-BRAND-PARITY-AUDIT PARITY-RC-4). See docs/brand-release-workflow.md.
+#
+# The legs run in parallel, so wall-clock time stays close to the old single-brand job; fail-fast is off so a
+# failure in one brand still reports the other three.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  release-tooling:
+    name: Release configuration self-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: brand-release.json agrees with the build script and verify-rc-apk.sh
+        run: python3 .github/scripts/brand_release.py selftest
+
+  unit-and-lint:
+    name: Unit tests + lint (${{ matrix.brand }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: [ goat, allaccess, fivestar, supreme ]
+    env:
+      BRAND: ${{ matrix.brand }}
+      PUSHWOOSH_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_DEVICE_API_TOKEN }}
+      PUSHWOOSH_GOAT_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_GOAT_DEVICE_API_TOKEN }}
+      PUSHWOOSH_5STAR_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_5STAR_DEVICE_API_TOKEN }}
+      PUSHWOOSH_SUPREME_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_SUPREME_DEVICE_API_TOKEN }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK and accept licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/tools/bin/sdkmanager" \
+            "sdkmanager"; do
+            if command -v "$candidate" >/dev/null 2>&1 || [ -f "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager executable not found on runner"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          for d in platforms/android-36 build-tools/36.0.0 platform-tools; do
+            [ -d "$SDK_ROOT/$d" ] || { echo "::error::$d missing after installation"; exit 1; }
+          done
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+      - name: Validate Supabase secrets presence
+        run: |
+          [ -n "$SUPABASE_URL" ] || { echo "::error::SUPABASE_URL secret is unavailable or empty"; exit 1; }
+          [ -n "$SUPABASE_ANON_KEY" ] || { echo "::error::SUPABASE_ANON_KEY secret is unavailable or empty"; exit 1; }
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Reconstruct and validate the brand's google-services.json
+        id: firebase-json
+        env:
+          GOAT_JSON_B64: ${{ secrets.GOAT_GOOGLE_SERVICES_JSON }}
+          ALLACCESS_JSON_B64: ${{ secrets.ALLACCESS_GOOGLE_SERVICES_JSON }}
+          FIVESTAR_JSON_B64: ${{ secrets.FIVESTAR_GOOGLE_SERVICES_JSON }}
+          SUPREME_JSON_B64: ${{ secrets.SUPREME_GOOGLE_SERVICES_JSON }}
+        run: |
+          case "$BRAND" in
+            goat)      JSON_B64="$GOAT_JSON_B64";      PKG="tv.own.owntv" ;;
+            allaccess) JSON_B64="$ALLACCESS_JSON_B64"; PKG="tv.allaccess.app" ;;
+            fivestar)  JSON_B64="$FIVESTAR_JSON_B64";  PKG="tv.fivestar.ultra" ;;
+            supreme)   JSON_B64="$SUPREME_JSON_B64";   PKG="tv.supreme.app" ;;
+            *) echo "::error::unknown brand $BRAND"; exit 1 ;;
+          esac
+          [ -n "$JSON_B64" ] || { echo "::error::Google Services JSON secret for $BRAND is unavailable or empty"; exit 1; }
+          mkdir -p "app/src/$BRAND"
+          printf '%s' "$JSON_B64" | base64 -d > "app/src/$BRAND/google-services.json" || {
+            echo "::error::Google Services JSON secret for $BRAND is not valid base64"; exit 1; }
+          cp "app/src/$BRAND/google-services.json" app/google-services.json
+          PKG="$PKG" python3 - <<'PY'
+          import json, os
+          pkg = os.environ["PKG"]
+          for path in ("app/google-services.json", f"app/src/{os.environ['BRAND']}/google-services.json"):
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              assert isinstance(data, dict), f"{path}: root must be an object"
+              assert pkg in json.dumps(data), f"{path} does not contain package {pkg}"
+          print(f"Firebase config validated for {pkg}")
+          PY
+
+      # One variant per brand: standard+debug is the variant the JVM tests are written against; the ABI flavors
+      # differ only in packaged native libs. BrandFeatureManifestTest runs in every leg against that brand's
+      # BuildConfig.
+      - name: Unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew "testStandard${BRAND^}DebugUnitTest" --no-configuration-cache --stacktrace
+
+      # abortOnError = true in app/build.gradle.kts, so a lint error fails the leg.
+      - name: Lint
+        if: success() || (failure() && steps.firebase-json.outcome == 'success')
+        run: ./gradlew "lintStandard${BRAND^}Debug" --no-configuration-cache --stacktrace
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-reports-${{ matrix.brand }}
+          path: |
+            app/build/reports/tests/**
+            app/build/reports/lint-results-*.html
+            app/build/reports/lint-results-*.txt
+          if-no-files-found: warn

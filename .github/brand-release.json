@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "about": "Four-brand release identity (FOUR-BRAND-FEATURE-PARITY, BP3). Read by .github/scripts/brand_release.py and the release workflows. Certificate pins are the public SHA-256 fingerprints of each brand's published production signing certificate (not secrets); they must equal the pins in .github/scripts/verify-rc-apk.sh, which `brand_release.py selftest` checks. Process: docs/brand-release-workflow.md.",
+  "repo": "retro0215/GoatTV",
+  "brands": ["goat", "allaccess", "fivestar", "supreme"],
+  "latestBrand": "goat",
+  "identity": {
+    "goat": {
+      "package": "tv.own.owntv",
+      "tagPrefix": "v",
+      "assetPrefix": "GoatTV",
+      "releaseName": "GoatTV",
+      "certSha256": "fd5f1a7ca403ecf7859744d4e3c4a7578f945ea720b4947be2a24efc5e706528"
+    },
+    "allaccess": {
+      "package": "tv.allaccess.app",
+      "tagPrefix": "allaccess-v",
+      "assetPrefix": "AllAccess",
+      "releaseName": "AllAccess",
+      "certSha256": "f91dae1290d62bcc3cb12968e08f775b75dacd825bc42736ad3369d75829c392"
+    },
+    "fivestar": {
+      "package": "tv.fivestar.ultra",
+      "tagPrefix": "5star-v",
+      "assetPrefix": "5Star-Ultra",
+      "releaseName": "5Star Ultra",
+      "certSha256": "de6dfddaf31a831b4ddc5d70107ee3b2523d7fc7f6173d3da295893f62c3832a"
+    },
+    "supreme": {
+      "package": "tv.supreme.app",
+      "tagPrefix": "supreme-v",
+      "assetPrefix": "Supreme-TV",
+      "releaseName": "Supreme TV",
+      "certSha256": "9c1fda1cd1c8e1082506ed4e535b276cd12201593dda3dd30d9f58ed87d576a2"
+    }
+  }
+}

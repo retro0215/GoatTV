@@ -4,8 +4,9 @@ name: Release notes from CHANGELOG_APP
 # (the minimal, bullet-only changelog). The in-app updater reads the latest release body, so a
 # user updating from ANY older version sees exactly this version's short notes.
 #
-# Tag builds already set the same body in android.yml — a release published by GITHUB_TOKEN does
-# not trigger this workflow. This job covers releases published by hand from the GitHub UI.
+# release-four-brands.yml (BP3) already sets the same body when it publishes the four brands — a release
+# published by GITHUB_TOKEN does not trigger this workflow. This job covers releases published by hand from
+# the GitHub UI. (Before BP3 the tag builds in android.yml set the body.)
 
 on:
   release:
