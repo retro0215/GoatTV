@@ -99,3 +99,61 @@ fun matchSportsSections(name: String): List<SportsSection> {
     val parts = name.split(LEAGUE_SEPARATOR).mapNotNull { matchSportsSection(it) }.distinct()
     return if (parts.size > 1) parts else listOfNotNull(matchSportsSection(name))
 }
+
+/**
+ * Placeholder channels on the league shelves (owner 14 Dec 2026). Providers keep numbered event channels that carry
+ * nothing between events and say so in the name: "Disney+ Events 432: NO EVENT", "MAX UK 33: NO EVENT", "LOI GAME 07:
+ * NO EVENT" (2026-10-01 provider capture), also "NO GAME" / "OFFLINE". The same channel names its event when it has one
+ * ("Disney+ Events 189: Cincinnati Reds vs. Milwaukee Brewers @ Sep 12 6:00PM ET"), so the rule is a pure function of
+ * what the channel says now and the channel comes back by itself.
+ *
+ * Conservative by construction:
+ *  - only an explicit marker hides a channel ([MARKER]: NO EVENT(S), NO GAME(S), NO MATCH(ES), NO LIVE EVENT, OFFLINE);
+ *    "no current programme" or an unknown name never does;
+ *  - event information wins over a marker: teams ("vs", "v", "@") or a time in the name, or a current / upcoming guide
+ *    programme that is not itself a placeholder, keeps the channel (an upcoming broadcast is never hidden because its
+ *    event has not started);
+ *  - a channel whose name says nothing either way is hidden only when it HAS guide programmes now / ahead and every
+ *    one of them is a placeholder.
+ * League shelves only: Live TV lists are never filtered by this.
+ */
+object SportsChannelPlaceholder {
+    private val MARKER = Regex("\\b(?:NO (?:LIVE )?(?:EVENTS?|GAMES?|MATCH(?:ES)?)|OFFLINE)\\b")
+    private val TEAMS = Regex("\\s(?:VS?\\.?|@)\\s")
+    private val TIME = Regex("\\b\\d{1,2}:\\d{2}\\b|\\b\\d{1,2}\\s?(?:AM|PM)\\b")
+
+    /** [text] names an event: two sides ("vs", "v", "@") or a time of day. */
+    fun hasEventInfo(text: String): Boolean {
+        val upper = " " + text.uppercase() + " "
+        return TEAMS.containsMatchIn(upper) || TIME.containsMatchIn(upper)
+    }
+
+    /** [text] carries an explicit placeholder marker and no event information. */
+    fun isPlaceholderText(text: String): Boolean {
+        val clean = text.uppercase().replace(Regex("[^A-Z0-9:@ ]"), " ").replace(Regex("\\s+"), " ")
+        return MARKER.containsMatchIn(clean) && !hasEventInfo(text)
+    }
+
+    /**
+     * True when the channel is a placeholder to keep off the league shelves now. [guideTitles]: its current and upcoming
+     * guide programme titles (empty when it has no guide).
+     */
+    fun isPlaceholder(name: String, guideTitles: List<String> = emptyList()): Boolean {
+        if (hasEventInfo(name)) return false
+        val guide = guideTitles.filter { it.isNotBlank() }
+        val guideNamesSomething = guide.any { !isPlaceholderText(it) }
+        if (isPlaceholderText(name)) return !guideNamesSomething
+        return guide.isNotEmpty() && !guideNamesSomething
+    }
+
+    /** [rows] without placeholder channels; a shelf left empty is dropped. */
+    fun filter(rows: List<SportsSectionData>, guideTitles: (ChannelEntity) -> List<String> = { emptyList() }): List<SportsSectionData> =
+        rows.mapNotNull { s ->
+            val kept = s.channels.filterNot { isPlaceholder(it.name, guideTitles(it)) }
+            when {
+                kept.isEmpty() -> null
+                kept.size == s.channels.size -> s
+                else -> s.copy(channels = kept)
+            }
+        }
+}

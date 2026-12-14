@@ -1190,13 +1190,20 @@
 1	log	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	cold_start
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	resume
+6	technical	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	[^A-Z0-9:@ ]
+1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\b(?:NO (?:LIVE )?(?:EVENTS?|GAMES?|MATCH(?:ES)?)|OFFLINE)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\b\\d{1,2}:\\d{2}\\b|\\b\\d{1,2}\\s?(?:AM|PM)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\s(?:VS?\\.?|@)\\s
 1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\s*(?:&|/|\\+|,|\\bAND\\b)\\s*
+2	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\s+
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/SportsScreen.kt	boxing
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/SportsScreen.kt	channels:
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/SportsScreen.kt	mma
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/SportsScreen.kt	soccer
 1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	Sports rows unavailable
 1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	SportsChannels
+1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	guide unavailable for placeholder channels
 1	log	app/src/main/java/tv/own/owntv/features/sports/SportsViewModel.kt	profile playlists unavailable — Sports channels stay hidden
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnGameCenter.kt	/
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnGameCenter.kt	SportsGameCenter

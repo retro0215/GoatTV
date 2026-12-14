@@ -7,7 +7,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -23,6 +25,7 @@ import tv.own.owntv.core.content.LiveChannelAccess
 import tv.own.owntv.core.content.LiveChannelAccessReader
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
+import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.SourceRepository
@@ -35,6 +38,8 @@ class SportsViewModel(
     private val sourceRepository: SourceRepository,
     private val settings: SettingsRepository,
     accessReader: LiveChannelAccessReader,
+    /** Guide data for placeholder channels ([SportsChannelPlaceholder]); null = names only (tests). */
+    private val epgDao: EpgDao? = null,
 ) : ViewModel() {
 
     /**
@@ -134,13 +139,56 @@ class SportsViewModel(
                             buildSportsSections(categories.map { it.id to it.name }) { id ->
                                 channelDao.getChannelsByCategory(id, Int.MAX_VALUE)
                             }
-                        }
+                        }.flatMapLatest { rows -> withoutPlaceholders(rows, sourceIds) }
                     }
                 }
             }
 
+    /**
+     * League shelves without placeholder channels ("… : NO EVENT", [SportsChannelPlaceholder]). By name alone without a
+     * guide; with one, the channels' current / upcoming programmes are read again every [GUIDE_RECHECK_MS], so a channel
+     * comes back when its guide names an event (its name changes come with the playlist's own refresh).
+     */
+    private fun withoutPlaceholders(rows: List<SportsSectionData>, sourceIds: List<Long>): Flow<List<SportsSectionData>> {
+        val dao = epgDao ?: return flowOf(SportsChannelPlaceholder.filter(rows))
+        return flow {
+            while (true) {
+                val titles = try {
+                    guideTitles(dao, rows, sourceIds, System.currentTimeMillis())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "guide unavailable for placeholder channels", e)
+                    emptyMap()
+                }
+                emit(SportsChannelPlaceholder.filter(rows) { ch -> ch.epgChannelId?.let { titles[ch.sourceId to it] }.orEmpty() })
+                delay(GUIDE_RECHECK_MS)
+            }
+        }.distinctUntilChanged()
+    }
+
+    /** Current and upcoming (next [GUIDE_AHEAD_MS]) programme titles per (source, guide id) of the shelves' channels. */
+    private suspend fun guideTitles(dao: EpgDao, rows: List<SportsSectionData>, sourceIds: List<Long>, now: Long): Map<Pair<Long, String>, List<String>> {
+        val keys = rows.asSequence().flatMap { it.channels.asSequence() }.mapNotNull { it.epgChannelId?.takeIf(String::isNotBlank) }.toSet()
+        if (keys.isEmpty()) return emptyMap()
+        val out = HashMap<Pair<Long, String>, MutableList<Pair<Long, String>>>()
+        for (chunk in keys.chunked(GUIDE_KEYS_PER_QUERY)) {
+            for (p in dao.programmesStartingIn(sourceIds, chunk, now - GUIDE_BEHIND_MS, now + GUIDE_AHEAD_MS)) {
+                if (p.stopMs <= now) continue
+                out.getOrPut(p.sourceId to p.epgChannelId) { ArrayList() } += p.startMs to p.title
+            }
+        }
+        return out.mapValues { (_, v) -> v.sortedBy { it.first }.map { it.second } }
+    }
+
     private companion object {
         const val TAG = "SportsChannels"
+        const val GUIDE_RECHECK_MS = 5 * 60_000L
+        /** A programme running now started at most this long ago (a long event broadcast). */
+        const val GUIDE_BEHIND_MS = 12 * 3_600_000L
+        const val GUIDE_AHEAD_MS = 12 * 3_600_000L
+        /** SQLite's bound-argument limit, with room for the source ids. */
+        const val GUIDE_KEYS_PER_QUERY = 500
     }
 }
 

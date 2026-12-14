@@ -3529,7 +3529,6 @@
 1	app/src/main/java/tv/own/owntv/features/shell/components/TopBar.kt	snow
 1	app/src/main/java/tv/own/owntv/features/shell/components/TopBar.kt	sunny
 1	app/src/main/java/tv/own/owntv/features/shell/components/TopBar.kt	thunder
-2	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\0
 1	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	AMERICAN
 1	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	BELLATOR
 1	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	BOXING
@@ -3573,7 +3572,6 @@
 1	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	W N B A
 2	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	WNBA
 1	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	[^A-Z0-9 ]
-1	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\s+
 1	app/src/main/java/tv/own/owntv/features/subtitles/SubtitleSearchViewModel.kt	ai_translated
 1	app/src/main/java/tv/own/owntv/features/subtitles/SubtitleSearchViewModel.kt	attributes
 1	app/src/main/java/tv/own/owntv/features/subtitles/SubtitleSearchViewModel.kt	data
