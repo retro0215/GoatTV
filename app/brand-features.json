@@ -139,6 +139,7 @@
       "TUTORIALS_STAGING_URL": "Debug-only staging catalog.",
       "TUTORIALS_STAGING_ANON_KEY": "Debug-only staging catalog.",
       "SPEED_TEST_BASE_URL": "Diagnostic Center speed-test host; the same for all brands.",
+      "SPORTS_API_BASE_URL": "Sports backend host; the same for all brands. Only GoatTV Test may point it at a loopback test backend (-Powntv.sportsTestBaseUrl).",
       "TMDB_EDGE_KEY": "Metadata edge key when configured; the same for all brands."
     },
     "other": [
