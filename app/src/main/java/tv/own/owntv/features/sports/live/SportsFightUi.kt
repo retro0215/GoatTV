@@ -140,7 +140,8 @@ private fun FighterLine(fighter: SportsFighter, winner: Boolean, size: Dp) {
 /** The fighter's initials on the shared Sports badge (colour from the fighter id). */
 @Composable
 fun FighterBadge(fighter: SportsFighter, size: Dp) {
-    // The shared Sports badge with the fighter's initials (no flag request: person images carry no approval hint).
+    // The shared Sports badge with the fighter's initials; the flag image (SportsArtworkPolicy.personImageUrl, SERVED mode:
+    // ESPN artwork authorized 14 Dec 2026) replaces it once loaded.
     SportsPersonBadge(
         id = fighter.id,
         name = fighter.name,

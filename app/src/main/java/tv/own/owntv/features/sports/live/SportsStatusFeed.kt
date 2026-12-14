@@ -53,6 +53,8 @@ data class NativeCompetitor(
     val record: String? = null,
     /** Points per period as stated (played games only); empty when not stated. */
     val lineScores: List<String?> = emptyList(),
+    /** ESPN team logo (`team.logo` / `team.logos[0].href`), a.espncdn.com only; the badge is the fallback. */
+    val logoUrl: String? = null,
 )
 
 /**
@@ -80,6 +82,10 @@ data class NativeSportsMatch(
      * discover or link games (it lacks broadcasts).
      */
     val cachedAtMs: Long? = null,
+    /** `competitions[0].venue.fullName` when stated. */
+    val venue: String? = null,
+    /** `competitions[0].notes[].headline` (bowl / playoff / tournament note) when stated. */
+    val title: String? = null,
 ) {
     companion object {
         const val MAX_BROADCASTS = 8

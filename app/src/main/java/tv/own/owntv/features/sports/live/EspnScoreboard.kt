@@ -137,6 +137,7 @@ internal object EspnScoreboard {
                 score = if (scored) text(o, "score", 12) else null,
                 record = recordOf(o.optJSONArray("records")),
                 lineScores = if (scored) lineScoresOf(o.optJSONArray("linescores")) else emptyList(),
+                logoUrl = teamLogoOf(team),
             )
             val side = text(team, "id", 32) to competitor
             when (text(o, "homeAway", 8)) {
@@ -158,7 +159,25 @@ internal object EspnScoreboard {
             away = a.second,
             updatedAtMs = fetchedAtMs,
             broadcasts = broadcastsOf(c),
+            venue = c.optJSONObject("venue")?.let { text(it, "fullName", MAX_TEXT) }?.takeIf { !CONTROL.containsMatchIn(it) },
+            title = noteOf(c),
         )
+    }
+
+    /** The first `notes[].headline` ("College Football Playoff Semifinal at the Orange Bowl", "NLWC - Game 2"). */
+    internal fun noteOf(c: JSONObject): String? {
+        val notes = c.optJSONArray("notes") ?: return null
+        for (i in 0 until minOf(notes.length(), 5)) {
+            val h = notes.optJSONObject(i)?.let { text(it, "headline", MAX_TEXT) } ?: continue
+            if (!CONTROL.containsMatchIn(h)) return h
+        }
+        return null
+    }
+
+    /** ESPN's team logo: `team.logo`, else `team.logos[0].href`; https://a.espncdn.com/ only (like the league logo). */
+    internal fun teamLogoOf(team: JSONObject): String? {
+        val raw = text(team, "logo", MAX_LOGO_URL) ?: team.optJSONArray("logos")?.optJSONObject(0)?.let { text(it, "href", MAX_LOGO_URL) }
+        return raw?.takeIf { it.startsWith(LEAGUE_LOGO_HOST) && it.none { c -> c.isWhitespace() || c.isISOControl() } }
     }
 
     /**

@@ -5,9 +5,10 @@ data class SportsDirectoryTeam(val leagueId: String, val team: SportsTeam)
 
 /**
  * Team identity (and with it the artwork) for device-discovered games (P1-d), from OUR backend's team directory
- * (`GET /sports/teams?league=` and, for long college lists, `?q=&league=`). No third-party image source: the logo is
- * whatever `logoUrl` the backend serves for that team (null stays null → abbreviation fallback), never a URL built on
- * the device, so a later backend switch to approved artwork flows through unchanged.
+ * (`GET /sports/teams?league=` and, for long college lists, `?q=&league=`). The logo is the `logoUrl` the backend serves
+ * for that team; when the backend has none (or no team matches), the device game keeps ESPN's scoreboard logo
+ * (a.espncdn.com only; owner 14 Dec 2026: ESPN artwork authorized), and the badge stays the fallback. Never a URL built
+ * on the device.
  *
  * Identity rule ([match]): same league scope AND exactly one directory team with the SAME identity
  * ([SportsStatusOverlay.teamIdentity]: normalized full names equal, or abbreviation AND short name both equal; never an
@@ -89,7 +90,7 @@ class SportsTeamDirectory internal constructor(
         if (t.id != null) return t
         val d = match(t, pool) ?: return t
         // The backend record's identity and artwork; the device keeps its own names and live score.
-        return t.copy(id = d.id, abbreviation = t.abbreviation ?: d.abbreviation, logoUrl = d.logoUrl, logoApproved = d.logoApproved, paletteIndex = d.paletteIndex, artAbbreviation = d.artAbbreviation ?: d.abbreviation)
+        return t.copy(id = d.id, abbreviation = t.abbreviation ?: d.abbreviation, logoUrl = d.logoUrl ?: t.logoUrl, logoApproved = d.logoApproved, paletteIndex = d.paletteIndex, artAbbreviation = d.artAbbreviation ?: d.abbreviation)
     }
 
     companion object {

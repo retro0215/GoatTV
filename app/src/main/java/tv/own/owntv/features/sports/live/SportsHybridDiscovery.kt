@@ -24,8 +24,11 @@ import kotlin.math.abs
  * included) hid the feed game, which hid live games behind stale or listing cards (EVENT-TIME-INVESTIGATION Q2).
  *
  * A device event: stable `dev_` id derived from league + provider event id (a moved start time keeps
- * the id), no channels of its own (detail actions = Close only), no broadcasts, priority 0 (never Popular).
- * Team ids and logos come only from the backend team directory ([SportsTeamDirectory]), never from the feed. Channels come only from the backend channel match ([SportsDiscoveryLinker]) and are
+ * the id), no channels of its own (detail actions = Close only), priority 0 (never Popular). Venue, title (bowl /
+ * playoff note) and the broadcasts ESPN lists come from the scoreboard (the backend event carried them before 2 Dec).
+ * Team ids come only from the backend team directory ([SportsTeamDirectory]); the team logo is the directory's when it
+ * has one, else ESPN's scoreboard logo (a.espncdn.com only; owner 14 Dec 2026: ESPN artwork authorized), the badge as
+ * the fallback. Channels come only from the backend channel match ([SportsDiscoveryLinker]) and are
  * verified locally before Watch / Select Channel / Multiscreen offer them. Game Center treats non-`evt_` ids
  * as unavailable without any request ([GameCenterApiSource]).
  */
@@ -140,15 +143,15 @@ internal object SportsHybridDiscovery {
         return SportsEvent(
             id = deviceEventId(m),
             leagueId = leagueId,
-            title = null,
+            title = m.title,
             away = if (scored) away.copy(score = SportsStatusOverlay.cleanScore(m.away.score)) else away,
             home = if (scored) home.copy(score = SportsStatusOverlay.cleanScore(m.home.score)) else home,
             startTimeMs = m.startTimeMs,
             status = status,
             statusDetail = if (status == SportsEventStatus.SCHEDULED) null else SportsStatusOverlay.cleanDetail(m.detail),
-            venueName = null,
+            venueName = m.venue,
             priority = 0,
-            broadcasts = emptyList(),
+            broadcasts = m.broadcasts.map { SportsBroadcast(it.name, "TV", marketName(it.market), null) },
             updatedAtMs = m.updatedAtMs,
             channels = emptyList(),
             fight = null,
@@ -173,6 +176,14 @@ internal object SportsHybridDiscovery {
         return straight != swapped
     }
 
+    /** The feed's market letter as the API's broadcast market (national when the feed does not say). */
+    private fun marketName(m: String?): String = when (m) {
+        "H" -> "HOME"
+        "A" -> "AWAY"
+        "R" -> "REGIONAL"
+        else -> "NATIONAL"
+    }
+
     private fun team(c: NativeCompetitor): SportsTeam? {
         val name = c.displayName.trim().take(MAX_NAME).takeIf { it.isNotEmpty() } ?: return null
         return SportsTeam(
@@ -180,7 +191,7 @@ internal object SportsHybridDiscovery {
             name = name,
             shortName = c.shortDisplayName?.trim()?.take(MAX_NAME)?.takeIf { it.isNotEmpty() },
             abbreviation = c.abbreviation?.trim()?.take(MAX_NAME)?.takeIf { it.isNotEmpty() },
-            logoUrl = null,
+            logoUrl = c.logoUrl,
             score = null,
         )
     }
