@@ -76,6 +76,7 @@ internal object SportsApiParser {
                 gender = o.optStringOrNull("gender"),
                 logoUrl = o.optStringOrNull("logoUrl")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
                 logoApproved = logoApproved(o),
+                dataState = SportsLeagueDataState.parse(o.optStringOrNull("dataState")),
             )
         }
         return out.sortedWith(compareBy<SportsLeague> { it.order }.thenBy { it.id })

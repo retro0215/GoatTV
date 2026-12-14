@@ -131,14 +131,16 @@ class SportsParityRepairTest {
         assertTrue(rows.single().isEmptyLeague)
     }
 
-    @Test fun theEmptyRowIsLocalizedAndNotFocusable() {
+    // 14 Dec (owner-approved fix): the non-focusable empty row was never scrolled into view on the onn, so empty
+    // leagues were unreachable. The row now holds exactly one focusable status card; see SportsEmptyLeagueAccessTest.
+    @Test fun theEmptyRowIsLocalizedAndReachable() {
         val strings = java.io.File("src/main/res/values/strings.xml").readText()
         assertTrue(strings.contains("<string name=\"sports_league_no_games\">No games scheduled</string>"))
         assertTrue(strings.contains("<string name=\"sports_source_tv_listings\">Schedule from TV listings</string>"))
         val ui = java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsEventUi.kt").readText()
         val row = ui.substringAfter("fun SportsEmptyLeagueRow(").substringBefore("\n}\n")
         assertTrue(row.contains("R.string.sports_league_no_games"))
-        listOf("focusable", "FocusableSurface", "focusRequester", "clickable", "onClick").forEach { assertFalse(it, row.contains(it)) }
+        assertEquals("exactly one focusable card", 1, Regex("FocusableSurface\\(").findAll(row).count())
     }
 
     // ---- requirement 4: team identity + artwork from the backend directory ------------------------------------

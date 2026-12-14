@@ -25,7 +25,26 @@ data class SportsLeague(
     val logoUrl: String? = null,
     /** True only when the backend marks the league logo's source approved; else the in-app league badge only. */
     val logoApproved: Boolean = false,
+    /**
+     * Whether the backend's own data for this league is current (`dataState` in /sports/home). An empty league
+     * says "No games scheduled" only when this is not [SportsLeagueDataState.UNAVAILABLE]: a failed or stale
+     * synchronization is shown as unavailable, never as an empty schedule.
+     */
+    val dataState: SportsLeagueDataState = SportsLeagueDataState.UNKNOWN,
 )
+
+/** Backend data health of one league. UNKNOWN = not reported (older backend, or no monitor verdict). */
+enum class SportsLeagueDataState {
+    OK, UNAVAILABLE, UNKNOWN;
+
+    companion object {
+        fun parse(raw: String?): SportsLeagueDataState = when (raw?.trim()?.lowercase()) {
+            "ok" -> OK
+            "unavailable" -> UNAVAILABLE
+            else -> UNKNOWN
+        }
+    }
+}
 
 @Immutable
 data class SportsTeam(

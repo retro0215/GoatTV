@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -213,13 +214,21 @@ fun SportsRowHeader(title: String, subtitle: String? = null, prominent: Boolean 
 }
 
 /**
- * An enabled league (or grouped sport) with no games right now (P0-c): its header and a localized "No games
- * scheduled" line. Nothing in it is focusable, so D-pad Up / Down moves straight to the neighbouring rows and focus
- * can never be trapped on an empty row.
+ * An enabled league (or grouped sport) with no games right now (P0-c): its header (league badge kept) and ONE
+ * focusable status card. Before, nothing here was focusable, so focus-driven scrolling skipped the row and it was
+ * never on screen. The card takes focus like any card (D-pad Up / Down lands on it, the scroll brings it into view,
+ * Left / Right have nowhere to go), OK does nothing, and it never changes the sticky preview.
+ * The message follows [reason]: "No games scheduled" only when the data behind it is believed current.
  */
 @Composable
-fun SportsEmptyLeagueRow(section: SportsEventSection, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+fun SportsEmptyLeagueRow(
+    section: SportsEventSection,
+    reason: SportsEmptyReason,
+    onFocused: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OwnTVTheme.colors
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SportsRowHeader(
             title = section.title,
             subtitle = section.competitions.mapNotNull { SportsEventPresentation.competitionLabel(it) }
@@ -227,14 +236,38 @@ fun SportsEmptyLeagueRow(section: SportsEventSection, modifier: Modifier = Modif
                 ?.joinToString(stringResource(R.string.sports_list_separator)),
             league = section.league,
         )
-        Text(
-            text = stringResource(R.string.sports_league_no_games),
-            style = MaterialTheme.typography.bodyLarge,
-            color = OwnTVTheme.colors.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, top = 2.dp, bottom = 10.dp),
-        )
+        FocusableSurface(
+            onClick = {},
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .fillMaxWidth() // full width: in the D-pad beam from every column above and below
+                .height(EmptyLeagueCardHeight)
+                .onFocusChanged { if (it.isFocused) onFocused() }
+                .testTag("sports-empty-league:${section.key}"),
+            shape = CardShape,
+            unfocusedContainerColor = colors.card.copy(alpha = 0.55f),
+            focusedContainerColor = colors.card,
+            contentAlignment = Alignment.CenterStart,
+        ) { _ ->
+            Text(
+                text = stringResource(
+                    when (reason) {
+                        SportsEmptyReason.NO_GAMES -> R.string.sports_league_no_games
+                        SportsEmptyReason.UNAVAILABLE -> R.string.sports_league_unavailable
+                        SportsEmptyReason.PARTLY_UNAVAILABLE -> R.string.sports_league_partly_unavailable
+                    },
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
     }
 }
+
+private val EmptyLeagueCardHeight = 84.dp
 
 /** Popular Events: larger, cinematic matchup card. */
 @Composable

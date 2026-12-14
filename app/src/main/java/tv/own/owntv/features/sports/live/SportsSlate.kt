@@ -36,9 +36,15 @@ data class SportsEventSection(
     /** Sport groups: the competitions present in the row, in backend order (row subtitle). */
     val competitions: List<SportsLeague> = emptyList(),
 ) {
-    /** An enabled league / sport with no games right now: rendered as an empty state, never focusable (P0-c). */
+    /**
+     * An enabled league / sport with no games right now: rendered as an empty state (P0-c) — one focusable status
+     * card, so D-pad Up / Down lands on it and the screen scrolls it into view (it was unreachable before).
+     */
     val isEmptyLeague: Boolean get() = key != SportsSlateLogic.POPULAR_KEY && events.isEmpty()
 }
+
+/** Why an empty league row is empty (see [SportsSlateLogic.emptyReason]). */
+enum class SportsEmptyReason { NO_GAMES, UNAVAILABLE, PARTLY_UNAVAILABLE }
 
 internal object SportsSlateLogic {
 
@@ -191,6 +197,25 @@ internal object SportsSlateLogic {
      * "No games scheduled" line (nothing focusable, so D-pad moves straight past it). Empty rows follow the rows with
      * games, in the same preferred order. Without it (search), leagues with no events are omitted as before.
      */
+    /**
+     * What an empty league row says. "No games scheduled" is only claimed when the data behind it is believed
+     * current: the app's last refresh failed ([appStale]) or the backend marks the league's data UNAVAILABLE
+     * (failed / stale synchronization) → [SportsEmptyReason.UNAVAILABLE]. A sport group (Soccer) whose
+     * competitions are only partly unavailable → [SportsEmptyReason.PARTLY_UNAVAILABLE]. Unknown (an older
+     * backend, no monitor verdict) is not evidence of a failure, so it keeps "No games scheduled".
+     */
+    fun emptyReason(section: SportsEventSection, appStale: Boolean): SportsEmptyReason {
+        if (appStale) return SportsEmptyReason.UNAVAILABLE
+        val leagues = section.league?.let { listOf(it) } ?: section.competitions
+        if (leagues.isEmpty()) return SportsEmptyReason.NO_GAMES
+        val unavailable = leagues.count { it.dataState == SportsLeagueDataState.UNAVAILABLE }
+        return when {
+            unavailable == 0 -> SportsEmptyReason.NO_GAMES
+            unavailable == leagues.size -> SportsEmptyReason.UNAVAILABLE
+            else -> SportsEmptyReason.PARTLY_UNAVAILABLE
+        }
+    }
+
     fun sections(
         slate: SportsSlate,
         query: String,

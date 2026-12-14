@@ -700,8 +700,13 @@ private fun SportsEventsArea(
                 // Keyed by section so an inserted/removed row never re-creates (and unfocuses) the others.
                 key(section.key) {
                     if (section.isEmptyLeague) {
-                        // Not focusable: D-pad moves straight past it (no focus trap on an empty row).
-                        tv.own.owntv.features.sports.live.SportsEmptyLeagueRow(section)
+                        // One focusable status card: reachable by D-pad and scrolled into view; never a trap
+                        // (Left / Right have nowhere to go, Up / Down move on). Unavailable data is never "No games".
+                        tv.own.owntv.features.sports.live.SportsEmptyLeagueRow(
+                            section = section,
+                            reason = SportsSlateLogic.emptyReason(section, appStale = state.stale),
+                            onFocused = onFocused,
+                        )
                     } else {
                         SportsEventRow(
                             section = section,
