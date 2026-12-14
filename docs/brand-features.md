@@ -42,7 +42,7 @@ A feature that should really stay different for some brand becomes an `exception
 |---|---|---|
 | Configuration validation | `app/build.gradle.kts`, every Gradle run | malformed file; a shared feature with per-brand values; an experimental feature on for a non-primary brand or missing owner/reviewBy/promotion; an exception with no difference, reason or approval; a flag that is both feature and infrastructure |
 | `verifyBrandFeatures<Variant>` | before every variant build (`pre<Variant>Build`) | the variant's compiled BuildConfig booleans differ from the file (for example a flag set by hand in a flavor), or a BuildConfig boolean is not declared |
-| Release gate | `-Powntv.releaseGate=true` or `OWNTV_RELEASE_GATE=true` (release workflows, BP3) | any `experimental` feature; any `exception` with `releaseBlocking: true`; any `reviewBy` in the past |
+| Release gate | `-Powntv.releaseGate=true` or `OWNTV_RELEASE_GATE=true`: tag builds and signed RCs in `android.yml`, every build in `release-four-brands.yml` (BP3, see [brand-release-workflow.md](brand-release-workflow.md)) | any `experimental` feature; any `exception` with `releaseBlocking: true`; any `reviewBy` in the past |
 | `BrandFeatureManifestTest` | unit tests of every brand (and GoatTV Test) | this brand's BuildConfig differs from the file; an undeclared BuildConfig field; a hand-written feature flag in the build script; an undocumented exception or identity field |
 
 Feature tests assert through the test helper `core/brand/BrandFeatureManifest.kt`, never through text in `build.gradle.kts`.

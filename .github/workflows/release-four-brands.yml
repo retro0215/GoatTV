@@ -1,0 +1,463 @@
+name: Release (four brands)
+
+# FOUR-BRAND-FEATURE-PARITY, BP3. The ONLY workflow that publishes customer releases. It builds GoatTV, AllAccess,
+# 5Star Ultra and Supreme TV from ONE commit with ONE version, verifies them as a set, and publishes the four
+# GitHub Releases together, or none of them.
+#
+#   preflight   inputs, version scheme, commit == the dispatched ref, release configuration self-test, the four
+#               CHANGELOG_APP.md sections, tag set (all absent or all on this commit), version newer than every
+#               brand's published release.
+#   checks      unit tests + lint for all four brands (brand-checks.yml).
+#   build       one leg per brand: production-signed release APKs (arm + x86_64) with the brand feature release
+#               gate ON (-Powntv.releaseGate=true), versioned from the inputs, commit embedded in
+#               assets/owntv-build-info.json; verify-rc-apk.sh + brand_release.py verify-brand per leg.
+#   verify-set  all four brands together: same commit, same versionName/versionCode, package and pinned signer
+#               per brand, no debug certificate. Uploads the complete release set as one artifact.
+#   publish     only when publish=true AND the confirmation matches AND the `four-brand-release` environment
+#               approves (configure required reviewers on that environment). Creates the four tags on the
+#               commit if absent, creates four DRAFT releases (invisible to the updater), then publishes all four
+#               (GoatTV last, as "latest"), then downloads the published assets and re-verifies them
+#               (post-release). If that fails, the four releases are turned back into drafts.
+#
+# With publish=false (the default) this is a four-brand signed release candidate: artifacts only, no tag, no release.
+# Process, rollback and what each check enforces: docs/brand-release-workflow.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'versionName X.Y.Z (the same for all four brands)'
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode = X*10000 + Y*100 + Z'
+        required: true
+        type: string
+      commit:
+        description: 'Full 40-character SHA to release; must be the head of the branch this run is started on'
+        required: true
+        type: string
+      publish:
+        description: 'Publish the four GitHub Releases (false = build and verify only)'
+        required: true
+        default: false
+        type: boolean
+      confirm:
+        description: 'To publish, type exactly: publish <version_name>'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-four-brands
+  cancel-in-progress: false
+
+env:
+  VERSION_NAME_IN: ${{ inputs.version_name }}
+  VERSION_CODE_IN: ${{ inputs.version_code }}
+  COMMIT_IN: ${{ inputs.commit }}
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      version_name: ${{ steps.validate.outputs.version_name }}
+      version_code: ${{ steps.validate.outputs.version_code }}
+      commit: ${{ steps.validate.outputs.commit }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate inputs
+        id: validate
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION_NAME_IN" =~ ^(0|[1-9][0-9]*)\.([0-9]|[1-9][0-9])\.([0-9]|[1-9][0-9])$ ]]; then
+            echo "::error::version_name '$VERSION_NAME_IN' must be X.Y.Z with Y and Z in 0..99"; exit 1
+          fi
+          IFS='.' read -r MA MI PA <<< "$VERSION_NAME_IN"
+          EXPECTED=$(( MA * 10000 + MI * 100 + PA ))
+          if [[ "$VERSION_CODE_IN" != "$EXPECTED" ]]; then
+            echo "::error::version_code '$VERSION_CODE_IN' does not match $VERSION_NAME_IN (expected $EXPECTED)"; exit 1
+          fi
+          if [[ ! "$COMMIT_IN" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit must be a full 40-character lowercase SHA"; exit 1
+          fi
+          if [[ "$COMMIT_IN" != "$GITHUB_SHA" ]]; then
+            echo "::error::commit $COMMIT_IN is not the head of $GITHUB_REF_NAME ($GITHUB_SHA). Start the run on the branch whose head is the release commit."; exit 1
+          fi
+          if [[ "$PUBLISH" == "true" && "$CONFIRM" != "publish $VERSION_NAME_IN" ]]; then
+            echo "::error::publish=true needs confirm = 'publish $VERSION_NAME_IN'"; exit 1
+          fi
+          {
+            echo "version_name=$VERSION_NAME_IN"
+            echo "version_code=$VERSION_CODE_IN"
+            echo "commit=$COMMIT_IN"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Release configuration self-test
+        run: python3 .github/scripts/brand_release.py selftest
+
+      - name: Release notes exist for all four tags
+        run: |
+          set -euo pipefail
+          MISSING=0
+          for TAG in $(python3 .github/scripts/brand_release.py plan --version-name "$VERSION_NAME_IN" | python3 -c 'import json,sys; print(" ".join(b["tag"] for b in json.load(sys.stdin)["brands"].values()))'); do
+            if ! grep -Eq "^## ${TAG//./\\.}([[:space:]]|$)" CHANGELOG_APP.md; then
+              echo "::error::CHANGELOG_APP.md has no '## $TAG' section (the updater shows it as What's new)"
+              MISSING=1
+            fi
+          done
+          exit $MISSING
+
+      - name: Tag set is absent or complete on this commit
+        run: python3 .github/scripts/brand_release.py check-tags --version-name "$VERSION_NAME_IN" --commit "$COMMIT_IN"
+
+      - name: Version is newer than every brand's published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAGS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          FAIL=0
+          for PREFIX in v allaccess-v 5star-v supreme-v; do
+            BEST=0; BEST_TAG=""
+            while IFS= read -r TAG; do
+              V="${TAG#"$PREFIX"}"
+              [[ "$TAG" == "$PREFIX"* && "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+              IFS='.' read -r A B C <<< "$V"
+              CODE=$(( 10#$A * 10000 + 10#$B * 100 + 10#$C ))
+              if (( CODE > BEST )); then BEST=$CODE; BEST_TAG="$TAG"; fi
+            done <<< "$TAGS"
+            if (( BEST == 0 )); then
+              echo "::error::no published release found for prefix $PREFIX; refusing (fail closed)"; FAIL=1
+            elif (( VERSION_CODE_IN <= BEST )); then
+              echo "::error::$PREFIX$VERSION_NAME_IN ($VERSION_CODE_IN) is not newer than the published $BEST_TAG ($BEST)"; FAIL=1
+            else
+              echo "$PREFIX: published $BEST_TAG ($BEST) < $VERSION_CODE_IN"
+            fi
+          done
+          exit $FAIL
+
+  checks:
+    needs: preflight
+    uses: ./.github/workflows/brand-checks.yml
+    secrets: inherit
+
+  build:
+    needs: [ preflight, checks ]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true   # one failing brand means no release; stop the others
+      matrix:
+        brand: [ goat, allaccess, fivestar, supreme ]
+    env:
+      BRAND: ${{ matrix.brand }}
+      VERSION_NAME: ${{ needs.preflight.outputs.version_name }}
+      VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
+      OWNTV_BUILD_COMMIT: ${{ needs.preflight.outputs.commit }}
+      OWNTV_RELEASE_GATE: 'true'
+      PUSHWOOSH_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_DEVICE_API_TOKEN }}
+      PUSHWOOSH_GOAT_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_GOAT_DEVICE_API_TOKEN }}
+      PUSHWOOSH_5STAR_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_5STAR_DEVICE_API_TOKEN }}
+      PUSHWOOSH_SUPREME_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_SUPREME_DEVICE_API_TOKEN }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK and accept licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=""
+          for candidate in "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager" "sdkmanager"; do
+            if command -v "$candidate" >/dev/null 2>&1 || [ -f "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+          done
+          [ -n "$SDKMANAGER" ] || { echo "::error::sdkmanager executable not found on runner"; exit 1; }
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          for d in platforms/android-36 build-tools/36.0.0 platform-tools; do
+            [ -d "$SDK_ROOT/$d" ] || { echo "::error::$d missing after installation"; exit 1; }
+          done
+          echo "BT=$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_ENV"
+
+      - name: Validate Supabase secrets presence
+        run: |
+          [ -n "$SUPABASE_URL" ] || { echo "::error::SUPABASE_URL secret is unavailable or empty"; exit 1; }
+          [ -n "$SUPABASE_ANON_KEY" ] || { echo "::error::SUPABASE_ANON_KEY secret is unavailable or empty"; exit 1; }
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Reconstruct the brand's google-services.json
+        env:
+          GOAT_JSON_B64: ${{ secrets.GOAT_GOOGLE_SERVICES_JSON }}
+          ALLACCESS_JSON_B64: ${{ secrets.ALLACCESS_GOOGLE_SERVICES_JSON }}
+          FIVESTAR_JSON_B64: ${{ secrets.FIVESTAR_GOOGLE_SERVICES_JSON }}
+          SUPREME_JSON_B64: ${{ secrets.SUPREME_GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          case "$BRAND" in
+            goat)      JSON_B64="$GOAT_JSON_B64";      PKG="tv.own.owntv" ;;
+            allaccess) JSON_B64="$ALLACCESS_JSON_B64"; PKG="tv.allaccess.app" ;;
+            fivestar)  JSON_B64="$FIVESTAR_JSON_B64";  PKG="tv.fivestar.ultra" ;;
+            supreme)   JSON_B64="$SUPREME_JSON_B64";   PKG="tv.supreme.app" ;;
+          esac
+          [ -n "$JSON_B64" ] || { echo "::error::Google Services JSON secret for $BRAND is unavailable or empty"; exit 1; }
+          mkdir -p "app/src/$BRAND"
+          printf '%s' "$JSON_B64" | base64 -d > "app/src/$BRAND/google-services.json"
+          cp "app/src/$BRAND/google-services.json" app/google-services.json
+          grep -q "$PKG" app/google-services.json || { echo "::error::google-services.json does not contain $PKG"; exit 1; }
+
+      - name: Decode the brand's signing keystore (all four values required)
+        env:
+          GOAT_KS: ${{ secrets.KEYSTORE_BASE64 }}
+          GOAT_SP: ${{ secrets.KEYSTORE_PASSWORD }}
+          GOAT_KA: ${{ secrets.KEY_ALIAS }}
+          GOAT_KP: ${{ secrets.KEY_PASSWORD }}
+          FIVESTAR_KS: ${{ secrets.FIVESTAR_KEYSTORE_BASE64 }}
+          FIVESTAR_SP: ${{ secrets.FIVESTAR_KEYSTORE_PASSWORD }}
+          FIVESTAR_KA: ${{ secrets.FIVESTAR_KEY_ALIAS }}
+          FIVESTAR_KP: ${{ secrets.FIVESTAR_KEY_PASSWORD }}
+          ALLACCESS_KS: ${{ secrets.ALLACCESS_KEYSTORE_BASE64 }}
+          ALLACCESS_SP: ${{ secrets.ALLACCESS_KEYSTORE_PASSWORD }}
+          ALLACCESS_KA: ${{ secrets.ALLACCESS_KEY_ALIAS }}
+          ALLACCESS_KP: ${{ secrets.ALLACCESS_KEY_PASSWORD }}
+          SUPREME_KS: ${{ secrets.SUPREME_KEYSTORE_BASE64 }}
+          SUPREME_SP: ${{ secrets.SUPREME_KEYSTORE_PASSWORD }}
+          SUPREME_KA: ${{ secrets.SUPREME_KEY_ALIAS }}
+          SUPREME_KP: ${{ secrets.SUPREME_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          U="${BRAND^^}"
+          KS_VAR="${U}_KS"; SP_VAR="${U}_SP"; KA_VAR="${U}_KA"; KP_VAR="${U}_KP"
+          for v in "$KS_VAR" "$SP_VAR" "$KA_VAR" "$KP_VAR"; do
+            [ -n "${!v}" ] || { echo "::error::$BRAND production signing secret missing ($v); a release is never debug-signed"; exit 1; }
+          done
+          printf '%s' "${!KS_VAR}" | base64 -d > "$RUNNER_TEMP/$BRAND.keystore"
+          [ -s "$RUNNER_TEMP/$BRAND.keystore" ] || { echo "::error::$BRAND keystore secret is not valid base64"; exit 1; }
+          # Only the keystore PATH goes to GITHUB_ENV; passwords and alias reach Gradle through the build step's env.
+          # Variable names are the ones app/build.gradle.kts reads (goat uses the unprefixed ones).
+          if [ "$BRAND" = "goat" ]; then P=""; else P="${U}_"; fi
+          echo "${P}KEYSTORE_FILE=$RUNNER_TEMP/$BRAND.keystore" >> "$GITHUB_ENV"
+
+      - name: Build signed release APKs (release gate ON)
+        env:
+          OWNTV_EDGE_KEY: ${{ secrets.OWNTV_EDGE_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          FIVESTAR_KEYSTORE_PASSWORD: ${{ secrets.FIVESTAR_KEYSTORE_PASSWORD }}
+          FIVESTAR_KEY_ALIAS: ${{ secrets.FIVESTAR_KEY_ALIAS }}
+          FIVESTAR_KEY_PASSWORD: ${{ secrets.FIVESTAR_KEY_PASSWORD }}
+          ALLACCESS_KEYSTORE_PASSWORD: ${{ secrets.ALLACCESS_KEYSTORE_PASSWORD }}
+          ALLACCESS_KEY_ALIAS: ${{ secrets.ALLACCESS_KEY_ALIAS }}
+          ALLACCESS_KEY_PASSWORD: ${{ secrets.ALLACCESS_KEY_PASSWORD }}
+          SUPREME_KEYSTORE_PASSWORD: ${{ secrets.SUPREME_KEYSTORE_PASSWORD }}
+          SUPREME_KEY_ALIAS: ${{ secrets.SUPREME_KEY_ALIAS }}
+          SUPREME_KEY_PASSWORD: ${{ secrets.SUPREME_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew "assembleStandard${BRAND^}Release" "assembleX86_64${BRAND^}Release" \
+            -Powntv.releaseGate=true --no-configuration-cache --stacktrace
+
+      - name: Name the release assets
+        run: |
+          set -euo pipefail
+          PREFIX=$(python3 -c 'import json,os; print(json.load(open(".github/brand-release.json"))["identity"][os.environ["BRAND"]]["assetPrefix"])')
+          ARM=$(ls app/build/outputs/apk/standard${BRAND^}/release/*.apk | head -n1)
+          X86=$(ls app/build/outputs/apk/x86_64${BRAND^}/release/*.apk | head -n1)
+          mkdir -p "dist/$BRAND"
+          cp "$ARM" "dist/$BRAND/$PREFIX.apk"
+          cp "$ARM" "dist/$BRAND/$PREFIX-v$VERSION_NAME.apk"
+          cp "$X86" "dist/$BRAND/$PREFIX-x86_64-v$VERSION_NAME.apk"
+          ls -l "dist/$BRAND"
+
+      - name: Verify the brand's APKs (package, version, pinned signer, build-info)
+        run: |
+          set -euo pipefail
+          bash .github/scripts/verify-rc-apk.sh "$BRAND" "$VERSION_NAME" "$VERSION_CODE" dist/$BRAND/*.apk
+          python3 .github/scripts/brand_release.py verify-brand --brand "$BRAND" --build-tools "$BT" \
+            --version-name "$VERSION_NAME" --version-code "$VERSION_CODE" --commit "$OWNTV_BUILD_COMMIT" dist/$BRAND/*.apk
+
+      - name: Upload the brand's APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.brand }}
+          path: dist/${{ matrix.brand }}/*
+          if-no-files-found: error
+
+  verify-set:
+    needs: [ preflight, build ]
+    runs-on: ubuntu-latest
+    env:
+      VERSION_NAME: ${{ needs.preflight.outputs.version_name }}
+      VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
+      COMMIT: ${{ needs.preflight.outputs.commit }}
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+
+      - name: Download the four brands' APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: set
+
+      - name: Verify the four-brand release set
+        run: |
+          set -euo pipefail
+          BT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
+          if [ ! -x "$BT/aapt2" ]; then
+            SDKM="$(dirname "$BT")/../cmdline-tools/latest/bin/sdkmanager"
+            yes | "$SDKM" --licenses >/dev/null || true
+            "$SDKM" "build-tools;36.0.0"
+          fi
+          ARGS=()
+          for B in goat allaccess fivestar supreme; do
+            for F in set/release-$B/*.apk; do ARGS+=(--apk "$B=$F"); done
+          done
+          python3 .github/scripts/brand_release.py verify-set --mode release --build-tools "$BT" \
+            --version-name "$VERSION_NAME" --version-code "$VERSION_CODE" --commit "$COMMIT" \
+            --json-report set/verify-report.json "${ARGS[@]}"
+          (cd set && sha256sum release-*/*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Extract the four release notes
+        run: |
+          set -euo pipefail
+          mkdir -p set/notes
+          for TAG in v allaccess-v 5star-v supreme-v; do
+            T="$TAG$VERSION_NAME"
+            awk -v ver="$T" '
+              $0 ~ ("^## " ver "([ \t]|$)") { flag=1; next }
+              /^## / && flag { flag=0 }
+              flag { print }
+            ' CHANGELOG_APP.md | sed -e '/./,$!d' > "set/notes/$T.md"
+            [ -s "set/notes/$T.md" ] || { echo "::error::empty release notes for $T"; exit 1; }
+          done
+
+      - name: Upload the verified release set
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-set-${{ needs.preflight.outputs.version_name }}
+          path: set/
+          if-no-files-found: error
+
+  publish:
+    needs: [ preflight, verify-set ]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    environment: four-brand-release   # configure required reviewers on this environment (repo settings)
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ needs.preflight.outputs.version_name }}
+      VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
+      COMMIT: ${{ needs.preflight.outputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout (with tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download the verified release set
+        uses: actions/download-artifact@v4
+        with:
+          name: release-set-${{ needs.preflight.outputs.version_name }}
+          path: set
+
+      - name: Create the four tags on the release commit (if absent)
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          # Re-check now: the tag set may have changed since preflight.
+          python3 .github/scripts/brand_release.py check-tags --version-name "$VERSION_NAME" --commit "$COMMIT"
+          for TAG in v allaccess-v 5star-v supreme-v; do
+            T="$TAG$VERSION_NAME"
+            if ! git rev-parse -q --verify "refs/tags/$T" >/dev/null; then
+              gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$T" -f sha="$COMMIT" >/dev/null
+              echo "created tag $T -> $COMMIT"
+            fi
+          done
+          git fetch --tags --force
+          python3 .github/scripts/brand_release.py check-tags --version-name "$VERSION_NAME" --commit "$COMMIT" --require-present
+
+      - name: Create four draft releases, then publish all four together
+        run: |
+          set -Eeuo pipefail
+          PLAN=$(python3 .github/scripts/brand_release.py plan --version-name "$VERSION_NAME")
+          field() { python3 -c 'import json,sys; p=json.loads(sys.argv[1]); print(p["brands"][sys.argv[2]][sys.argv[3]])' "$PLAN" "$1" "$2"; }
+          CREATED=()
+          cleanup() {
+            echo "::error::release step failed; deleting the drafts created by this run (tags are kept)"
+            for T in "${CREATED[@]}"; do gh release delete "$T" --yes || true; done
+          }
+          trap cleanup ERR
+          for B in goat allaccess fivestar supreme; do
+            T=$(field "$B" tag)
+            if gh release view "$T" >/dev/null 2>&1; then
+              echo "::error::a release for $T already exists; refusing to publish over it"; false
+            fi
+          done
+          # 1) Drafts: the updater ignores drafts, so customers see nothing until step 2.
+          for B in goat allaccess fivestar supreme; do
+            T=$(field "$B" tag)
+            gh release create "$T" --verify-tag --draft --title "$(field "$B" releaseName)" \
+              --notes-file "set/notes/$T.md" set/release-$B/*.apk
+            CREATED+=("$T")
+          done
+          # 2) Publish: the three other brands first (never "latest"), GoatTV last as "latest", so the repo's
+          #    releases/latest is deterministic. Customers' updaters select by tag prefix, not by "latest".
+          for B in allaccess fivestar supreme; do
+            gh release edit "$(field "$B" tag)" --draft=false --latest=false
+          done
+          gh release edit "$(field goat tag)" --draft=false --latest
+          trap - ERR
+          echo "Published: $(for B in goat allaccess fivestar supreme; do printf '%s ' "$(field "$B" tag)"; done)"
+
+      - name: Post-release verification (download the published assets and re-verify)
+        run: |
+          set -euo pipefail
+          BT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/36.0.0"
+          if [ ! -x "$BT/aapt2" ]; then
+            SDKM="$(dirname "$BT")/../cmdline-tools/latest/bin/sdkmanager"
+            yes | "$SDKM" --licenses >/dev/null || true
+            "$SDKM" "build-tools;36.0.0"
+          fi
+          TAGS="v$VERSION_NAME,allaccess-v$VERSION_NAME,5star-v$VERSION_NAME,supreme-v$VERSION_NAME"
+          if ! python3 .github/scripts/brand_release.py post-release --tags "$TAGS" --expected-commit "$COMMIT" \
+                 --build-tools "$BT" --download-dir post-release --json-report post-release/report.json; then
+            echo "::error::post-release verification FAILED; turning all four releases back into drafts (hidden from the updater)"
+            for T in ${TAGS//,/ }; do gh release edit "$T" --draft=true || true; done
+            exit 1
+          fi
+
+      - name: Upload the post-release report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: post-release-${{ needs.preflight.outputs.version_name }}
+          path: post-release/report.json
+          if-no-files-found: ignore
