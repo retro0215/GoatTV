@@ -49,16 +49,30 @@ class EspnGameCenterTest {
 
     // ---- the summary client ---------------------------------------------------------------------------------
 
-    @Test fun aFinalSummaryIsAskedOnceAndCachedForTheSession() = runBlocking {
+    /**
+     * WAS: a final summary was asked once and cached for the session. P1-a (owner 14 Dec 2026, backend parity
+     * `finalConfirmMs`): it is asked ONCE more 90 min after the first final (ESPN completes box scores late), and an
+     * open Game Center is told when; after that it is cached for the session.
+     */
+    @Test fun aFinalSummaryIsReCheckedOnce90MinutesLaterThenCachedForTheSession() = runBlocking {
         val t = Espn { saved("nba") }
         val c = client(t)
         val first = c.summary(ref, evt) as EspnSummaryClient.Result.Got
         assertEquals(EspnSummary.Phase.FINAL, first.summary.phase)
         assertEquals(listOf("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401909452"), t.urls)
-        now += 6 * 3_600_000L
-        val again = c.summary(ref, dev) as EspnSummaryClient.Result.Got // another GoatTV id for the same game
+        assertEquals(90 * 60L, first.summary.dto.refreshAfterSeconds)
+        now += 60 * 60_000L
+        val cached = c.summary(ref, dev) as EspnSummaryClient.Result.Got // another GoatTV id for the same game
         assertEquals(1, t.urls.size)
-        assertEquals(dev, again.summary.dto.eventId)
+        assertEquals(dev, cached.summary.dto.eventId)
+        assertEquals(30 * 60L, cached.summary.dto.refreshAfterSeconds)
+        now += 31 * 60_000L // 91 min after the first final: the one re-check
+        val rechecked = c.summary(ref, evt) as EspnSummaryClient.Result.Got
+        assertEquals(2, t.urls.size)
+        assertEquals(null, rechecked.summary.dto.refreshAfterSeconds)
+        now += 6 * 3_600_000L
+        c.summary(ref, evt)
+        assertEquals("never again this session", 2, t.urls.size)
     }
 
     @Test fun aLiveSummaryIsReusedBrieflyThenAskedAgain() = runBlocking {

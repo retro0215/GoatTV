@@ -76,7 +76,11 @@ internal class EspnSummaryClient(
         data object None : Result
     }
 
-    private class Entry(val summary: EspnSummary.Converted, val atMs: Long)
+    /**
+     * [finalSinceMs]: when a FINAL summary of this game was first had; [confirmed]: the one re-check
+     * [FINAL_CONFIRM_MS] later has been made (ESPN completes box scores after the final; the backend did the same).
+     */
+    private class Entry(val summary: EspnSummary.Converted, val atMs: Long, val finalSinceMs: Long? = null, val confirmed: Boolean = false)
 
     private val mutex = Mutex()
     private val cache = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
@@ -96,7 +100,7 @@ internal class EspnSummaryClient(
         val key = ref.leagueId + "/" + ref.providerEventId
         val cached = cache[key]
         val known = SportsEspnRefs.rank(ref.state)
-        if (cached != null && reusable(cached, known, clock())) return@withLock Result.Got(retarget(cached.summary, eventId), cached.atMs)
+        if (cached != null && reusable(cached, known, clock())) return@withLock Result.Got(hinted(retarget(cached.summary, eventId), cached, clock()), cached.atMs)
         val url = EspnSummary.url(ref.leagueId, ref.providerEventId) ?: return@withLock Result.None
         val fallback = cached?.takeIf { rankOf(it.summary.phase) >= known }?.let { Result.Got(retarget(it.summary, eventId), it.atMs) } ?: Result.None
         settle()
@@ -119,9 +123,14 @@ internal class EspnSummaryClient(
             ?: return@withLock fallback.also { miss(ref, "unusable chars=${response.body.length}") }
         // Never replace a newer summary by an older one (an ESPN edge cache can lag a few seconds).
         if (cached != null && rankOf(converted.phase) < rankOf(cached.summary.phase)) return@withLock Result.Got(retarget(cached.summary, eventId), cached.atMs)
-        cache[key] = Entry(converted, now)
+        val entry = if (converted.phase != EspnSummary.Phase.FINAL) Entry(converted, now) else {
+            val since = cached?.finalSinceMs ?: now
+            // The re-check: a FINAL asked again at least FINAL_CONFIRM_MS after the first final is final for good.
+            Entry(converted, now, since, confirmed = cached?.finalSinceMs != null && now - since >= FINAL_CONFIRM_MS)
+        }
+        cache[key] = entry
         Log.d(TAG, "summary ${ref.leagueId} ${converted.phase} (requests=$requests)")
-        Result.Got(converted, now)
+        Result.Got(hinted(converted, entry, now), now)
     }
 
     fun clear() {
@@ -140,10 +149,19 @@ internal class EspnSummaryClient(
         val age = now - e.atMs
         if (age < 0) return false
         return when (phase) {
-            EspnSummary.Phase.FINAL -> true
+            // Reused until the one re-check FINAL_CONFIRM_MS after the first final, then for the session.
+            EspnSummary.Phase.FINAL -> e.confirmed || e.finalSinceMs == null || now - e.finalSinceMs < FINAL_CONFIRM_MS
             EspnSummary.Phase.LIVE -> age < LIVE_REUSE_MS
             EspnSummary.Phase.PREGAME, EspnSummary.Phase.OTHER -> age < PREGAME_REUSE_MS
         }
+    }
+
+    /** An unconfirmed FINAL tells an open Game Center when to ask again (the re-check); anything else is unchanged. */
+    private fun hinted(s: EspnSummary.Converted, e: Entry, now: Long): EspnSummary.Converted {
+        val since = e.finalSinceMs ?: return s
+        if (s.phase != EspnSummary.Phase.FINAL || e.confirmed) return s
+        val seconds = maxOf(60L, (since + FINAL_CONFIRM_MS - now + 999) / 1000)
+        return s.copy(dto = s.dto.copy(refreshAfterSeconds = seconds))
     }
 
     private fun retarget(s: EspnSummary.Converted, eventId: String): EspnSummary.Converted =
@@ -153,6 +171,8 @@ internal class EspnSummaryClient(
         private const val TAG = "SportsGameCenter"
         const val LIVE_REUSE_MS = 25_000L
         const val PREGAME_REUSE_MS = 10 * 60_000L
+        /** A final summary is asked once more this long after it was first had (backend `finalConfirmMs`). */
+        const val FINAL_CONFIRM_MS = 90 * 60_000L
         const val MAX_ENTRIES = 40
         /** With the preview's own settle and the backend answer first, about two seconds on a card before ESPN is asked. */
         const val SETTLE_MS = 1_200L
