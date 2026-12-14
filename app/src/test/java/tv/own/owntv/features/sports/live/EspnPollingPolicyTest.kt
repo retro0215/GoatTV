@@ -201,7 +201,7 @@ class EspnPollingPolicyTest {
     private val seven = setOf("ncaaf", "ncaab", "nfl", "nba", "wnba", "nhl", "mlb")
     private fun leagueOf(url: String) = EspnScoreboard.supportedLeagueIds.first { EspnScoreboard.url(EspnScoreboard.pathFor(it)!!, java.time.LocalDate.of(2026, 1, 1)).substringBefore("?") == url.substringBefore("?") }
 
-    @Test fun everyActiveTodayFirstFocusBreaksTiesInactiveLeaguesLast() = runBlocking {
+    @Test fun everyTodayFirstActiveBeforeInactiveThenRecentFinals() = runBlocking {
         var clock = ms("2026-12-06T10:30:00Z") // 05:30 ET: today, yesterday and tomorrow in the window
         val t = Counting { board() }
         var populating = true
@@ -216,11 +216,12 @@ class EspnPollingPolicyTest {
             clock += 30_000
         }
         assertEquals("nhl", asked.first()) // the league in view breaks the tie...
-        assertEquals(active, asked.take(5).toSet()) // ...but every active league's today comes first
-        val firstInactive = asked.indexOfFirst { it == "wnba" || it == "mlb" }
-        val activeDone = asked.indexOfLast { it in active }
-        assertTrue("inactive leagues only after every active league-day: $asked", firstInactive == -1 || firstInactive > activeDone)
-        assertEquals(15, asked.count { it in active }) // 5 leagues x 3 days within 4 minutes (8 refreshes x 3)
+        assertEquals(active, asked.take(5).toSet()) // ...every active league's today comes first...
+        // ...4.6.5 (owner 14 Dec 2026): then the off-season US leagues' today (the backend may simply be down), before
+        // any yesterday / tomorrow
+        assertEquals(setOf("wnba", "mlb"), asked.subList(5, 7).toSet())
+        assertEquals(21, asked.size) // 7 leagues x 3 days within 4 minutes (8 refreshes x 3), each once
+        seven.forEach { assertEquals(it, 3, asked.count { a -> a == it }) } // yesterday, today, tomorrow: once each
         assertTrue(asked.size <= 3 + 6 * 4)
         assertFalse(populating) // every active league-day asked once
     }

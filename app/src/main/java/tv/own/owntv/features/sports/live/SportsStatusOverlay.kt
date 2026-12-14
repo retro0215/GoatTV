@@ -608,11 +608,12 @@ internal class StatusOverlaySportsApi(
      * event or, when [linker] resolved it, the backend's own event (overlaid). Null = feed unavailable.
      */
     private suspend fun discovered(now: Long, only: Set<String>?, askBackend: Boolean = true): List<SportsEvent>? {
-        // Games read back from the persistent cache carry no broadcasts: they never add or link games.
+        // Games read back from the persistent cache (v2: with broadcasts) add and link games like fresh ones, so the
+        // screen fills at once after an app restart; a cached live score too old to show is already left out by the feed.
         // Before the /home window only completed games (kept 24 h after they end) are discovered.
         val matches = feedMatches(now, emptyList())?.filter { m ->
-            m.cachedAtMs == null && (m.startTimeMs >= now - SportsSlateLogic.HOME_PAST_MS ||
-                (m.state == NativeMatchState.POST && m.startTimeMs >= now - SportsSlateLogic.finalKeepMs(NativeLeagueMap.goatLeagueId(m.leagueSlug)?.let { sportOf(it) })))
+            m.startTimeMs >= now - SportsSlateLogic.HOME_PAST_MS ||
+                (m.state == NativeMatchState.POST && m.startTimeMs >= now - SportsSlateLogic.finalKeepMs(NativeLeagueMap.goatLeagueId(m.leagueSlug)?.let { sportOf(it) }))
         } ?: return null
         val from = now - SportsSlateLogic.DEVICE_FINAL_LOOKBACK_MS
         val windows = loadedUntil.filterKeys { only == null || it in only }.mapValues { (_, until) -> from..until }

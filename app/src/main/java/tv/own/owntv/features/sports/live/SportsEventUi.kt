@@ -253,6 +253,8 @@ fun SportsEmptyLeagueRow(
                 text = stringResource(
                     when (reason) {
                         SportsEmptyReason.NO_GAMES -> R.string.sports_league_no_games
+                        SportsEmptyReason.LOADING -> R.string.sports_events_loading
+                        SportsEmptyReason.STALE -> R.string.sports_league_no_games_stale
                         SportsEmptyReason.UNAVAILABLE -> R.string.sports_league_unavailable
                         SportsEmptyReason.PARTLY_UNAVAILABLE -> R.string.sports_league_partly_unavailable
                     },

@@ -163,6 +163,8 @@ internal object SportsHybridDiscovery {
             updatedAtMs = m.updatedAtMs,
             channels = emptyList(),
             fight = null,
+            // A live score read back from the persistent cache says how old it is until a fresh answer replaces it.
+            scoreAsOfMs = if (m.cachedAtMs != null && (status == SportsEventStatus.LIVE || status == SportsEventStatus.DELAYED)) m.cachedAtMs else null,
         )
     }
 

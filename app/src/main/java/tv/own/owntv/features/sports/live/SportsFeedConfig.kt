@@ -42,11 +42,11 @@ data class SportsFeedConfig(
     /** Off-season leagues are still asked (hourly by default) for new-game discovery. */
     val includeInactive: Boolean = true,
     /**
-     * Persistent score cache ([SportsScoreCache]). Needs its build gate (SPORTS_FEED_PERSIST, false in every build
-     * until written ESPN caching authorization) as well: this alone never turns it on, and it only ever applies
-     * under a valid grant.
+     * Persistent score cache ([SportsScoreCache]). On by default since 4.6.5 (owner 14 Dec 2026: ESPN data authorized,
+     * persistent cache approved for all four brands); the grant can still switch it off (`"cacheEnabled": false`). It
+     * also needs its build gate (SPORTS_FEED_PERSIST) and only ever applies under a valid grant.
      */
-    val cacheEnabled: Boolean = false,
+    val cacheEnabled: Boolean = true,
     /** A cached live score older than this is not shown (it waits for a fresh answer). Remote can only shorten it. */
     val cacheLiveMaxAgeMs: Long = CACHE_LIVE_MAX_AGE_MS,
     /** Retention of cached league-days (finals until their correction check). Remote can only shorten it. */

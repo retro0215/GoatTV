@@ -14,6 +14,11 @@ object SportsFeedFocus {
     @Volatile var populating: Boolean = true
     /** Leagues whose backend games look live now (set by the overlay): asked first while the feed fills. */
     @Volatile var liveLeagues: Set<String> = emptySet()
+    /**
+     * Per league, what the device feed knows about the days the screen needs (set by the feed). Empty while there is
+     * no device feed (no grant, customer build without it): the empty-row wording then follows the backend alone.
+     */
+    val leagueStatus = kotlinx.coroutines.flow.MutableStateFlow<Map<String, SportsFeedLeagueStatus>>(emptyMap())
 
     /** Tests only. */
     internal fun reset() {
@@ -22,8 +27,20 @@ object SportsFeedFocus {
         activeLeagues = null
         populating = true
         liveLeagues = emptySet()
+        leagueStatus.value = emptyMap()
     }
 }
+
+/**
+ * The device feed's knowledge of one league over the days the screen needs (yesterday / today / tomorrow, or a
+ * card league's event days), for the empty-row wording ([SportsSlateLogic.emptyReason]):
+ *  - [LOADING]: a needed day has no answer yet and is waiting for (or on) its first request;
+ *  - [ANSWERED]: every needed day has a successful answer that is still current;
+ *  - [STALE]: every needed day has an answer, but one is older than a current answer may be (read back from the
+ *    persistent cache, or the latest refresh failed); a refresh is under way;
+ *  - [FAILED]: a needed day has no answer and its request failed (or ESPN refused this device); retried automatically.
+ */
+enum class SportsFeedLeagueStatus { LOADING, ANSWERED, STALE, FAILED }
 
 /**
  * Adaptive per-league request interval for the device-side ESPN feed (plans/device-espn-adaptive-polling.md).

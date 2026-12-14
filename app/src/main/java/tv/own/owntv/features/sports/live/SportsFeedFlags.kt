@@ -183,12 +183,14 @@ object SportsFeedWiring {
                 visible = { SportsFeedFocus.visible }, // no request while Sports is not on screen
                 active = { SportsFeedFocus.activeLeagues }, // off-season leagues: hourly discovery only
                 onPopulating = { SportsFeedFocus.populating = it },
+                onLeagueStatus = { SportsFeedFocus.leagueStatus.value = it }, // empty-row wording (Loading / No games)
                 access = e.access,
                 config = SportsDeviceFeedRemote::config,
                 scheduled = true,
                 paused = SportsFeedFlags::fixtures, // fixture mode replaces the live feed: no ESPN request meanwhile
                 liveHint = { SportsFeedFocus.liveLeagues },
-                // Persistent score cache: only where built in (nowhere yet), enabled by the grant, and under a valid grant.
+                // Persistent score cache: where built in (all four brands since 4.6.5), unless the grant switches it off,
+                // and only under a valid grant.
                 persist = { cache !== SportsScoreCache.None && SportsFeedFlags.network() && SportsDeviceFeedRemote.config().cacheEnabled },
                 scoreCache = cache,
                 authorizedForMs = SportsDeviceFeedRemote::remainingMs,
@@ -206,8 +208,8 @@ object SportsFeedWiring {
     private var cacheFile: FileSportsScoreCache? = null
 
     /**
-     * The persistent score cache, only where its build gate is on (SPORTS_FEED_PERSIST: false in every build until
-     * written ESPN caching authorization). In `noBackupFilesDir`: never in Android or GoatTV backups. Deleted whenever
+     * The persistent score cache, only where its build gate is on (SPORTS_FEED_PERSIST: on for all four brands since
+     * 4.6.5, owner 14 Dec 2026). In `noBackupFilesDir`: never in Android or GoatTV backups. Deleted whenever
      * the backend answers without a grant ([SportsDeviceFeedRemote.onDenied]) and when ESPN refuses (in the feed); an
      * expired grant only hides it (the feed's persist rule).
      */

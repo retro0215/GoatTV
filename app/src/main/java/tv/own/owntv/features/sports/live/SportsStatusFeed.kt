@@ -83,8 +83,9 @@ data class NativeSportsMatch(
     val broadcasts: List<NativeBroadcast> = emptyList(),
     /**
      * Set only for a game read back from the persistent cache ([SportsScoreCache]): when that answer was fetched.
-     * Such a game shows a live score with an "As of" time until a fresh answer replaces it, and is never used to
-     * discover or link games (it lacks broadcasts).
+     * Such a game shows a live score with an "As of" time until a fresh answer replaces it; a live one older than
+     * [SportsFeedConfig.cacheLiveMaxAgeMs] is not shown at all. Since 4.6.5 (cache v2 keeps broadcasts) it is
+     * discovered and linked like a fresh game, so the screen fills at once after an app restart.
      */
     val cachedAtMs: Long? = null,
     /** `competitions[0].venue.fullName` when stated. */

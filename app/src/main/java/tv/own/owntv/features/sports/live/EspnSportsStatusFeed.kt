@@ -75,6 +75,8 @@ class EspnSportsStatusFeed(
     private val active: () -> Set<String>? = { null },
     /** Told after every refresh whether an active league-day has never been asked yet (initial population). */
     private val onPopulating: (Boolean) -> Unit = {},
+    /** Told whenever a league's [SportsFeedLeagueStatus] changes (empty map: no device feed now). */
+    private val onLeagueStatus: (Map<String, SportsFeedLeagueStatus>) -> Unit = {},
     /** Shared with Game Center summaries: budget, refusal and back-off (default: this feed's own, over [budget]). */
     private val access: EspnAccess = EspnAccess(budget),
     /** Scheduling settings (the grant's, validated; [SportsFeedConfig.DEFAULT] otherwise). */
@@ -131,6 +133,8 @@ class EspnSportsStatusFeed(
     /** New answers not yet written to the persistent cache, and when it was last written (writes are throttled). */
     private var unsaved = false
     private var lastSaveMs = Long.MIN_VALUE
+    /** The per-league status last told to [onLeagueStatus]. */
+    private var lastStatus: Map<String, SportsFeedLeagueStatus> = emptyMap()
 
     override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long): List<NativeSportsMatch> = mutex.withLock {
         val now = clock()
@@ -141,6 +145,7 @@ class EspnSportsStatusFeed(
         if (!networkAllowed()) {
             // Switched off (remote kill switch / gate): no request, and no earlier ESPN data is served either.
             dropAll()
+            publishStatus(now)
             return@withLock emptyList()
         }
         // One request = one league x one ESPN day (ESPN rejects date ranges). Today first, then yesterday, tomorrow.
@@ -179,6 +184,7 @@ class EspnSportsStatusFeed(
         }
         // Initial population: an active league-day never asked yet (and nothing stopping us from asking).
         onPopulating(!access.blocked(now) && units.any { isActive(it.league) && it.key !in lastAttemptMs })
+        publishStatus(now)
         if (!anyUsable) throw IOException("espn feed unavailable")
         byId.values.map { it.second }
     }
@@ -262,46 +268,68 @@ class EspnSportsStatusFeed(
         for ((k, t) in lastAttemptMs) lastByLeague[k.league] = maxOf(lastByLeague[k.league] ?: Long.MIN_VALUE, t)
         return compareBy<DayUnit>(
             { priority(it, isActive(it.league), focus, cfg, now) },
-            { if (it.key !in lastAttemptMs && it.league in live) 0 else 1 },
+            { if (it.key !in lastAttemptMs && (it.league in live || restoredHot(it.key, now))) 0 else 1 },
             { lastAttemptMs[it.key] ?: Long.MIN_VALUE },
             { if (it.league in focus) 0 else 1 },
             { leagueRank(it.league) },
             { it.rank },
+            // Same class, same day: a league the backend has games for, then one this device last saw games in (the
+            // persistent cache), then the usual US order, so an off-season league never delays an in-season one.
+            { if (isActive(it.league)) 0 else 1 },
+            { if (knownGames(it.league)) 0 else 1 },
+            { US_ORDER.indexOf(it.league).let { i -> if (i < 0) US_ORDER.size else i } },
             { lastByLeague[it.league] ?: Long.MIN_VALUE },
             { it.league },
         )
     }
 
     /**
-     * Priority classes (lower first; the league on screen never changes a class):
-     * 0 an active league's today never asked yet (initial loading: every league gets today first, the ones that
-     *   look live leading); 1 a re-poll of a day with a live / starting-soon game; 2 a re-poll of an active league's
-     *   today; 3 an active league's other day never asked; 4 re-polls of other days; 5 inactive leagues (off season:
-     *   new-game discovery only). With [SportsFeedConfig.todayFirst] off, days are not told apart (0/3 and 2/4 merge).
-     * Starvation guard: a league-day overdue by [STARVE_MS] or more joins class 1, so under heavy live load it is
-     * still asked within a few minutes (the longest-waiting goes first within a class).
+     * Priority classes (lower first). 4.6.5 (owner 14 Dec 2026): today's games of the major US leagues first, then their
+     * recent completed games, then everything else, whether or not the backend lists games for a league (its ingest
+     * may be down: "inactive" must not mean "last" for a first answer).
+     * 0 a today never asked: every US team league, plus any league on screen, looking live on the backend, or holding
+     *   a live / starting-soon game in the persistent cache (those lead the class);
+     * 1 a re-poll of a day with a live / starting-soon game;
+     * 2 a US league's yesterday never asked (recent finals), and a re-poll of an active league's today;
+     * 3 a US league's tomorrow never asked;
+     * 4 any other day never asked (soccer, UFC and other competitions: their today first by day rank);
+     * 5 re-polls of other days;
+     * 6 re-polls of inactive leagues (off season: hourly discovery) and the day before yesterday (completed games only).
+     * With [SportsFeedConfig.todayFirst] off, days are not told apart (every never-asked US day is class 0).
+     * Starvation guard: a league-day in classes 2 to 5 overdue by [STARVE_MS] or more joins class 1, so no league waits
+     * more than a few minutes (the longest-waiting goes first within a class). Only the order changes: which league-
+     * days are asked and how often ([dueMs], the shared budget) is the same as before.
      */
     private fun priority(u: DayUnit, active: Boolean, focus: Set<String>, cfg: SportsFeedConfig, now: Long): Int {
         // A day read back from disk is not a live re-poll yet: it is asked like a day never asked (today first).
         val cached = cache[u.key]?.takeIf { !it.restored }?.matches
         val today = u.today || !cfg.todayFirst
         val last = lastAttemptMs[u.key]
+        val espnToday = EspnScoreboard.espnDay(now)
+        val us = !extraLeague(u.league)
         val base = when {
             cached != null && cached.any { hot(it, now) } -> 1
             // The day before yesterday holds only completed games kept on screen: lowest priority, never starved up.
-            u.day.isBefore(EspnScoreboard.espnDay(now).minusDays(1)) -> return 5
-            !active -> 5
-            today && last == null -> 0
-            today -> 2
-            last == null -> 3
-            else -> 4
+            u.day.isBefore(espnToday.minusDays(1)) -> return 6
+            last == null && today && (us || u.league in focus || u.league in liveHint() || restoredHot(u.key, now)) -> 0
+            last == null && us && u.day.isBefore(espnToday) -> 2
+            last == null && us -> 3
+            last == null -> 4
+            !active -> return 6
+            today && !(extraLeague(u.league) && u.league !in focus) -> 2
+            else -> 5
         }
-        if (base <= 1 || base == 5) return base
-        // Soccer / UFC not on screen: after every US league's first answers (low priority, ESPN parity).
-        if (extraLeague(u.league) && u.league !in focus && base < 3) return 3
+        if (base <= 1) return base
         val dueAt = if (last == null) demandSinceMs else last + dueMs(u.key, u.league in focus, active, now)
         return if (now - dueAt >= STARVE_MS) 1 else base
     }
+
+    /** A day read back from the persistent cache that holds a live / starting-soon game (cold start: asked first). */
+    private fun restoredHot(key: Key, now: Long): Boolean =
+        cache[key]?.takeIf { it.restored }?.matches?.any { hot(it, now) } == true
+
+    /** This device holds an answer with games for [league] (fresh or from the persistent cache). */
+    private fun knownGames(league: String): Boolean = cache.any { (k, c) -> k.league == league && c.matches.isNotEmpty() }
 
     /** Leagues beyond the 7 US team leagues (soccer, UFC): asked more sparingly ([units]). */
     private fun extraLeague(league: String): Boolean = NativeLeagueMap.isSoccer(league) || league == "ufc"
@@ -324,6 +352,52 @@ class EspnSportsStatusFeed(
         lastAttemptMs.clear()
         restoredFromDisk = false
         unsaved = false
+        if (lastStatus.isNotEmpty()) { lastStatus = emptyMap(); onLeagueStatus(lastStatus) }
+    }
+
+    /** Tells [onLeagueStatus] the current per-league status when it changed. Caller holds [mutex]. */
+    private fun publishStatus(now: Long) {
+        val status = leagueStatus(now)
+        if (status != lastStatus) { lastStatus = status; onLeagueStatus(status) }
+    }
+
+    /**
+     * [SportsFeedLeagueStatus] per demanded league, over exactly the league-days the scheduler asks ([units]). Empty
+     * without a grant (the backend alone decides the wording then). Caller holds [mutex].
+     */
+    private fun leagueStatus(now: Long): Map<String, SportsFeedLeagueStatus> {
+        val d = demand ?: return emptyMap()
+        // No grant, or fixture mode (GoatTV Test: the live feed is paused and replaced): the backend decides alone.
+        if (!networkAllowed() || paused()) return emptyMap()
+        val cfg = config()
+        val leagues = d.leagues.filter { cfg.allows(it) }
+        if (access.refused) return leagues.associateWith { SportsFeedLeagueStatus.FAILED }
+        val days = EspnScoreboard.daysFor(d.fromMs, d.toMs, now)
+        if (days.isEmpty()) return emptyMap()
+        val activeLeagues = active()
+        val isActive = { league: String -> activeLeagues == null || league in activeLeagues }
+        val focus = inView()
+        val out = HashMap<String, SportsFeedLeagueStatus>()
+        for ((league, units) in units(leagues, days, isActive, cfg, now, focus, d.fromMs, d.toMs).groupBy { it.league }) {
+            var loading = false
+            var failed = false
+            var stale = false
+            for (u in units) {
+                val c = cache[u.key]
+                when {
+                    // No answer: waiting for (or on) its first request, or the last request failed.
+                    c == null -> if (u.key in inFlight || u.key !in lastAttemptMs) loading = true else failed = true
+                    now - c.atMs > interval(c.matches, league in focus, now) + LAST_GOOD_MS -> stale = true
+                }
+            }
+            out[league] = when {
+                loading -> SportsFeedLeagueStatus.LOADING
+                failed -> SportsFeedLeagueStatus.FAILED
+                stale -> SportsFeedLeagueStatus.STALE
+                else -> SportsFeedLeagueStatus.ANSWERED
+            }
+        }
+        return out
     }
 
     /**
@@ -338,7 +412,12 @@ class EspnSportsStatusFeed(
         val days = withContext(io) { scoreCache.load() }
         for (d in days) {
             val key = Key(d.league, d.day)
-            if (d.day !in currentDays || cache.containsKey(key) || !cfg.allows(d.league) || now - d.atMs !in 0..cfg.cacheMaxAgeMs) continue
+            if (d.day !in currentDays || !cfg.allows(d.league) || now - d.atMs !in 0..cfg.cacheMaxAgeMs) {
+                // Expired or no longer needed: the next write leaves it out (the file never keeps dead days for long).
+                unsaved = true
+                continue
+            }
+            if (cache.containsKey(key)) continue
             val matches = d.matches.map { if (it.cachedAtMs == null) it.copy(cachedAtMs = d.atMs) else it }
             cache[key] = LeagueCache(d.atMs, matches, restored = true)
             if (matches.isNotEmpty() && matches.all { done(it) }) lastAttemptMs.putIfAbsent(key, d.atMs)
@@ -365,7 +444,10 @@ class EspnSportsStatusFeed(
     private fun dueMs(key: Key, inView: Boolean, active: Boolean, now: Long): Long {
         val matches = cache[key]?.matches
         val hotDay = matches?.any { hot(it, now) } == true
-        return maxOf(MIN_INTERVAL_MS, interval(matches, inView, now), if (active || inView || hotDay) 0L else config().inactiveMs)
+        // A league-day with no answer yet (its first request failed) is retried at the no-data pace even off season,
+        // so a row is not left "unavailable" for an hour; once answered, an inactive league is asked hourly again.
+        val inactiveWait = if (active || inView || hotDay || matches == null) 0L else config().inactiveMs
+        return maxOf(MIN_INTERVAL_MS, interval(matches, inView, now), inactiveWait)
     }
 
     /** Fresh matches for one [league] and ESPN [day], or null (not requested now, refused, backing off, or failed). */
@@ -501,6 +583,7 @@ class EspnSportsStatusFeed(
             dropAll()
             _revision.value++
         }
+        publishStatus(now)
         if (paused() || !visible() || !networkAllowed()) return Pick.Wait(IDLE_WAIT_MS)
         val d = demand ?: return Pick.Wait(IDLE_WAIT_MS)
         if (access.refused) return Pick.Wait(MAX_WAIT_MS)
@@ -570,6 +653,8 @@ class EspnSportsStatusFeed(
         private const val MAX_WAIT_MS = 30_000L
         /** The persistent cache is written at most once a minute while Sports is open (and once when it closes). */
         const val SAVE_EVERY_MS = 60_000L
+        /** Tie-break among US team leagues of the same class and day (season-agnostic popularity order). */
+        val US_ORDER: List<String> = listOf("nfl", "nba", "nhl", "ncaab", "ncaaf", "mlb", "wnba")
     }
 }
 

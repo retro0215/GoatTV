@@ -431,7 +431,7 @@ android {
         // The device-side Sports layer switches (SPORTS_FEED_OVERLAY/HYBRID, SPORTS_ESPN_NETWORK,
         // SPORTS_FEED_CHANNEL_MATCH), SPORTS_FEED_FIXTURES and SPORTS_FEED_PERSIST are generated from
         // brand-features.json above (GoatTV-only exception owned by the Sports project; fixtures tutorialTest-only;
-        // persist off everywhere until written caching authorization).
+        // persist on for all four brands since 4.6.5, owner 14 Dec 2026).
         // Diagnostic Center speed test: the ONE place the public test-file host is set (no credentials —
         // the objects are public). Production Cloudflare R2 custom domain; ping.bin and speedtest.bin are
         // derived from it (SpeedTestEndpoint). Never shown to customers or included in reports.

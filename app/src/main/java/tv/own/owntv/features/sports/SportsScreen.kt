@@ -69,6 +69,7 @@ import tv.own.owntv.features.sports.live.SportsPreviewMode
 import tv.own.owntv.features.sports.live.SportsLiveState
 import tv.own.owntv.features.sports.live.SportsRowHeader
 import tv.own.owntv.features.sports.live.SportsSlateLogic
+import tv.own.owntv.features.sports.live.SportsEmptyReason
 import tv.own.owntv.player.ExoPreviewSurface
 import tv.own.owntv.player.LivePreviewEngine
 import tv.own.owntv.ui.components.FocusableSurface
@@ -688,6 +689,12 @@ private fun SportsEventsArea(
                 )
             }
             val leaguesById = remember(state.slate.leagues) { state.slate.leagues.associateBy { it.id } }
+            // 4.6.5: the device feed's per-league progress, so an empty row says "Loading games…" until an answer
+            // confirms it (never a misleading "No games scheduled" while loading).
+            val feedStatus by tv.own.owntv.features.sports.live.SportsFeedFocus.leagueStatus.collectAsStateWithLifecycle()
+            val emptyReasons = remember(eventSections, state.stale, feedStatus) {
+                eventSections.filter { it.isEmptyLeague }.associate { it.key to SportsSlateLogic.emptyReason(it, appStale = state.stale, feed = feedStatus) }
+            }
             if (state.stale) {
                 Text(
                     text = stringResource(R.string.sports_events_stale),
@@ -696,9 +703,17 @@ private fun SportsEventsArea(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            if (eventSections.none { !it.isEmptyLeague }) {
+            // Every row empty: "Loading games…" while any first answer is pending; the general "No games" line only
+            // when every row's answer confirms it (unavailable / stale rows explain themselves).
+            val allEmptyText = when {
+                eventSections.any { !it.isEmptyLeague } -> null
+                emptyReasons.values.any { it == SportsEmptyReason.LOADING } -> R.string.sports_events_loading
+                emptyReasons.values.all { it == SportsEmptyReason.NO_GAMES } -> R.string.sports_events_empty
+                else -> null
+            }
+            if (allEmptyText != null) {
                 Text(
-                    text = stringResource(R.string.sports_events_empty),
+                    text = stringResource(allEmptyText),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp),
@@ -712,7 +727,7 @@ private fun SportsEventsArea(
                         // (Left / Right have nowhere to go, Up / Down move on). Unavailable data is never "No games".
                         tv.own.owntv.features.sports.live.SportsEmptyLeagueRow(
                             section = section,
-                            reason = SportsSlateLogic.emptyReason(section, appStale = state.stale),
+                            reason = emptyReasons[section.key] ?: SportsSlateLogic.emptyReason(section, appStale = state.stale, feed = feedStatus),
                             onFocused = onFocused,
                         )
                     } else {

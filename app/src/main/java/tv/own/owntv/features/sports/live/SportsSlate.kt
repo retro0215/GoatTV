@@ -43,8 +43,11 @@ data class SportsEventSection(
     val isEmptyLeague: Boolean get() = key != SportsSlateLogic.POPULAR_KEY && events.isEmpty()
 }
 
-/** Why an empty league row is empty (see [SportsSlateLogic.emptyReason]). */
-enum class SportsEmptyReason { NO_GAMES, UNAVAILABLE, PARTLY_UNAVAILABLE }
+/**
+ * Why an empty league row is empty (see [SportsSlateLogic.emptyReason]): [LOADING] while a first answer is pending,
+ * [NO_GAMES] only once current data confirms it, [STALE] when that confirmation is out of date (refreshing).
+ */
+enum class SportsEmptyReason { NO_GAMES, LOADING, STALE, UNAVAILABLE, PARTLY_UNAVAILABLE }
 
 internal object SportsSlateLogic {
 
@@ -256,20 +259,40 @@ internal object SportsSlateLogic {
      */
     /**
      * What an empty league row says. "No games scheduled" is only claimed when the data behind it is believed
-     * current: the app's last refresh failed ([appStale]) or the backend marks the league's data UNAVAILABLE
-     * (failed / stale synchronization) → [SportsEmptyReason.UNAVAILABLE]. A sport group (Soccer) whose
-     * competitions are only partly unavailable → [SportsEmptyReason.PARTLY_UNAVAILABLE]. Unknown (an older
-     * backend, no monitor verdict) is not evidence of a failure, so it keeps "No games scheduled".
+     * current. Per league:
+     *  - with the device feed ([feed], 4.6.5): its first answer still pending → LOADING ("Loading games…", never
+     *    "No games scheduled"); answered and current → NO_GAMES; answered but out of date → STALE; failed / refused →
+     *    UNAVAILABLE. A current device answer is evidence on its own, also when the backend's data is down;
+     *  - without it (no grant, a league the device does not cover): the app's last refresh failed ([appStale]) or the
+     *    backend marks the league's data UNAVAILABLE (failed / stale synchronization) → UNAVAILABLE; unknown (an older
+     *    backend, no monitor verdict) is not evidence of a failure, so it keeps NO_GAMES.
+     * A row (a sport group such as Soccer covers several competitions): any LOADING → LOADING; every one UNAVAILABLE →
+     * UNAVAILABLE; some → PARTLY_UNAVAILABLE; any STALE → STALE; else NO_GAMES.
      */
-    fun emptyReason(section: SportsEventSection, appStale: Boolean): SportsEmptyReason {
-        if (appStale) return SportsEmptyReason.UNAVAILABLE
+    fun emptyReason(
+        section: SportsEventSection,
+        appStale: Boolean,
+        feed: Map<String, SportsFeedLeagueStatus> = emptyMap(),
+    ): SportsEmptyReason {
         val leagues = section.league?.let { listOf(it) } ?: section.competitions
-        if (leagues.isEmpty()) return SportsEmptyReason.NO_GAMES
-        val unavailable = leagues.count { it.dataState == SportsLeagueDataState.UNAVAILABLE }
+        if (leagues.isEmpty()) return if (appStale) SportsEmptyReason.UNAVAILABLE else SportsEmptyReason.NO_GAMES
+        val verdicts = leagues.map { league ->
+            when (feed[league.id]) {
+                SportsFeedLeagueStatus.LOADING -> SportsEmptyReason.LOADING
+                SportsFeedLeagueStatus.ANSWERED -> SportsEmptyReason.NO_GAMES
+                SportsFeedLeagueStatus.STALE -> SportsEmptyReason.STALE
+                SportsFeedLeagueStatus.FAILED -> SportsEmptyReason.UNAVAILABLE
+                null -> if (appStale || league.dataState == SportsLeagueDataState.UNAVAILABLE) SportsEmptyReason.UNAVAILABLE
+                else SportsEmptyReason.NO_GAMES
+            }
+        }
+        val unavailable = verdicts.count { it == SportsEmptyReason.UNAVAILABLE }
         return when {
-            unavailable == 0 -> SportsEmptyReason.NO_GAMES
-            unavailable == leagues.size -> SportsEmptyReason.UNAVAILABLE
-            else -> SportsEmptyReason.PARTLY_UNAVAILABLE
+            SportsEmptyReason.LOADING in verdicts -> SportsEmptyReason.LOADING
+            unavailable == verdicts.size -> SportsEmptyReason.UNAVAILABLE
+            unavailable > 0 -> SportsEmptyReason.PARTLY_UNAVAILABLE
+            SportsEmptyReason.STALE in verdicts -> SportsEmptyReason.STALE
+            else -> SportsEmptyReason.NO_GAMES
         }
     }
 

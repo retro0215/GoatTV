@@ -99,9 +99,9 @@
     {
       "flag": "SPORTS_FEED_PERSIST",
       "status": "shared",
-      "value": false,
-      "summary": "Persistent device score cache. Off in every build until written caching authorization is confirmed.",
-      "approval": "Off everywhere by owner rule."
+      "value": true,
+      "summary": "Persistent device score cache: the last scores show at once after an app restart, then refresh in the background. Bounded (512 KB, 36 h), not backed up, deleted when the grant is withheld or ESPN refuses.",
+      "approval": "Owner 14 Dec 2026: enabled for all four brands in 4.6.5."
     }
   ],
   "infrastructure": {

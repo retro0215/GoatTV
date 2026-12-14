@@ -106,6 +106,8 @@
     <string name="sports_league_no_games">No games scheduled</string>
     <string name="sports_league_unavailable">Schedule temporarily unavailable. Retrying automatically.</string>
     <string name="sports_league_partly_unavailable">No games found. Some schedules are temporarily unavailable.</string>
+    <!-- An empty league row whose last schedule check is out of date (a refresh is under way). -->
+    <string name="sports_league_no_games_stale">No games found at the last update. Refreshing automatically.</string>
     <!-- A game known only from the TV provider's listings: no live score or status is available for it. -->
     <string name="sports_source_tv_listings">Schedule from TV listings</string>
     <string name="sports_event_broadcasts">Where it’s on</string>
