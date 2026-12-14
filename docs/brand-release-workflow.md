@@ -112,3 +112,24 @@ All changes are in the files listed above. Nothing in the app's runtime code cha
 - **Restore goat-only checks:** replace the `check:` job in `android.yml` with the old inline job from 5a0218e1.
 - **Build-info asset:** remove the `GenerateBuildInfo` class, `buildCommit`, and the `onVariants` block that registers `generateBuildInfo<Variant>` in `app/build.gradle.kts`. Then drop the build-info checks: use `--allow-missing-build-info`, or remove the `verify-brand` lines from the workflows.
 - **Release gate in CI:** remove `$GATE` from the Build APK step of `android.yml`, and `-Powntv.releaseGate=true` / `OWNTV_RELEASE_GATE` from `release-four-brands.yml`.
+
+## Encrypted artifacts (public repository)
+
+Any signed-in GitHub user can download a public repository's run artifacts, so no production-signed APK is ever
+uploaded unencrypted.
+
+- **Secret:** `RELEASE_ARTIFACT_PASSPHRASE` (repository secret, at least 32 random characters). Missing or short
+  fails `preflight` before any build. Keep a copy in a password manager: it is needed to open an artifact locally.
+- **Sealing:** `.github/scripts/artifact_crypt.sh seal <dir> <file.tar.gpg>` tars the directory with a SHA-256
+  manifest and encrypts it (OpenPGP, AES-256, integrity protected; gpg refuses a modified file). The passphrase goes
+  to gpg on a file descriptor in a throw-away GNUPGHOME with no passphrase cache; it never appears in argv or logs.
+  Every seal is opened again before upload.
+- **Where:** each `build` leg uploads `release-<brand>.tar.gpg`; `verify-set` decrypts, verifies the four-brand set,
+  and uploads `release-set-<version>.tar.gpg`; `publish` decrypts that. `android.yml` manual and tag builds upload
+  `<APK name>.tar.gpg`. Test and lint reports and the post-release JSON report contain no APK and stay plain.
+- **Checks on open:** decryption must succeed and every file's SHA-256 must match the manifest; otherwise the job
+  fails.
+- **Self-test:** `preflight` runs `artifact_crypt.sh selftest` on every run (round trip; a tampered file and a wrong
+  passphrase must be refused). `crypto_check_only=true` runs only preflight and that self-test.
+- **Local open:** Git Bash with `RELEASE_ARTIFACT_PASSPHRASE` set in the shell (never in a file in the repo):
+  `bash .github/scripts/artifact_crypt.sh open release-set-X.Y.Z.tar.gpg <dir>`.

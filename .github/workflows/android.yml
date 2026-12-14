@@ -67,6 +67,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     env:
+      # Every uploaded APK is sealed first (public repository): .github/scripts/artifact_crypt.sh.
+      RELEASE_ARTIFACT_PASSPHRASE: ${{ secrets.RELEASE_ARTIFACT_PASSPHRASE }}
       PUSHWOOSH_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_DEVICE_API_TOKEN }}
       PUSHWOOSH_GOAT_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_GOAT_DEVICE_API_TOKEN }}
       PUSHWOOSH_5STAR_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_5STAR_DEVICE_API_TOKEN }}
@@ -572,12 +574,19 @@ jobs:
           python3 .github/scripts/brand_release.py verify-brand --brand "$REL_BRAND" \
             --version-name "$REL_NAME" --version-code "$REL_CODE" --commit "$GITHUB_SHA" dist/*.apk
 
-      - name: Upload APK artifact
+      - name: Encrypt the APKs (nothing unencrypted is uploaded)
+        run: |
+          set -euo pipefail
+          bash .github/scripts/artifact_crypt.sh seal dist "sealed/$APK_OUT.tar.gpg"
+          rm -rf dist
+
+      - name: Upload APK artifact (encrypted)
         uses: actions/upload-artifact@v4
         with:
-          # Upload the whole dist/ so both the arm APK and the x86_64 APK are captured.
+          # Both the arm APK and the x86_64 APK, sealed into one file. Open locally with
+          # `bash .github/scripts/artifact_crypt.sh open <file> <dir>` (RELEASE_ARTIFACT_PASSPHRASE set).
           name: ${{ env.APK_OUT }}
-          path: dist/*
+          path: sealed/${{ env.APK_OUT }}.tar.gpg
           if-no-files-found: error
 
       # BP3: the "Extract release notes" and four "Publish <brand> GitHub Release" steps that used to follow here

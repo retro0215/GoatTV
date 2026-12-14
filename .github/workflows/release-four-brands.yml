@@ -21,6 +21,12 @@ name: Release (four brands)
 #               Then the four permanent per-brand download links (pre-release pointers) are moved to the new APKs.
 #
 # With publish=false (the default) this is a four-brand signed release candidate: artifacts only, no tag, no release.
+#
+# ENCRYPTED ARTIFACTS: the repository is public, so every artifact holding production-signed APKs is sealed with
+# .github/scripts/artifact_crypt.sh (OpenPGP AES-256, integrity protected, SHA-256 manifest re-checked on open)
+# using the repository secret RELEASE_ARTIFACT_PASSPHRASE. No unencrypted APK is ever uploaded. The secret missing
+# or shorter than 32 characters fails the run in preflight. crypto_check_only=true runs only preflight and the
+# encryption self-test.
 # Process, rollback and what each check enforces: docs/brand-release-workflow.md.
 on:
   workflow_dispatch:
@@ -47,6 +53,11 @@ on:
         required: false
         default: ''
         type: string
+      crypto_check_only:
+        description: 'Only run preflight and the artifact-encryption self-test (no build, no APK, no publish)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -63,6 +74,8 @@ env:
 jobs:
   preflight:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_ARTIFACT_PASSPHRASE: ${{ secrets.RELEASE_ARTIFACT_PASSPHRASE }}
     outputs:
       version_name: ${{ steps.validate.outputs.version_name }}
       version_code: ${{ steps.validate.outputs.version_code }}
@@ -78,8 +91,12 @@ jobs:
         env:
           PUBLISH: ${{ inputs.publish }}
           CONFIRM: ${{ inputs.confirm }}
+          CRYPTO_ONLY: ${{ inputs.crypto_check_only }}
         run: |
           set -euo pipefail
+          if [[ "$PUBLISH" == "true" && "$CRYPTO_ONLY" == "true" ]]; then
+            echo "::error::crypto_check_only cannot be combined with publish=true"; exit 1
+          fi
           if [[ ! "$VERSION_NAME_IN" =~ ^(0|[1-9][0-9]*)\.([0-9]|[1-9][0-9])\.([0-9]|[1-9][0-9])$ ]]; then
             echo "::error::version_name '$VERSION_NAME_IN' must be X.Y.Z with Y and Z in 0..99"; exit 1
           fi
@@ -105,6 +122,9 @@ jobs:
 
       - name: Release configuration self-test
         run: python3 .github/scripts/brand_release.py selftest
+
+      - name: Artifact encryption self-test (secret present, round trip, tamper and wrong passphrase refused)
+        run: bash .github/scripts/artifact_crypt.sh selftest
 
       - name: Release notes exist for all four tags
         run: |
@@ -150,11 +170,13 @@ jobs:
 
   checks:
     needs: preflight
+    if: ${{ !inputs.crypto_check_only }}
     uses: ./.github/workflows/brand-checks.yml
     secrets: inherit
 
   build:
     needs: [ preflight, checks ]
+    if: ${{ !inputs.crypto_check_only }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true   # one failing brand means no release; stop the others
@@ -166,6 +188,7 @@ jobs:
       VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
       OWNTV_BUILD_COMMIT: ${{ needs.preflight.outputs.commit }}
       OWNTV_RELEASE_GATE: 'true'
+      RELEASE_ARTIFACT_PASSPHRASE: ${{ secrets.RELEASE_ARTIFACT_PASSPHRASE }}
       PUSHWOOSH_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_DEVICE_API_TOKEN }}
       PUSHWOOSH_GOAT_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_GOAT_DEVICE_API_TOKEN }}
       PUSHWOOSH_5STAR_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_5STAR_DEVICE_API_TOKEN }}
@@ -299,17 +322,25 @@ jobs:
           python3 .github/scripts/brand_release.py verify-brand --brand "$BRAND" --build-tools "$BT" \
             --version-name "$VERSION_NAME" --version-code "$VERSION_CODE" --commit "$OWNTV_BUILD_COMMIT" dist/$BRAND/*.apk
 
-      - name: Upload the brand's APKs
+      - name: Encrypt the brand's APKs (nothing unencrypted is uploaded)
+        run: |
+          set -euo pipefail
+          bash .github/scripts/artifact_crypt.sh seal "dist/$BRAND" "sealed/release-$BRAND.tar.gpg"
+          rm -rf dist
+          ls -l sealed
+
+      - name: Upload the brand's encrypted APKs
         uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.brand }}
-          path: dist/${{ matrix.brand }}/*
+          path: sealed/release-${{ matrix.brand }}.tar.gpg
           if-no-files-found: error
 
   verify-set:
     needs: [ preflight, build ]
     runs-on: ubuntu-latest
     env:
+      RELEASE_ARTIFACT_PASSPHRASE: ${{ secrets.RELEASE_ARTIFACT_PASSPHRASE }}
       VERSION_NAME: ${{ needs.preflight.outputs.version_name }}
       VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
       COMMIT: ${{ needs.preflight.outputs.commit }}
@@ -319,11 +350,19 @@ jobs:
         with:
           ref: ${{ needs.preflight.outputs.commit }}
 
-      - name: Download the four brands' APKs
+      - name: Download the four brands' encrypted APKs
         uses: actions/download-artifact@v4
         with:
           pattern: release-*
-          path: set
+          path: sealed
+
+      - name: Decrypt and verify the four brands' APKs
+        run: |
+          set -euo pipefail
+          for B in goat allaccess fivestar supreme; do
+            bash .github/scripts/artifact_crypt.sh open "sealed/release-$B/release-$B.tar.gpg" "set/release-$B"
+          done
+          rm -rf sealed
 
       - name: Verify the four-brand release set
         run: |
@@ -357,11 +396,17 @@ jobs:
             [ -s "set/notes/$T.md" ] || { echo "::error::empty release notes for $T"; exit 1; }
           done
 
-      - name: Upload the verified release set
+      - name: Encrypt the verified release set
+        run: |
+          set -euo pipefail
+          bash .github/scripts/artifact_crypt.sh seal set "sealed/release-set-$VERSION_NAME.tar.gpg"
+          rm -rf set
+
+      - name: Upload the verified release set (encrypted)
         uses: actions/upload-artifact@v4
         with:
           name: release-set-${{ needs.preflight.outputs.version_name }}
-          path: set/
+          path: sealed/release-set-${{ needs.preflight.outputs.version_name }}.tar.gpg
           if-no-files-found: error
 
   publish:
@@ -377,17 +422,24 @@ jobs:
       COMMIT: ${{ needs.preflight.outputs.commit }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      RELEASE_ARTIFACT_PASSPHRASE: ${{ secrets.RELEASE_ARTIFACT_PASSPHRASE }}
     steps:
       - name: Checkout (with tags)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Download the verified release set
+      - name: Download the verified release set (encrypted)
         uses: actions/download-artifact@v4
         with:
           name: release-set-${{ needs.preflight.outputs.version_name }}
-          path: set
+          path: sealed
+
+      - name: Decrypt and verify the release set
+        run: |
+          set -euo pipefail
+          bash .github/scripts/artifact_crypt.sh open "sealed/release-set-$VERSION_NAME.tar.gpg" set
+          rm -rf sealed
 
       - name: Create the four tags on the release commit (if absent)
         run: |
