@@ -3,8 +3,8 @@ name: Android CI
 # Two jobs:
 #   check — unit tests + lint for ALL FOUR brands (brand-checks.yml). Runs on everything, including pull
 #           requests. Gates the build.
-#   build — assembles the APK. Never runs for a PR, so PR branches still don't produce APKs (the
-#           restriction added in ac33c65 is unchanged); they only get the test/lint verdict.
+#   build — assembles the APK. Runs only for manual runs and tag pushes. Pull requests and branch pushes
+#           (including main) only get the test/lint verdict and produce no APK.
 #
 # BP3 (FOUR-BRAND-FEATURE-PARITY): this workflow NO LONGER PUBLISHES GitHub Releases. A brand tag push is a
 # verification build only (four-brand tag set on one commit, release gate, pinned certificate). Releases are
@@ -60,8 +60,11 @@ jobs:
 
   build:
     needs: check
-    # PRs get the check job only — no APK, no release. Unchanged from ac33c65.
-    if: github.event_name != 'pull_request'
+    # PRs and BRANCH pushes (e.g. main) get the check job only (unit tests + lint for all four brands), no APK.
+    # A branch push used to build a production-signed GoatTV APK versioned 99.99.99 / 999999 and upload it as a
+    # downloadable artifact; installed, it would block every later update (version downgrade). APKs now come
+    # only from manual runs (artifact-only RCs), release tag builds and release-four-brands.yml.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     env:
       PUSHWOOSH_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_DEVICE_API_TOKEN }}
