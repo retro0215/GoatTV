@@ -671,7 +671,15 @@ private fun SportsEventsArea(
             val soccerTitle = stringResource(R.string.sports_section_soccer)
             val mmaTitle = stringResource(R.string.sports_section_mma)
             val boxingTitle = stringResource(R.string.sports_section_boxing)
-            val eventSections = remember(state.slate, query, popularTitle, soccerTitle, mmaTitle, boxingTitle) {
+            // Expiry is re-checked when the next game could expire, also while the slate is frozen (offline).
+            val frozenSlate = state.slate
+            val expiryCheck by androidx.compose.runtime.produceState(0, frozenSlate) {
+                while (true) {
+                    kotlinx.coroutines.delay(SportsSlateLogic.nextExpiryCheckDelayMs(frozenSlate, System.currentTimeMillis()))
+                    value++
+                }
+            }
+            val eventSections = remember(state.slate, query, popularTitle, soccerTitle, mmaTitle, boxingTitle, expiryCheck) {
                 // P0-c: enabled leagues without games keep a row with an empty state (not while searching).
                 SportsSlateLogic.sections(
                     state.slate, query, popularTitle, mapOf("soccer" to soccerTitle, "mma" to mmaTitle, "boxing" to boxingTitle),

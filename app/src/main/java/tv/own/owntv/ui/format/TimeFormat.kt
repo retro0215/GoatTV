@@ -21,8 +21,11 @@ internal data class DateFormatterKey(
 fun rememberSystemTimeFormatter(): (Long) -> String {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val formatter = remember(context, configuration) {
-        DateFormat.getTimeFormat(context)
+    // The formatter keeps the zone it was created in: the device zone is part of the key, so a zone change (auto time
+    // zone arriving after boot, travel) is picked up at the next composition instead of formatting in the old zone.
+    val zoneId = TimeZone.getDefault().id
+    val formatter = remember(context, configuration, zoneId) {
+        DateFormat.getTimeFormat(context).apply { timeZone = TimeZone.getTimeZone(zoneId) }
     }
     return remember(formatter) {
         val date = Date(0L)

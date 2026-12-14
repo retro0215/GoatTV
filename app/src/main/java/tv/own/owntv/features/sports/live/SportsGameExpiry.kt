@@ -13,6 +13,11 @@ package tv.own.owntv.features.sports.live
  * The same rule applies to backend games kept as last-known-good while the backend is unreachable, to backend games
  * whose live state came from this device, and to device-discovered games (including ones read back from a cache).
  * The next real update brings a game back on its own (a pure function of now and the game's data).
+ *
+ * Offline (14 Dec 2026 time audit): when the data on screen has not been refreshed for [FRESH_MS] (`dataAsOfMs`, the
+ * slate's last successful backend answer), nothing can confirm an overtime game any more, so the
+ * [EXPIRY_MARGIN_MS] grace is dropped: a LIVE game older than its sport's maximum length stops showing LIVE.
+ * A TV-listings game counts from its LATEST listed start (backend `catalogGameVisible`).
  */
 internal object SportsGameExpiry {
     /** Backend EXPIRY_MARGIN_MS. */
@@ -49,15 +54,40 @@ internal object SportsGameExpiry {
     private fun unfinished(s: SportsEventStatus): Boolean =
         s == SportsEventStatus.LIVE || s == SportsEventStatus.DELAYED || s == SportsEventStatus.SCHEDULED || s == SportsEventStatus.UNKNOWN
 
-    /** True when [e] is a stuck game that must not be shown (see the class rule). */
-    fun isExpired(e: SportsEvent, sport: String?, nowMs: Long): Boolean {
+    /** The start the expiry counts from: the latest listed start of a TV-listings game, else [SportsEvent.startTimeMs]. */
+    private fun expiryStart(e: SportsEvent): Long =
+        if (e.startIsListing && e.listedStartsMs.isNotEmpty()) maxOf(e.startTimeMs, e.listedStartsMs.max()) else e.startTimeMs
+
+    /** The grace after the maximum length: none once the data is older than [FRESH_MS] (offline, see the class rule). */
+    private fun marginMs(nowMs: Long, dataAsOfMs: Long?): Long =
+        if (dataAsOfMs != null && nowMs - dataAsOfMs > FRESH_MS) 0L else EXPIRY_MARGIN_MS
+
+    /**
+     * True when [e] is a stuck game that must not be shown (see the class rule). [dataAsOfMs]: when the data was last
+     * refreshed (null = just now).
+     */
+    fun isExpired(e: SportsEvent, sport: String?, nowMs: Long, dataAsOfMs: Long? = null): Boolean {
         if (!unfinished(e.status)) return false
-        if (nowMs <= e.startTimeMs + maxGameMs(sport, e.status == SportsEventStatus.DELAYED) + EXPIRY_MARGIN_MS) return false
+        if (nowMs <= expiryStart(e) + maxGameMs(sport, e.status == SportsEventStatus.DELAYED) + marginMs(nowMs, dataAsOfMs)) return false
         return !(e.updatedAtMs > 0 && nowMs - e.updatedAtMs in 0..FRESH_MS)
     }
 
-    fun isExpired(e: SportsEvent, leagues: Collection<SportsLeague>, nowMs: Long): Boolean =
-        isExpired(e, sportOf(e.leagueId, leagues), nowMs)
+    fun isExpired(e: SportsEvent, leagues: Collection<SportsLeague>, nowMs: Long, dataAsOfMs: Long? = null): Boolean =
+        isExpired(e, sportOf(e.leagueId, leagues), nowMs, dataAsOfMs)
+
+    /**
+     * The first moment [isExpired] turns true for [e] if nothing about it changes (no update, no refresh); null = never
+     * (a finished game). Lets the screen re-check exactly when a game on a frozen (offline) slate must leave.
+     */
+    fun expiresAtMs(e: SportsEvent, sport: String?, dataAsOfMs: Long?): Long? {
+        if (!unfinished(e.status)) return null
+        val end = expiryStart(e) + maxGameMs(sport, e.status == SportsEventStatus.DELAYED)
+        val withMargin = end + EXPIRY_MARGIN_MS
+        // The grace is dropped once the data is older than FRESH_MS.
+        val bound = if (dataAsOfMs == null) withMargin else minOf(withMargin, maxOf(end, dataAsOfMs + FRESH_MS))
+        val fresh = if (e.updatedAtMs > 0) e.updatedAtMs + FRESH_MS else Long.MIN_VALUE
+        return maxOf(bound, fresh) + 1
+    }
 
     /** A device feed game in the same stuck shape (its own state, start and update time). */
     fun isExpired(m: NativeSportsMatch, leagueId: String?, nowMs: Long): Boolean {

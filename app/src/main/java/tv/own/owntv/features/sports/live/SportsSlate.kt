@@ -227,7 +227,8 @@ internal object SportsSlateLogic {
         includeEmptyLeagues: Boolean = false,
     ): List<SportsEventSection> {
         val knownLeagues = slate.leagues.associateBy { it.id }
-        val showable: (SportsEvent) -> Boolean = { e -> nowMs == null || !SportsGameExpiry.isExpired(e, slate.leagues, nowMs) }
+        // Offline (no successful refresh for a while): the slate's age drops the overtime grace (SportsGameExpiry).
+        val showable: (SportsEvent) -> Boolean = { e -> nowMs == null || !SportsGameExpiry.isExpired(e, slate.leagues, nowMs, slate.lastSuccessMs) }
         val matches: (SportsEvent) -> Boolean =
             if (query.isBlank()) showable else { e -> showable(e) && matchesQuery(e, query, knownLeagues[e.leagueId]) }
         val out = ArrayList<SportsEventSection>()
@@ -307,4 +308,24 @@ internal object SportsSlateLogic {
     }
 
     const val POPULAR_KEY = "popular"
+
+    /** Bounds of [nextExpiryCheckDelayMs]. */
+    const val MIN_EXPIRY_CHECK_MS = 1_000L
+    const val MAX_EXPIRY_CHECK_MS = 5 * 60_000L
+
+    /**
+     * How long the screen may keep its rows before re-checking expiry ([sections] with a new now): until the next game on
+     * [slate] would expire if nothing changes, within [[MIN_EXPIRY_CHECK_MS], [MAX_EXPIRY_CHECK_MS]]. Without it a frozen
+     * slate (offline: every refresh fails, so the slate object never changes) kept a finished game LIVE indefinitely,
+     * because the rows were only recomputed when the slate changed.
+     */
+    fun nextExpiryCheckDelayMs(slate: SportsSlate, nowMs: Long): Long {
+        var next = Long.MAX_VALUE
+        for (e in slate.eventsById.values) {
+            val at = SportsGameExpiry.expiresAtMs(e, SportsGameExpiry.sportOf(e.leagueId, slate.leagues), slate.lastSuccessMs) ?: continue
+            if (at > nowMs && at < next) next = at
+        }
+        if (next == Long.MAX_VALUE) return MAX_EXPIRY_CHECK_MS
+        return (next - nowMs).coerceIn(MIN_EXPIRY_CHECK_MS, MAX_EXPIRY_CHECK_MS)
+    }
 }
