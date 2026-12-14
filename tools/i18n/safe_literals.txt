@@ -2047,6 +2047,25 @@
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	slate $line
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	visible
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	${e.away?.score ?: "-"}-${e.home?.score ?: "-"}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	${m.away.score ?: "-"}-${m.home.score ?: "-"}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	(TV listing)
+8	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	-
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	://
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	EEE yyyy-MM-dd HH:mm zzz
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	SportsTrace
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	backend
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	catalog
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	clock="${clean(clock)}" source=$source decision=$decision
+2	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	device
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	dropped-as-duplicate-of ${d.byEventId} (${d.why})
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	event league=$league espn=${espn ?: "-"} backend=${backend ?: "-"} away=${clean(away)} home=${clean(home)}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	paired-with espn:$espn
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	shown
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	shown unpaired
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	slate events=${events.size} dropped=${dropped.size}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	startUtc=${java.time.Instant.ofEpochMilli(start)} local="$local" status=$status score=${score ?: "-"}
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsWatchPresentation.kt	\\b(?:4k|uhd|2160p)\\b
 1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsWatchUi.kt	\0
 1	url	app/src/main/java/tv/own/owntv/features/tutorials/VideoTutorialsApi.kt	/rest/v1/rpc/get_video_tutorials

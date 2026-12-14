@@ -255,9 +255,14 @@ object SportsFeedWiring {
             linker = linker,
             linking = SportsFeedFlags::channelMatch,
             onActiveLeagues = { SportsFeedFocus.activeLeagues = it },
-            onRef = { id, m -> if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m) },
+            onRef = { id, m ->
+                if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m)
+                SportsTrace.ref(id, m) // GoatTV Test trace only (no-op elsewhere)
+            },
             onLiveLeagues = { SportsFeedFocus.liveLeagues = it },
             teams = teams,
+            onDiscovery = SportsTrace::discovery,
+            onPairing = SportsTrace::pairing,
         )
 
     private fun remoteLimits(): Pair<Int, Int> = SportsDeviceFeedRemote.config().let { it.perMinute to it.burst }

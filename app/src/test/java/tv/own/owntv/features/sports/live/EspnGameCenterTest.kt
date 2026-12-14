@@ -312,7 +312,8 @@ class EspnGameCenterTest {
         assertTrue(flags.contains("transport, access, networkAllowed = SportsFeedFlags::network,"))
         assertTrue(flags.contains("if (!SportsFeedFlags.networkBuild) production"))
         assertTrue(flags.contains("SportsDeviceFeedRemote.onDisabled { SportsEspnRefs.clear(); summaries.clear() }"))
-        assertTrue(flags.contains("onRef = { id, m -> if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m) }"))
+        // ESPN refs are recorded only in the network build (the same callback also feeds the GoatTV Test SportsTrace).
+        assertTrue(flags.contains("onRef = { id, m ->\n                if (SportsFeedFlags.networkBuild) SportsEspnRefs.record(id, m)\n"))
         val di = File("src/main/java/tv/own/owntv/di/DataModule.kt").let { if (it.exists()) it else File("app/" + it.path) }.readText()
         assertTrue(di.contains("production = tv.own.owntv.features.sports.live.SportsFeedWiring.gameCenter("))
     }

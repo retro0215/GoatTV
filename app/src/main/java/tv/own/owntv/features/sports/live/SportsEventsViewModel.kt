@@ -245,6 +245,7 @@ class SportsEventsViewModel(
         try {
             kotlinx.coroutines.coroutineScope {
                 launch { store.state.collect { SportsTiming.slate(it) } } // counts-only timing lines (measurements)
+                launch { store.state.collect { SportsTrace.slate(it) } } // GoatTV Test only, adb-enabled per-event trace
                 // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view".
                 launch {
                     kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state) { mode, selected, slateState ->

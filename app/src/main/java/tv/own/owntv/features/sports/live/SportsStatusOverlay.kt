@@ -244,10 +244,14 @@ fun SportsApi.withStatusOverlay(
     onLiveLeagues: (Set<String>) -> Unit = {},
     /** Backend team directory: identity + artwork for device-discovered games (P1-d); null = none attached. */
     teams: SportsTeamDirectory? = null,
-    /** Told each feed game discovery leaves out because an event already shows it (GoatTV Test trace only). */
-    /** [why]: a [SportsHybridDiscovery.Blocker] name. */
-    onDropped: (match: NativeSportsMatch, byEventId: String, why: String) -> Unit = { _, _, _ -> },
-): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef, onLiveLeagues, teams, onDropped)
+    /** Told, per discovery run, every feed game left out because an event already shows it (GoatTV Test trace only). */
+    onDiscovery: (dropped: List<SportsDroppedGame>) -> Unit = {},
+    /** Told, per overlay pass, which of [eventIds] were paired with which feed game (GoatTV Test trace only). */
+    onPairing: (eventIds: List<String>, pairs: Map<String, NativeSportsMatch>) -> Unit = { _, _ -> },
+): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef, onLiveLeagues, teams, onDiscovery, onPairing)
+
+/** A feed game discovery left out ([SportsHybridDiscovery.discover]): which event shows it, and why ([SportsHybridDiscovery.Blocker] name). */
+data class SportsDroppedGame(val match: NativeSportsMatch, val leagueId: String?, val byEventId: String, val why: String)
 
 const val FEED_MIN_INTERVAL_MS = 15_000L
 const val FEED_MAX_STALE_MS = 10 * 60_000L
@@ -266,7 +270,8 @@ internal class StatusOverlaySportsApi(
     private val onRef: (eventId: String, match: NativeSportsMatch) -> Unit = { _, _ -> },
     private val onLiveLeagues: (Set<String>) -> Unit = {},
     private val teams: SportsTeamDirectory? = null,
-    private val onDropped: (NativeSportsMatch, String, String) -> Unit = { _, _, _ -> },
+    private val onDiscovery: (List<SportsDroppedGame>) -> Unit = {},
+    private val onPairing: (List<String>, Map<String, NativeSportsMatch>) -> Unit = { _, _ -> },
 ) : SportsApi {
     private val mutex = Mutex()
     /** Last API version of each event (window-pruned), and what we last emitted for it. */
@@ -443,6 +448,7 @@ internal class StatusOverlaySportsApi(
             p to SportsStatusOverlay.overlay(events, matches, withSchedule = hybrid, pairs = p)
         }
         pairs.forEach { (id, m) -> onRef(id, m) }
+        onPairing(events.map { it.id }, pairs)
         if (out.indices.any { out[it] !== events[it] }) overlayActive = true
         return out
     }
@@ -457,7 +463,11 @@ internal class StatusOverlaySportsApi(
         val from = now - SportsSlateLogic.HOME_PAST_MS
         val windows = loadedUntil.filterKeys { only == null || it in only }.mapValues { (_, until) -> from..until }
         val known = apiEvents.values.toList()
-        val found = withContext(Dispatchers.Default) { SportsHybridDiscovery.discover(known, matches, windows, now) { m, id, why -> onDropped(m, id, why.name) } }
+        val dropped = ArrayList<SportsDroppedGame>()
+        val found = withContext(Dispatchers.Default) { SportsHybridDiscovery.discover(known, matches, windows, now) { m, id, why ->
+            dropped += SportsDroppedGame(m, NativeLeagueMap.goatLeagueId(m.leagueSlug), id, why.name)
+        } }
+        onDiscovery(dropped)
         val out = withTeams(SportsChannelMatch.withoutConflicts(linked(found, now, askBackend).distinctBy { it.id }, apiEvents.values), now, askBackend)
         if (out.isNotEmpty()) overlayActive = true
         return out
