@@ -264,6 +264,7 @@ class EspnSportsStatusFeed(
     /** Forgets every answer in memory (grant gone, or refused). The persistent copy has its own rules. */
     private fun dropAll() {
         cache.clear()
+        SportsDeviceLeagueLogos.clear() // refused / grant gone: no more ESPN league images either
         lastAttemptMs.clear()
         restoredFromDisk = false
         unsaved = false

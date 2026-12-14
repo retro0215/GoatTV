@@ -33,6 +33,7 @@ class SportsArtworkBadgeTest {
             "hockey" to SportsVisualKind.HOCKEY, "baseball" to SportsVisualKind.BASEBALL,
             "soccer" to SportsVisualKind.SOCCER, "mma" to SportsVisualKind.MMA,
         )
+        SportsDeviceLeagueLogos.clear() // no device-feed league logo held (other tests parse saved scoreboards)
         for ((id, sport) in ids) {
             // With the backend's league record (no name, no logo: ids only) ...
             val league = SportsLeague(id, "", "", 0, sport, null)
@@ -43,7 +44,8 @@ class SportsArtworkBadgeTest {
             // ... and without any record at all: still a label and a glyph (trophy for an unknown sport), never empty.
             assertTrue(SportsLeagueBadgeStyle.label(null, id).isNotBlank())
             SportsLeagueBadgeStyle.glyph(null, id)
-            // A served league logo is requested (ESPN artwork authorized, 14 Dec); none served → the badge.
+            // A served league logo is requested (ESPN artwork authorized, 14 Dec); none served and no device-feed logo →
+            // the badge.
             assertEquals("https://a.example/$id.png", SportsArtworkPolicy.leagueLogoUrl(league.copy(logoUrl = "https://a.example/$id.png")))
             assertNull(SportsArtworkPolicy.leagueLogoUrl(league))
         }

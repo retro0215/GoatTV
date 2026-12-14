@@ -73,6 +73,9 @@ internal object EspnScoreboard {
     fun parse(body: String, path: LeaguePath, fetchedAtMs: Long): List<NativeSportsMatch> {
         if (body.length > MAX_BODY_CHARS) return emptyList()
         val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        runCatching { leagueLogoOf(root) }.getOrNull()?.let { url ->
+            NativeLeagueMap.goatLeagueId(path.leagueSlug)?.let { SportsDeviceLeagueLogos.record(it, url) }
+        }
         val events = root.optJSONArray("events") ?: return emptyList()
         val out = ArrayList<NativeSportsMatch>()
         for (i in 0 until minOf(events.length(), MAX_EVENTS)) {
@@ -80,6 +83,27 @@ internal object EspnScoreboard {
             runCatching { match(e, path, fetchedAtMs) }.getOrNull()?.let(out::add)
         }
         return out
+    }
+
+    /** Only ESPN's league-logo image host; anything else in `leagues[0].logos` is ignored. */
+    internal const val LEAGUE_LOGO_HOST = "https://a.espncdn.com/"
+    private const val MAX_LOGO_URL = 300
+
+    /**
+     * The league mark in the scoreboard's `leagues[0].logos[]` (`href`, `rel` ["full","default"] / ["full","dark"]): the
+     * "dark" variant first (the Sports screen is dark), else "default", else the first one; only an https URL on
+     * [LEAGUE_LOGO_HOST] (no whitespace / control characters). Null when there is none.
+     */
+    internal fun leagueLogoOf(root: JSONObject): String? {
+        val logos = root.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("logos") ?: return null
+        val usable = (0 until minOf(logos.length(), 10)).mapNotNull { i ->
+            val o = logos.optJSONObject(i) ?: return@mapNotNull null
+            val href = text(o, "href", MAX_LOGO_URL)?.takeIf { it.startsWith(LEAGUE_LOGO_HOST) && it.none { c -> c.isWhitespace() || c.isISOControl() } }
+                ?: return@mapNotNull null
+            val rel = o.optJSONArray("rel")
+            href to (0 until (rel?.length() ?: 0)).mapNotNull { rel!!.opt(it) as? String }
+        }
+        return (usable.firstOrNull { "dark" in it.second } ?: usable.firstOrNull { "default" in it.second } ?: usable.firstOrNull())?.first
     }
 
     private fun match(e: JSONObject, path: LeaguePath, fetchedAtMs: Long): NativeSportsMatch? {

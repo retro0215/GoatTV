@@ -207,10 +207,36 @@ internal object SportsArtworkPolicy {
 
     fun teamLogoUrl(team: SportsTeam?): String? = team?.logoUrl?.takeIf { allowed(team.logoApproved) }
 
-    fun leagueLogoUrl(league: SportsLeague?): String? = league?.logoUrl?.takeIf { allowed(league.logoApproved) }
+    /**
+     * The backend's league logo; when the backend serves none, the league logo of the device feed's own ESPN scoreboard
+     * ([SportsDeviceLeagueLogos]: a.espncdn.com only, loaded on the device), in [Mode.SERVED] only.
+     */
+    fun leagueLogoUrl(league: SportsLeague?): String? {
+        if (league == null) return null
+        league.logoUrl?.takeIf { it.isNotBlank() }?.let { return it.takeIf { allowed(league.logoApproved) } }
+        return SportsDeviceLeagueLogos.forLeague(league.id)?.takeIf { mode == Mode.SERVED }
+    }
 
     /** Fighter flags (as before the outage) and leader headshots (Game Center keeps its own host rule). */
     fun personImageUrl(url: String?): String? = url.takeIf { mode == Mode.SERVED }
+}
+
+/**
+ * League logos read from the device feed's ESPN scoreboards (`leagues[0].logos`), per GoatTV league id: the fallback for
+ * a league the backend serves without `logoUrl`. In memory only; only [EspnScoreboard.LEAGUE_LOGO_HOST] URLs; cleared when
+ * the feed is refused or switched off. Snapshot state, so a badge drawn before the first scoreboard updates once it lands.
+ */
+internal object SportsDeviceLeagueLogos {
+    private val logos = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
+    fun record(leagueId: String, url: String) {
+        if (!url.startsWith(EspnScoreboard.LEAGUE_LOGO_HOST)) return
+        if (logos[leagueId] != url) logos[leagueId] = url
+    }
+
+    fun forLeague(leagueId: String): String? = logos[leagueId]
+
+    fun clear() { if (logos.isNotEmpty()) logos.clear() }
 }
 
 /** An http(s) URL worth asking Coil for (not blank, not suppressed after a failure this session). */
