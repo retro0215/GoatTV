@@ -291,6 +291,8 @@ internal class StatusOverlaySportsApi(
     /** A backend answer for one discovered game, valid while the game's request [key] is unchanged. */
     private class Link(val answer: SportsLinkAnswer, val atMs: Long, val ttlMs: Long, val key: String)
     private var cache: FeedCache? = null
+    /** The feed games the last discovery run left out (and which event shows each). */
+    private var lastDropped: List<SportsDroppedGame> = emptyList()
     private var lastFeedAttemptMs = Long.MIN_VALUE
     private var lastFeedLeagues: Set<String> = emptySet()
     /** A rollback / removal is owed: every delta answers Rejected until a /home reload succeeds. */
@@ -424,6 +426,17 @@ internal class StatusOverlaySportsApi(
         // store's refresh does; the next refresh links them and replaces them in place).
         val changedDevice = if (!hybrid) emptyList()
         else discovered(now, null, askBackend = false).orEmpty().filter { supplemental[it.id] != it }
+        // R4 / R5: a device game that a backend card now shows (paired once it went live or final) leaves at once, so the
+        // screen never holds two cards for it until the next backend refresh; that refresh reloads /home as usual.
+        val absorbed = if (!hybrid) emptySet() else lastDropped
+            .filter { it.why == SportsHybridDiscovery.Blocker.PAIRED.name || it.why == SportsHybridDiscovery.Blocker.LIVE_CARD.name }
+            .mapTo(HashSet()) { SportsHybridDiscovery.deviceEventId(it.match) }
+            .filterTo(HashSet()) { it in supplemental }
+        if (absorbed.isNotEmpty()) {
+            absorbed.forEach { supplemental.remove(it) }
+            reloadNeeded = true
+            return@withLock SportsDeviceUpdate.Revert(changed, absorbed)
+        }
         changedDevice.forEach { supplemental[it.id] = it }
         val events = changed + changedDevice
         if (events.isEmpty()) null else SportsDeviceUpdate.Events(events)
@@ -467,6 +480,7 @@ internal class StatusOverlaySportsApi(
         val found = withContext(Dispatchers.Default) { SportsHybridDiscovery.discover(known, matches, windows, now) { m, id, why ->
             dropped += SportsDroppedGame(m, NativeLeagueMap.goatLeagueId(m.leagueSlug), id, why.name)
         } }
+        lastDropped = dropped
         onDiscovery(dropped)
         val out = withTeams(SportsChannelMatch.withoutConflicts(linked(found, now, askBackend).distinctBy { it.id }, apiEvents.values), now, askBackend)
         if (out.isNotEmpty()) overlayActive = true

@@ -196,6 +196,35 @@ class SportsEventTimeConflictTest {
         assertTrue(shown.showsScores)
     }
 
+    /**
+     * A stale card 6 h off and the game not started: the device game is shown at the real time (R4). When ESPN says it
+     * is live, a device-only update (no backend request) pairs the stale card (R5) AND removes the device copy at once:
+     * never two cards for the live game, not even until the next backend refresh.
+     */
+    @Test fun deviceUpdate_whenTheGameGoesLive_theDeviceCopyLeavesAtOnce() = runBlocking {
+        val backend = backendBillsPackers(start = kickoff + 6 * hour)
+        val rev = kotlinx.coroutines.flow.MutableStateFlow(1L)
+        var games = listOf(feedBillsPackers(state = NativeMatchState.PRE, detail = null))
+        val feed = object : SportsStatusFeed {
+            override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long) = games
+            override val revision get() = rev
+        }
+        val api = OneShotApi(listOf(backend)).withStatusOverlay(feed, enabled = { true }, clock = { kickoff - hour }, discover = { true })
+        val home = (api.home() as SportsApiResult.Success).value.events
+        assertEquals(2, home.size) // stale card + the upcoming game at its real time
+        val deviceId = home.single { SportsHybridDiscovery.isDeviceEventId(it.id) }.id
+
+        games = listOf(feedBillsPackers())
+        rev.value = 2L
+        val update = api.deviceUpdate() as SportsDeviceUpdate.Revert
+        assertEquals(setOf(deviceId), update.remove)
+        assertLiveBillsPackers(update.restore.single())
+        // the next backend refresh reloads /home (one card from then on)
+        assertTrue(api.eventsSince("c0") is SportsApiResult.Rejected)
+        val reloaded = (api.home() as SportsApiResult.Success).value.events
+        assertLiveBillsPackers(reloaded.single())
+    }
+
     // ---- real onn cases, 13/14 Dec 2026 (owner's R5 regression list) ------------------------------------------------
 
     private val chargers = SportsTeam("nfl.lac", "Los Angeles Chargers", "Chargers", "LAC", logoUrl = null, score = null)
