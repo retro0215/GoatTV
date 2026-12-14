@@ -311,7 +311,8 @@ class EspnSportsStatusFeed(
     private fun snapshot(now: Long): List<SportsScoreCacheDay> {
         val maxAge = config().cacheMaxAgeMs
         return cache.entries.filter { (_, c) -> now - c.atMs in 0..maxAge }
-            .map { (k, c) -> SportsScoreCacheDay(k.league, k.day, c.atMs, c.matches) }
+            // Fight cards are not written: the cache keeps team games only (a card read back would have no bouts).
+            .map { (k, c) -> SportsScoreCacheDay(k.league, k.day, c.atMs, c.matches.filter { it.fight == null }) }
     }
 
     private fun dueMs(key: Key, inView: Boolean, active: Boolean, now: Long): Long =
