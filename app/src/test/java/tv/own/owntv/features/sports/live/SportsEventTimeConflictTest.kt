@@ -155,21 +155,23 @@ class SportsEventTimeConflictTest {
     /**
      * A reschedule the backend has not seen (stale data). A not-started game moves to the feed's time when within 3 h
      * (unchanged). An NFL flex from 1:00 PM to 8:20 PM ET (7 h 20 min): WAS the old time kept and the game hidden, also
-     * once live. NOW (R4): before kickoff the device game is shown at the real time beside the stale card (an unpaired
-     * upcoming duplicate; R5 covers only live / final); once live (R5) the stale card pairs, shows LIVE at ESPN's start,
-     * and the device copy goes (one card).
+     * once live; then (R4) the device game shown at the real time beside the stale card before kickoff. NOW (owner 14 Dec
+     * 2026, before-kickoff correction): the unambiguous stale card takes ESPN's start before kickoff (one card); once live
+     * (R5) it shows LIVE at ESPN's start (still one card).
      */
-    @Test fun unseenReschedule_preShowsTheRealTime_liveIsPairedIntoOneCard() {
+    @Test fun unseenReschedule_preTakesTheRealTime_liveStaysOneCard() {
         val near = backendBillsPackers(start = kickoff - 2 * hour)
         val pre = listOf(feedBillsPackers(state = NativeMatchState.PRE, detail = null))
         val moved = SportsStatusOverlay.overlay(listOf(near), pre, withSchedule = true).single()
         assertEquals("withSchedule moves a not-started game to the feed time", kickoff, moved.startTimeMs)
 
         val flexed = backendBillsPackers(start = kickoff - (7 * hour + 20 * minute))
-        assertSame(flexed, SportsStatusOverlay.overlay(listOf(flexed), pre, withSchedule = true).single())
-        val upcoming = discovered(listOf(flexed), pre).single().event
-        assertEquals(kickoff, upcoming.startTimeMs)
-        assertEquals(SportsEventStatus.SCHEDULED, upcoming.status)
+        // WAS (R4): the stale card kept its time and the device game was shown beside it. Owner 14 Dec 2026 (before
+        // kickoff): the unambiguous stale card takes ESPN's start: one card ([SportsReconciliationTasksTest]).
+        val corrected = SportsStatusOverlay.overlay(listOf(flexed), pre, withSchedule = true).single()
+        assertEquals(kickoff, corrected.startTimeMs)
+        assertEquals(SportsEventStatus.SCHEDULED, corrected.status)
+        assertTrue(discovered(listOf(flexed), pre).isEmpty())
         // later, while live: one card
         assertTrue(discovered(listOf(flexed), listOf(feedBillsPackers())).isEmpty())
         assertLiveBillsPackers(shown(listOf(flexed), listOf(feedBillsPackers())).single())
@@ -204,7 +206,8 @@ class SportsEventTimeConflictTest {
     @Test fun deviceUpdate_whenTheGameGoesLive_theDeviceCopyLeavesAtOnce() = runBlocking {
         val backend = backendBillsPackers(start = kickoff + 6 * hour)
         val rev = kotlinx.coroutines.flow.MutableStateFlow(1L)
-        var games = listOf(feedBillsPackers(state = NativeMatchState.PRE, detail = null))
+        // ESPN's time "TBD" before kickoff: not a before-kickoff correction, so two cards until the game is live.
+        var games = listOf(feedBillsPackers(state = NativeMatchState.PRE, detail = "TBD"))
         val feed = object : SportsStatusFeed {
             override suspend fun matches(leagueIds: Set<String>, fromMs: Long, toMs: Long) = games
             override val revision get() = rev
@@ -304,7 +307,9 @@ class SportsEventTimeConflictTest {
     /** A feed state that is NOT ahead (both scheduled) never pairs beyond 3 h: a stale time is not "corrected" then. */
     @Test fun staleCardWithoutStateDifference_isNotPairedBeyondThreeHours() {
         val backend = backendBillsPackers(start = kickoff + 5 * hour)
-        val pre = feedBillsPackers(state = NativeMatchState.PRE, detail = null)
+        // WAS: both scheduled never paired beyond 3 h. Owner 14 Dec 2026: they do (before-kickoff correction), except when
+        // ESPN's time is "TBD" or the pairing is ambiguous ([SportsReconciliationTasksTest]).
+        val pre = feedBillsPackers(state = NativeMatchState.PRE, detail = "TBD")
         assertTrue(SportsStatusOverlay.pair(listOf(backend), listOf(pre)).isEmpty())
         // backend LIVE + feed LIVE 5 h apart: same state, not ahead: no pairing; the live device game stays visible
         val live = backendBillsPackers(start = kickoff + 5 * hour, status = SportsEventStatus.LIVE)

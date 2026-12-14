@@ -58,17 +58,55 @@ object SportsStatusOverlay {
     ): List<SportsEvent> {
         if (events.isEmpty() || matches.isEmpty()) return events
         if (pairs.isEmpty()) return events
-        return events.map { e -> pairs[e.id]?.let { apply(e, it, withSchedule) } ?: e }
+        return events.map { e -> pairs[e.id]?.let { applyPaired(e, it, withSchedule) } ?: e }
+    }
+
+    /**
+     * Two games of the same two teams (either orientation) within this of each other are a possible doubleheader,
+     * rematch, series or back-to-back: a reversed-sides pairing and a before-kickoff stale correction are refused then.
+     */
+    const val REMATCH_WINDOW_MS = 36 * 3_600_000L
+
+    /**
+     * Applies paired match [m] to [e] in ESPN's orientation: a card paired with its home / away swapped ([reversed]) shows
+     * ESPN's home and away (each team keeps its own data and gets its own score), even when nothing else changes.
+     */
+    internal fun applyPaired(e: SportsEvent, m: NativeSportsMatch, withSchedule: Boolean = false): SportsEvent? {
+        val o = oriented(e, m)
+        return apply(o, m, withSchedule) ?: o.takeIf { it !== e }
+    }
+
+    /** [e] with its sides swapped when they are [reversed] relative to [m]; else [e] itself. */
+    internal fun oriented(e: SportsEvent, m: NativeSportsMatch): SportsEvent =
+        if (reversed(e, m)) e.copy(home = e.away, away = e.home) else e
+
+    /** [e]'s home is [m]'s away and its away is [m]'s home (both SAME identity), and not also the straight way round. */
+    internal fun reversed(e: SportsEvent, m: NativeSportsMatch): Boolean {
+        val h = e.home ?: return false
+        val a = e.away ?: return false
+        return sameTeam(h, m.away) && sameTeam(a, m.home) && !(sameTeam(h, m.home) && sameTeam(a, m.away))
     }
 
     /**
      * GoatTV event id → its uniquely paired native match. TV-listings (catalog) games pair too (R3, owner 14 Dec 2026),
      * within [START_TOLERANCE_MS] only. Two passes: first every candidate within [START_TOLERANCE_MS] (as before); then,
-     * for events and matches that had NO candidate in the first pass, stale cards within [STALE_PAIR_MS] whose state the
-     * feed is ahead of (R5). The second pass never steals a game that has a near candidate (MLB doubleheaders: game 2's
-     * scheduled card is not paired with game 1's final).
+     * for events and matches that had NO candidate in the first pass, stale cards within [STALE_PAIR_MS] ([stalePairable]).
+     * The second pass never steals a game that has a near candidate (MLB doubleheaders: game 2's scheduled card is not
+     * paired with game 1's final).
+     *
+     * Reversed sides (owner 14 Dec 2026): a card whose home / away are swapped relative to the feed pairs in the first pass
+     * only, and only with sufficient evidence, because backend events carry no provider (ESPN) event id (the public API
+     * sends GoatTV ids only; `sports-service/src/core/api.ts` `ApiEvent`): both teams SAME identity (never an abbreviation
+     * alone), the same ESPN (US/Eastern) day, within [START_TOLERANCE_MS], and no other game of the two teams in either
+     * orientation within [REMATCH_WINDOW_MS] in the feed or the backend slate ([rematchFree]).
+     *
+     * [slate]: every backend event currently held (a since-delta carries only changed events; the rematch check needs all).
      */
-    internal fun pair(events: List<SportsEvent>, matches: List<NativeSportsMatch>): Map<String, NativeSportsMatch> {
+    internal fun pair(
+        events: List<SportsEvent>,
+        matches: List<NativeSportsMatch>,
+        slate: Collection<SportsEvent> = events,
+    ): Map<String, NativeSportsMatch> {
         val candidates = events.filter { it.isTeamEvent && it.fight == null && it.leagueId in NativeLeagueMap.supportedLeagueIds }
             .groupBy { it.leagueId }
         if (candidates.isEmpty()) return emptyMap()
@@ -76,16 +114,26 @@ object SportsStatusOverlay {
         val nearByMatch = HashMap<NativeSportsMatch, MutableList<String>>()
         val farByEvent = HashMap<String, MutableList<NativeSportsMatch>>()
         val farByMatch = HashMap<NativeSportsMatch, MutableList<String>>()
+        val context by lazy { RematchContext(slate, matches) }
         for (m in matches) {
             val league = NativeLeagueMap.goatLeagueId(m.leagueSlug) ?: continue
             for (e in candidates[league].orEmpty()) {
                 val gap = abs(e.startTimeMs - m.startTimeMs)
                 if (gap > STALE_PAIR_MS) continue
-                if (!sameTeam(e.home!!, m.home) || !sameTeam(e.away!!, m.away)) continue
+                val straight = sameTeam(e.home!!, m.home) && sameTeam(e.away!!, m.away)
+                if (!straight) {
+                    if (gap <= START_TOLERANCE_MS && reversed(e, m) &&
+                        EspnScoreboard.espnDay(e.startTimeMs) == EspnScoreboard.espnDay(m.startTimeMs) && context.rematchFree(e, m, league)
+                    ) {
+                        nearByEvent.getOrPut(e.id) { mutableListOf() }.add(m)
+                        nearByMatch.getOrPut(m) { mutableListOf() }.add(e.id)
+                    }
+                    continue
+                }
                 if (gap <= START_TOLERANCE_MS) {
                     nearByEvent.getOrPut(e.id) { mutableListOf() }.add(m)
                     nearByMatch.getOrPut(m) { mutableListOf() }.add(e.id)
-                } else if (!e.isListingOnly && feedAhead(e.status, statusOf(m.state))) {
+                } else if (!e.isListingOnly && stalePairable(e, m) { context.rematchFree(e, m, league) }) {
                     farByEvent.getOrPut(e.id) { mutableListOf() }.add(m)
                     farByMatch.getOrPut(m) { mutableListOf() }.add(e.id)
                 }
@@ -102,6 +150,61 @@ object SportsStatusOverlay {
         return out
     }
 
+    /**
+     * A stale backend card 3-12 h from the feed's start may pair (second pass) when:
+     *  - R5: the feed's state is ahead of it ([feedAhead]); or
+     *  - before kickoff (owner 14 Dec 2026): both SCHEDULED, ESPN's time is a real time (not "TBD"), and [rematchFree]:
+     *    the card takes ESPN's official start (one card, no stale card beside the ESPN game); or
+     *  - ESPN called the game off (POSTPONED / CANCELED) while the card is still SCHEDULED, and [rematchFree]; or
+     *  - the card is POSTPONED / CANCELED but ESPN, answering more recently than the backend's last update, plays the
+     *    game (LIVE / DELAYED / FINAL), and [rematchFree].
+     */
+    private inline fun stalePairable(e: SportsEvent, m: NativeSportsMatch, rematchFree: () -> Boolean): Boolean {
+        val feed = statusOf(m.state)
+        if (feedAhead(e.status, feed)) return true
+        val strict = when {
+            e.status == SportsEventStatus.SCHEDULED && feed == SportsEventStatus.SCHEDULED -> m.detail != TBD
+            e.status == SportsEventStatus.SCHEDULED && calledOff(feed) -> true
+            calledOff(e.status) && isPlayState(feed) -> m.updatedAtMs > e.updatedAtMs
+            else -> false
+        }
+        return strict && rematchFree()
+    }
+
+    private const val TBD = "TBD"
+
+    private fun calledOff(s: SportsEventStatus): Boolean = s == SportsEventStatus.POSTPONED || s == SportsEventStatus.CANCELED
+
+    /** The feed games and backend slate a [rematchFree] check looks through, grouped by GoatTV league. */
+    private class RematchContext(slate: Collection<SportsEvent>, matches: List<NativeSportsMatch>) {
+        val events = slate.filter { it.isTeamEvent && it.fight == null }.groupBy { it.leagueId }
+        val feed = matches.groupBy { NativeLeagueMap.goatLeagueId(it.leagueSlug) }
+
+        /**
+         * No OTHER game of the same two teams, in either orientation and even possibly the same (AMBIGUOUS identity),
+         * within [REMATCH_WINDOW_MS]: not in the feed (around [m]) and not in the backend slate (around [e]). Doubleheaders,
+         * rematches, series and back-to-backs never merge.
+         */
+        fun rematchFree(e: SportsEvent, m: NativeSportsMatch, league: String): Boolean {
+            val h = e.home ?: return false
+            val a = e.away ?: return false
+            if (feed[league].orEmpty().any { o ->
+                    o !== m && o.providerEventId != m.providerEventId && abs(o.startTimeMs - m.startTimeMs) <= REMATCH_WINDOW_MS &&
+                        ((possibly(h, o.home) && possibly(a, o.away)) || (possibly(h, o.away) && possibly(a, o.home)))
+                }) return false
+            return events[league].orEmpty().none { o ->
+                o.id != e.id && abs(o.startTimeMs - e.startTimeMs) <= REMATCH_WINDOW_MS &&
+                    ((possibly(h, o.home!!) && possibly(a, o.away!!)) || (possibly(h, o.away!!) && possibly(a, o.home!!)))
+            }
+        }
+
+        private fun possibly(t: SportsTeam, c: NativeCompetitor): Boolean =
+            teamIdentity(t.name, t.shortName, t.abbreviation, c.displayName, c.shortDisplayName, c.abbreviation) != TeamIdentity.DIFFERENT
+
+        private fun possibly(t: SportsTeam, o: SportsTeam): Boolean =
+            teamIdentity(t.name, t.shortName, t.abbreviation, o.name, o.shortName, o.abbreviation) != TeamIdentity.DIFFERENT
+    }
+
     /** The feed's state is ahead of the backend card's: SCHEDULED/UNKNOWN → LIVE/DELAYED/FINAL, or LIVE/DELAYED → FINAL. */
     internal fun feedAhead(backend: SportsEventStatus, feed: SportsEventStatus): Boolean = isPlayState(feed) && rank(feed) > rank(backend)
 
@@ -109,18 +212,26 @@ object SportsStatusOverlay {
         s == SportsEventStatus.LIVE || s == SportsEventStatus.DELAYED || s == SportsEventStatus.FINAL
 
     internal fun apply(e: SportsEvent, m: NativeSportsMatch, withSchedule: Boolean = false): SportsEvent? {
-        if (e.status == SportsEventStatus.FINAL || e.status == SportsEventStatus.CANCELED || e.status == SportsEventStatus.POSTPONED) return null
         val target = statusOf(m.state)
-        if (rank(target) < rank(e.status)) return null
+        // A stale backend POSTPONED / CANCELED never overrides a verified ESPN game that is being played or is over when
+        // ESPN answered after the backend's last update (owner 14 Dec 2026: source freshness decides).
+        val revived = calledOff(e.status) && isPlayState(target) && m.updatedAtMs > e.updatedAtMs
+        if (e.status == SportsEventStatus.FINAL || (calledOff(e.status) && !revived)) return null
+        if (!revived && rank(target) < rank(e.status)) return null
         val listing = e.isListingOnly
         // ESPN wins for live / final status (owner rule): a forward move to a play state is never refused as "older".
-        val forward = feedAhead(e.status, target)
-        if (!forward && !listing && m.updatedAtMs <= e.updatedAtMs) return null
-        if ((target == SportsEventStatus.POSTPONED || target == SportsEventStatus.CANCELED) && e.status != SportsEventStatus.SCHEDULED && e.status != SportsEventStatus.UNKNOWN) return null
+        val forward = revived || feedAhead(e.status, target)
+        // A pairing more than [START_TOLERANCE_MS] apart is a stale card the pairing accepted ([stalePairable]): ESPN's
+        // official start replaces the stored one whatever the backend's update time.
+        val stale = abs(e.startTimeMs - m.startTimeMs) > START_TOLERANCE_MS
+        // ESPN postponed / canceled a game the backend still has SCHEDULED: ESPN wins (owner 14 Dec 2026).
+        val espnCalledOff = calledOff(target) && (e.status == SportsEventStatus.SCHEDULED || e.status == SportsEventStatus.UNKNOWN)
+        if (!forward && !listing && !stale && !espnCalledOff && m.updatedAtMs <= e.updatedAtMs) return null
+        if (calledOff(target) && !espnCalledOff) return null
         val scored = target == SportsEventStatus.LIVE || target == SportsEventStatus.FINAL || target == SportsEventStatus.DELAYED
-        // ESPN's official start: always for a TV-listings game (R3) and for a forward state move (R5); otherwise only for
-        // a game that has not started (hybrid, withSchedule).
-        val moveStart = listing || forward ||
+        // ESPN's official start: always for a TV-listings game (R3), for a forward state move (R5) and for a stale card
+        // (before kickoff); otherwise only for a game that has not started (hybrid, withSchedule).
+        val moveStart = listing || forward || stale ||
             (withSchedule && (target == SportsEventStatus.SCHEDULED || target == SportsEventStatus.POSTPONED))
         val updated = e.copy(
             status = target,
@@ -457,7 +568,7 @@ internal class StatusOverlaySportsApi(
         val matches = feedMatches(clock(), events.map { it.leagueId }) ?: return events
         // Pairing is CPU work over every event × game: never on the caller's (main) thread, and done once.
         val (pairs, out) = withContext(Dispatchers.Default) {
-            val p = SportsStatusOverlay.pair(events, matches)
+            val p = SportsStatusOverlay.pair(events, matches, slate = apiEvents.values.toList())
             p to SportsStatusOverlay.overlay(events, matches, withSchedule = hybrid, pairs = p)
         }
         pairs.forEach { (id, m) -> onRef(id, m) }
@@ -538,7 +649,7 @@ internal class StatusOverlaySportsApi(
             when (val a = links[d.event.id]?.takeIf { it.key == linkKey(d.match) }?.answer) {
                 is SportsLinkAnswer.Stored ->
                     if (a.event.id in apiEvents) null // the backend already returned it itself
-                    else (SportsStatusOverlay.apply(a.event, d.match, withSchedule = true) ?: a.event).also { onRef(it.id, d.match) }
+                    else (SportsStatusOverlay.applyPaired(a.event, d.match, withSchedule = true) ?: a.event).also { onRef(it.id, d.match) }
                 // Same dev_ id; refs are verified locally (SportsChannelResolver) before anything is offered.
                 is SportsLinkAnswer.Channels -> if (a.refs.isEmpty()) d.event else d.event.copy(channels = a.refs)
                 SportsLinkAnswer.Unresolvable, null -> d.event

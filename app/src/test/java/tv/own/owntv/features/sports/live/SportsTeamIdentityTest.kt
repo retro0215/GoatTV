@@ -90,8 +90,13 @@ class SportsTeamIdentityTest {
         val live = SportsStatusOverlay.overlay(listOf(backend), listOf(match(pvComp, southernComp))).single()
         assertEquals(SportsEventStatus.LIVE, live.status)
         assertEquals(backend.id, live.id)
-        // Home and away must match on the same side for the overlay (no flipped scores).
-        assertNull(SportsStatusOverlay.pair(listOf(backend), listOf(match(southernComp, pvComp)))[backend.id])
+        // WAS: swapped sides never paired. Owner 14 Dec 2026: SAME identities on swapped sides pair (strict evidence) and
+        // the card takes ESPN's sides, so each score stays with its own team (no flipped scores).
+        val swapped = SportsStatusOverlay.overlay(listOf(backend), listOf(match(southernComp, pvComp))).single()
+        assertEquals("Southern Jaguars", swapped.home!!.name); assertEquals(southernComp.score, swapped.home!!.score)
+        assertEquals("Prairie View A&M Panthers", swapped.away!!.name); assertEquals(pvComp.score, swapped.away!!.score)
+        // ...but never on an abbreviation alone, swapped either.
+        assertTrue(SportsStatusOverlay.pair(listOf(backend), listOf(match(comp("Grambling State Tigers", "Grambling", "SOU"), pvComp))).isEmpty())
     }
 
     @Test fun discoveryTreatsAnAmbiguousIdentityAsAlreadyListed() {

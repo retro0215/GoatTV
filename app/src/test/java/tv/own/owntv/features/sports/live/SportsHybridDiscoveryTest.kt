@@ -93,9 +93,11 @@ class SportsHybridDiscoveryTest {
             match(home = comp("UGA Dawgs", null, "UGA"), away = comp("Bama", null, "ALA")), // abbreviations only
         )
         for (m in cases) assertTrue(m.toString(), SportsHybridDiscovery.discover(backend, listOf(m), homeWindow).isEmpty())
-        // WAS: an upcoming game moved by 6 h was also suppressed (12 h dedupe). R4 (owner, 14 Dec 2026): a backend game
-        // blocks only a game it could have paired (3 h), so the real time is shown beside the stale card.
-        assertEquals(1, SportsHybridDiscovery.discover(backend, listOf(match(home = uga, away = ala, start = kickoff + 6 * hour)), homeWindow).size)
+        // WAS: an upcoming game moved by 6 h was suppressed (12 h dedupe), then (R4) shown beside the stale card. Owner
+        // 14 Dec 2026 (before kickoff): the unambiguous stale card pairs and takes ESPN's start, so no device copy...
+        assertTrue(SportsHybridDiscovery.discover(backend, listOf(match(home = uga, away = ala, start = kickoff + 6 * hour)), homeWindow).isEmpty())
+        // ...while with ESPN's time "TBD" (nothing to correct to) the real game is still shown beside the stale card.
+        assertEquals(1, SportsHybridDiscovery.discover(backend, listOf(match(home = uga, away = ala, start = kickoff + 6 * hour).copy(detail = "TBD")), homeWindow).size)
         // ...and once that game is live, the stale card pairs with it (R5): no device copy.
         assertTrue(SportsHybridDiscovery.discover(backend, listOf(match(home = uga, away = ala, start = kickoff + 6 * hour, state = NativeMatchState.IN)), homeWindow).isEmpty())
         // A different game between the same teams (13 h apart) is not suppressed.

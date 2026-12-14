@@ -94,7 +94,10 @@ internal object EspnScoreboard {
         if (competitors.length() != 2) return null
         var home: Pair<String?, NativeCompetitor>? = null
         var away: Pair<String?, NativeCompetitor>? = null
-        val scored = state == NativeMatchState.IN || state == NativeMatchState.POST || state == NativeMatchState.DELAYED
+        // A delay before the first play (STATUS_DELAYED / STATUS_RAIN_DELAY with ESPN state "pre") has no score yet: ESPN's
+        // "0" placeholders are not shown as a 0-0 game.
+        val scored = (state == NativeMatchState.IN || state == NativeMatchState.POST || state == NativeMatchState.DELAYED) &&
+            statusType?.optString("state") != "pre"
         for (k in 0 until 2) {
             val o = competitors.optJSONObject(k) ?: return null
             val type = text(o, "type", 20)

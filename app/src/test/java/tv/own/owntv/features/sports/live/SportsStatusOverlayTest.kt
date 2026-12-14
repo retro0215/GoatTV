@@ -98,10 +98,18 @@ class SportsStatusOverlayTest {
         assertEquals(SportsEventStatus.SCHEDULED, SportsStatusOverlay.overlay(listOf(e), listOf(m)).single().status)
     }
 
-    @Test fun swappedHomeAndAwayDoesNotPair() {
+    /**
+     * WAS: swapped home / away never paired. Owner 14 Dec 2026: with strict evidence (SAME identities, same ESPN day, within
+     * 3 h, no other game of the two teams within 36 h) it pairs, and the card shows ESPN's sides with the right scores.
+     * The refusals are pinned in [SportsReconciliationTasksTest].
+     */
+    @Test fun swappedHomeAndAwayPairsInEspnOrientation() {
         val e = event("evt_sec000000000001")
         val m = match(home = NativeCompetitor("Alabama Crimson Tide", "Alabama", "ALA", "1"), away = NativeCompetitor("Georgia Bulldogs", "Georgia", "UGA", "2"))
-        assertEquals(SportsEventStatus.SCHEDULED, SportsStatusOverlay.overlay(listOf(e), listOf(m)).single().status)
+        val out = SportsStatusOverlay.overlay(listOf(e), listOf(m)).single()
+        assertEquals(SportsEventStatus.LIVE, out.status)
+        assertEquals("ncaaf.alabama", out.home!!.id); assertEquals("1", out.home!!.score)
+        assertEquals("ncaaf.georgia", out.away!!.id); assertEquals("2", out.away!!.score)
     }
 
     @Test fun ambiguousPairingChangesNothing() {
@@ -113,12 +121,17 @@ class SportsStatusOverlayTest {
 
     /**
      * Outside 3 h a feed game in the SAME state never pairs. WAS: no pairing outside 3 h at all. R5 (owner, 14 Dec 2026):
-     * a live / final feed game pairs with a stale SCHEDULED card up to [SportsStatusOverlay.STALE_PAIR_MS] (12 h).
+     * a live / final feed game pairs with a stale SCHEDULED card up to [SportsStatusOverlay.STALE_PAIR_MS] (12 h). Owner
+     * 14 Dec 2026 (before kickoff): an unambiguous stale SCHEDULED card also pairs with a scheduled feed game and takes
+     * ESPN's start (WAS: unchanged); with ESPN's time "TBD" it is still left alone.
      */
-    @Test fun startTimeOutsideToleranceDoesNotPair() {
+    @Test fun startTimeOutsideTolerance_pairsOnlyAsAStaleCard() {
         val e = event("evt_sec000000000001")
         val pre = match(start = kickoff + SportsStatusOverlay.START_TOLERANCE_MS + 1, state = NativeMatchState.PRE, detail = null)
-        assertSame(e, SportsStatusOverlay.overlay(listOf(e), listOf(pre), withSchedule = true).single())
+        val moved = SportsStatusOverlay.overlay(listOf(e), listOf(pre), withSchedule = true).single()
+        assertEquals(SportsEventStatus.SCHEDULED, moved.status)
+        assertEquals(pre.startTimeMs, moved.startTimeMs)
+        assertSame(e, SportsStatusOverlay.overlay(listOf(e), listOf(pre.copy(detail = "TBD")), withSchedule = true).single())
         val live = match(start = kickoff + SportsStatusOverlay.START_TOLERANCE_MS + 1)
         val out = SportsStatusOverlay.overlay(listOf(e), listOf(live)).single()
         assertEquals(SportsEventStatus.LIVE, out.status)
@@ -357,7 +370,7 @@ class SportsStatusOverlayTest {
         assertTrue("pairing took $ms ms", ms < 1_500)
         val src = java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt")
             .let { if (it.exists()) it else java.io.File("app/" + it.path) }.readText()
-        assertTrue(src.contains("withContext(Dispatchers.Default) {\n            val p = SportsStatusOverlay.pair(events, matches)"))
+        assertTrue(src.contains("withContext(Dispatchers.Default) {\n            val p = SportsStatusOverlay.pair(events, matches, slate = apiEvents.values.toList())"))
         assertTrue(src.contains("withContext(Dispatchers.Default) { SportsHybridDiscovery.discover("))
         assertFalse(src.contains("Regex(\"[^a-z0-9]\")"))
     }

@@ -105,7 +105,7 @@ internal object SportsHybridDiscovery {
      * (a backend POSTPONED / CANCELED card while ESPN plays the game) does not hide the feed game.
      */
     internal fun covers(e: SportsEvent, m: NativeSportsMatch): Boolean {
-        if (SportsStatusOverlay.apply(e, m, withSchedule = true) != null) return true
+        if (SportsStatusOverlay.apply(SportsStatusOverlay.oriented(e, m), m, withSchedule = true) != null) return true
         return !started(m) || showsPlay(e, SportsStatusOverlay.statusOf(m.state))
     }
 
