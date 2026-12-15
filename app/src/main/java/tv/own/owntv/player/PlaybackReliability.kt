@@ -62,6 +62,13 @@ object PlaybackSessionLog {
  *  - Leaving ACTIVE/BUFFERING without a deliberate reason (an engine handoff, a surface moving) keeps it on for
  *    [HANDOFF_GRACE_MS], so a handoff never drops it. A deliberate pause, a terminal failure, a deliberate stop
  *    ([deliberateStop]), backgrounding and a profile change release it at once and cancel any grace.
+ *  - PLAY-KEEPAWAKE-001: a FAILED that an automatic fallback may follow (the holder says so: Live on either engine)
+ *    gets the same [HANDOFF_GRACE_MS], because the engine's error reaches this policy before the ViewModel's fallback
+ *    decision does. The ViewModel then either starts a handoff ([handoffStarted]: kept on while the next engine
+ *    loads, until any holder reports buffering/playing or [HANDOFF_MAX_MS] passes) or gives up ([recoveryGaveUp]:
+ *    released at once, as a terminal failure always was). Once the remote has been idle past the device's timeout,
+ *    the screensaver starts the moment the flag drops, and re-adding it does not end the screensaver; so an
+ *    unattended engine handoff must never drop it, not even for a moment.
  *  - [hold] / [release] pin a holder that has no player to report (Rooms).
  * Releasing one holder never clears another's: the screen stays on while any holder keeps it.
  * The app-wide engines [attach] when Koin first creates them (no screen references them for this); the deadline tick
@@ -86,6 +93,12 @@ class PlaybackKeepAwake(
     private var foreground = true
     /** Until this time, a holder that stops gets no grace: the customer just asked for the stop. */
     private var noGraceUntil = Long.MIN_VALUE / 2
+    /** Until this time, a FAILED gets no grace: the automatic recovery has just given up ([recoveryGaveUp]). */
+    private var noFailureGraceUntil = Long.MIN_VALUE / 2
+    /** An automatic fallback/retry in progress ([handoffStarted]): kept on until this time (0 = none). */
+    private var handoffUntil = 0L
+    private var handoffStartedAt = 0L
+    private var handoffReason = ""
     private val _keepOn = MutableStateFlow(false)
     val keepOn: StateFlow<Boolean> = _keepOn.asStateFlow()
     /** Process-lifetime: the app-wide engines live as long as the process, and so does their tracking. */
@@ -104,9 +117,10 @@ class PlaybackKeepAwake(
         hasMedia: StateFlow<Boolean>,
         pausedByUser: StateFlow<Boolean>,
         position: Flow<Long>? = null,
+        failureMayHandOff: () -> Boolean = { false },
     ): Job {
         startTicking()
-        return track(appScope, holder, isPlaying, buffering, error, hasMedia, pausedByUser, position)
+        return track(appScope, holder, isPlaying, buffering, error, hasMedia, pausedByUser, position, failureMayHandOff)
     }
 
     @Synchronized private fun startTicking() {
@@ -119,7 +133,11 @@ class PlaybackKeepAwake(
         }
     }
 
-    @Synchronized fun report(holder: String, activity: Activity, deliberate: Boolean = false) {
+    /**
+     * [holder] now does [activity]. [deliberate]: the customer asked for it (no grace; it also ends a handoff).
+     * [mayHandOff]: for a FAILED, an automatic fallback or retry may follow (see the class comment).
+     */
+    @Synchronized fun report(holder: String, activity: Activity, deliberate: Boolean = false, mayHandOff: Boolean = false) {
         val h = holders.getOrPut(holder) { Holder() }
         val was = h.activity
         if (was == activity) {
@@ -132,15 +150,24 @@ class PlaybackKeepAwake(
         if (isActive && !wasActive) {
             h.lastProgressAt = t // a start is activity, once; later state changes are not
             h.staleLogged = false
+            if (handoffActive(t)) endHandoff("keep-awake handoff ended: $holder ${activity.name.lowercase()} after ${(t - handoffStartedAt) / 1000} s")
         }
+        if (deliberate && handoffActive(t)) endHandoff("keep-awake handoff cancelled: $holder ${activity.name.lowercase()} by the customer")
         val graceAllowed = foreground && !deliberate && t >= noGraceUntil
-        h.graceUntil = if (wasActive && !isActive && graceAllowed && (activity == Activity.PAUSED || activity == Activity.STOPPED)) {
-            t + HANDOFF_GRACE_MS
-        } else {
-            0L
+        // Still holding: playing, or inside a grace (an engine often drops isPlaying a moment before it sets its error).
+        val wasHolding = wasActive || t < h.graceUntil
+        val failureGrace = activity == Activity.FAILED && wasHolding && mayHandOff && graceAllowed && t >= noFailureGraceUntil
+        h.graceUntil = when {
+            wasActive && !isActive && graceAllowed && (activity == Activity.PAUSED || activity == Activity.STOPPED) -> t + HANDOFF_GRACE_MS
+            failureGrace -> t + HANDOFF_GRACE_MS
+            // FAILED -> STOPPED while the failed engine is let go for its successor: a grace already given stands.
+            !wasActive && activity == Activity.STOPPED && graceAllowed -> h.graceUntil
+            else -> 0L
         }
         h.activity = activity
         when {
+            failureGrace ->
+                log("playback $holder failed: keep-awake kept ${HANDOFF_GRACE_MS / 1000} s for an automatic fallback")
             activity == Activity.FAILED && wasActive -> log("playback $holder failed: keep-awake released")
             activity == Activity.STOPPED && wasActive ->
                 log("playback $holder ended" + if (h.graceUntil > 0) " (handoff grace ${HANDOFF_GRACE_MS / 1000} s)" else "")
@@ -177,9 +204,36 @@ class PlaybackKeepAwake(
         evaluate()
     }
 
+    /**
+     * An automatic fallback or retry has started (the Live ladder moved to its next rung). The screen stays on while
+     * the next engine loads: until any holder reports buffering or playing, a deliberate stop or pause, backgrounding,
+     * a profile change, [recoveryGaveUp], or [HANDOFF_MAX_MS]. [reason] is a fixed label: never a URL or a title.
+     */
+    @Synchronized fun handoffStarted(reason: String) {
+        val t = now()
+        if (!foreground || t < noGraceUntil) return // the customer just left, or the app is not on screen
+        handoffStartedAt = t
+        handoffUntil = t + HANDOFF_MAX_MS
+        handoffReason = reason
+        log("keep-awake handoff started ($reason, up to ${HANDOFF_MAX_MS / 1000} s)")
+        evaluate()
+    }
+
+    /** The automatic recovery gave up for good (the error is on screen): release at once, as any terminal failure. */
+    @Synchronized fun recoveryGaveUp(reason: String) {
+        val t = now()
+        noFailureGraceUntil = t + DELIBERATE_WINDOW_MS // its FAILED may still be on its way here
+        val held = handoffActive(t) || holders.values.any { !it.activity.playing && t < it.graceUntil }
+        handoffUntil = 0L
+        cancelGrace()
+        if (held) log("automatic recovery gave up ($reason): keep-awake released")
+        evaluate()
+    }
+
     /** The customer stopped playback (left the player): no handoff grace for it, or for anything stopping with it. */
     @Synchronized fun deliberateStop() {
         noGraceUntil = now() + DELIBERATE_WINDOW_MS
+        cancelHandoff("the customer left the player")
         cancelGrace()
         evaluate()
     }
@@ -187,6 +241,7 @@ class PlaybackKeepAwake(
     @Synchronized fun background() {
         if (_keepOn.value) log("app backgrounded during playback: keep-awake released")
         foreground = false
+        cancelHandoff("app backgrounded")
         cancelGrace()
         evaluate()
     }
@@ -198,6 +253,7 @@ class PlaybackKeepAwake(
 
     /** A profile change ends the previous profile's playback: never keep the screen on for it. */
     @Synchronized fun profileTransition() {
+        cancelHandoff("profile change")
         cancelGrace()
         evaluate()
     }
@@ -209,18 +265,35 @@ class PlaybackKeepAwake(
         holders.values.forEach { it.graceUntil = 0L }
     }
 
+    private fun handoffActive(t: Long) = handoffUntil != 0L && t < handoffUntil
+
+    private fun endHandoff(line: String) {
+        handoffUntil = 0L
+        log(line)
+    }
+
+    private fun cancelHandoff(why: String) {
+        if (handoffActive(now())) endHandoff("keep-awake handoff cancelled: $why")
+        handoffUntil = 0L
+    }
+
     private fun keeps(h: Holder, t: Long): Boolean =
         h.pinned || (h.activity.playing && t - h.lastProgressAt < STALE_MS) || t < h.graceUntil
 
     private fun evaluate() {
         val t = now()
+        if (handoffUntil != 0L && t >= handoffUntil) {
+            handoffUntil = 0L
+            log("keep-awake handoff expired after ${HANDOFF_MAX_MS / 1000} s ($handoffReason): no engine reported playing")
+        }
         holders.forEach { (name, h) ->
             if (h.activity.playing && !h.pinned && !h.staleLogged && t - h.lastProgressAt >= STALE_MS) {
                 h.staleLogged = true
                 log("playback $name made no progress for ${STALE_MS / 60_000} min: keep-awake released")
             }
         }
-        val keepers = if (!foreground) emptyList() else holders.filter { keeps(it.value, t) }.keys.toList()
+        val keepers = if (!foreground) emptyList() else holders.filter { keeps(it.value, t) }.keys.toList() +
+            (if (handoffActive(t)) listOf("handoff") else emptyList())
         val on = keepers.isNotEmpty()
         if (on != _keepOn.value) {
             log(if (on) "keep-awake on (${keepers.joinToString()})" else "keep-awake off")
@@ -232,6 +305,8 @@ class PlaybackKeepAwake(
 
     companion object {
         const val HANDOFF_GRACE_MS = 10_000L
+        /** The longest an automatic fallback/retry ([handoffStarted]) keeps the screen on before an engine plays. */
+        const val HANDOFF_MAX_MS = 60_000L
         const val STALE_MS = 10L * 60_000
         const val DELIBERATE_WINDOW_MS = 3_000L
         const val BUFFER_LOG_GAP_MS = 30_000L
@@ -245,13 +320,28 @@ class PlaybackKeepAwake(
             buffering -> Activity.BUFFERING
             else -> Activity.PAUSED
         }
+
+        /**
+         * Multiscreen with every tile muted (PLAY-KEEPAWAKE-001): which tile keeps the screen on. The first playing
+         * tile, else the first buffering one, else the first tile; null with no tiles. [tiles] are in screen order.
+         */
+        fun keepAwakeTile(tiles: List<TileActivity>): Int? = when {
+            tiles.isEmpty() -> null
+            else -> tiles.indexOfFirst { it.playing && !it.failed }.takeIf { it >= 0 }
+                ?: tiles.indexOfFirst { it.buffering && !it.failed }.takeIf { it >= 0 }
+                ?: 0
+        }
     }
+
+    /** One Multiscreen tile's engine state, for [keepAwakeTile]. */
+    data class TileActivity(val playing: Boolean, val buffering: Boolean, val failed: Boolean)
 }
 
 /**
  * Feeds one engine into [keepAwake] as [holder]. [pausedByUser] marks a pause the customer asked for (no grace).
  * [position] is the engine's real progress; an engine without one (ExoPlayer live, whose "playing" already means frames
- * are flowing) counts each [PROGRESS_TICK_MS] spent playing as progress.
+ * are flowing) counts each [PROGRESS_TICK_MS] spent playing as progress. [failureMayHandOff] says, at the moment the
+ * engine fails, whether an automatic fallback may follow (Live), so the failure keeps the grace (PLAY-KEEPAWAKE-001).
  */
 fun PlaybackKeepAwake.track(
     scope: CoroutineScope,
@@ -262,12 +352,18 @@ fun PlaybackKeepAwake.track(
     hasMedia: StateFlow<Boolean>,
     pausedByUser: StateFlow<Boolean>,
     position: Flow<Long>? = null,
+    failureMayHandOff: () -> Boolean = { false },
 ): Job = scope.launch {
     launch {
         combine(isPlaying, buffering, error, hasMedia, pausedByUser) { playing, buf, err, media, paused ->
             PlaybackKeepAwake.activityOf(playing, buf, err != null, media) to paused
         }.distinctUntilChanged().collect { (activity, paused) ->
-            report(holder, activity, deliberate = activity == PlaybackKeepAwake.Activity.PAUSED && paused)
+            val failed = activity == PlaybackKeepAwake.Activity.FAILED
+            report(
+                holder, activity,
+                deliberate = activity == PlaybackKeepAwake.Activity.PAUSED && paused,
+                mayHandOff = failed && runCatching(failureMayHandOff).getOrDefault(false),
+            )
         }
     }
     if (position != null) {

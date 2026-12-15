@@ -172,6 +172,8 @@ class LiveViewModel(
     private val epgRepository: tv.own.owntv.core.repository.EpgRepository,
     private val externalPlayerLauncher: tv.own.owntv.core.player.ExternalPlayerLauncher,
     private val transitions: ProfileTransitions = ProfileTransitions(),
+    /** PLAY-KEEPAWAKE-001: told when the fallback ladder hands a channel to its next rung, or runs out. */
+    private val keepAwake: tv.own.owntv.player.PlaybackKeepAwake? = null,
 ) : ViewModel() {
 
     data class ChannelMoveState(val items: List<ChannelEntity>, val activeIndex: Int, val contextKey: String)
@@ -2080,12 +2082,17 @@ class LiveViewModel(
         // gate is at the call sites, which do not step at all on a refusal — this one exists so a path
         // added later cannot silently reintroduce the false lesson.
         val next = ladder.advance(failureWasAboutFormat = !isRequestRefusal(reason)) ?: run {
+            // PLAY-KEEPAWAKE-001: the failure is final and on screen, so the screen may sleep again at once.
+            keepAwake?.recoveryGaveUp("live fallback ladder exhausted")
             engineLog("'${channel.name}' — no fallback left ($reason)")
             recordLadderEvent(tv.own.owntv.player.PlayerFailureReason.LIVE_NO_FALLBACK, channel, reason)
             watchLateOpen(channel) // PLAYER-RETRY-OVERLAY-STUCK-001
             return false
         }
         val label = ladder.label(next)
+        // PLAY-KEEPAWAKE-001: an unattended engine handoff must not drop the screen flag between the failed engine and
+        // the next one (with the remote idle, the screensaver would start at that instant). Fixed label: no channel name.
+        keepAwake?.handoffStarted(if (next.onMpv) "live fallback to mpv" else "live fallback to ExoPlayer")
         tuneFeedback.onFallback(tuneFeedback.currentToken) // PERF-007: "Trying another way to play this channel"
         engineLog("'${channel.name}' falling back to $label ($reason)")
         recordLadderEvent(tv.own.owntv.player.PlayerFailureReason.LIVE_FALLBACK, channel, "$label — $reason")

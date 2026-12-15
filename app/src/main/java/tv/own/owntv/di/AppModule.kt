@@ -60,8 +60,18 @@ val appModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::SetupViewModel)
     viewModelOf(::MultiscreenViewModel)
-    // Takes a Context first; Koin resolves it from androidContext().
-    viewModelOf(::LiveViewModel)
+    // 23 constructor parameters since PLAY-KEEPAWAKE-001 (the keep-awake owner, told about fallback handoffs): past
+    // the highest arity Koin's `*Of` DSL generates (22), so explicit and by name, like Movies, Series and Settings.
+    viewModel {
+        LiveViewModel(
+            appContext = androidContext(), channelDao = get(), categoryDao = get(), favoriteDao = get(), historyDao = get(),
+            profileDao = get(), sourceDao = get(), settings = get(), xtreamClient = get(), customize = get(),
+            launcherIntegrationRepository = get(), epgDao = get(), epgSourceStore = get(), player = get(),
+            previewEngine = get(), forceMpvStore = get(), contentOrderDao = get(), customCategoryDao = get(),
+            streamUrlResolver = get(), epgRepository = get(), externalPlayerLauncher = get(), transitions = get(),
+            keepAwake = get(),
+        )
+    }
     // 23 and 24 constructor parameters since Phase 10N, so both are explicit; see SettingsViewModel below.
     viewModel {
         MovieViewModel(
