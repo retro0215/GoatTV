@@ -102,8 +102,8 @@
     <string name="sports_events_unavailable">Live scores are temporarily unavailable. Retrying automatically.</string>
     <string name="sports_events_stale">Scores may be out of date. Retrying automatically.</string>
     <string name="sports_events_empty">No games are scheduled right now.</string>
-    <!-- A league row with no games right now (shown under the league name). -->
-    <string name="sports_league_no_games">No games scheduled</string>
+    <!-- A league row with no games right now (shown under the league name; 4.6.6: soccer fixtures days ahead fill it as they are found). -->
+    <string name="sports_league_no_games">No games today. Upcoming fixtures will appear here.</string>
     <string name="sports_league_unavailable">Schedule temporarily unavailable. Retrying automatically.</string>
     <string name="sports_league_partly_unavailable">No games found. Some schedules are temporarily unavailable.</string>
     <!-- An empty league row whose last schedule check is out of date (a refresh is under way). -->

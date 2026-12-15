@@ -13,6 +13,11 @@ import org.json.JSONObject
  * type or out of range keeps its local default; a missing or unknown version, or a non-object, keeps every default.
  * Nothing here can grant, extend or bypass the authorization itself ([SportsDeviceFeedRemote]).
  *
+ * Soccer look-ahead (SOC-LOOKAHEAD-001, 4.6.6): [lookAheadDays] and [lookAheadMatchDays] may also be raised up to
+ * their bounds ([MAX_LOOKAHEAD_DAYS], [MAX_LOOKAHEAD_MATCH_DAYS]); those requests stay in the lowest priority class and
+ * inside the same [MAX_PER_MINUTE] budget, so the device's request ceiling is unchanged. Either set to 0 restores the
+ * 4.6.5 behaviour (no soccer day beyond tomorrow is asked).
+ *
  * 4.6.3 devices ignore `deviceFeed.config` (their parser reads only enabled / issuedAt / expiresAt), so a backend
  * that sends it stays compatible with them.
  */
@@ -51,7 +56,21 @@ data class SportsFeedConfig(
     val cacheLiveMaxAgeMs: Long = CACHE_LIVE_MAX_AGE_MS,
     /** Retention of cached league-days (finals until their correction check). Remote can only shorten it. */
     val cacheMaxAgeMs: Long = CACHE_MAX_AGE_MS,
+    /**
+     * Soccer look-ahead horizon in ESPN days after today (SOC-LOOKAHEAD-001): match days within it (from the
+     * competition's ESPN calendar) are asked for upcoming fixtures. 0 = off (4.6.5 behaviour).
+     */
+    val lookAheadDays: Int = DEFAULT_LOOKAHEAD_DAYS,
+    /** Per soccer competition, at most this many upcoming match days inside [lookAheadDays] are asked. 0 = off. */
+    val lookAheadMatchDays: Int = DEFAULT_LOOKAHEAD_MATCH_DAYS,
+    /** Re-poll of a look-ahead day while its competition is not in view (fixtures change rarely). */
+    val lookAheadMs: Long = LOOKAHEAD_MS,
+    /** Re-poll of a look-ahead day while its competition is in view (preview pane / Game Center / detail panel). */
+    val lookAheadInViewMs: Long = LOOKAHEAD_IN_VIEW_MS,
 ) {
+    /** Whether upcoming soccer match days beyond tomorrow are asked at all. */
+    val lookAheadOn: Boolean get() = lookAheadDays > 0 && lookAheadMatchDays > 0
+
     /** Interval for one league-day, from its latest answer ([EspnPollingPolicy]). */
     fun intervalMs(matches: List<NativeSportsMatch>?, inView: Boolean, now: Long): Long =
         EspnPollingPolicy.intervalMs(matches, inView, now, this)
@@ -67,11 +86,19 @@ data class SportsFeedConfig(
         const val MAX_INTERVAL_MS = 6 * 3_600_000L
         const val CACHE_LIVE_MAX_AGE_MS = 30 * 60_000L
         const val CACHE_MAX_AGE_MS = 36 * 3_600_000L
+        /** The soccer row's own window is 13 days ahead ([SportsSlateLogic.EXTENDED_WINDOWS]): no use asking further. */
+        const val MAX_LOOKAHEAD_DAYS = 13
+        const val DEFAULT_LOOKAHEAD_DAYS = 13
+        const val MAX_LOOKAHEAD_MATCH_DAYS = 5
+        const val DEFAULT_LOOKAHEAD_MATCH_DAYS = 3
+        const val LOOKAHEAD_MS = 60 * 60_000L
+        const val LOOKAHEAD_IN_VIEW_MS = 15 * 60_000L
         val DEFAULT = SportsFeedConfig()
 
         /**
          * `deviceFeed.config`, or [DEFAULT] when absent or unusable. Never throws.
          * Example: `{"version":1,"perMinute":4,"liveMs":180000,"leaguePriority":["nfl","nba"],"disabledLeagues":["wnba"]}`.
+         * Soccer look-ahead: `{"version":1,"lookAheadDays":7,"lookAheadMatchDays":2,"lookAheadMs":7200000}`; `"lookAheadDays":0` = off.
          */
         fun parse(o: JSONObject?): SportsFeedConfig {
             if (o == null || o.opt("version") != VERSION) return DEFAULT
@@ -98,6 +125,10 @@ data class SportsFeedConfig(
                 cacheEnabled = o.bool("cacheEnabled") ?: d.cacheEnabled,
                 cacheLiveMaxAgeMs = o.long("cacheLiveMaxAgeMs", 0L..d.cacheLiveMaxAgeMs) ?: d.cacheLiveMaxAgeMs,
                 cacheMaxAgeMs = o.long("cacheMaxAgeMs", 3_600_000L..d.cacheMaxAgeMs) ?: d.cacheMaxAgeMs,
+                lookAheadDays = o.int("lookAheadDays", 0..MAX_LOOKAHEAD_DAYS) ?: d.lookAheadDays,
+                lookAheadMatchDays = o.int("lookAheadMatchDays", 0..MAX_LOOKAHEAD_MATCH_DAYS) ?: d.lookAheadMatchDays,
+                lookAheadMs = o.interval("lookAheadMs", d.lookAheadMs),
+                lookAheadInViewMs = o.interval("lookAheadInViewMs", d.lookAheadInViewMs),
             )
         }
 

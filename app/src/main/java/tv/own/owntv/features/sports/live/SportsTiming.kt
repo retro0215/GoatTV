@@ -19,11 +19,31 @@ internal object SportsTiming {
         if (on()) Log.i(TAG, "visible")
     }
 
-    fun scoreboard(league: String, day: String, code: Int?, games: Int, cardDays: List<java.time.LocalDate>? = null, cardLeague: Boolean = false) {
+    fun scoreboard(
+        league: String, day: String, code: Int?, games: Int, cardDays: List<java.time.LocalDate>? = null, cardLeague: Boolean = false,
+        matchDays: List<java.time.LocalDate>? = null, soccer: Boolean = false, lookAhead: Boolean = false,
+    ) {
         if (!on()) return
-        // A fight league also logs the card days its answer listed ("none": no usable calendar), so the device shows them.
+        Log.i(TAG, scoreboardLine(league, day, code, games, cardDays, cardLeague, matchDays, soccer, lookAhead))
+    }
+
+    /**
+     * The scoreboard line. A fight league also logs the card days its answer listed ("none": no usable calendar); a soccer
+     * competition logs how many match days its calendar listed ("none": no day calendar) and whether the day was a
+     * look-ahead day (SOC-LOOKAHEAD-001), so the onn shows that the calendar shape and an ESPN code are right.
+     */
+    internal fun scoreboardLine(
+        league: String, day: String, code: Int?, games: Int, cardDays: List<java.time.LocalDate>? = null, cardLeague: Boolean = false,
+        matchDays: List<java.time.LocalDate>? = null, soccer: Boolean = false, lookAhead: Boolean = false,
+    ): String {
         val cards = if (cardLeague) " cardDays=${cardDays?.joinToString(",") ?: "none"}" else ""
-        Log.i(TAG, "scoreboard league=$league day=$day code=${code ?: "error"} games=$games$cards")
+        val soccerInfo = if (soccer) " matchDays=${matchDays?.size ?: "none"}" + (if (lookAhead) " ahead=1" else "") else ""
+        return "scoreboard league=$league day=$day code=${code ?: "error"} games=$games$cards$soccerInfo"
+    }
+
+    /** An unverified ESPN league code was answered 400 / 404: that league is not asked for a while. */
+    fun unsupported(league: String, code: Int) {
+        if (on()) Log.i(TAG, "scoreboard league=$league unsupported code=$code")
     }
 
     /** One Sports backend request (path without query, status or null on failure, body size): traffic estimates. */

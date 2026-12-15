@@ -123,7 +123,18 @@ object NativeLeagueMap {
         "libertadores" to "conmebol.libertadores", "sudamericana" to "conmebol.sudamericana", "brasileirao" to "bra.1",
         "liga-argentina" to "arg.1", "saudi-pro-league" to "ksa.1", "liga-portugal" to "por.1", "nwsl" to "usa.nwsl",
         "wsl" to "eng.w.1", "liga-f" to "esp.w.1", "uwcl" to "uefa.wchampions", "womens-world-cup" to "fifa.wwc",
+        // 4.6.6 Portuguese competitions: candidate ESPN codes, NOT verified yet ([UNVERIFIED]).
+        "liga-portugal-2" to "por.2", "taca-de-portugal" to "por.taca.portugal", "taca-da-liga" to "por.liga_cup",
+        "supertaca-portugal" to "por.super_cup",
     )
+
+    /**
+     * Soccer competitions whose ESPN code is a candidate not yet confirmed on a device (4.6.6). They are asked like any
+     * other competition (only when the backend lists them as enabled), can be switched off remotely per league
+     * (`deviceFeed.config.disabledLeagues`), and a code ESPN does not know (HTTP 400 / 404) stops its own requests for
+     * the rest of the process ([EspnSportsStatusFeed]). SportsTiming logs league, day, HTTP code and game count for each.
+     */
+    val UNVERIFIED: Set<String> = setOf("liga-portugal-2", "taca-de-portugal", "taca-da-liga", "supertaca-portugal")
 
     private val SLUGS: Map<String, String> = mapOf(
         "college-football" to "ncaaf",
@@ -140,8 +151,15 @@ object NativeLeagueMap {
 
     val supportedLeagueIds: Set<String> = SLUGS.values.toSet()
 
-    /** The 7 US team leagues: the only ones the backend channel match accepts (soccer is behind a backend flag, off). */
+    /** The 7 US team leagues. */
     val teamLeagueIds: Set<String> = supportedLeagueIds - SOCCER.keys - setOf("ufc")
+
+    /**
+     * Leagues whose device games are offered to the backend channel match (4.6.6): the 7 US team leagues, the soccer
+     * competitions (answered only while the backend's SPORTS_API_MATCH_SOCCER flag is on) and UFC cards (answered only
+     * once the backend accepts them). A "league is not supported" answer is cached per league ([BackendChannelMatchLinker]).
+     */
+    val matchLeagueIds: Set<String> = supportedLeagueIds
 
     fun isSoccer(leagueId: String?): Boolean = leagueId != null && leagueId in SOCCER
 

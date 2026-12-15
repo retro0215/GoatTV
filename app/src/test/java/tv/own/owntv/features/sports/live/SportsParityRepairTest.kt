@@ -135,7 +135,8 @@ class SportsParityRepairTest {
     // leagues were unreachable. The row now holds exactly one focusable status card; see SportsEmptyLeagueAccessTest.
     @Test fun theEmptyRowIsLocalizedAndReachable() {
         val strings = java.io.File("src/main/res/values/strings.xml").readText()
-        assertTrue(strings.contains("<string name=\"sports_league_no_games\">No games scheduled</string>"))
+        // 4.6.6: the empty row says upcoming fixtures will appear (soccer look-ahead fills it, SOC-LOOKAHEAD-001).
+        assertTrue(strings.contains("<string name=\"sports_league_no_games\">No games today. Upcoming fixtures will appear here.</string>"))
         assertTrue(strings.contains("<string name=\"sports_source_tv_listings\">Schedule from TV listings</string>"))
         val ui = java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsEventUi.kt").readText()
         val row = ui.substringAfter("fun SportsEmptyLeagueRow(").substringBefore("\n}\n")

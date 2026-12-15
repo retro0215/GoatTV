@@ -148,4 +148,35 @@ class SportsFeedConfigTest {
         assertTrue(flags.contains("leagueAllowed = { SportsDeviceFeedRemote.config().allows(it) }"))
         assertTrue(flags.contains("private fun remoteLimits(): Pair<Int, Int> = SportsDeviceFeedRemote.config().let { it.perMinute to it.burst }"))
     }
+
+    /** SOC-LOOKAHEAD-001: soccer look-ahead settings (optional, bounded, 0 = the 4.6.5 behaviour). */
+    @Test fun soccerLookAheadSettings() {
+        val d = SportsFeedConfig.DEFAULT
+        assertEquals(13, d.lookAheadDays)
+        assertEquals(3, d.lookAheadMatchDays)
+        assertEquals(hour, d.lookAheadMs)
+        assertEquals(15 * min, d.lookAheadInViewMs)
+        assertTrue(d.lookAheadOn)
+        // missing / unknown fields keep the defaults (a 4.6.5-shaped config is the 4.6.6 default)
+        assertEquals(d, cfg("""{"version":1,"lookAheadSomethingNew":4}"""))
+        // bounds: days 0..13, match days 0..5; out of range or wrong type keeps the default
+        assertEquals(7, cfg("""{"version":1,"lookAheadDays":7}""").lookAheadDays)
+        assertEquals(13, cfg("""{"version":1,"lookAheadDays":14}""").lookAheadDays)
+        assertEquals(13, cfg("""{"version":1,"lookAheadDays":-1}""").lookAheadDays)
+        assertEquals(13, cfg("""{"version":1,"lookAheadDays":"7"}""").lookAheadDays)
+        assertEquals(5, cfg("""{"version":1,"lookAheadMatchDays":5}""").lookAheadMatchDays)
+        assertEquals(3, cfg("""{"version":1,"lookAheadMatchDays":6}""").lookAheadMatchDays)
+        assertEquals(3, cfg("""{"version":1,"lookAheadMatchDays":2.5}""").lookAheadMatchDays)
+        // 0 switches the look-ahead off
+        assertFalse(cfg("""{"version":1,"lookAheadDays":0}""").lookAheadOn)
+        assertFalse(cfg("""{"version":1,"lookAheadMatchDays":0}""").lookAheadOn)
+        // intervals can only be lengthened (at most 6 h)
+        assertEquals(hour, cfg("""{"version":1,"lookAheadMs":60000}""").lookAheadMs)
+        assertEquals(3 * hour, cfg("""{"version":1,"lookAheadMs":10800000}""").lookAheadMs)
+        assertEquals(hour, cfg("""{"version":1,"lookAheadMs":99999999999}""").lookAheadMs)
+        assertEquals(15 * min, cfg("""{"version":1,"lookAheadInViewMs":1000}""").lookAheadInViewMs)
+        assertEquals(30 * min, cfg("""{"version":1,"lookAheadInViewMs":1800000}""").lookAheadInViewMs)
+        // the shared budget ceiling is unchanged
+        assertEquals(6, cfg("""{"version":1,"lookAheadMatchDays":5,"perMinute":60}""").perMinute)
+    }
 }
