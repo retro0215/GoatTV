@@ -624,7 +624,10 @@ internal class StatusOverlaySportsApi(
         } }
         lastDropped = dropped
         onDiscovery(dropped)
-        val out = withTeams(SportsChannelMatch.withoutConflicts(linked(found, now, askBackend).distinctBy { it.id }, apiEvents.values), now, askBackend)
+        // Right after an app restart every game comes from the persistent cache: show them at once (their cached logos and
+        // records), without waiting on backend lookups; channels and directory identity follow with the fresh answers.
+        val lookups = askBackend && found.any { it.match.cachedAtMs == null }
+        val out = withTeams(SportsChannelMatch.withoutConflicts(linked(found, now, lookups).distinctBy { it.id }, apiEvents.values), now, lookups)
         if (out.isNotEmpty()) overlayActive = true
         return out
     }
@@ -649,8 +652,10 @@ internal class StatusOverlaySportsApi(
         } else {
             links.values.removeAll { now - it.atMs > it.ttlMs }
             linkAttempts.values.removeAll { now - it > LINK_TTL_MS }
+            // A game read back from the persistent cache is linked once its fresh answer arrives (never delays the screen).
             val pending = if (!askBackend) emptyList() else found.filter { d ->
-                links[d.event.id]?.key != linkKey(d.match) && linkAttempts[d.event.id].let { it == null || now - it >= LINK_RETRY_MS }
+                d.match.cachedAtMs == null &&
+                    links[d.event.id]?.key != linkKey(d.match) && linkAttempts[d.event.id].let { it == null || now - it >= LINK_RETRY_MS }
             }.take(MAX_LINK_BATCH)
             if (pending.isNotEmpty()) {
                 pending.forEach { linkAttempts[it.event.id] = now }
