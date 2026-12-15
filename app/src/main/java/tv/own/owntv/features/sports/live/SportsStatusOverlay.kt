@@ -653,8 +653,9 @@ internal class StatusOverlaySportsApi(
             links.values.removeAll { now - it.atMs > it.ttlMs }
             linkAttempts.values.removeAll { now - it > LINK_TTL_MS }
             // A game read back from the persistent cache is linked once its fresh answer arrives (never delays the screen).
+            val focus = SportsFeedFocus.leagues
             val pending = if (!askBackend) emptyList() else found.filter { d ->
-                d.match.cachedAtMs == null &&
+                d.match.cachedAtMs == null && SportsChannelMatch.askNow(SportsLinkCandidate(d.event, d.match), now, focus) &&
                     links[d.event.id]?.key != linkKey(d.match) && linkAttempts[d.event.id].let { it == null || now - it >= LINK_RETRY_MS }
             }.take(MAX_LINK_BATCH)
             if (pending.isNotEmpty()) {
@@ -695,7 +696,9 @@ internal class StatusOverlaySportsApi(
 
     /** What a channel answer depends on: a changed start, team or broadcast list asks again. */
     private fun linkKey(m: NativeSportsMatch): String =
-        listOf(m.leagueSlug, m.startTimeMs, m.home.displayName, m.away.displayName, m.detail == "TBD", m.broadcasts).toString()
+        listOf(m.leagueSlug, m.startTimeMs, m.home.displayName, m.away.displayName, m.detail == "TBD", m.broadcasts).toString() +
+            // A UFC card (no teams): its name and main event decide its channel answer too.
+            (m.fight?.let { f -> listOf(m.title, f.mainEvent?.fighters?.map { it.name }).toString() } ?: "")
 
     /**
      * The feed's games without stuck ones ([SportsGameExpiry], P0-c): a device game still "in progress" past its sport's

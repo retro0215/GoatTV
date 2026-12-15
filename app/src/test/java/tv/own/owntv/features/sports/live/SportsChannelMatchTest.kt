@@ -75,8 +75,9 @@ class SportsChannelMatchTest {
         assertNull(SportsChannelMatch.item(candidate(home = comp("Kansas\u0000City", "KC")), now0))
         assertNull(SportsChannelMatch.item(candidate(home = comp("K".repeat(81), "KC")), now0))
         assertNull(SportsChannelMatch.item(candidate(home = comp("Same Team", "A"), away = comp("same team!", "B")), now0))
-        val soccer = candidate().let { it.copy(event = it.event.copy(leagueId = "epl")) }
-        assertNull(SportsChannelMatch.item(soccer, now0))
+        // 4.6.6: soccer and UFC are offered too (SportsMatchSoccerUfcTest); a league the device feed lacks never is.
+        val unknown = candidate().let { it.copy(event = it.event.copy(leagueId = "ncaaw")) }
+        assertNull(SportsChannelMatch.item(unknown, now0))
         // Bad broadcast text is dropped, the game is still sent.
         val b = SportsChannelMatch.item(candidate(broadcasts = listOf(NativeBroadcast("Bad Name", "N"), NativeBroadcast("X".repeat(65), "N"))), now0)!!
         assertTrue(b.endsWith("\"b\":[]}"))

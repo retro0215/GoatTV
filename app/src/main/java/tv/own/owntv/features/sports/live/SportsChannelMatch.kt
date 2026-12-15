@@ -14,6 +14,15 @@ import kotlin.math.abs
  *
  * A game the backend would refuse (outside its start window, overlong or control-character text, same teams) is
  * never sent, because one bad game makes the whole request fail.
+ *
+ * 4.6.6 (contract: goattv-admin sports-service/docs/MATCH-ROUTE-SOCCER-UFC.md): soccer and UFC device games are offered
+ * too ([NativeLeagueMap.matchLeagueIds]). Soccer items have the team-game shape without "b" (soccer matching never uses
+ * networks; answered while SPORTS_API_MATCH_SOCCER is on). A UFC card item is
+ * `{"l":"ufc","s":<event date>,"t":0|1,"n":<ESPN event name, 1..120>,"m":[<fighter A>,<fighter B>]}`: never "h" / "a";
+ * "m" only when the card flags its main event (ESPN `featured`, or the last competition when it was kept), else left out.
+ * Answered while SPORTS_API_MATCH_MMA is on; otherwise 400, cached per league by [BackendChannelMatchLinker].
+ * Soccer and UFC games are asked only within [NEW_LEAGUE_AHEAD_MS] of kickoff or while their league is in view
+ * ([askNow]) to keep the backend load down; US team leagues are asked as in 4.6.5.
  */
 internal object SportsChannelMatch {
     const val MAX_PER_REQUEST = 10
@@ -29,10 +38,27 @@ internal object SportsChannelMatch {
     private const val MAX_NAME = 80
     private const val MAX_ABBR = 12
     private const val MAX_BROADCAST_NAME = 64
+    private const val MAX_CARD_NAME = 120
+    /** Soccer / UFC games are offered to the backend only this close to kickoff (or while their league is in view). */
+    const val NEW_LEAGUE_AHEAD_MS = 24 * 3_600_000L
+
+    /**
+     * Whether [c] is offered to the backend now. US team leagues: always (4.6.5). Soccer and UFC (4.6.6): only a game
+     * starting within [NEW_LEAGUE_AHEAD_MS] (or already started), or one whose league is in view ([focus]).
+     */
+    fun askNow(c: SportsLinkCandidate, now: Long, focus: Set<String>): Boolean {
+        val league = c.event.leagueId
+        if (league in NativeLeagueMap.teamLeagueIds) return true
+        return league in focus || c.match.startTimeMs - now <= NEW_LEAGUE_AHEAD_MS
+    }
 
     /** Reasons the backend may return for a candidate; the network-derived ones are guarded across requests. */
     val BROADCAST_REASONS: Set<String> = setOf("manual", "network_exact", "network_alias", "rsn", "team_rsn")
-    val ACCEPTED_REASONS: Set<String> = BROADCAST_REASONS + "event_channel"
+    /**
+     * 4.6.6: also `team_feed`, the backend's guide-verified team channel (and Portuguese guide match); like every reason
+     * it still needs [MIN_CONFIDENCE]. Backend order and [MAX_CHANNELS] are unchanged.
+     */
+    val ACCEPTED_REASONS: Set<String> = BROADCAST_REASONS + "event_channel" + "team_feed"
 
     private val CONTROL = Regex("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]")
     private val WHITESPACE = Regex("\\s+")
@@ -52,12 +78,14 @@ internal object SportsChannelMatch {
     /** The request item for [c] (compact JSON, deterministic), or null when it must not be sent. */
     fun item(c: SportsLinkCandidate, now: Long): String? {
         val m = c.match
-        if (c.event.leagueId !in NativeLeagueMap.teamLeagueIds) return null
+        if (c.event.leagueId !in NativeLeagueMap.matchLeagueIds) return null
         if (m.startTimeMs < now - PAST_MS || m.startTimeMs > now + FUTURE_MS) return null
+        val tbd = m.state == NativeMatchState.PRE && m.detail == "TBD"
+        if (m.fight != null) return cardItem(c, tbd)
         val home = team(m.home) ?: return null
         val away = team(m.away) ?: return null
         if (SportsStatusOverlay.norm(home.first) == SportsStatusOverlay.norm(away.first)) return null
-        val tbd = m.state == NativeMatchState.PRE && m.detail == "TBD"
+        val soccer = NativeLeagueMap.isSoccer(c.event.leagueId)
         val b = ArrayList<String>()
         val seen = HashSet<String>()
         for (x in m.broadcasts) {
@@ -70,7 +98,18 @@ internal object SportsChannelMatch {
         // Written by hand: fixed key order on every org.json implementation, so the same games give the same q.
         return "{\"l\":" + q(c.event.leagueId) + ",\"s\":" + q(SportsApiClient.isoUtc(m.startTimeMs)) +
             ",\"t\":" + (if (tbd) 1 else 0) + ",\"h\":" + teamJson(home) + ",\"a\":" + teamJson(away) +
-            ",\"b\":[" + b.joinToString(",") + "]}"
+            (if (soccer) "" else ",\"b\":[" + b.joinToString(",") + "]") + "}"
+    }
+
+    /** A UFC card item ("n" required; "m" only for a flagged main event with two distinct named fighters), or null. */
+    private fun cardItem(c: SportsLinkCandidate, tbd: Boolean): String? {
+        val name = (c.match.title ?: c.event.title)?.let { clean(it, MAX_CARD_NAME) } ?: return null
+        val fighters = c.match.fight?.bouts?.firstOrNull { it.mainEvent }?.fighters
+            ?.takeIf { it.size == 2 }?.map { clean(it.name, MAX_NAME) }
+            ?.takeIf { f -> f.all { it != null && !EspnScoreboard.isPlaceholderFighter(it) } && SportsStatusOverlay.norm(f[0]!!) != SportsStatusOverlay.norm(f[1]!!) }
+        return "{\"l\":" + q(c.event.leagueId) + ",\"s\":" + q(SportsApiClient.isoUtc(c.match.startTimeMs)) +
+            ",\"t\":" + (if (tbd) 1 else 0) + ",\"n\":" + q(name) +
+            (fighters?.let { f -> ",\"m\":[" + q(f[0]!!) + "," + q(f[1]!!) + "]" } ?: "") + "}"
     }
 
     /**
@@ -194,6 +233,11 @@ internal class BackendChannelMatchLinker(
 ) : SportsDiscoveryLinker {
     private var blockedUntilMs = Long.MIN_VALUE
     private val sent = ArrayDeque<Long>()
+    /** League → until when the backend is not asked about it ("league is not supported", or a refused UFC request). */
+    private val leagueOffUntil = HashMap<String, Long>()
+
+    /** Exposed for tests: the league is not asked about now. */
+    fun leagueOff(league: String): Boolean = leagueOffUntil[league]?.let { clock() < it } == true
 
     /** Exposed for tests and logs. */
     val blockedUntil: Long get() = blockedUntilMs
@@ -204,7 +248,9 @@ internal class BackendChannelMatchLinker(
         val out = HashMap<String, SportsLinkAnswer>()
         val items = ArrayList<Pair<SportsLinkCandidate, String>>()
         for (c in candidates) {
-            val item = SportsChannelMatch.item(c, now)
+            // A league the backend said it does not support is answered here, without a request (no retry storm).
+            val off = leagueOffUntil[c.event.leagueId]?.let { now < it } == true
+            val item = if (off) null else SportsChannelMatch.item(c, now)
             if (item == null) out[c.event.id] = SportsLinkAnswer.Unresolvable else items += c to item
         }
         for (batch in SportsChannelMatch.batches(items)) {
@@ -218,7 +264,13 @@ internal class BackendChannelMatchLinker(
                 }
                 is SportsApiResult.RateLimited -> { block(now, maxOf(RETRY_MS, r.retryAfterSeconds * 1000)); break }
                 is SportsApiResult.Rejected ->
-                    if (r.code == 404) { block(now, FEATURE_OFF_MS); break } else batch.forEach { out[it.first.event.id] = SportsLinkAnswer.Unresolvable }
+                    if (r.code == 404) { block(now, FEATURE_OFF_MS); break } else {
+                        batch.forEach { out[it.first.event.id] = SportsLinkAnswer.Unresolvable }
+                        // Soccer while SPORTS_API_MATCH_SOCCER is off, UFC until the backend accepts cards: that league
+                        // is not asked again for [LEAGUE_OFF_MS]; other leagues carry on.
+                        val league = batch.first().first.event.leagueId
+                        if (leagueUnsupported(r.error) || (r.code == 400 && league == "ufc")) leagueOffUntil[league] = now + LEAGUE_OFF_MS
+                    }
                 is SportsApiResult.Unavailable -> { block(now, RETRY_MS); break }
             }
         }
@@ -241,5 +293,10 @@ internal class BackendChannelMatchLinker(
         const val MAX_REQUESTS_PER_MINUTE = 4
         const val RETRY_MS = 5 * 60_000L
         const val FEATURE_OFF_MS = 30 * 60_000L
+        /** A league the backend does not support is not asked about for this long. */
+        const val LEAGUE_OFF_MS = 60 * 60_000L
+
+        /** The backend's "league is not supported." refusal (match_route / parseCandidates). */
+        fun leagueUnsupported(error: String?): Boolean = error?.contains("not supported", ignoreCase = true) == true
     }
 }

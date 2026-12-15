@@ -175,6 +175,16 @@ internal object SportsHybridDiscovery {
      * flips sides). Both orientations matching means the identities are ambiguous: refused.
      */
     fun acceptsLink(candidate: SportsEvent, linked: SportsEvent): Boolean {
+        // A UFC card (4.6.6, no teams): a stored card of the same league within [DEDUPE_WINDOW_MS] is that card (cards are
+        // days apart: the same rule [discover] uses to hide a device card behind a backend one).
+        if (candidate.fight != null) {
+            if (!BACKEND_ID.matches(linked.id) || linked.leagueId != candidate.leagueId || linked.home != null || linked.away != null) return false
+            if (abs(linked.startTimeMs - candidate.startTimeMs) > DEDUPE_WINDOW_MS) return false
+            // ...and plainly the same card: the same card name, or the same two main-event fighters.
+            val sameName = linked.title != null && candidate.title != null &&
+                SportsStatusOverlay.norm(linked.title) == SportsStatusOverlay.norm(candidate.title)
+            return sameName || sameMainEvent(candidate.fight, linked.fight)
+        }
         if (!BACKEND_ID.matches(linked.id) || linked.leagueId != candidate.leagueId || linked.fight != null) return false
         if (abs(linked.startTimeMs - candidate.startTimeMs) > DEDUPE_WINDOW_MS) return false
         val lh = linked.home ?: return false
@@ -184,6 +194,12 @@ internal object SportsHybridDiscovery {
         val straight = sameTeam(lh, ch) && sameTeam(la, ca)
         val swapped = sameTeam(lh, ca) && sameTeam(la, ch)
         return straight != swapped
+    }
+
+    private fun sameMainEvent(a: SportsFight?, b: SportsFight?): Boolean {
+        val x = a?.mainEvent?.fighters?.map { SportsStatusOverlay.norm(it.name) }?.toSet() ?: return false
+        val y = b?.mainEvent?.fighters?.map { SportsStatusOverlay.norm(it.name) }?.toSet() ?: return false
+        return x.size == 2 && x.none { it.isEmpty() } && x == y
     }
 
     /** A device UFC card: the card name as the title, no teams, the bouts ([SportsFightUi] shows it unchanged). */
