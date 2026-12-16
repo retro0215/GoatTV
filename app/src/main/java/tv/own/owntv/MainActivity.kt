@@ -231,6 +231,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // PERF-STARTUP-WORKER: a WorkManager job starting now waits for this screen's warm-up ([StartupGate]).
+        tv.own.owntv.core.startup.StartupGate.uiStarting()
         // ST3 — must be installed BEFORE super.onCreate() per the library's contract. It also applies
         // postSplashScreenTheme (Theme.OwnTV), so the activity ends up in the same theme as before.
         val splash = installSplashScreen()
