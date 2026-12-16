@@ -62,8 +62,8 @@ class SportsEspnFailClosedTest {
         assertEquals(tv.own.owntv.BuildConfig.SPORTS_CHANNEL_BRAND, brand)
         assertTrue(brand in setOf("goat", "allaccess", "fivestar", "supreme"))
         // The grant request is the brand's own (the backend decides per brand: SPORTS_DEVICE_FEED_BRANDS).
-        assertTrue(SportsApiClient.homePath(brand).endsWith("brand=$brand"))
-        assertTrue(SportsApiClient.sincePath("c", brand).endsWith("brand=$brand"))
+        assertTrue(Regex("[?&]brand=$brand(&|$)").containsMatchIn(SportsApiClient.homePath(brand)))
+        assertTrue(Regex("[?&]brand=$brand(&|$)").containsMatchIn(SportsApiClient.sincePath("c", brand)))
         assertTrue(SportsFeedFlags.networkBuild)
     }
 
