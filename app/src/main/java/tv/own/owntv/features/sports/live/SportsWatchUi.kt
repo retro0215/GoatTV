@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -72,7 +73,15 @@ fun SportsWhereToWatchDialog(
     val firstFocus = remember { FocusRequester() }
     BackHandler { onDismiss() }
     val rows = remember(event, state) { state.channels?.let { SportsWatchPresentation.rows(event, it, state.selectedChannelId) } }
-    LaunchedEffect(rows == null, rows.isNullOrEmpty()) { runCatching { firstFocus.requestFocus() } }
+    // 4.6.6 MATCH-LATENCY: channels can arrive while the dialog is open. Focus moves to the first channel only from the
+    // default place (Close, while the list was empty); a customer who moved to Game details keeps their focus.
+    var closeFocused by remember { mutableStateOf(false) }
+    var focusedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(rows == null, rows.isNullOrEmpty()) {
+        if (!focusedOnce || closeFocused) runCatching { firstFocus.requestFocus() }
+        focusedOnce = true
+    }
+    val finding = rows.isNullOrEmpty() && state.channelStatus == SportsChannelStatus.PENDING
     val matchup = if (event.isTeamEvent) {
         listOfNotNull(event.away?.shortName ?: event.away?.name, stringResource(R.string.sports_event_at), event.home?.shortName ?: event.home?.name).joinToString(" ")
     } else {
@@ -111,23 +120,35 @@ fun SportsWhereToWatchDialog(
                 EventStatusChip(event)
             }
             when {
-                rows == null -> Row(
+                rows == null || (rows.isEmpty() && finding) -> Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(vertical = 12.dp),
                 ) {
                     OwnTVSpinner(sizeDp = 24)
-                    Text(stringResource(R.string.sports_watch_checking), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                    Text(
+                        stringResource(if (finding) R.string.sports_watch_finding else R.string.sports_watch_checking),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
+                    )
                 }
                 rows.isEmpty() -> Text(
                     // BUG-026: say what to do when the only obstacle is choosing the active playlist.
-                    text = stringResource(if (state.needsActivePlaylist) R.string.sports_watch_choose_playlist else R.string.sports_watch_none),
+                    text = stringResource(
+                        when {
+                            state.needsActivePlaylist -> R.string.sports_watch_choose_playlist
+                            state.channelStatus == SportsChannelStatus.RETRYING -> R.string.sports_watch_retrying
+                            else -> R.string.sports_watch_none
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     rows.forEachIndexed { index, row ->
+                        // Keyed by channel: a list that grows or re-orders keeps focus on the same channel.
+                        androidx.compose.runtime.key(row.localChannelId) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             WatchRowButton(
                                 row = row,
@@ -137,6 +158,7 @@ fun SportsWhereToWatchDialog(
                             if (state.purpose == SportsWhereToWatchPurpose.WATCH) {
                                 DialogButton(OwnTVIcon.VIDEO, stringResource(R.string.sports_watch_preview), onClick = { onPreview(row.localChannelId) })
                             }
+                        }
                         }
                     }
                 }
@@ -154,7 +176,8 @@ fun SportsWhereToWatchDialog(
                     onClick = onDismiss,
                     // The dialog always owns focus — also while channels are still being checked — so no
                     // OK press can reach the event card behind it.
-                    modifier = if (rows.isNullOrEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+                    modifier = (if (rows.isNullOrEmpty()) Modifier.focusRequester(firstFocus) else Modifier)
+                        .onFocusChanged { closeFocused = it.isFocused },
                 )
             }
         }

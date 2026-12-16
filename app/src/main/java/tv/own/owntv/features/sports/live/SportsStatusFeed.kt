@@ -226,6 +226,21 @@ interface SportsDiscoveryLinker {
      */
     suspend fun link(candidates: List<SportsLinkCandidate>): Map<String, SportsLinkAnswer>
 
+    /**
+     * 4.6.6 (MATCH-LATENCY): the earliest time a request may be sent ([now] = no wait). The matching queue waits for it
+     * instead of calling [link] to be told nothing can be sent.
+     */
+    fun readyAtMs(now: Long): Long = now
+
+    /**
+     * Device event ids that the last [link] call actually put in a request (sent, whatever the outcome); null = not
+     * tracked (every candidate is treated as sent). A game is marked attempted only when its request really went out.
+     */
+    fun lastSentIds(): Set<String>? = null
+
+    /** The backend says matching is switched off (404): no status other than "no channels" is shown meanwhile. */
+    fun featureOff(now: Long): Boolean = false
+
     object None : SportsDiscoveryLinker {
         override suspend fun link(candidates: List<SportsLinkCandidate>): Map<String, SportsLinkAnswer> = emptyMap()
     }

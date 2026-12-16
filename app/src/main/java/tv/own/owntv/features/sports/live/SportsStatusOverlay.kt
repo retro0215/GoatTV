@@ -375,7 +375,9 @@ fun SportsApi.withStatusOverlay(
     onDiscovery: (dropped: List<SportsDroppedGame>) -> Unit = {},
     /** Told, per overlay pass, which of [eventIds] were paired with which feed game (GoatTV Test trace only). */
     onPairing: (eventIds: List<String>, pairs: Map<String, NativeSportsMatch>) -> Unit = { _, _ -> },
-): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef, onLiveLeagues, teams, onDiscovery, onPairing)
+    /** 4.6.6 MATCH-LATENCY: the channel-match queue over [linker] (its own loop while Sports is visible). */
+    matcher: SportsMatchQueue = SportsMatchQueue(linker, clock),
+): SportsApi = StatusOverlaySportsApi(this, feed, enabled, clock, feedTimeoutMs, discover, linker, linking, onActiveLeagues, onRef, onLiveLeagues, teams, onDiscovery, onPairing, matcher)
 
 /** A feed game discovery left out ([SportsHybridDiscovery.discover]): which event shows it, and why ([SportsHybridDiscovery.Blocker] name). */
 data class SportsDroppedGame(val match: NativeSportsMatch, val leagueId: String?, val byEventId: String, val why: String)
@@ -399,6 +401,7 @@ internal class StatusOverlaySportsApi(
     private val teams: SportsTeamDirectory? = null,
     private val onDiscovery: (List<SportsDroppedGame>) -> Unit = {},
     private val onPairing: (List<String>, Map<String, NativeSportsMatch>) -> Unit = { _, _ -> },
+    private val matcher: SportsMatchQueue = SportsMatchQueue(linker, clock),
 ) : SportsApi {
     private val mutex = Mutex()
     /** Last API version of each event (window-pruned), and what we last emitted for it. */
@@ -410,13 +413,9 @@ internal class StatusOverlaySportsApi(
     private var leagues: List<SportsLeague> = emptyList()
     private val loadedUntil = HashMap<String, Long>()
     private val supplemental = LinkedHashMap<String, SportsEvent>()
-    private val links = HashMap<String, Link>()
-    private val linkAttempts = HashMap<String, Long>()
 
     /** [revision]: the feed's [SportsStatusFeed.revision] when read (a scheduled feed's new answer forces a re-read). */
     private class FeedCache(val leagues: Set<String>, val atMs: Long, val matches: List<NativeSportsMatch>, val revision: Long? = null)
-    /** A backend answer for one discovered game, valid while the game's request [key] is unchanged. */
-    private class Link(val answer: SportsLinkAnswer, val atMs: Long, val ttlMs: Long, val key: String)
     private var cache: FeedCache? = null
     /** The feed games the last discovery run left out (and which event shows each). */
     private var lastDropped: List<SportsDroppedGame> = emptyList()
@@ -561,8 +560,14 @@ internal class StatusOverlaySportsApi(
         changed.forEach { emitted[it.id] = it }
         // New device-only games are shown at once too (without channels: linking asks the backend, which only the
         // store's refresh does; the next refresh links them and replaces them in place).
-        val changedDevice = if (!hybrid) emptyList()
-        else discovered(now, null, askBackend = false).orEmpty().filter { supplemental[it.id] != it }
+        val foundDevice = if (!hybrid) emptyList() else discovered(now, null, askBackend = false).orEmpty()
+        // A channel-match answer arriving between refreshes (4.6.6) can say the backend stores a shown device game: that
+        // card is replaced through a /home reload (the store asks for it at once), exactly as in a since-refresh.
+        if (foundDevice.any { !SportsHybridDiscovery.isDeviceEventId(it.id) && it.id !in supplemental }) {
+            reloadNeeded = true
+            return@withLock SportsDeviceUpdate.Reload
+        }
+        val changedDevice = foundDevice.filter { supplemental[it.id] != it }
         // R4 / R5: a device game that a backend card now shows (paired once it went live or final) leaves at once, so the
         // screen never holds two cards for it until the next backend refresh; that refresh reloads /home as usual.
         val absorbed = if (!hybrid) emptySet() else lastDropped
@@ -644,52 +649,49 @@ internal class StatusOverlaySportsApi(
         }
     }
 
-    /** [askBackend] false: only answers already held are used (a device-only update never calls the backend). */
+    /**
+     * Each discovered game with its channel answer (4.6.6 MATCH-LATENCY): the games are offered to [matcher], which asks
+     * the backend on its own loop while Sports is visible; this only reads the answers held. Without that loop (a refresh
+     * outside the Sports screen, tests) [askBackend] lets this refresh send up to [INLINE_REQUESTS] requests itself.
+     * [askBackend] false: answers already held only (a device-only update never waits for the backend).
+     */
     private suspend fun linked(found: List<SportsHybridDiscovery.Discovered>, now: Long, askBackend: Boolean = true): List<SportsEvent> {
         if (found.isEmpty()) return emptyList()
-        if (linker === SportsDiscoveryLinker.None || !linking()) {
+        val on = linker !== SportsDiscoveryLinker.None && linking()
+        if (!on) {
             resetHybrid() // switched off: every discovered game goes back to its plain device event
         } else {
-            links.values.removeAll { now - it.atMs > it.ttlMs }
-            linkAttempts.values.removeAll { now - it > LINK_TTL_MS }
-            // A game read back from the persistent cache is linked once its fresh answer arrives (never delays the screen).
             val focus = SportsFeedFocus.leagues
-            val pending = if (!askBackend) emptyList() else found.filter { d ->
-                d.match.cachedAtMs == null && SportsChannelMatch.askNow(SportsLinkCandidate(d.event, d.match), now, focus) &&
-                    links[d.event.id]?.key != linkKey(d.match) && linkAttempts[d.event.id].let { it == null || now - it >= LINK_RETRY_MS }
-            }.take(MAX_LINK_BATCH)
-            if (pending.isNotEmpty()) {
-                pending.forEach { linkAttempts[it.event.id] = now }
-                val answer = try {
-                    withTimeoutOrNull(feedTimeoutMs) { linker.link(pending.map { SportsLinkCandidate(it.event, it.match) }) }
+            // A game read back from the persistent score cache is offered too once the loop runs (asking never delays the
+            // screen then); a refresh sending inline waits for its fresh answer, as in 4.6.5.
+            val wants = found.filter { d ->
+                (matcher.running || d.match.cachedAtMs == null) && SportsChannelMatch.askNow(SportsLinkCandidate(d.event, d.match), now, focus)
+            }.map { SportsMatchQueue.Want(SportsLinkCandidate(it.event, it.match), linkKey(it.match)) }
+            matcher.offer(wants, focus)
+            if (askBackend && !matcher.running) {
+                try {
+                    matcher.pumpInline(INLINE_REQUESTS, feedTimeoutMs)
                 } catch (c: CancellationException) {
                     throw c
                 } catch (_: Exception) {
-                    null
-                }
-                for (d in pending) {
-                    val a = answer?.get(d.event.id) ?: continue
-                    val key = linkKey(d.match)
-                    links[d.event.id] = when (a) {
-                        is SportsLinkAnswer.Stored ->
-                            if (SportsHybridDiscovery.acceptsLink(d.event, a.event)) Link(a, now, LINK_TTL_MS, key)
-                            else Link(SportsLinkAnswer.Channels(emptyList()), now, CHANNELS_TTL_MS, key) // not plainly the same game
-                        is SportsLinkAnswer.Channels -> Link(a, now, CHANNELS_TTL_MS, key)
-                        SportsLinkAnswer.Unresolvable -> Link(a, now, LINK_TTL_MS, key)
-                    }
                 }
             }
         }
         return found.mapNotNull { d ->
             onRef(d.event.id, d.match)
-            // An answer for an earlier start / teams / broadcasts is not applied (the game is asked again).
-            when (val a = links[d.event.id]?.takeIf { it.key == linkKey(d.match) }?.answer) {
+            val key = linkKey(d.match)
+            // An answer for an earlier start / teams / broadcasts is never applied (the game is asked again).
+            val answer = if (on) matcher.answer(d.event.id, key) else null
+            when (answer) {
                 is SportsLinkAnswer.Stored ->
-                    if (a.event.id in apiEvents) null // the backend already returned it itself
-                    else (SportsStatusOverlay.applyPaired(a.event, d.match, withSchedule = true) ?: a.event).also { onRef(it.id, d.match) }
+                    if (!SportsHybridDiscovery.acceptsLink(d.event, answer.event)) d.event.copy(channelStatus = SportsChannelStatus.NONE) // not plainly the same game
+                    else if (answer.event.id in apiEvents) null // the backend already returned it itself
+                    else (SportsStatusOverlay.applyPaired(answer.event, d.match, withSchedule = true) ?: answer.event).also { onRef(it.id, d.match) }
                 // Same dev_ id; refs are verified locally (SportsChannelResolver) before anything is offered.
-                is SportsLinkAnswer.Channels -> if (a.refs.isEmpty()) d.event else d.event.copy(channels = a.refs)
-                SportsLinkAnswer.Unresolvable, null -> d.event
+                is SportsLinkAnswer.Channels ->
+                    if (answer.refs.isEmpty()) d.event.copy(channelStatus = SportsChannelStatus.NONE) else d.event.copy(channels = answer.refs)
+                SportsLinkAnswer.Unresolvable -> d.event.copy(channelStatus = SportsChannelStatus.NONE)
+                null -> if (on) d.event.copy(channelStatus = matcher.status(d.event.id, key)) else d.event
             }
         }
     }
@@ -752,14 +754,11 @@ internal class StatusOverlaySportsApi(
             ?: SportsSlateLogic.HOME_FUTURE_MS
 
     private fun resetHybrid() {
-        links.clear(); linkAttempts.clear()
+        matcher.reset()
     }
 
     private companion object {
-        const val LINK_TTL_MS = 30 * 60_000L
-        /** Channel answers (matched / none): kept 10 min (contract v1, Android rule 5). */
-        const val CHANNELS_TTL_MS = 10 * 60_000L
-        const val LINK_RETRY_MS = 5 * 60_000L
-        const val MAX_LINK_BATCH = 20
+        /** Requests a refresh may send itself when the matching loop is not running (4.6.5: up to 20 games, 4/min). */
+        const val INLINE_REQUESTS = 2
     }
 }

@@ -61,7 +61,10 @@ class SportsPhase10GTest {
         assertEquals(RejectReason.NO_ACTIVE_PLAYLIST, r.rejected.single().reason)
         assertTrue("no other playlist is tried", lookup.queried.isEmpty())
         val ui = src("features/sports/live/SportsWatchUi.kt")
-        assertTrue(ui.contains("if (state.needsActivePlaylist) R.string.sports_watch_choose_playlist else R.string.sports_watch_none"))
+        // The choose-a-playlist wording still comes first (4.6.6 adds the retrying wording after it).
+        val wording = ui.substringAfter("rows.isEmpty() -> Text(").substringBefore("modifier =")
+        assertTrue(wording.indexOf("state.needsActivePlaylist -> R.string.sports_watch_choose_playlist") in 0 until wording.indexOf("R.string.sports_watch_retrying"))
+        assertTrue(wording.contains("else -> R.string.sports_watch_none"))
     }
 
     // ---- BUG-024 ----

@@ -112,6 +112,14 @@ data class SportsChannelRef(
     val reason: String,
 )
 
+/**
+ * Why a device-discovered game shows no channel yet (Where to Watch wording):
+ *  - [PENDING]: its channel match has not been answered yet ("Finding available channels…");
+ *  - [RETRYING]: the last check failed (backend busy, network); it is retried automatically;
+ *  - [NONE]: the backend answered: no channel in this brand's catalog, or the game cannot be identified.
+ */
+enum class SportsChannelStatus { PENDING, RETRYING, NONE }
+
 @Immutable
 data class SportsEvent(
     val id: String,
@@ -156,6 +164,11 @@ data class SportsEvent(
      * shows ESPN's start, live state and score.
      */
     val feedConfirmed: Boolean = false,
+    /**
+     * 4.6.6 (MATCH-LATENCY): where the channel match of a device-discovered game stands while it has no channels
+     * ([SportsChannelStatus]); null for backend games and for games whose channels are known.
+     */
+    val channelStatus: SportsChannelStatus? = null,
 ) {
     /**
      * A TV-listings game (no score source at all) that the device feed has not confirmed ([feedConfirmed]): never a

@@ -94,4 +94,12 @@ internal class FixtureSwitchingLinker(
             ?: BackendChannelMatchLinker({ q -> f.channelMatch(q, backend()) }, clock).also { current = f to it }
         return linker.link(candidates)
     }
+
+    /** The linker answering now: the fixture one while fixtures are on, else the normal one. */
+    private fun active(): SportsDiscoveryLinker =
+        if (fixtures() == null) normal else current?.second ?: normal
+
+    override fun readyAtMs(now: Long): Long = active().readyAtMs(now)
+    override fun lastSentIds(): Set<String>? = active().lastSentIds()
+    override fun featureOff(now: Long): Boolean = active().featureOff(now)
 }

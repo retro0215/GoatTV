@@ -481,7 +481,12 @@ class SportsFastScoresTest {
         val vm = src("features/sports/live/SportsEventsViewModel.kt")
         val visible = vm.substringAfter("suspend fun runWhileVisible()").substringBefore("} finally {")
         assertTrue(visible.contains("launch { SportsFeedWiring.runScheduler() }"))
-        assertTrue(visible.contains("SportsFeedWiring.revisions().collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
+        // 4.6.6 MATCH-LATENCY: score answers and channel-match answers share one paced apply (never two passes at once).
+        assertTrue(visible.contains("kotlinx.coroutines.flow.merge(SportsFeedWiring.revisions(), SportsFeedWiring.matchRevisions())"))
+        assertTrue(visible.contains(".collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
+        // The matching queue runs only while Sports is visible too, off the main thread.
+        assertTrue(visible.contains("launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { SportsFeedWiring.runMatcher() }"))
+        assertTrue(src("features/sports/live/SportsMatchQueue.kt").contains("withContext(Dispatchers.Default) {"))
         val flags = src("features/sports/live/SportsFeedFlags.kt")
         assertTrue(flags.contains("scheduled = true"))
         assertTrue(flags.contains("paused = SportsFeedFlags::fixtures"))

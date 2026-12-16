@@ -197,6 +197,10 @@
     <string name="sports_watch_checking">Checking your channels…</string>
     <!-- Translators: No channel in the user's playlist can play this event. -->
     <string name="sports_watch_none">No playable channel is available yet.</string>
+    <!-- Translators: Shown while the app asks which TV channels carry the game (the list fills in by itself). -->
+    <string name="sports_watch_finding">Finding available channels…</string>
+    <!-- Translators: The check for the game's channels failed for now (busy server, no network); it is retried automatically. -->
+    <string name="sports_watch_retrying">Couldn\'t check for channels right now. Trying again…</string>
     <string name="sports_watch_choose_playlist">Choose an active playlist (Settings) to see this event\'s channels.</string>
     <!-- Translators: Button that plays a channel in the small preview area instead of fullscreen. -->
     <string name="sports_watch_preview">Preview</string>

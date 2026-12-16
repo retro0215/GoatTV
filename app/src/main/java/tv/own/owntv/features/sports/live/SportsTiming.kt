@@ -53,6 +53,14 @@ internal object SportsTiming {
         Log.i(TAG, "backend path=$p code=${code ?: -1} bytes=$bytes ms=$ms")
     }
 
+    /**
+     * 4.6.6 MATCH-LATENCY: channel-match queue lines (tag `SportsMatch`): open / send / answer / deferred / restored,
+     * with counts, priorities and timings only (no teams, ids or channel names).
+     */
+    fun match(line: String) {
+        if (on()) Log.i("SportsMatch", line)
+    }
+
     /** The device-feed grant started or ended at a backend answer ([withheld]: by the GoatTV Test switch). */
     fun grant(on: Boolean, withheld: Boolean) {
         if (on()) Log.i(TAG, if (on) "grant on" else if (withheld) "grant off withheld" else "grant off")

@@ -1868,13 +1868,13 @@
 9	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	UTF-8
 1	mime	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	application/json
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	brand=
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	feedcfg2
 1	url	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	https://goattv-sports-lnc6f.ondigitalocean.app
 1	mime	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	json
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	ok
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	rate-limited(${retryAfterSeconds}s)
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	rejected($code)
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	unavailable(${reason.name.lowercase()})
-1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	feedcfg2
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	yyyy-MM-dd'T'HH:mm:ss'Z'
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	{
 2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	\0
@@ -2142,6 +2142,31 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	ok
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	provider_listing
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	unavailable
+1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	\0
+2	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	.tmp
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	answer n=${batch.size} matched=$matched none=$none failed=$failed ms=${at - started}$sel
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	at
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	category
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	channelId
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	channels
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	confidence
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	deferred reason=budget waitMs=${ready - now} prio=$priority
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	deferred reason=reserve waitMs=$wait prio=$priority
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	epgChannelId
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	id
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	key
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	links
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	logoUrl
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	name
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	networkKey
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	open sel=${ids.size}
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	reason
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	remoteId
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	restored n=${entries.size}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	sel=1 sinceOpenMs=${at - selectedAtMs}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	send league=${batch.first().candidate.event.leagueId} n=${batch.size} prio=$priority
+1	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	sports_links_v1.json
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	v
 2	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	.tmp
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	abbr
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	at
@@ -2314,6 +2339,7 @@
 4	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	$league=${list.size}/L$live/F$final/S$scored
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	,
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsMatch
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	ahead=1
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	applied events=$events

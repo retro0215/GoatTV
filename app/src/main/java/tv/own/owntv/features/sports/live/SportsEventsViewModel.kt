@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -164,15 +165,28 @@ class SportsEventsViewModel(
         if (!eventChannelsEnabled) return
         if (latestEvent(event.id) == null) return // NAV-ORPHAN-001: never a dialog for a game no longer listed
         whereToWatchJob?.cancel()
-        _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, channels = null)
+        val opened = latestEvent(event.id) ?: event
+        _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, channels = null, channelStatus = opened.channelStatus)
         syncEventModal()
+        SportsFeedWiring.prioritizeMatch(setOf(event.id)) // asked first, now (MATCH-LATENCY)
         val epoch = profileEpoch
         whereToWatchJob = viewModelScope.launch {
-            val list = verifiedChannels(event)
-            val choose = list.isEmpty() && needsActivePlaylist(event)
-            if (epoch == profileEpoch && _whereToWatch.value?.eventId == event.id) {
-                _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, list, preview.selectedFeedFor(event.id), needsActivePlaylist = choose)
-            }
+            // 4.6.6 MATCH-LATENCY: the dialog follows the game: a channel answer arriving while it is open fills the list
+            // in place (rows keep their keys, so focus stays on the same channel).
+            state.map { latestEvent(event.id) ?: event }
+                .map { it.channels to it.channelStatus }
+                .distinctUntilChanged()
+                .collectLatest { (_, status) ->
+                    val current = latestEvent(event.id) ?: event
+                    val list = verifiedChannels(current)
+                    val choose = list.isEmpty() && needsActivePlaylist(current)
+                    if (epoch == profileEpoch && _whereToWatch.value?.eventId == event.id) {
+                        _whereToWatch.value = SportsWhereToWatchState(
+                            event.id, purpose, list, preview.selectedFeedFor(event.id), needsActivePlaylist = choose,
+                            channelStatus = if (list.isEmpty()) status else null,
+                        )
+                    }
+                }
         }
     }
 
@@ -275,25 +289,35 @@ class SportsEventsViewModel(
                 launch { store.state.collect { SportsTrace.slate(it) } } // GoatTV Test only, adb-enabled per-event trace
                 // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view".
                 launch {
-                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state) { mode, selected, slateState ->
+                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state, whereToWatch) { mode, selected, slateState, wtw ->
                         val byId = (slateState as? SportsLiveState.Content)?.slate?.eventsById.orEmpty()
                         val focused = when (mode) {
                             is SportsPreviewMode.EventGameCenter -> mode.eventId
                             is SportsPreviewMode.EventVideo -> mode.eventId
                             SportsPreviewMode.ChannelVideo -> null
                         }
-                        listOfNotNull(focused, selected).mapNotNullTo(HashSet()) { byId[it]?.leagueId }
-                    }.collect {
-                        SportsFeedFocus.leagues = it
-                        SportsFeedWiring.wakeFeed()
+                        val ids = listOfNotNull(wtw?.eventId, focused, selected).filterTo(LinkedHashSet()) { it in byId }
+                        ids to ids.mapNotNullTo(HashSet()) { byId[it]?.leagueId }
+                    }.distinctUntilChanged().collect { (ids, leagues) ->
+                        // 4.6.6 MATCH-LATENCY: the game in Where to Watch / Game Center / the pane is matched first.
+                        SportsFeedWiring.prioritizeMatch(ids)
+                        if (leagues != SportsFeedFocus.leagues) {
+                            SportsFeedFocus.leagues = leagues
+                            SportsFeedWiring.wakeFeed()
+                        }
                     }
                 }
                 // Device ESPN scores: their own request scheduler (only while Sports is visible, like this loop; it
                 // works off the main thread), and every stored answer applied to the screen at once instead of at the
                 // next backend refresh (no backend request for that). Answers close together are one pass (4.6.6 perf).
                 launch { SportsFeedWiring.runScheduler() }
+                // 4.6.6 MATCH-LATENCY: channel matching runs on its own queue (never inside a backend refresh), and each
+                // answer is applied like a score answer: at once, paced with them, off the main thread.
+                // Started at once (before the first refresh below), so a refresh never sends match requests itself.
+                launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { SportsFeedWiring.runMatcher() }
                 launch {
-                    SportsFeedWiring.revisions().collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }
+                    kotlinx.coroutines.flow.merge(SportsFeedWiring.revisions(), SportsFeedWiring.matchRevisions())
+                        .collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }
                 }
                 // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
                 store.refreshNowIfFailing()
@@ -321,6 +345,7 @@ class SportsEventsViewModel(
             preview.onHidden()
             SportsFeedFocus.visible = false
             SportsFeedFocus.leagues = emptySet()
+            SportsFeedWiring.prioritizeMatch(emptySet())
         }
     }
 
@@ -350,4 +375,6 @@ data class SportsWhereToWatchState(
     val selectedChannelId: Long? = null,
     /** BUG-026: nothing to offer because several Xtream playlists exist and none is the active one. */
     val needsActivePlaylist: Boolean = false,
+    /** 4.6.6 MATCH-LATENCY: why a device game has no channel yet (finding / retrying / none); null = known. */
+    val channelStatus: SportsChannelStatus? = null,
 )

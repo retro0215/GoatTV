@@ -1,7 +1,10 @@
 package tv.own.owntv.features.sports.live
 
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -178,12 +181,14 @@ class SportsChannelMatchTest {
         now += 29 * minute
         l404.link(games); assertEquals(1, off.requests.size)
 
-        // 429 honours a longer Retry-After, never less than 5 min; 503 / network → 5 min.
+        // 4.6.6 MATCH-LATENCY: 429 honours Retry-After within 2 s..2 min (4.6.5: never less than 5 min); 503 / network /
+        // malformed → 5 s first (exponential, at most 2 min, see linkerBacksOffExponentiallyAndRecovers).
         for ((reply, wait) in listOf<Pair<SportsApiResult<List<SportsChannelMatch.Answer>>, Long>>(
-            SportsApiResult.RateLimited(900) to 15 * minute,
-            SportsApiResult.RateLimited(10) to 5 * minute,
-            SportsApiResult.Unavailable(SportsApiResult.Reason.SERVER) to 5 * minute,
-            SportsApiResult.Success(listOf(SportsChannelMatch.Answer.NoChannels)) to 5 * minute, // wrong length
+            SportsApiResult.RateLimited(900) to 2 * minute,
+            SportsApiResult.RateLimited(10) to 10_000L,
+            SportsApiResult.RateLimited(1) to 2_000L,
+            SportsApiResult.Unavailable(SportsApiResult.Reason.SERVER) to 5_000L,
+            SportsApiResult.Success(listOf(SportsChannelMatch.Answer.NoChannels)) to 5_000L, // wrong length
         )) {
             now = now0
             val b = Backend { reply }
@@ -244,10 +249,13 @@ class SportsChannelMatchTest {
         var linking = true
         val api = Api(listOf(osu))
         val backend = Backend(answer)
-        val linker = BackendChannelMatchLinker({ q -> if (timeoutMs < 1_000) awaitCancellation() else backend.call(q) }) { now }
+        /** Set to hold every request until completed (a slow backend, seen from the device). */
+        @Volatile var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val linker = BackendChannelMatchLinker({ q -> hold?.await(); if (timeoutMs < 1_000) awaitCancellation() else backend.call(q) }) { now }
+        val matcher = SportsMatchQueue(linker, { now }, log = {})
         val feed = EspnSportsStatusFeed(EspnTransport { EspnHttpResponse(200, null, resource("sports/espn/scoreboard_ncaab_2026-02-14.json")) }, networkAllowed = { true }, clock = { now })
         val store = SportsLiveStore(
-            api.withStatusOverlay(feed, enabled = { true }, clock = { now }, feedTimeoutMs = timeoutMs, discover = { true }, linker = linker, linking = { linking }),
+            api.withStatusOverlay(feed, enabled = { true }, clock = { now }, feedTimeoutMs = timeoutMs, discover = { true }, linker = linker, linking = { linking }, matcher = matcher),
             clock = { now },
         )
         fun events() = (store.state.value as SportsLiveState.Content).slate.eventsById.values
@@ -267,6 +275,34 @@ class SportsChannelMatchTest {
 
     private fun local(id: Long, remote: String, name: String, epg: String?) =
         ChannelEntity(id = id, sourceId = 7, name = name, streamUrl = "built-locally", epgChannelId = epg, remoteId = remote)
+
+    @Test fun withSportsOnScreenTheRefreshNeverWaitsForMatchingAndAnswersApplyOnTheirOwn() = runBlocking {
+        // 4.6.6 MATCH-LATENCY: Sports visible = the queue's loop runs. A slow match request never holds the refresh (nor
+        // the store); the game says "finding" meanwhile, and the answer is applied without any backend refresh.
+        val rig = Rig(goldenAnswer)
+        rig.hold = kotlinx.coroutines.CompletableDeferred()
+        val loop = launch(kotlinx.coroutines.Dispatchers.Default) { rig.matcher.run() }
+        try {
+            withTimeout(5_000) { while (!rig.matcher.running) delay(10) }
+            rig.store.refresh()
+            val pending = rig.game("Kansas City Roos")
+            assertTrue(pending.channels.isEmpty())
+            assertEquals(SportsChannelStatus.PENDING, pending.channelStatus)
+            assertNull("backend games carry no match status", rig.game("Ohio State Buckeyes").channelStatus)
+            val before = rig.matcher.revision.value
+            val calls = rig.api.calls.size
+            rig.hold!!.complete(Unit)
+            withTimeout(5_000) { while (rig.matcher.revision.value == before) delay(10) }
+            rig.store.applyDeviceUpdate()
+            val kc = rig.game("Kansas City Roos")
+            assertEquals(listOf("61001", "61002"), kc.channels.map { it.remoteId })
+            assertNull(kc.channelStatus)
+            assertEquals(1, rig.backend.requests.size)
+            assertEquals("no backend request was needed", calls, rig.api.calls.size)
+        } finally {
+            loop.cancel()
+        }
+    }
 
     @Test fun discoveredGameGetsVerifiedChannelsForWatchSelectAndMultiscreen() = runBlocking {
         val rig = Rig(goldenAnswer)
@@ -370,14 +406,21 @@ class SportsChannelMatchTest {
         assertEquals(2, rig.game("Kansas City Roos").channels.size)
         assertEquals(2, rig.backend.requests.size)
 
-        // 404 / 503 / timeout: discovered games stay non-playable, the slate is the normal one, no retries soon.
-        for (reply in listOf<SportsApiResult<List<SportsChannelMatch.Answer>>>(SportsApiResult.Rejected(404, null), SportsApiResult.Unavailable(SportsApiResult.Reason.SERVER))) {
+        // 404 / 503 / timeout: discovered games stay non-playable and the slate is the normal one. 404 (matching off on the
+        // backend): not asked again for 30 min. 503 (4.6.6 MATCH-LATENCY): retried after a bounded back-off (5 s for the
+        // backend, 15 s for the game; 4.6.5 waited 5 min), once per back-off window, never in a burst.
+        for ((reply, afterAMinute) in listOf<Pair<SportsApiResult<List<SportsChannelMatch.Answer>>, Int>>(
+            SportsApiResult.Rejected(404, null) to 1,
+            SportsApiResult.Unavailable(SportsApiResult.Reason.SERVER) to 2,
+        )) {
             val r = Rig({ reply })
             r.store.refresh()
             assertTrue(r.events().filter { SportsHybridDiscovery.isDeviceEventId(it.id) }.all { it.channels.isEmpty() })
             assertEquals(4, r.events().size)
+            r.store.refresh()
+            assertEquals("no burst", 1, r.backend.requests.size)
             r.now += minute; r.store.refresh()
-            assertEquals(1, r.backend.requests.size)
+            assertEquals(afterAMinute, r.backend.requests.size)
         }
         val slow = Rig(goldenAnswer, timeoutMs = 50)
         slow.store.refresh()

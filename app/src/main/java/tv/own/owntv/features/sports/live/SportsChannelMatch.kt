@@ -218,12 +218,16 @@ internal object SportsChannelMatch {
 }
 
 /**
- * [SportsDiscoveryLinker] over the backend channel match. Failure handling (contract v1):
- *  - 404 (feature off on the backend) → no requests for 30 min;
- *  - 429 → no requests for max(Retry-After, 5 min); 5xx / network / timeout / malformed → 5 min;
- *  - 400 → those games are answered [SportsLinkAnswer.Unresolvable] (the overlay does not ask again for 30 min);
- *  - at most [MAX_REQUESTS_PER_MINUTE] requests a minute (the backend allows 6 per client), remaining leagues
- *    wait for the next refresh.
+ * [SportsDiscoveryLinker] over the backend channel match. Failure handling (contract v1; 4.6.6 MATCH-LATENCY: bounded):
+ *  - 404 (feature off on the backend) → no requests for 30 min (a switch state, not a penalty);
+ *  - 429 → no requests for the backend's Retry-After, kept within [MIN_BACKOFF_MS]..[MAX_BACKOFF_MS] (4.6.5: at least
+ *    5 min, which locked every device behind one home IP out of channels);
+ *  - 5xx / network / malformed → exponential back-off from [FIRST_BACKOFF_MS], at most [MAX_BACKOFF_MS]; a success
+ *    resets it;
+ *  - 400 → those games are answered [SportsLinkAnswer.Unresolvable];
+ *  - at most [MAX_REQUESTS_PER_MINUTE] requests a minute (the backend allows 6 per client).
+ * [readyAtMs] says when the next request may go out, so the matching queue ([SportsMatchQueue]) waits for it instead of
+ * asking; [lastSentIds] says which games the last call really sent.
  * Games that cannot be sent are [SportsLinkAnswer.Unresolvable]. A `stored` answer is returned as is; the overlay
  * re-validates it ([SportsHybridDiscovery.acceptsLink]).
  */
@@ -232,7 +236,10 @@ internal class BackendChannelMatchLinker(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : SportsDiscoveryLinker {
     private var blockedUntilMs = Long.MIN_VALUE
+    private var failureStreak = 0
+    private var featureOffUntilMs = Long.MIN_VALUE
     private val sent = ArrayDeque<Long>()
+    @Volatile private var lastSent: Set<String> = emptySet()
     /** League → until when the backend is not asked about it ("league is not supported", or a refused UFC request). */
     private val leagueOffUntil = HashMap<String, Long>()
 
@@ -242,8 +249,22 @@ internal class BackendChannelMatchLinker(
     /** Exposed for tests and logs. */
     val blockedUntil: Long get() = blockedUntilMs
 
+    override fun readyAtMs(now: Long): Long {
+        var at = maxOf(now, blockedUntilMs)
+        synchronized(sent) {
+            while (sent.isNotEmpty() && now - sent.first() >= 60_000L) sent.removeFirst()
+            if (sent.size >= MAX_REQUESTS_PER_MINUTE) at = maxOf(at, sent.first() + 60_000L)
+        }
+        return at
+    }
+
+    override fun lastSentIds(): Set<String> = lastSent
+
+    override fun featureOff(now: Long): Boolean = now < featureOffUntilMs
+
     override suspend fun link(candidates: List<SportsLinkCandidate>): Map<String, SportsLinkAnswer> {
         val now = clock()
+        lastSent = emptySet()
         if (now < blockedUntilMs) return emptyMap()
         val out = HashMap<String, SportsLinkAnswer>()
         val items = ArrayList<Pair<SportsLinkCandidate, String>>()
@@ -254,24 +275,31 @@ internal class BackendChannelMatchLinker(
             if (item == null) out[c.event.id] = SportsLinkAnswer.Unresolvable else items += c to item
         }
         for (batch in SportsChannelMatch.batches(items)) {
-            while (sent.isNotEmpty() && now - sent.first() >= 60_000L) sent.removeFirst()
-            if (sent.size >= MAX_REQUESTS_PER_MINUTE) break
-            sent.addLast(now)
+            val full = synchronized(sent) {
+                while (sent.isNotEmpty() && now - sent.first() >= 60_000L) sent.removeFirst()
+                (sent.size >= MAX_REQUESTS_PER_MINUTE).also { if (!it) sent.addLast(now) }
+            }
+            if (full) break
+            // Marked sent before waiting for the answer: a timeout that abandons this call still counts as an attempt.
+            lastSent = lastSent + batch.map { it.first.event.id }
             when (val r = request(SportsChannelMatch.encode(batch.map { it.second }))) {
                 is SportsApiResult.Success -> {
-                    if (r.value.size != batch.size) { block(now, RETRY_MS); break }
+                    if (r.value.size != batch.size) { fail(now); break }
+                    failureStreak = 0
                     batch.forEachIndexed { i, (c, _) -> toLink(r.value[i])?.let { out[c.event.id] = it } }
                 }
-                is SportsApiResult.RateLimited -> { block(now, maxOf(RETRY_MS, r.retryAfterSeconds * 1000)); break }
+                is SportsApiResult.RateLimited -> {
+                    block(now, (r.retryAfterSeconds * 1000).coerceIn(MIN_BACKOFF_MS, MAX_BACKOFF_MS)); break
+                }
                 is SportsApiResult.Rejected ->
-                    if (r.code == 404) { block(now, FEATURE_OFF_MS); break } else {
+                    if (r.code == 404) { featureOffUntilMs = now + FEATURE_OFF_MS; block(now, FEATURE_OFF_MS); break } else {
                         batch.forEach { out[it.first.event.id] = SportsLinkAnswer.Unresolvable }
                         // Soccer while SPORTS_API_MATCH_SOCCER is off, UFC until the backend accepts cards: that league
                         // is not asked again for [LEAGUE_OFF_MS]; other leagues carry on.
                         val league = batch.first().first.event.leagueId
                         if (leagueUnsupported(r.error) || (r.code == 400 && league == "ufc")) leagueOffUntil[league] = now + LEAGUE_OFF_MS
                     }
-                is SportsApiResult.Unavailable -> { block(now, RETRY_MS); break }
+                is SportsApiResult.Unavailable -> { fail(now); break }
             }
         }
         return out
@@ -279,6 +307,12 @@ internal class BackendChannelMatchLinker(
 
     private fun block(now: Long, forMs: Long) {
         blockedUntilMs = now + forMs
+    }
+
+    /** Server / network failure: exponential back-off, bounded by [MAX_BACKOFF_MS]. */
+    private fun fail(now: Long) {
+        failureStreak++
+        block(now, backoffMs(failureStreak))
     }
 
     private fun toLink(a: SportsChannelMatch.Answer): SportsLinkAnswer? = when (a) {
@@ -291,7 +325,14 @@ internal class BackendChannelMatchLinker(
 
     companion object {
         const val MAX_REQUESTS_PER_MINUTE = 4
-        const val RETRY_MS = 5 * 60_000L
+        /** Shortest and longest wait after a refusal or failure (4.6.5: always at least 5 min). */
+        const val MIN_BACKOFF_MS = 2_000L
+        const val MAX_BACKOFF_MS = 120_000L
+        const val FIRST_BACKOFF_MS = 5_000L
+
+        /** 5 s, 10 s, 20 s, 40 s, 80 s, then 120 s. */
+        fun backoffMs(failures: Int): Long =
+            (FIRST_BACKOFF_MS shl (failures - 1).coerceIn(0, 5)).coerceAtMost(MAX_BACKOFF_MS)
         const val FEATURE_OFF_MS = 30 * 60_000L
         /** A league the backend does not support is not asked about for this long. */
         const val LEAGUE_OFF_MS = 60 * 60_000L
