@@ -1104,6 +1104,9 @@
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' - no stream link from the portal ($cause)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' playing again after the ladder ran out
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	audio became undecodable during playback
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback ladder exhausted
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback to ExoPlayer
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback to mpv
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv couldn't play it: ${failure.second} (${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error; ${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	no video frame rendered on mpv (audio plays, no picture)
@@ -2656,21 +2659,32 @@
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
 1	empty	app/src/main/java/tv/own/owntv/player/PlaybackEngine.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	--- playback session: keep-awake and reconnects (most recent) ---
-2	empty	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	\0
+3	empty	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	${stamp.format(Date())} $safe
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	(handoff grace ${HANDOFF_GRACE_MS / 1000} s)
 1	technical	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	EEE, dd MMM yyyy HH:mm:ss zzz
 1	technical	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	HH:mm:ss
 1	regex	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	HTTP error (\\d{3})
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	app backgrounded
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	app backgrounded during playback: keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	automatic recovery gave up ($reason): keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	handoff
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff cancelled: $holder ${activity.name.lowercase()} by the customer
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff cancelled: $why
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff ended: $holder ${activity.name.lowercase()} after ${(t - handoffStartedAt) / 1000} s
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff expired after ${HANDOFF_MAX_MS / 1000} s ($handoffReason): no engine reported playing
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff started ($reason, up to ${HANDOFF_MAX_MS / 1000} s)
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake off
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake on (${keepers.joinToString()})
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder buffering
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder ended
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder failed: keep-awake kept ${HANDOFF_GRACE_MS / 1000} s for an automatic fallback
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder failed: keep-awake released
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder not playing (grace ${HANDOFF_GRACE_MS / 1000} s)
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder paused
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $name made no progress for ${STALE_MS / 60_000} min: keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	profile change
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	the customer left the player
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	certificate verification failed
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	mbedtls_ssl_get_verify_result
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	not correctly signed by the trusted ca

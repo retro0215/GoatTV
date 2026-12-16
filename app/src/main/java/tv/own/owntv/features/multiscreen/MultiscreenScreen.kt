@@ -403,8 +403,24 @@ fun MultiscreenScreen(
     // Playback reliability: Multiscreen used to hold nothing, so a quiet remote let the TV sleep under the tiles.
     // The audible tile keeps the screen on, through its own buffering and recoveries; leaving releases it.
     val keepAwake = koinInject<tv.own.owntv.player.PlaybackKeepAwake>()
-    LaunchedEffect(audibleEngine) {
-        val engine = audibleEngine
+    // PLAY-KEEPAWAKE-001: with every tile muted nothing is audible, and Multiscreen held nothing at all. Then the first
+    // playing tile (screen order) keeps the screen on instead; switching between tiles keeps the same holder.
+    val tileEngines = remember(channels, playerIds) { channels.filter { it.id in playerIds }.mapNotNull { msState.engineFor(it.id) } }
+    val keepAwakeEngine by produceState<MultiscreenExoEngine?>(audibleEngine, audibleEngine, tileEngines) {
+        if (audibleEngine != null || tileEngines.isEmpty()) {
+            value = audibleEngine
+            return@produceState
+        }
+        kotlinx.coroutines.flow.combine(tileEngines.map { e ->
+            kotlinx.coroutines.flow.combine(e.isPlaying, e.buffering, e.error) { playing, buf, err ->
+                tv.own.owntv.player.PlaybackKeepAwake.TileActivity(playing, buf, err != null)
+            }
+        }) { tiles -> tv.own.owntv.player.PlaybackKeepAwake.keepAwakeTile(tiles.toList()) }
+            .distinctUntilChanged()
+            .collect { index -> value = index?.let(tileEngines::getOrNull) }
+    }
+    LaunchedEffect(keepAwakeEngine) {
+        val engine = keepAwakeEngine
         if (engine == null) {
             keepAwake.report("multiscreen", tv.own.owntv.player.PlaybackKeepAwake.Activity.STOPPED)
             return@LaunchedEffect
