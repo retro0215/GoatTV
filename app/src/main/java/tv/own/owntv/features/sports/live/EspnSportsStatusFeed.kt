@@ -656,11 +656,22 @@ class EspnSportsStatusFeed(
                     // ESPN refused this device: nothing device-derived is kept, in memory or on disk.
                     access.refused -> { dropAll(); clearDisk = true; _revision.value++ }
                     parsed != null && networkAllowed() -> {
-                        board?.eventDays?.let { eventDays[pick.unit.league] = it }
-                        board?.matchDays?.let { matchDays[pick.unit.league] = it }
-                        cache[pick.unit.key] = LeagueCache(done, parsed.map { stableUpdatedAt(it) })
+                        val league = pick.unit.league
+                        val previous = cache[pick.unit.key]
+                        val previousEventDays = eventDays[league]
+                        val previousMatchDays = matchDays[league]
+                        board?.eventDays?.let { eventDays[league] = it }
+                        board?.matchDays?.let { matchDays[league] = it }
+                        val stable = parsed.map { stableUpdatedAt(it) }
+                        cache[pick.unit.key] = LeagueCache(done, stable)
                         unsaved = true
-                        _revision.value++
+                        // 4.6.6 perf: an answer that changes nothing the screen could show (same games, same calendars,
+                        // and the answer it replaces was still being served) is stored but not announced: each
+                        // announcement is a full overlay pass over every backend event.
+                        val unchanged = previous != null && !previous.restored && previous.matches == stable &&
+                            eventDays[league] == previousEventDays && matchDays[league] == previousMatchDays &&
+                            stillServed(previous, done, pick.unit.lookAhead)
+                        if (!unchanged) _revision.value++
                     }
                 }
                 handled = true
@@ -680,6 +691,12 @@ class EspnSportsStatusFeed(
             }
             wakeSignal.trySend(Unit)
         }
+    }
+
+    /** [c] is still served at [now] whether its league is in view or not ([usable]): replacing it changes nothing shown. */
+    private fun stillServed(c: LeagueCache, now: Long, lookAhead: Boolean): Boolean {
+        val cfg = config()
+        return usable(c, inView = false, now = now, cfg = cfg, lookAhead = lookAhead) && usable(c, inView = true, now = now, cfg = cfg, lookAhead = lookAhead)
     }
 
     private fun pick(now: Long): Pick {
