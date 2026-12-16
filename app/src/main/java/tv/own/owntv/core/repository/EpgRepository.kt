@@ -31,6 +31,7 @@ import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.parser.XmltvParser
 import tv.own.owntv.core.parser.XtreamClient
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Fetches and stores the bulk XMLTV guide for a source (Xtream `xmltv.php`, or a M3U playlist's
@@ -86,7 +87,7 @@ class EpgRepository(
             while (catalogBusy() && !urgent() && waited + now() < budgets.maxDeferMs) delay(budgets.deferPollMs)
             val w = now()
             waited += w
-            if (w > 0) Log.i("EpgRepository", "EPG clean-up waited for the catalogue sync ms=$w total=$waited")
+            if (w > 0) SafeLog.i("EpgRepository", "EPG clean-up waited for the catalogue sync ms=$w total=$waited")
             return w
         }
     }
@@ -156,11 +157,11 @@ class EpgRepository(
             tv.own.owntv.core.database.OwnTVDatabase.EXPECTED_NON_UNIQUE_INDEXES
                 .getValue("epg_programmes")
                 .forEach { w.execSQL(it) }
-            Log.d("EpgRepository", "ensureEpgIndexes ms=${SystemClock.elapsedRealtime() - startedAt}")
+            SafeLog.d("EpgRepository", "ensureEpgIndexes ms=${SystemClock.elapsedRealtime() - startedAt}")
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Log.w("EpgRepository", "Unable to create EPG guide index", e)
+            SafeLog.w("EpgRepository", "Unable to create EPG guide index", e)
         }
     }
 
@@ -184,7 +185,7 @@ class EpgRepository(
         } catch (e: NoProgrammesInWindowException) {
             throw e
         } catch (e: Exception) {
-            Log.w("EpgRepository", "Unable to read channel EPG ids — using unfiltered guide sync", e)
+            SafeLog.w("EpgRepository", "Unable to read channel EPG ids — using unfiltered guide sync", e)
         }
         try {
             val pid = settings.activeProfileId.first()
@@ -195,7 +196,7 @@ class EpgRepository(
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Log.w("EpgRepository", "Unable to read custom EPG matches — using unfiltered guide sync", e)
+            SafeLog.w("EpgRepository", "Unable to read custom EPG matches — using unfiltered guide sync", e)
         }
         return ids.ifEmpty { null }
     }
@@ -288,12 +289,12 @@ class EpgRepository(
         } catch (e: Exception) {
             // Phase 10O: the onn ran out of storage here, and the import still started. A storage failure ends the run.
             if (WalGuard.isStorageFailure(e)) throw e
-            Log.w("EpgRepository", "EPG pre-import prune failed", e)
+            SafeLog.w("EpgRepository", "EPG pre-import prune failed", e)
         }
         // STORAGE-002: what the source covered before this run, for the incomplete-guide guard below.
         val channelsBefore = if (sourceEmpty) 0 else epgDao.channelsInWindow(storeId, from, to)
         val needed = neededEpgIds()
-        Log.d("EpgRepository", "EPG channel filter sourceId=$storeId ids=${needed?.size ?: 0} active=${needed != null}")
+        SafeLog.d("EpgRepository", "EPG channel filter sourceId=$storeId ids=${needed?.size ?: 0} active=${needed != null}")
         val chunkSize = if (freshSource) BulkInsertHelper.CHUNK_FRESH else BulkInsertHelper.CHUNK
         val channels = LinkedHashMap<String, EpgChannelEntity>()
         val channelsWithProgrammes = HashSet<String>()
@@ -332,7 +333,7 @@ class EpgRepository(
             db.withTransaction {
                 epgDao.upsertProgrammes(batch)
             }
-            Log.d(
+            SafeLog.d(
                 "EpgRepository",
                 "EPG batch store sourceId=$storeId rows=${batch.size} writeMs=${SystemClock.elapsedRealtime() - startedAt}",
             )
@@ -413,7 +414,7 @@ class EpgRepository(
                 if (channels.isNotEmpty()) {
                     val channelsStartedAt = SystemClock.elapsedRealtime()
                     epgDao.upsertChannels(channels.values.toList())
-                    Log.d(
+                    SafeLog.d(
                         "EpgRepository",
                         "EPG channels store sourceId=$storeId rows=${channels.size} ms=${SystemClock.elapsedRealtime() - channelsStartedAt}",
                     )
@@ -431,7 +432,7 @@ class EpgRepository(
             // Phase 10O: out of storage (or the guard stopped the run first). Writing what is buffered would only fail
             // again; the rows already committed stay, and the run ends as a failure.
             if (WalGuard.isStorageFailure(e)) {
-                Log.w("EpgRepository", "EPG sync stopped: storage (written=$writtenCount accepted=$processedCount)", e)
+                SafeLog.w("EpgRepository", "EPG sync stopped: storage (written=$writtenCount accepted=$processedCount)", e)
                 throw e
             }
             // Network drop or an unrecoverable parse position. Keep whatever we already pulled — a partial
@@ -446,12 +447,12 @@ class EpgRepository(
             if (channels.isNotEmpty()) {
                 val channelsStartedAt = SystemClock.elapsedRealtime()
                 epgDao.upsertChannels(channels.values.toList())
-                Log.d(
+                SafeLog.d(
                     "EpgRepository",
                     "EPG channels store sourceId=$storeId rows=${channels.size} ms=${SystemClock.elapsedRealtime() - channelsStartedAt}",
                 )
             }
-            Log.w("EpgRepository", "EPG sync incomplete — keeping partial (written=$writtenCount accepted=$processedCount inserted=$inserted updated=$updated skipped=$skipped)", e)
+            SafeLog.w("EpgRepository", "EPG sync incomplete — keeping partial (written=$writtenCount accepted=$processedCount inserted=$inserted updated=$updated skipped=$skipped)", e)
             incomplete = e
         } finally {
             // The rows already written stay (a partial guide still beats none) — only the *cache file*
@@ -459,7 +460,7 @@ class EpgRepository(
             // the whole feed. Anything short of a clean parse leaves the previous good cache in place.
             if (parseCompleted && tmpFile.length() > 0) {
                 if (!(file.delete() || !file.exists()) || !tmpFile.renameTo(file)) {
-                    Log.w("EpgRepository", "EPG cache promote failed storeId=$storeId — cache skipped this run")
+                    SafeLog.w("EpgRepository", "EPG cache promote failed storeId=$storeId — cache skipped this run")
                 }
             }
             if (tmpFile.exists()) tmpFile.delete() // no-op after a successful rename
@@ -475,7 +476,7 @@ class EpgRepository(
             } else {
                 // A feed that suddenly covers far fewer channels is more likely a short answer from the provider
                 // than a real line-up change: keep the stored guide (the age prune still bounds it).
-                Log.w("EpgRepository", "EPG stale sweep skipped sourceId=$storeId channels before=$channelsBefore now=${channelsWithProgrammes.size}")
+                SafeLog.w("EpgRepository", "EPG stale sweep skipped sourceId=$storeId channels before=$channelsBefore now=${channelsWithProgrammes.size}")
             }
         }
         afterImport("expiry prune") { pruneExpired(now, budgets.prune, catalogYield) }
@@ -484,11 +485,11 @@ class EpgRepository(
         val analyzeStartedAt = SystemClock.elapsedRealtime()
         runCatching { bulkInsertHelper.analyzeTables("epg_programmes", "epg_channels") }
             .onSuccess {
-                Log.d("EpgRepository", "EPG analyze sourceId=$storeId ms=${SystemClock.elapsedRealtime() - analyzeStartedAt}")
+                SafeLog.d("EpgRepository", "EPG analyze sourceId=$storeId ms=${SystemClock.elapsedRealtime() - analyzeStartedAt}")
             }
-            .onFailure { Log.w("EpgRepository", "Unable to analyze EPG tables", it) }
+            .onFailure { SafeLog.w("EpgRepository", "Unable to analyze EPG tables", it) }
         onProgress(channelsWithProgrammes.size, processedCount)
-        Log.i(
+        SafeLog.i(
             "EpgRepository",
             "EPG incremental sync sourceId=$storeId inserted=$inserted updated=$updated skipped=$skipped removedProgrammes=$removedProgrammes removedChannels=$removedChannels " +
                 "accepted=$processedCount written=$writtenCount incomplete=${incomplete != null} " +
@@ -523,11 +524,11 @@ class EpgRepository(
                     epgDao.pruneBatch(before, PRUNE_BATCH)
                 },
                 afterBatch = walGuard::afterBatch,
-                report = { Log.i("EpgRepository", "EPG prune progress removed=${it.removed} batches=${it.batches} ms=${it.ms}") },
+                report = { SafeLog.i("EpgRepository", "EPG prune progress removed=${it.removed} batches=${it.batches} ms=${it.ms}") },
                 pause = catalogYield::pause,
             )
             walGuard.finish()
-            Log.i(
+            SafeLog.i(
                 "EpgRepository",
                 "EPG prune removed=${result.removed} batches=${result.batches} complete=${result.complete} ms=${result.ms}",
             )
@@ -555,7 +556,7 @@ class EpgRepository(
         throw c
     } catch (e: Exception) {
         if (!WalGuard.isStorageFailure(e)) throw e
-        Log.w("EpgRepository", "EPG $step stopped for storage; the imported guide is kept", e)
+        SafeLog.w("EpgRepository", "EPG $step stopped for storage; the imported guide is kept", e)
         null
     }
 
@@ -587,10 +588,10 @@ class EpgRepository(
                 ids.size
             },
             afterBatch = walGuard::afterBatch,
-            report = { Log.i("EpgRepository", "EPG stale sweep progress removed=${it.removed} batches=${it.batches} ms=${it.ms}") },
+            report = { SafeLog.i("EpgRepository", "EPG stale sweep progress removed=${it.removed} batches=${it.batches} ms=${it.ms}") },
             pause = catalogYield::pause,
         )
-        Log.i(
+        SafeLog.i(
             "EpgRepository",
             "EPG stale sweep sourceId=$sourceId removed=${result.removed} batches=${result.batches} complete=${result.complete} " +
                 "untracked=${tracker.overflowed} ms=${result.ms}",
@@ -613,7 +614,7 @@ class EpgRepository(
             epgDao.deleteProgrammesForChannels(sourceId, it)
             walGuard.finish()
         }
-        Log.d("EpgRepository", "EPG channel prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - startedAt}")
+        SafeLog.d("EpgRepository", "EPG channel prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - startedAt}")
         return stale.size
     }
 
@@ -636,7 +637,7 @@ class EpgRepository(
             ?.filter { isUsableEpgCache(it.name, it.length(), it.lastModified(), now, CACHE_TTL_MS) }
             ?: emptyList<java.io.File>()
         if (files.isEmpty()) return@withContext false // no fresh cache → caller falls back to a network re-sync
-        Log.d("EpgRepository", "Cached EPG channel filter ids=${keys.size} files=${files.size}")
+        SafeLog.d("EpgRepository", "Cached EPG channel filter ids=${keys.size} files=${files.size}")
 
         val storeFiles = files.mapNotNull { f ->
             epgCacheStoreId(f.name)?.let { it to f }
@@ -661,7 +662,7 @@ class EpgRepository(
                         channelFilter = keys,
                     )
                 }
-            }.onFailure { Log.w("EpgRepository", "cacheFill parse failed storeId=$storeId (other sources unaffected)", it) }
+            }.onFailure { SafeLog.w("EpgRepository", "cacheFill parse failed storeId=$storeId (other sources unaffected)", it) }
         }
 
         var insertedTotal = 0
@@ -722,18 +723,18 @@ class EpgRepository(
         // that could go stale.
         val fingerprint = "${missing.size}|${missing.hashCode()}|${cacheFingerprint()}"
         if (futileGapFills[sourceId] == fingerprint) {
-            Log.d("EpgRepository", "guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt")
+            SafeLog.d("EpgRepository", "guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt")
             return@withContext 0
         }
-        Log.i("EpgRepository", "guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}")
+        SafeLog.i("EpgRepository", "guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}")
         val filled = runCatching { storeProgrammesForIdsFromCache(missing) }
-            .onFailure { Log.w("EpgRepository", "guide gap fill failed sourceId=$sourceId", it) }
+            .onFailure { SafeLog.w("EpgRepository", "guide gap fill failed sourceId=$sourceId", it) }
             .getOrDefault(false)
         // A false return means no fresh cache, or the cache genuinely carries nothing for these ids
         // (they may simply not be in this feed) — either way there is nothing more to do offline.
         val remaining = if (filled) channelDao.epgChannelIdsWithoutProgrammes(sourceId).size else missing.size
         val repaired = (missing.size - remaining).coerceAtLeast(0)
-        Log.i("EpgRepository", "guide gap fill done sourceId=$sourceId repaired=$repaired stillMissing=$remaining")
+        SafeLog.i("EpgRepository", "guide gap fill done sourceId=$sourceId repaired=$repaired stillMissing=$remaining")
         if (repaired == 0) futileGapFills[sourceId] = fingerprint else futileGapFills.remove(sourceId)
         repaired
     }
@@ -927,7 +928,7 @@ private class ProgrammeHashTracker(
             if (returning != null && !freshSource) untrackedSeenByChannel[channel] = returning
             if (!overflowed) {
                 overflowed = true
-                Log.w("EpgRepository", "EPG hash tracker cap ($maxEntries) reached for sourceId=$sourceId — further channels sync write-through")
+                SafeLog.w("EpgRepository", "EPG hash tracker cap ($maxEntries) reached for sourceId=$sourceId — further channels sync write-through")
             }
             return null
         }

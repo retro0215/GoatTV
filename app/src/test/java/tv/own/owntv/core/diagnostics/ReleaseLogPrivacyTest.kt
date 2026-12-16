@@ -102,4 +102,98 @@ class ReleaseLogPrivacyTest {
         val line = logCalls("main/java/tv/own/owntv/features/pairing/ConnectPhoneScreen.kt").single { it.contains("QR_DEBUG") }
         assertTrue(line.contains("codePresent=\${state.info.pairingCode.isNotBlank()}"))
     }
+
+    // ---- 4.6.6: every raw android.util.Log call in app code, all source sets ----
+
+    private val appSourceRoots = listOf("main", "goat", "allaccess", "fivestar", "supreme", "standard", "debug", "tutorialTest")
+        .map { File(root, "$it/java") }.filter { it.isDirectory }
+
+    /** Raw calls that may stay: the redactor itself, the ring that redacts before logging, and the start-up line that
+     *  reports the redactor is unavailable (SafeLog would withhold it). */
+    private val rawLogAllowed = listOf(
+        "tv/own/owntv/core/diagnostics/SensitiveText.kt" to "",
+        "tv/own/owntv/player/LiveDiagnosticsLog.kt" to "Log.i(TAG, message)",
+        "tv/own/owntv/OwnTVApp.kt" to "\"redaction rule \$it does not compile here",
+    )
+
+    private val rawLogStart = Regex("""(?<![A-Za-z0-9_.])(?:android\.util\.)?Log\.[vdiwe]\(""")
+    private val plainLiteral = Regex("""^"(?:[^"\\$]|\\.)*"$""")
+
+    /** The call text from [start] (just after the opening parenthesis) to its closing parenthesis. */
+    private fun callArgs(src: String, start: Int): String {
+        var depth = 1; var inString = false; var i = start
+        while (i < src.length && depth > 0) {
+            val c = src[i]
+            if (c == '"' && src[i - 1] != '\\') inString = !inString
+            else if (!inString) { if (c == '(') depth++ else if (c == ')') depth-- }
+            i++
+        }
+        return src.substring(start, i - 1)
+    }
+
+    private fun topLevelArgs(args: String): List<String> {
+        val out = ArrayList<String>(); val cur = StringBuilder(); var depth = 0; var inString = false
+        for ((i, c) in args.withIndex()) {
+            if (c == '"' && (i == 0 || args[i - 1] != '\\')) inString = !inString
+            if (!inString) {
+                if (c in "([{") depth++ else if (c in ")]}") depth--
+                else if (c == ',' && depth == 0) { out += cur.toString().trim(); cur.clear(); continue }
+            }
+            cur.append(c)
+        }
+        out += cur.toString().trim()
+        return out.filter { it.isNotEmpty() }
+    }
+
+    /** Raw Log calls that pass a throwable or a message that is not a plain literal (a URL, an exception
+     *  message, a request, a data class's toString() could be in it). */
+    internal fun unsafeRawLogCalls(file: File, rel: String): List<String> {
+        val src = file.readText()
+        return rawLogStart.findAll(src).mapNotNull { m ->
+            val lineStart = src.lastIndexOf('\n', m.range.first) + 1
+            val before = src.substring(lineStart, m.range.first).trim()
+            if (before.startsWith("//") || before.startsWith("*")) return@mapNotNull null
+            val args = topLevelArgs(callArgs(src, m.range.last + 1))
+            val safe = args.size == 2 && plainLiteral.matches(args[1])
+            val call = src.substring(m.range.first, minOf(src.length, m.range.last + 1 + callArgs(src, m.range.last + 1).length + 1))
+            val allowed = rawLogAllowed.any { (path, marker) -> rel == path && call.contains(marker) }
+            if (safe || allowed) null else "$rel:${src.substring(0, m.range.first).count { it == '\n' } + 1}: ${call.take(160)}"
+        }.toList()
+    }
+
+    @Test fun `no raw Log call logs a URL, an exception or any text built at run time`() {
+        assertTrue(appSourceRoots.isNotEmpty())
+        val hits = appSourceRoots.flatMap { srcRoot ->
+            srcRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }
+                .flatMap { f -> unsafeRawLogCalls(f, f.relativeTo(srcRoot).invariantSeparatorsPath) }.toList()
+        }
+        assertEquals("use SafeLog (it redacts URLs, tokens and exception text):\n" + hits.joinToString("\n"), emptyList<String>(), hits)
+    }
+
+    @Test fun `the guard catches the shapes it exists for`() {
+        val sample = File.createTempFile("guard", ".kt").apply {
+            writeText(
+                "fun f(url: String, e: Exception) {\n" +
+                    "    Log.d(TAG, \"open \$url\")\n" +
+                    "    android.util.Log.w(TAG, \"failed\", e)\n" +
+                    "    Log.e(TAG, \"x=\${e.message}\")\n" +
+                    "    Log.i(TAG, msg)\n" +
+                    "    Log.w(TAG, e)\n" +
+                    "    Log.i(TAG, \"plain literal, \\\$5 fine\")\n" +
+                    "    SafeLog.w(TAG, \"failed \$url\", e)\n" +
+                    "}\n",
+            )
+        }
+        try {
+            assertEquals(5, unsafeRawLogCalls(sample, "x.kt").size)
+        } finally {
+            sample.delete()
+        }
+    }
+
+    @Test fun `the live load_error line goes through the redactor`() {
+        val engine = read("main/java/tv/own/owntv/player/LivePreviewEngine.kt")
+        assertTrue(engine.contains("LiveDiagnosticsLog.event(\n                loadErrorLine("))
+        assertTrue(engine.contains("uri=\${HttpClient.redactUrl(uri)}"))
+    }
 }

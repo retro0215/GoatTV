@@ -15,6 +15,7 @@ import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.features.live.LiveKey
 import tv.own.owntv.features.live.LiveRailItem
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.core.diagnostics.SafeLog
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 class MultiscreenViewModel(
@@ -53,7 +54,7 @@ class MultiscreenViewModel(
                 )
             }.catch { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                android.util.Log.w("Multiscreen", "profile playlists unavailable — Multiscreen stays empty", e)
+                SafeLog.w("Multiscreen", "profile playlists unavailable — Multiscreen stays empty", e)
                 emit(Ctx(pid, null))
             }
         }
@@ -108,7 +109,7 @@ class MultiscreenViewModel(
                 )
             }.catch { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                android.util.Log.w("Multiscreen", "profile rules unavailable — Multiscreen stays empty", e)
+                SafeLog.w("Multiscreen", "profile rules unavailable — Multiscreen stays empty", e)
                 emit(null)
             }
         }

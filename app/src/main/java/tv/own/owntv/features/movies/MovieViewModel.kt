@@ -2,7 +2,6 @@
 
 package tv.own.owntv.features.movies
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -81,6 +80,7 @@ import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.player.OwnTVPlayer
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class MovieViewModel(
     private val movieDao: MovieDao,
@@ -251,7 +251,7 @@ class MovieViewModel(
     } catch (c: kotlinx.coroutines.CancellationException) {
         throw c
     } catch (t: Throwable) {
-        Log.w(TAG, "default sort check failed; using playlist order", t)
+        SafeLog.w(TAG, "default sort check failed; using playlist order", t)
         VodSortDefaults.WHEN_UNDATED
     }
 
@@ -586,7 +586,7 @@ class MovieViewModel(
         return try {
             streamUrlResolver.resolve(source!!, movie.streamUrl, vod = true)
         } catch (e: Exception) {
-            Log.w(TAG, "stalker resolve failed movieId=${movie.id}", e)
+            SafeLog.w(TAG, "stalker resolve failed movieId=${movie.id}", e)
             null
         }
     }
@@ -597,7 +597,7 @@ class MovieViewModel(
         viewModelScope.launch {
             // BUG-047: the active profile, its hidden/Kids rules and its playlists, read now; fails closed.
             val pid = playbackAccess.authorizeMovie(movieDao.getById(movie.id)) ?: return@launch
-            Log.d(TAG, "playExternal movieId=${movie.id}")
+            SafeLog.d(TAG, "playExternal movieId=${movie.id}")
             val url = resolvedUrlOrNull(movie) ?: return@launch
             val userAgent = sourceDao.getById(movie.sourceId)?.userAgent
             if (!playbackAccess.stillActive(pid)) return@launch // profile switched during the lookup
@@ -610,7 +610,7 @@ class MovieViewModel(
             )
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.MOVIE, itemId = movie.id))
-            }.onFailure { t -> Log.w(TAG, "external play history record failed movieId=${movie.id} profile=$pid", t) }
+            }.onFailure { t -> SafeLog.w(TAG, "external play history record failed movieId=${movie.id} profile=$pid", t) }
         }
     }
 
@@ -634,7 +634,7 @@ class MovieViewModel(
             // carries a licence URL, so the other app would open it and fail on the first segment.
             // Play it here instead, where the licence request can actually be made.
             if (settings.externalPlayerMovies.first() && movie.drmConfig == null) {
-                Log.d(TAG, "play movieId=${movie.id} -> external player")
+                SafeLog.d(TAG, "play movieId=${movie.id} -> external player")
                 val url = resolvedUrlOrNull(movie) ?: return@launch
                 val userAgent = sourceDao.getById(movie.sourceId)?.userAgent
                 if (!playbackAccess.stillActive(pid)) return@launch // profile switched during the lookup
@@ -647,7 +647,7 @@ class MovieViewModel(
                 )
                 runCatching {
                     historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.MOVIE, itemId = movie.id))
-                }.onFailure { t -> Log.w(TAG, "external play history record failed movieId=${movie.id} profile=$pid", t) }
+                }.onFailure { t -> SafeLog.w(TAG, "external play history record failed movieId=${movie.id} profile=$pid", t) }
                 return@launch
             }
             val source = sourceDao.getById(movie.sourceId)
@@ -681,7 +681,7 @@ class MovieViewModel(
                 pending?.let { player.endPendingStart(it) }
                 return@launch
             }
-            Log.d(TAG, "play movieId=${movie.id} profile=$pid startPositionMs=$startPositionMs")
+            SafeLog.d(TAG, "play movieId=${movie.id} profile=$pid startPositionMs=$startPositionMs")
             val pinKey = tv.own.owntv.core.player.enginePinKey(movie.sourceId, "MOVIE", movie.remoteId)
             player.play(
                 playUrl,
@@ -700,7 +700,7 @@ class MovieViewModel(
                 reconnectProvider = if (streamUrlResolver.needsResolve(source)) {
                     tv.own.owntv.core.stalker.ReconnectUrlProvider {
                         runCatching { streamUrlResolver.resolve(source!!, movie.streamUrl, vod = true) }
-                            .onFailure { Log.w(TAG, "stalker VOD reconnect resolve failed movieId=${movie.id}", it) }
+                            .onFailure { SafeLog.w(TAG, "stalker VOD reconnect resolve failed movieId=${movie.id}", it) }
                             .getOrNull()
                     }
                 } else null,
@@ -714,7 +714,7 @@ class MovieViewModel(
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.MOVIE, itemId = movie.id))
             }.onFailure { t ->
-                Log.w(TAG, "play history record failed movieId=${movie.id} profile=$pid", t)
+                SafeLog.w(TAG, "play history record failed movieId=${movie.id} profile=$pid", t)
             }
         }
     }
@@ -762,7 +762,7 @@ class MovieViewModel(
         versionsJob = viewModelScope.launch {
             val ui = kotlinx.coroutines.withTimeoutOrNull(VERSION_LOOKUP_TIMEOUT_MS) {
                 runCatching { buildVersions(movie) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "version lookup failed movieId=${movie.id}", it) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "version lookup failed movieId=${movie.id}", it) }
                     .getOrNull()
             }
             if (epoch != transitions.epoch) return@launch // the profile changed meanwhile
@@ -968,7 +968,7 @@ class MovieViewModel(
                 progressDao.save(
                     PlaybackProgressEntity(profileId = ref.profileId, mediaType = MediaType.MOVIE, itemId = ref.movie.id, positionMs = pos, durationMs = dur),
                 )
-            }.onFailure { t -> Log.w(TAG, "saveProgressNow progress save failed movieId=${ref.movie.id} profile=${ref.profileId}", t) }
+            }.onFailure { t -> SafeLog.w(TAG, "saveProgressNow progress save failed movieId=${ref.movie.id} profile=${ref.profileId}", t) }
         }
     }
 
@@ -981,13 +981,13 @@ class MovieViewModel(
             // profiles mid-film, drop it rather than writing it into the new profile's list.
             val pid = currentProfileId() ?: return@launch
             if (pid != ref.profileId) return@launch
-            Log.d(TAG, "saveProgressNow movieId=${m.id} profile=$pid positionMs=$pos durationMs=$dur")
+            SafeLog.d(TAG, "saveProgressNow movieId=${m.id} profile=$pid positionMs=$pos durationMs=$dur")
             runCatching {
                 progressDao.save(
                     PlaybackProgressEntity(profileId = pid, mediaType = MediaType.MOVIE, itemId = m.id, positionMs = pos, durationMs = dur),
                 )
             }.onFailure { t ->
-                Log.w(TAG, "saveProgressNow progress save failed movieId=${m.id} profile=$pid", t)
+                SafeLog.w(TAG, "saveProgressNow progress save failed movieId=${m.id} profile=$pid", t)
             }
             launcherIntegrationRepository.publishMovieProgress(pid, m.id, pos, dur)
         }
@@ -1099,7 +1099,7 @@ class MovieViewModel(
      */
     private suspend fun refreshWatchNext(profileId: Long) {
         runCatching { launcherIntegrationRepository.refreshProfile(profileId) }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "watch next refresh failed", it) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "watch next refresh failed", it) }
     }
 
     private fun pagingSource(

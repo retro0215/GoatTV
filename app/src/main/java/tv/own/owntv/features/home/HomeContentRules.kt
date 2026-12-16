@@ -16,6 +16,7 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.MovieEntity
 import tv.own.owntv.core.database.entity.SeriesEntity
 import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * BUG-018: what one profile may see on Home, for every rail, built in one place.
@@ -133,7 +134,7 @@ internal class HomeContentRulesReader(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            android.util.Log.w(TAG, "home content rules unavailable; failing closed", e)
+            SafeLog.w(TAG, "home content rules unavailable; failing closed", e)
             null
         }
     }

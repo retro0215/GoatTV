@@ -5,7 +5,6 @@ package tv.own.owntv.features.live
 import tv.own.owntv.core.epg.displayLogoUrl
 import androidx.compose.runtime.Immutable
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -85,6 +84,7 @@ import tv.own.owntv.player.LiveStreamQuirks
 import tv.own.owntv.player.LiveDiagnosticsLog
 import tv.own.owntv.player.OwnTVPlayer
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Layer-2 rail selection for Live TV. */
 sealed interface LiveKey {
@@ -1381,7 +1381,7 @@ class LiveViewModel(
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            Log.w(TAG, "tuneByNumber: zap rebuild failed", e)
+                            SafeLog.w(TAG, "tuneByNumber: zap rebuild failed", e)
                             return@launch
                         }
                         if (myGeneration != zapRebuildGeneration) return@launch
@@ -2332,11 +2332,11 @@ class LiveViewModel(
             val pid = currentProfileId() ?: return@launch
             // Phase 10N: the profile is read after the pause, so this used to go into the next profile's history.
             if (epoch != transitions.epoch) return@launch
-            Log.d(TAG, "ensurePlaying history profile=$pid channelId=${channel.id}")
+            SafeLog.d(TAG, "ensurePlaying history profile=$pid channelId=${channel.id}")
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.LIVE, itemId = channel.id))
             }.onFailure { t ->
-                Log.w(TAG, "ensurePlaying history record failed channelId=${channel.id} profile=$pid", t)
+                SafeLog.w(TAG, "ensurePlaying history record failed channelId=${channel.id} profile=$pid", t)
             }
             runCatching { launcherIntegrationRepository.refreshRecentLive(pid) }
         }
@@ -2377,7 +2377,7 @@ class LiveViewModel(
             liveAccessFor(ch) ?: return@launch // BUG-048: the shared live rule, as for a live tune
             val url = archiveUrls.forProgramme(ch, programme) ?: return@launch
             if (epoch != transitions.epoch) return@launch // the profile changed during the lookup
-            Log.i(ENGINE_TAG, "catch-up external '${ch.name}' prog='${programme.title}'")
+            SafeLog.i(ENGINE_TAG, "catch-up external '${ch.name}' prog='${programme.title}'")
             externalPlayerLauncher.launch(url, ch.name, programme.title)
             recordLiveHistory(ch, immediate = true)
         }
@@ -2394,7 +2394,7 @@ class LiveViewModel(
             // The archive URL shape decides whether ExoPlayer can take it at all (progressive .ts vs
             // .m3u8 vs an extension-less panel endpoint), so log it redacted — it's the first thing
             // needed when the HUD's engine toggle can't get a catch-up programme playing.
-            Log.i(ENGINE_TAG, "catch-up '${ch.name}' prog='${programme.title}' -> ${tv.own.owntv.core.network.HttpClient.redactUrl(url)}")
+            SafeLog.i(ENGINE_TAG, "catch-up '${ch.name}' prog='${programme.title}' -> ${tv.own.owntv.core.network.HttpClient.redactUrl(url)}")
             _previewChannel.value = ch
             _timeshiftOffsetSec.value = null // guide archive isn't the live-rewind timeshift
             _catchupActive.value = true      // HUD: VOD engine toggle, not the live compatibility toggle

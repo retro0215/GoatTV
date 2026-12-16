@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import tv.own.owntv.R
 import tv.own.owntv.core.i18n.LocaleStore
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Owns the Remote companion HTTP listener for the app's lifetime. Registered as a Koin `single` so
@@ -70,7 +71,7 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
         // resource being unavailable, which is the only thing the lint check is protecting against.
         @Suppress("ResourceType")
         runCatching { appContext.resources.openRawResource(R.font.lora_variable).use { it.readBytes() } }
-            .onFailure { Log.w(TAG, "Could not load Lora for companion web form; falling back to serif", it) }
+            .onFailure { SafeLog.w(TAG, "Could not load Lora for companion web form; falling back to serif", it) }
             .getOrNull()
     }
 
@@ -109,7 +110,7 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
                     // An uploaded playlist becomes a real file on the TV before the payload goes any
                     // further, so what the Add Source form receives is an ordinary local path.
                     val payload = savePlaylistUpload(raw)
-                    Log.d(TAG, "Received ${payload.type} payload '${payload.name.ifBlank { "(unnamed)" }}' — forwarding to UI")
+                    SafeLog.d(TAG, "Received ${payload.type} payload '${payload.name.ifBlank { "(unnamed)" }}' — forwarding to UI")
                     _lastPayload.value = payload
                     _payloads.tryEmit(payload)
                 },
@@ -141,7 +142,7 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
                 qr = CompanionLink.renderQr(CompanionLink.lanUrl(port)),
             )
         } catch (t: Throwable) {
-            Log.w(TAG, "Failed to start companion listener", t)
+            SafeLog.w(TAG, "Failed to start companion listener", t)
             _state.value = CompanionServerState.Failed(friendlyFailure(t, port))
         }
     }
@@ -166,10 +167,10 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
                 appContext.cacheDir,
             )
             if (bytes != null) file.writeBytes(bytes) else file.writeText(text)
-            Log.d(TAG, "Received remote backup (${file.length()} bytes) → ${file.name}")
+            SafeLog.d(TAG, "Received remote backup (${file.length()} bytes) → ${file.name}")
             file
         }.onSuccess { _backups.tryEmit(it) }
-            .onFailure { Log.w(TAG, "Failed to persist uploaded backup", it) }
+            .onFailure { SafeLog.w(TAG, "Failed to persist uploaded backup", it) }
     }
 
     /**
@@ -193,10 +194,10 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
                 .drop(MAX_KEPT_UPLOADS - 1).forEach { it.delete() }
             val file = File(dir, safePlaylistName(payload.playlistFileName))
             file.writeText(payload.playlistContent)
-            Log.d(TAG, "Saved uploaded playlist (${file.length()} bytes) → ${file.name}")
+            SafeLog.d(TAG, "Saved uploaded playlist (${file.length()} bytes) → ${file.name}")
             payload.copy(server = file.absolutePath, playlistContent = "")
         }.getOrElse {
-            Log.w(TAG, "Failed to save uploaded playlist", it)
+            SafeLog.w(TAG, "Failed to save uploaded playlist", it)
             payload.copy(playlistContent = "")
         }
     }
@@ -219,10 +220,10 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
         runCatching {
             val file = File.createTempFile("owntv-remote-bg", ".$extension", appContext.cacheDir)
             file.writeBytes(bytes)
-            Log.d(TAG, "Received remote background image (${bytes.size} bytes) → ${file.name}")
+            SafeLog.d(TAG, "Received remote background image (${bytes.size} bytes) → ${file.name}")
             file
         }.onSuccess { _images.tryEmit(it) }
-            .onFailure { Log.w(TAG, "Failed to persist uploaded image", it) }
+            .onFailure { SafeLog.w(TAG, "Failed to persist uploaded image", it) }
     }
 
     fun stop() {

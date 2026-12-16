@@ -83,6 +83,27 @@ class SensitiveTextAndroidTest {
     }
 
     @Test
+    fun cdnSessionTokensAndSignedUrlsAreMaskedOnIcu() {
+        // 4.6.6: the redirected CDN shape (synthetic: a repeated pattern on an .invalid host) and signed URLs.
+        val token = "Ab3-x_9Z".repeat(81) + "Q7"
+        val cdn = "https://edge7.invalid/ab12/cd34/$token/1765860000-abcdefghij0123456789abcdefgh"
+        val signed = listOf(
+            "https://edge7.invalid/v.m3u8?Policy=synthPolicy1&Signature=synthSig1&Key-Pair-Id=synthKey1",
+            "https://edge7.invalid/v.m3u8?hdnts=exp=1765860000~acl=/*~hmac=synthHmac1",
+            "https://edge7.invalid/v.m3u8?X-Amz-Credential=synthCred1&X-Amz-Signature=synthSig1",
+            "https://edge7.invalid/v.m3u8?st=synthSt1&e=synthE1&wmsAuthSign=synthWms1",
+        )
+        val out = SensitiveText.redact("load_error status=403 uri=$cdn")
+        assertEquals("load_error status=403 uri=https://edge7.invalid/ab12/cd34/•••/•••", out)
+        for (u in signed) {
+            val r = SensitiveText.redact(u)
+            assertFalse(r, r.contains("synth"))
+            assertTrue(r, r.startsWith("https://edge7.invalid/v.m3u8?"))
+        }
+        assertFalse(SensitiveText.redact("segment ${token.take(48)} rejected").contains(token.take(48)))
+    }
+
+    @Test
     fun aRuleIcuRejectsWithholdsTextWithoutThrowing() {
         val shippedMac = """(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[:\-]){5}[0-9a-f]{2}(?![0-9a-f:])"""
         val broken = Redactor(SensitiveText.PATTERNS.map { (n, p) -> if (n == "MAC_ADDRESS") n to shippedMac else n to p })

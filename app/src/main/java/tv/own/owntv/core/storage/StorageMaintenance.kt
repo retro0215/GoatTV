@@ -2,7 +2,6 @@ package tv.own.owntv.core.storage
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.core.content.edit
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -19,6 +18,7 @@ import kotlinx.coroutines.launch
 import tv.own.owntv.core.download.DownloadFileCleanup
 import java.io.File
 import java.util.concurrent.TimeUnit
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Phase 4 automatic storage management: one pass, about daily, from [StorageMaintenanceWorker].
@@ -99,7 +99,7 @@ class StorageMaintenance(
                 throw e
             } catch (e: Exception) {
                 if (!tv.own.owntv.core.database.WalGuard.isStorageFailure(e)) throw e
-                Log.w(TAG, "guide prune stopped for storage; continuing with the database checkpoint", e)
+                SafeLog.w(TAG, "guide prune stopped for storage; continuing with the database checkpoint", e)
                 0
             }
             if (playerOpen()) {
@@ -151,7 +151,7 @@ class StorageMaintenance(
     } catch (c: CancellationException) {
         throw c
     } catch (e: Exception) {
-        Log.w(TAG, "maintenance step failed: $name", e)
+        SafeLog.w(TAG, "maintenance step failed: $name", e)
         null
     }
 
@@ -163,7 +163,7 @@ class StorageMaintenance(
                 "wal=${db.before.walBytes}->${db.after.walBytes} ms=${db.ms}"
         val g = s.guides
         val r = s.retention
-        Log.i(TAG, "storage maintenance ledger=${s.ledgerFilesDeleted} orphans=${s.orphanFilesDeleted} " +
+        SafeLog.i(TAG, "storage maintenance ledger=${s.ledgerFilesDeleted} orphans=${s.orphanFilesDeleted} " +
             "updates=${s.updateFilesDeleted} guides=${g?.orphanGuides ?: "skipped"} guideRows=${g?.programmesRemoved ?: 0} " +
             "guideCaches=${g?.expiredCaches ?: 0} metadata=${r?.metadata ?: "skipped"} providerMetadata=${r?.providerMetadata ?: 0} " +
             "reminders=${r?.orphanReminders ?: 0} subShift=${r?.subtitleShiftFiles ?: 0} " +
@@ -214,7 +214,7 @@ class StorageMaintenanceWorker(
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Log.w("StorageMaintenance", "maintenance failed", e)
+            SafeLog.w("StorageMaintenance", "maintenance failed", e)
         }
         return Result.success()
     }

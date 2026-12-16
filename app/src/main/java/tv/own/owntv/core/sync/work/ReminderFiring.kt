@@ -1,9 +1,9 @@
 package tv.own.owntv.core.sync.work
 
-import android.util.Log
 import kotlinx.coroutines.sync.withLock
 import tv.own.owntv.core.database.dao.ReminderDao
 import tv.own.owntv.core.database.entity.ReminderEntity
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * What happens when a reminder's moment arrives: the 60-second warning, or the automatic tune at the start. One
@@ -81,7 +81,7 @@ class ReminderFiring(
                     reminderDao.delete(reminder.channelId, reminder.programStartMs)
                     Outcome.TUNED
                 } else {
-                    Log.d(TAG, "REMINDER_AUTOTUNE_KEPT id=${reminder.id}")
+                    SafeLog.d(TAG, "REMINDER_AUTOTUNE_KEPT id=${reminder.id}")
                     Outcome.KEPT_FOR_LATER
                 }
             }

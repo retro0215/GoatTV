@@ -1,7 +1,6 @@
 package tv.own.owntv.core.trending
 
 import android.os.SystemClock
-import android.util.Log
 import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -29,6 +28,7 @@ import tv.own.owntv.core.repository.SeriesRepository
 import tv.own.owntv.core.sync.SyncContentTypes
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.features.home.HomeRow
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class TrendingRepository(
     private val sourceDao: SourceDao,
@@ -117,7 +117,7 @@ class TrendingRepository(
         val useNetwork = gateOpen &&
             (force || stored == null || now - stored.fetchedAt >= TrendingScheduleStore.SAME_DAY_WINDOW_MS)
 
-        Log.i(
+        SafeLog.i(
             TAG,
             "sourceId=$sourceId gate open=$gateOpen network=$useNetwork force=$force built=$alreadyBuilt " +
                 "dueInHours=${if (dueAt == 0L) "never" else "${(dueAt - now) / 3_600_000}"} " +
@@ -195,7 +195,7 @@ class TrendingRepository(
         } else 0
         val preparationMs = SystemClock.elapsedRealtime() - preparationStarted
         if (backfilledMovies + backfilledSeries > 0) {
-            Log.i(TAG, "sourceId=$sourceId provider metadata backfilled movies=$backfilledMovies series=$backfilledSeries ms=$preparationMs")
+            SafeLog.i(TAG, "sourceId=$sourceId provider metadata backfilled movies=$backfilledMovies series=$backfilledSeries ms=$preparationMs")
         }
 
         var movieMatchCount = 0
@@ -337,10 +337,10 @@ class TrendingRepository(
             val loaded = runCatching {
                 seriesDao.getSeriesById(seriesId)?.let { seriesRepository.loadEpisodes(it) } == true
             }.onFailure {
-                Log.w(TAG, "sourceId=$sourceId provider season load failed seriesId=$seriesId", it)
+                SafeLog.w(TAG, "sourceId=$sourceId provider season load failed seriesId=$seriesId", it)
             }.getOrDefault(false)
             val seasonCount = runCatching { seriesDao.storedSeasonCount(seriesId) }.getOrDefault(0)
-            Log.i(
+            SafeLog.i(
                 TAG,
                 "sourceId=$sourceId provider seasons checked=${index + 1}/${selectedSeries.size} " +
                     "seriesId=$seriesId loaded=$loaded seasons=$seasonCount",
@@ -397,7 +397,7 @@ class TrendingRepository(
         val detailFailures = details.count { it.second == null }
         // Expected, not a fault, when the gate is shut: a cache miss simply falls back to the fields the
         // trending feed already carried. Only a miss on a network-allowed run means a call went wrong.
-        if (detailFailures > 0) Log.w(TAG, "sourceId=$sourceId detail fallback count=$detailFailures networkAllowed=$gateOpen")
+        if (detailFailures > 0) SafeLog.w(TAG, "sourceId=$sourceId detail fallback count=$detailFailures networkAllowed=$gateOpen")
 
         val items = details.mapIndexed { position, (selection, detail) ->
             val candidate = selection.candidate
@@ -450,7 +450,7 @@ class TrendingRepository(
         // between must not keep pushing the deadline away.
         val nextFetchAt = if (gateOpen) schedule.rollDeadline(sourceId, completedAt) else dueAt
         logResult(sourceId, movieCandidates.size, seriesCandidates.size, movieResult, seriesResult, items.size, "published", fetchMs, preparationMs, enrichmentMs, writeMs, totalStarted)
-        Log.i(TAG, "sourceId=$sourceId nextFetchInDays=${((nextFetchAt - completedAt).coerceAtLeast(0)) / TrendingScheduleStore.DAY_MS}")
+        SafeLog.i(TAG, "sourceId=$sourceId nextFetchInDays=${((nextFetchAt - completedAt).coerceAtLeast(0)) / TrendingScheduleStore.DAY_MS}")
         return TrendingRefreshOutcome.Replaced(itemCount = items.size, eligible = true)
     }
 
@@ -493,7 +493,7 @@ class TrendingRepository(
             ),
             stage,
         )
-        Log.w(TAG, "Preserve old snapshot sourceId=$sourceId failedStage=$stage totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+        SafeLog.w(TAG, "Preserve old snapshot sourceId=$sourceId failedStage=$stage totalMs=${SystemClock.elapsedRealtime() - startedAt}")
         return TrendingRefreshOutcome.PreservedFailure(stage)
     }
 
@@ -511,8 +511,8 @@ class TrendingRepository(
         writeMs: Long,
         startedAt: Long,
     ) {
-        Log.i(TAG, "sourceId=$sourceId candidates=$movieCandidates/$seriesCandidates matches=${movies.selections.size}/${series.selections.size} final=$finalCount decision=$decision")
-        Log.i(TAG, "sourceId=$sourceId timing fetchMs=$fetchMs preparationMs=$preparationMs exactMs=${movies.exactLookupMs + series.exactLookupMs} ftsMs=${movies.ftsLookupMs + series.ftsLookupMs} ftsFallbacks=${movies.ftsFallbacks + series.ftsFallbacks} enrichmentMs=$enrichmentMs snapshotWriteMs=$writeMs totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+        SafeLog.i(TAG, "sourceId=$sourceId candidates=$movieCandidates/$seriesCandidates matches=${movies.selections.size}/${series.selections.size} final=$finalCount decision=$decision")
+        SafeLog.i(TAG, "sourceId=$sourceId timing fetchMs=$fetchMs preparationMs=$preparationMs exactMs=${movies.exactLookupMs + series.exactLookupMs} ftsMs=${movies.ftsLookupMs + series.ftsLookupMs} ftsFallbacks=${movies.ftsFallbacks + series.ftsFallbacks} enrichmentMs=$enrichmentMs snapshotWriteMs=$writeMs totalMs=${SystemClock.elapsedRealtime() - startedAt}")
     }
 
     companion object {

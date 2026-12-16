@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import tv.own.owntv.BuildConfig
-import android.util.Log
 import tv.own.owntv.core.network.HttpClient
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * ExoPlayer engine for the Home screen hero preview.
@@ -73,7 +73,7 @@ class HeroPreviewEngine(
     private val watchdog = Handler(Looper.getMainLooper())
     private val noFrameTimeout = Runnable {
         if (currentUrl == null) return@Runnable
-        android.util.Log.w(TAG, "Hero preview produced no frame in ${NO_FRAME_TIMEOUT_MS}ms — falling back to the poster")
+        SafeLog.w(TAG, "Hero preview produced no frame in ${NO_FRAME_TIMEOUT_MS}ms — falling back to the poster")
         stop()
         _state.value = State.ERROR
     }
@@ -98,7 +98,7 @@ class HeroPreviewEngine(
                 }
                 Player.STATE_READY -> {
                     hasStarted = true
-                    if (BuildConfig.DEBUG) Log.d("HomePreview", "player ready: url=${HttpClient.redactUrl(currentUrl ?: "")}")
+                    if (BuildConfig.DEBUG) SafeLog.d("HomePreview", "player ready: url=${HttpClient.redactUrl(currentUrl ?: "")}")
                 }
                 else -> Unit
             }
@@ -108,7 +108,7 @@ class HeroPreviewEngine(
             watchdog.removeCallbacks(noFrameTimeout)
             if (currentUrl != null) {
                 _state.value = State.PLAYING
-                if (BuildConfig.DEBUG) Log.d("HomePreview", "player playing: url=${HttpClient.redactUrl(currentUrl ?: "")}")
+                if (BuildConfig.DEBUG) SafeLog.d("HomePreview", "player playing: url=${HttpClient.redactUrl(currentUrl ?: "")}")
             }
         }
 

@@ -7,6 +7,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * GoatTV Test only: one line per Sports event (tag `SportsTrace`) each time the shown slate changes, for real-event
@@ -54,7 +55,7 @@ internal object SportsTrace {
         val out = lines(slate.eventsById.values, espnIds, paired, dropped) { local.format(Date(it)) }
         if (out == last) return
         last = out
-        out.forEach { Log.i(TAG, it) }
+        out.forEach { SafeLog.i(TAG, it) }
     }
 
     /** The trace lines (pure, unit-tested): events in league / start order, then the left-out feed games. */

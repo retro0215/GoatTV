@@ -69,6 +69,7 @@ import tv.own.owntv.ui.theme.supportsBackdropBlur
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Logcat tag for the background-image loader (top-level helper outside MainActivity). */
 private const val BG_TAG = "BgImage"
@@ -141,7 +142,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
-        Log.d(TAG, "onNewIntent deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
+        SafeLog.d(TAG, "onNewIntent deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
     }
 
     override fun onStop() {
@@ -212,7 +213,7 @@ class MainActivity : ComponentActivity() {
             Log.w(TAG, "database open still running; waiting for it")
         })
         val error = tv.own.owntv.core.database.recovery.StartupDatabaseProbe.errorOf(outcome)
-        error?.let { Log.e(TAG, "database probe failed: ${tv.own.owntv.core.database.recovery.DatabaseFailure.classify(it)}") }
+        error?.let { SafeLog.e(TAG, "database probe failed: ${tv.own.owntv.core.database.recovery.DatabaseFailure.classify(it)}") }
         return error
     }
 
@@ -227,7 +228,7 @@ class MainActivity : ComponentActivity() {
 
     /** BUG-027: the system's notification-permission dialog; the answer is only logged (a refusal changes nothing else). */
     private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        Log.d(TAG, "notification permission granted=$granted")
+        SafeLog.d(TAG, "notification permission granted=$granted")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -240,7 +241,7 @@ class MainActivity : ComponentActivity() {
         val splashDeadline = SystemClock.uptimeMillis() + SPLASH_TIMEOUT_MS
         splash.setKeepOnScreenCondition { !contentReady && (probing || SystemClock.uptimeMillis() < splashDeadline) }
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
-        Log.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
+        SafeLog.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
         // BUG-027: the notification permission is asked for when a reminder is set (Android 13+, not yet granted).
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
@@ -340,7 +341,7 @@ class MainActivity : ComponentActivity() {
                 Log.w(TAG, "startup warm-up still running; the startup window waits for it")
             })
             Perf.stamp("warmup-done resolved=${r.resolved} failed=${r.failed.size} timedOut=${r.timedOut} took=${r.elapsedMs}ms")
-            if (r.failed.isNotEmpty()) Log.w(TAG, "startup warm-up could not resolve ${r.failed}; the first screen builds them")
+            if (r.failed.isNotEmpty()) SafeLog.w(TAG, "startup warm-up could not resolve ${r.failed}; the first screen builds them")
         }
         stampFirstFrame()
         stampFirstKey()
@@ -723,8 +724,8 @@ private fun BackgroundLayer(path: String) {
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center,
             // Surface decode errors so a silent load failure is obvious in logcat (BgImage tag).
-            onError = { Log.w(BG_TAG, "background image load failed: ${it.result.throwable.message}") },
-            onSuccess = { Log.d(BG_TAG, "background image loaded: ${file.absolutePath} (${file.length()} bytes)") },
+            onError = { SafeLog.w(BG_TAG, "background image load failed: ${it.result.throwable.message}") },
+            onSuccess = { SafeLog.d(BG_TAG, "background image loaded: ${file.absolutePath} (${file.length()} bytes)") },
             modifier = Modifier.fillMaxSize(),
         )
         // Legibility scrim: a soft dark wash over the photo.
@@ -771,7 +772,7 @@ private suspend fun produceBlurredBackdrop(
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                Log.w(BG_TAG, "blur: bounds decode failed for $path")
+                SafeLog.w(BG_TAG, "blur: bounds decode failed for $path")
                 return@runCatching null
             }
             val sample = max(1, bounds.outWidth / targetW)
@@ -780,7 +781,7 @@ private suspend fun produceBlurredBackdrop(
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             val decoded = BitmapFactory.decodeFile(path, opts) ?: run {
-                Log.w(BG_TAG, "blur: decodeFile returned null for $path")
+                SafeLog.w(BG_TAG, "blur: decodeFile returned null for $path")
                 return@runCatching null
             }
 
@@ -834,11 +835,11 @@ private suspend fun produceBlurredBackdrop(
                     rootSizePx = rootSizePx,
                 )
             } catch (t: Throwable) {
-                Log.w(BG_TAG, "blur: crop/scale/blur threw ${t.javaClass.simpleName}: ${t.message}")
+                SafeLog.w(BG_TAG, "blur: crop/scale/blur threw ${t.javaClass.simpleName}: ${t.message}")
                 decoded.recycle()
                 null
             }
-        }.onFailure { Log.w(BG_TAG, "blur: produceState failed: ${it.javaClass.simpleName}: ${it.message}") }
+        }.onFailure { SafeLog.w(BG_TAG, "blur: produceState failed: ${it.javaClass.simpleName}: ${it.message}") }
             .getOrNull()
     }
 

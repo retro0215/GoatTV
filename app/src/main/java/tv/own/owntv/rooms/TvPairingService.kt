@@ -25,6 +25,7 @@ import kotlinx.serialization.json.put
 import tv.own.owntv.player.PlaybackSyncState
 import tv.own.owntv.player.PlayerType
 import tv.own.owntv.player.SyncConfidence
+import tv.own.owntv.core.diagnostics.SafeLog
 
 interface TvPairingService {
     suspend fun createPairingSession(roomId: String? = null): RoomResult<TvPairingInfo>
@@ -72,7 +73,7 @@ class SupabaseTvPairingService(
                 }
             ).decodeSingle<CreatePairingResponseDto>()
 
-            Log.d("TvPairing", "PAIRING_RT session-created status=${response.status}") // SEC-004: no session id
+            SafeLog.d("TvPairing", "PAIRING_RT session-created status=${response.status}") // SEC-004: no session id
 
             val expiresAtMs = parseTimestampToMillis(response.expires_at)
             val info = TvPairingInfo(
@@ -176,7 +177,7 @@ class SupabaseTvPairingService(
                             val row = rowResult.getOrThrow()
 
                             if (row.id == activeSessionId) {
-                                Log.d("TvPairing", "PAIRING_RT update-received status=${row.status}")
+                                SafeLog.d("TvPairing", "PAIRING_RT update-received status=${row.status}")
 
                                 val updatedInfo = row.toDomain().copy(roomId = activeRoomId)
 
@@ -233,7 +234,7 @@ class SupabaseTvPairingService(
 
                 if (existingDto != null && existingDto.id == activeSessionId) {
                     val reconciledInfo = existingDto.toDomain().copy(roomId = activeRoomId)
-                    Log.d("TvPairing", "PAIRING_RT reconcile status=${reconciledInfo.status}")
+                    SafeLog.d("TvPairing", "PAIRING_RT reconcile status=${reconciledInfo.status}")
                     if (reconciledInfo.status == PairingStatus.CLAIMED || reconciledInfo.status == PairingStatus.EXPIRED || reconciledInfo.status == PairingStatus.CANCELLED) {
                         _pairingStatus.value = reconciledInfo
                         if (reconciledInfo.status == PairingStatus.CLAIMED) {

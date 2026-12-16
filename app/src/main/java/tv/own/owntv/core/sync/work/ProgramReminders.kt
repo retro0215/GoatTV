@@ -1,6 +1,5 @@
 package tv.own.owntv.core.sync.work
 
-import android.util.Log
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -11,6 +10,7 @@ import tv.own.owntv.core.database.dao.ReminderDao
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.ReminderEntity
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * The one way screens set, remove and read programme reminders: the bottom Live TV guide, the full
@@ -160,13 +160,13 @@ class ProgramReminders(
         val stored = reminderDao.getById(reminder.id) ?: reminder
         val pid = activeProfileId.first()
         if (stored.profileId != pid || stored.sourceId !in sourceDao.sourceIdsForProfile(pid)) {
-            Log.i(TAG, "reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=other profile")
+            SafeLog.i(TAG, "reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=other profile")
             return null
         }
         val channelId = relinker.safeTuneChannelId(stored) ?: return null
         val channel = channelDao.getById(channelId) ?: return null
         if (!mayWatch(pid, channel)) {
-            Log.i(TAG, "reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=restricted")
+            SafeLog.i(TAG, "reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=restricted")
             return null
         }
         return channelId
@@ -188,7 +188,7 @@ class ProgramReminders(
             val owners = sourceDao.profileIdsForSource(r.sourceId)
             if (r.profileId !in owners && owners.size == 1) {
                 reminderDao.updateProfileId(r.id, owners.single())
-                Log.i(TAG, "reminder owner repaired id=${r.id} sourceId=${r.sourceId}")
+                SafeLog.i(TAG, "reminder owner repaired id=${r.id} sourceId=${r.sourceId}")
             }
         }
     }
@@ -205,7 +205,7 @@ class ProgramReminders(
             reminderDao.deleteById(r.id)
             jobs.cancel(r.channelId, r.programStartMs)
         }
-        if (orphans.isNotEmpty()) Log.i(TAG, "reminders of deleted profiles removed=${orphans.size}")
+        if (orphans.isNotEmpty()) SafeLog.i(TAG, "reminders of deleted profiles removed=${orphans.size}")
         return orphans.size
     }
 

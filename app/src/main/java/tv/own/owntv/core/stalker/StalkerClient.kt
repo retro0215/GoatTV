@@ -3,7 +3,6 @@ package tv.own.owntv.core.stalker
 import android.os.SystemClock
 import android.util.JsonReader
 import android.util.JsonToken
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +15,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.URLEncoder
 import java.util.TimeZone
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Stalker/Ministra (MAG portal) protocol client — Phase A of `future-plan/stalker-portal-plan.md`:
@@ -113,12 +113,12 @@ open class StalkerClient(private val client: OkHttpClient) {
         apiCandidates(portalUrl).forEach { apiBase ->
             try {
                 val token = handshake(apiBase, mac, userAgent)
-                Log.i(TAG, "handshake ok apiBase=$apiBase")
+                SafeLog.i(TAG, "handshake ok apiBase=$apiBase")
                 return Handshake(apiBase, token)
             } catch (c: CancellationException) {
                 throw c
             } catch (e: Exception) {
-                Log.w(TAG, "handshake candidate failed apiBase=$apiBase message=${e.message}")
+                SafeLog.w(TAG, "handshake candidate failed apiBase=$apiBase message=${e.message}")
                 lastError = e
             }
         }
@@ -524,7 +524,7 @@ open class StalkerClient(private val client: OkHttpClient) {
         val raw = js["cmd"]?.takeIf { it.isNotBlank() }
             ?: throw StalkerAuthException("Portal create_link returned no cmd — token may have expired")
         val resolved = stripCmdPrefix(raw)
-        Log.i(TAG, "create_link inCmd=${redactForLog(cmd)} rawOut=${redactForLog(raw)} resolved=${redactForLog(resolved)}")
+        SafeLog.i(TAG, "create_link inCmd=${redactForLog(cmd)} rawOut=${redactForLog(raw)} resolved=${redactForLog(resolved)}")
         return resolved
     }
 
@@ -599,7 +599,7 @@ open class StalkerClient(private val client: OkHttpClient) {
         val cancellationHook = coroutineContext[Job]?.invokeOnCompletion { cause ->
             if (cause is CancellationException) call.cancel()
         }
-        Log.d(TAG, "GET start url=$safeUrl action=$action")
+        SafeLog.d(TAG, "GET start url=$safeUrl action=$action")
         try {
             call.execute().use { response ->
                 if (response.code == 401 || response.code == 403) {
@@ -609,7 +609,7 @@ open class StalkerClient(private val client: OkHttpClient) {
                 val body = response.body
                 body.byteStream().use { input ->
                     parseEnvelope(input, parseJs).also {
-                        Log.d(TAG, "GET done url=$safeUrl action=$action totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+                        SafeLog.d(TAG, "GET done url=$safeUrl action=$action totalMs=${SystemClock.elapsedRealtime() - startedAt}")
                     }
                 }
             }

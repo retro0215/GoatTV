@@ -11,6 +11,7 @@ import tv.own.owntv.core.subtitles.OpenSubtitlesAccountManager
 import tv.own.owntv.core.subtitles.OpenSubtitlesAuthStore
 import tv.own.owntv.core.subtitles.OpenSubtitlesClient
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Backs the OpenSubtitles account screen (subtitle plan §5.3): active profile's session + sign-in/out. */
 class OpenSubtitlesViewModel(
@@ -54,7 +55,7 @@ class OpenSubtitlesViewModel(
                     }
                     // Network failure: keep showing the stored snapshot — but say why in the log,
                     // since a silent failure here just looks like a missing Downloads row.
-                    .onFailure { android.util.Log.w("OpenSubtitles", "user-info refresh failed: ${it.message}") }
+                    .onFailure { SafeLog.w("OpenSubtitles", "user-info refresh failed: ${it.message}") }
             }
         }
     }
@@ -72,7 +73,7 @@ class OpenSubtitlesViewModel(
                 .onFailure { e ->
                     _state.value = UiState.SignedOut
                     // Cause only — never the credentials that were submitted.
-                    android.util.Log.w("OpenSubtitles", "sign-in failed: ${e.javaClass.simpleName}: ${e.message}")
+                    SafeLog.w("OpenSubtitles", "sign-in failed: ${e.javaClass.simpleName}: ${e.message}")
                     val api = e as? OpenSubtitlesClient.ApiException
                     _error.value = when {
                         api != null && api.code == 401 -> Error(ErrorKind.INVALID_CREDENTIALS)
@@ -94,7 +95,7 @@ class OpenSubtitlesViewModel(
                     _state.value = updated?.let { UiState.SignedIn(it) } ?: UiState.SignedOut
                 }
                 .onFailure {
-                    android.util.Log.w("OpenSubtitles", "manual refresh failed: ${it.javaClass.simpleName}: ${it.message}")
+                    SafeLog.w("OpenSubtitles", "manual refresh failed: ${it.javaClass.simpleName}: ${it.message}")
                     _error.value = Error(ErrorKind.REFRESH_NETWORK)
                 }
         }

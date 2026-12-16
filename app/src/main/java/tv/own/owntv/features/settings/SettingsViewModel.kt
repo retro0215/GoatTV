@@ -2,7 +2,6 @@
 
 package tv.own.owntv.features.settings
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -56,6 +55,7 @@ import tv.own.owntv.features.settings.data.SubtitleStyle
 import tv.own.owntv.ui.theme.AccentColor
 import tv.own.owntv.ui.theme.ThemeMode
 import tv.own.owntv.ui.theme.UiZoom
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Phase 13 — manage IPTV sources (list / add / re-sync / delete) for the active profile. */
 class SettingsViewModel(
@@ -411,7 +411,7 @@ class SettingsViewModel(
 
     fun setAndroidTvHomeEnabled(enabled: Boolean) {
         parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.GLOBAL_SETTINGS) {
-            Log.d(TAG, "setAndroidTvHomeEnabled enabled=$enabled")
+            SafeLog.d(TAG, "setAndroidTvHomeEnabled enabled=$enabled")
             settings.setAndroidTvHomeEnabled(enabled)
             if (enabled) {
                 refreshActiveTvHome(allowBrowsableRequest = true)
@@ -943,7 +943,7 @@ class SettingsViewModel(
             // STORAGE-005: a new server or password changes the guide URL; the old feed follows the playlist
             // instead of failing with the old credentials and being duplicated by the next guide sync.
             runCatching { guideCleanup.playlistGuideChanged(existing, updated) }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "playlist guide follow-up failed", it) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "playlist guide follow-up failed", it) }
             settings.setPlaylistAutoRefresh(id, autoRefresh)
             // Apply the "Default playlist" toggle: on → this becomes the active playlist; off → if this was
             // the default, clear it back to All. Leaves another playlist's default untouched.
@@ -1187,7 +1187,7 @@ class SettingsViewModel(
                     return@launch
                 }
                 val pid = profileDao.resolveExistingProfileId(settings.activeProfileId.first()) ?: return@launch
-                Log.d(TAG, "runImport profile=$pid autoRefresh=$autoRefresh")
+                SafeLog.d(TAG, "runImport profile=$pid autoRefresh=$autoRefresh")
                 source = addSource(pid)
                 val freshSync = source.lastSyncAt == null
                 val remainder = if (enqueueRemainder) {
@@ -1203,7 +1203,7 @@ class SettingsViewModel(
                         val counts = importFinalizer.finalize(source, deferIndexes = freshSync)
                         if (makeDefault) settings.setDefaultSource(source.id)
                         val syncedSource = sourceDao.getById(source.id) ?: source
-                        Log.d(TAG, "runImport sync success sourceId=${source.id} profile=$pid")
+                        SafeLog.d(TAG, "runImport sync success sourceId=${source.id} profile=$pid")
                         if (enqueueRemainder) enqueueRemainderSync(source, contentTypes, enabledScope)
                         if (freshSync && !remainder.hasAny) catalogSyncScheduler.enqueueContentIndexBuild(reason = "fresh_add")
                         _lastFailedSource = null
@@ -1258,7 +1258,7 @@ class SettingsViewModel(
     fun resync(source: SourceEntity, clean: Boolean = false) {
         parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
             // 6B (RESYNC-LOG-BEFORE-GUARD-001): logged once allowed, so a refused Kids press is not logged as a resync.
-            Log.d(TAG, "resync enqueue sourceId=${source.id} clean=$clean")
+            SafeLog.d(TAG, "resync enqueue sourceId=${source.id} clean=$clean")
             val counts = importFinalizer.contentCounts(source.id)
             catalogSyncScheduler.enqueueSync(
                 source.id,
@@ -1272,7 +1272,7 @@ class SettingsViewModel(
 
     fun cancelResync(source: SourceEntity) {
         parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
-            Log.d(TAG, "resync cancel sourceId=${source.id}")
+            SafeLog.d(TAG, "resync cancel sourceId=${source.id}")
             catalogSyncScheduler.cancelSync(source.id)
         }
     }
@@ -1288,7 +1288,7 @@ class SettingsViewModel(
     fun delete(source: SourceEntity) {
         if (source.id in _deletingSourceIds.value) return
         parentOnly(tv.own.owntv.core.content.ParentAccessGuard.Action.PLAYLISTS) {
-            Log.d(TAG, "delete sourceId=${source.id}")
+            SafeLog.d(TAG, "delete sourceId=${source.id}")
             _deletingSourceIds.value = _deletingSourceIds.value + source.id
             try {
                 catalogSyncScheduler.cancelSync(source.id)
@@ -1303,7 +1303,7 @@ class SettingsViewModel(
                         sourceRepository.deleteSource(source)
                     } finally {
                         runCatching { guideCleanup.processLedger() }
-                            .onFailure { Log.w(TAG, "playlist guide cleanup deferred", it) }
+                            .onFailure { SafeLog.w(TAG, "playlist guide cleanup deferred", it) }
                     }
                     if (defaultSourceId.value == source.id) settings.setDefaultSource(-1L)
                     refreshActiveTvHome(allowBrowsableRequest = true)
@@ -1328,7 +1328,7 @@ class SettingsViewModel(
 
     private suspend fun refreshActiveTvHome(allowBrowsableRequest: Boolean = true) {
         val pid = profileDao.resolveExistingProfileId(settings.activeProfileId.first()) ?: return
-        Log.d(TAG, "refreshActiveTvHome profile=$pid allowBrowsable=$allowBrowsableRequest")
+        SafeLog.d(TAG, "refreshActiveTvHome profile=$pid allowBrowsable=$allowBrowsableRequest")
         launcherIntegrationRepository.refreshProfile(pid, allowBrowsableRequest)
     }
 
@@ -1563,7 +1563,7 @@ class SettingsViewModel(
             withContext(NonCancellable) {
                 settings.setMetadataLanguage(code)
                 runCatching { metadataRepository.clearCacheForLanguageChange() }
-                    .onFailure { Log.w("SettingsViewModel", "Metadata cache wipe after language change failed: ${it.message}") }
+                    .onFailure { SafeLog.w("SettingsViewModel", "Metadata cache wipe after language change failed: ${it.message}") }
             }
         }
     }

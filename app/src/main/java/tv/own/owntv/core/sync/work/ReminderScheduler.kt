@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.core.database.entity.ReminderEntity
 import java.util.concurrent.TimeUnit
+import tv.own.owntv.core.diagnostics.SafeLog
 
 object ReminderScheduler {
     private const val TAG = "REMINDER_SCHEDULER"
@@ -64,11 +65,11 @@ object ReminderScheduler {
         )
         // COMPAT-002: plus an exact, wall-clock alarm where Android permits one (WorkManager above stays as the fallback).
         runCatching { ReminderAlarms.schedule(context, reminder, now) }
-        Log.d(TAG, "REMINDER_SCHEDULED: channelId=${reminder.channelId}, title=${reminder.programTitle}")
+        SafeLog.d(TAG, "REMINDER_SCHEDULED: channelId=${reminder.channelId}, title=${reminder.programTitle}")
     }
 
     fun cancel(context: Context, channelId: Long, programStartMs: Long) {
-        Log.d(TAG, "REMINDER_CANCELLED: channelId=$channelId, start=$programStartMs")
+        SafeLog.d(TAG, "REMINDER_CANCELLED: channelId=$channelId, start=$programStartMs")
         WorkManager.getInstance(context).cancelUniqueWork(warningWorkName(channelId, programStartMs))
         WorkManager.getInstance(context).cancelUniqueWork(autotuneWorkName(channelId, programStartMs))
         runCatching { ReminderAlarms.cancel(context, channelId, programStartMs) } // COMPAT-002

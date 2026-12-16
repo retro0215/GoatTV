@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import tv.own.owntv.player.LiveDiagnosticsLog
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * How the user wants multichannel audio handled. Persisted as a string (see
@@ -322,7 +323,7 @@ open class OwnTVRenderersFactory( // open only so the unit test can reach buildA
                 )
             }
         }.getOrElse {
-            android.util.Log.w("AudioOutputPolicy", "sink build failed, falling back", it)
+            SafeLog.w("AudioOutputPolicy", "sink build failed, falling back", it)
             audioDiagnostics.event("AUDIO_SINK build failed (${it.javaClass.simpleName}); using Media3 default")
             if (kind == AudioSinkKind.STEREO_PCM) return@getOrElse stereoFallbackSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
             val fallback = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
@@ -377,7 +378,7 @@ open class OwnTVRenderersFactory( // open only so the unit test can reach buildA
                     "ch=${config.channelConfig} session=$audioSessionId state=${track.state} " +
                     "playState=${track.playState} ${AudioOutputReport.deviceLabel(dev?.id, dev?.type, "routedId")} " +
                     "usage=${attributes.usage} content=${attributes.contentType}"
-                android.util.Log.i("EXO_AUDIO_DIAG", msg)
+                SafeLog.i("EXO_AUDIO_DIAG", msg)
                 diagnostics.event(msg)
             }
             diagnostics.onTrackCreated(track)
@@ -452,7 +453,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
     ) {
         val msg = "onAudioInputFormatChanged: mime=${format.sampleMimeType} codecs=${format.codecs} " +
             "ch=${format.channelCount} rate=${format.sampleRate}Hz lang=${format.language}"
-        android.util.Log.i("EXO_AUDIO_DIAG", msg)
+        SafeLog.i("EXO_AUDIO_DIAG", msg)
         ring(msg)
         audioFormat = format
         armed = true
@@ -471,7 +472,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
         val msg = "AUDIO_TRACK_CONFIG encoding=$encodingName rate=${audioTrackConfig.sampleRate}Hz " +
             "ch=${audioTrackConfig.channelConfig} bufferSize=${audioTrackConfig.bufferSize}" +
             " path=${AudioOutputReport.pathLabel(outputPassthrough)} sink=${diagnostics?.sinkKind}"
-        android.util.Log.i("EXO_AUDIO_DIAG", msg)
+        SafeLog.i("EXO_AUDIO_DIAG", msg)
         ring(msg)
 
         runCatching {
@@ -479,7 +480,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             devices.forEach { dev ->
                 val devMsg = "AVAILABLE_DEVICE ${AudioOutputReport.deviceLabel(dev.id, dev.type)}"
-                android.util.Log.i("EXO_AUDIO_DIAG", devMsg)
+                SafeLog.i("EXO_AUDIO_DIAG", devMsg)
                 ring(devMsg)
             }
         }
@@ -494,7 +495,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
         decoderInitialized = true
         passthrough = decoderName.startsWith("audio.passthrough", ignoreCase = true)
 
-        android.util.Log.i("EXO_AUDIO_DIAG", "onAudioDecoderInitialized: $decoderName passthrough=$passthrough")
+        SafeLog.i("EXO_AUDIO_DIAG", "onAudioDecoderInitialized: $decoderName passthrough=$passthrough")
         ring("onAudioDecoderInitialized: $decoderName passthrough=$passthrough")
     }
 
@@ -505,7 +506,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
         if (!advancing) {
             val msg = "onAudioPositionAdvancing: audio head advancing path=${AudioOutputReport.pathLabel(outputPassthrough)} " +
                 "encoding=${AudioOutputReport.encodingName(outputEncoding)}"
-            android.util.Log.i("EXO_AUDIO_DIAG", msg)
+            SafeLog.i("EXO_AUDIO_DIAG", msg)
             ring(msg)
 
             runCatching {
@@ -515,7 +516,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
                     val dev = track.routedDevice
                     val routeMsg = "PCM_ROUTE_DIAG session=${track.audioSessionId} " +
                         AudioOutputReport.deviceLabel(dev?.id, dev?.type, "routedId")
-                    android.util.Log.i("EXO_AUDIO_DIAG", routeMsg)
+                    SafeLog.i("EXO_AUDIO_DIAG", routeMsg)
                     ring(routeMsg)
                 }
             }
@@ -526,7 +527,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
              val mime = audioFormat?.sampleMimeType ?: ""
              if (mime == MimeTypes.AUDIO_AC3 || mime == MimeTypes.AUDIO_E_AC3 || mime == MimeTypes.AUDIO_DTS) {
                  passthrough = true
-                 android.util.Log.i("EXO_AUDIO_DIAG", "onAudioPositionAdvancing: determined passthrough from mime=$mime")
+                 SafeLog.i("EXO_AUDIO_DIAG", "onAudioPositionAdvancing: determined passthrough from mime=$mime")
              }
         }
     }
@@ -538,7 +539,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
         elapsedSinceLastFeedMs: Long,
     ) {
         val now = android.os.SystemClock.elapsedRealtime()
-        android.util.Log.w("AudioOutputPolicy", "audio underrun: buffer=${bufferSize}B/${bufferSizeMs}ms")
+        SafeLog.w("AudioOutputPolicy", "audio underrun: buffer=${bufferSize}B/${bufferSizeMs}ms")
         val inWindow = synchronized(underrunTimes) {
             underrunTimes.addLast(now)
             while (underrunTimes.isNotEmpty() && now - underrunTimes.first() > AudioOutputPolicy.UNDERRUN_WINDOW_MS) {
@@ -553,7 +554,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
     }
 
     override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
-        android.util.Log.e("EXO_AUDIO_DIAG", "onAudioSinkError: ${audioSinkError.message}")
+        SafeLog.e("EXO_AUDIO_DIAG", "onAudioSinkError: ${audioSinkError.message}")
         // Class + message only (no stack); the ring redacts the message again before storing it.
         ring(
             "AUDIO_SINK_ERROR type=${audioSinkError.javaClass.simpleName} " +
@@ -572,7 +573,7 @@ class AudioWatchdog(private val appContext: Context) : AnalyticsListener {
         val graceMs = AudioOutputPolicy.getNoAudioGraceMs()
         if (playingSinceArmMs >= graceMs) {
             val what = audioFormat?.let { MimeTypes.normalizeMimeType(it.sampleMimeType ?: "") } ?: "audio"
-            android.util.Log.w("EXO_AUDIO_DIAG", "no sound detected after ${graceMs / 1000}s ($what)")
+            SafeLog.w("EXO_AUDIO_DIAG", "no sound detected after ${graceMs / 1000}s ($what)")
             // Reported only — the watchdog still takes no action. "No position" is what this measures;
             // it cannot tell whether the TV actually produced sound from a passthrough stream.
             ring(

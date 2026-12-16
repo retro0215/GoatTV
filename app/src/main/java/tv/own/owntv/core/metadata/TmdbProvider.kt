@@ -1,11 +1,11 @@
 package tv.own.owntv.core.metadata
 
-import android.util.Log
 import org.json.JSONObject
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.features.settings.data.SettingsRepository
 import java.net.URLEncoder
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * TMDB-backed [MetadataProvider]. All three access tiers run through this one class — [resolveEndpoint]
@@ -82,15 +82,15 @@ class TmdbProvider(
      */
     private suspend fun fetch(ep: Endpoint, url: String, label: String): String? {
         if (ep.metered && !budget.tryConsume()) {
-            Log.w(TAG, "metadata allowance spent, skipping $label")
+            SafeLog.w(TAG, "metadata allowance spent, skipping $label")
             return null
         }
         // Dev-only accounting: the allowance counter in Settings shows a total, not what spent it. This
         // is the single choke point every metered call passes through, so one line here answers "what
         // actually consumed my allowance". Compiled out of shipping builds.
-        if (BuildConfig.DEV_TOOLS && ep.metered) Log.i(SPEND_TAG, "spend: $label")
+        if (BuildConfig.DEV_TOOLS && ep.metered) SafeLog.i(SPEND_TAG, "spend: $label")
         return runCatching { http.getText(url, headers = ep.headers) }
-            .onFailure { Log.w(TAG, "TMDB $label failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "TMDB $label failed: ${it.message}") }
             .getOrNull()
     }
 
@@ -115,7 +115,7 @@ class TmdbProvider(
         val url = buildTrendingUrl(endpoint.baseUrl, endpoint.apiKey, endpoint.language, type, page)
         val body = fetch(endpoint, url, "Trending type=$type page=$page") ?: return null
         return TmdbTrendingParser.parsePage(type, page, body).also {
-            if (it == null) Log.w(TAG, "TMDB Trending parse failed type=$type page=$page")
+            if (it == null) SafeLog.w(TAG, "TMDB Trending parse failed type=$type page=$page")
         }
     }
 

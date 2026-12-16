@@ -1,6 +1,5 @@
 package tv.own.owntv.features.sports
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -30,6 +29,7 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.SourceRepository
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SportsViewModel(
@@ -60,7 +60,7 @@ class SportsViewModel(
                 emitAll(sourceRepository.observeSources(pid).map { list -> Playlists(pid, list.mapTo(HashSet()) { it.id }) })
             }.catch { e ->
                 if (e is CancellationException) throw e
-                Log.w(TAG, "profile playlists unavailable — Sports channels stay hidden", e)
+                SafeLog.w(TAG, "profile playlists unavailable — Sports channels stay hidden", e)
                 emit(null)
             }
         }
@@ -120,7 +120,7 @@ class SportsViewModel(
                 if (profileId >= 0) emitAll(sectionsOf(profileId).map { ProfileSections(profileId, it) })
             }.catch { e ->
                 if (e is CancellationException) throw e
-                Log.w(TAG, "Sports rows unavailable", e)
+                SafeLog.w(TAG, "Sports rows unavailable", e)
                 emit(ProfileSections(profileId, emptyList()))
             }
         }
@@ -158,7 +158,7 @@ class SportsViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "guide unavailable for placeholder channels", e)
+                    SafeLog.w(TAG, "guide unavailable for placeholder channels", e)
                     emptyMap()
                 }
                 emit(SportsChannelPlaceholder.filter(rows) { ch -> ch.epgChannelId?.let { titles[ch.sourceId to it] }.orEmpty() })

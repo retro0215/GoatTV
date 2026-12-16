@@ -2,7 +2,6 @@
 
 package tv.own.owntv.features.series
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -84,6 +83,7 @@ import tv.own.owntv.player.MediaMeta
 import tv.own.owntv.player.OwnTVPlayer
 import tv.own.owntv.player.PlaylistItem
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class SeriesViewModel(
     private val seriesDao: SeriesDao,
@@ -255,7 +255,7 @@ class SeriesViewModel(
     } catch (c: kotlinx.coroutines.CancellationException) {
         throw c
     } catch (t: Throwable) {
-        Log.w(TAG, "default sort check failed; using playlist order", t)
+        SafeLog.w(TAG, "default sort check failed; using playlist order", t)
         VodSortDefaults.WHEN_UNDATED
     }
 
@@ -462,7 +462,7 @@ class SeriesViewModel(
         seasonRollJob = viewModelScope.launch {
             val all = runCatching { seriesDao.episodesBySeriesOnce(queue.show.id) }.getOrElse { t ->
                 if (t is kotlinx.coroutines.CancellationException) throw t
-                Log.w(TAG, "next season lookup failed seriesId=${queue.show.id}", t)
+                SafeLog.w(TAG, "next season lookup failed seriesId=${queue.show.id}", t)
                 emptyList()
             }
             val nextEpisode = EpisodeQueues.nextSeasonFirst(all, ref.episode)
@@ -510,7 +510,7 @@ class SeriesViewModel(
                 progressDao.save(
                     PlaybackProgressEntity(profileId = ref.profileId, mediaType = MediaType.EPISODE, itemId = ref.episode.id, positionMs = pos, durationMs = dur),
                 )
-            }.onFailure { t -> Log.w(TAG, "saveEpisodeProgressNow progress save failed episodeId=${ref.episode.id} profile=${ref.profileId}", t) }
+            }.onFailure { t -> SafeLog.w(TAG, "saveEpisodeProgressNow progress save failed episodeId=${ref.episode.id} profile=${ref.profileId}", t) }
         }
     }
 
@@ -524,13 +524,13 @@ class SeriesViewModel(
             // profiles mid-episode, drop it rather than writing it into the new profile's list.
             val pid = currentProfileId() ?: return@launch
             if (pid != ref.profileId) return@launch
-            Log.d(TAG, "saveEpisodeProgressNow episodeId=${ep.id} profile=$pid positionMs=$pos durationMs=$dur")
+            SafeLog.d(TAG, "saveEpisodeProgressNow episodeId=${ep.id} profile=$pid positionMs=$pos durationMs=$dur")
             runCatching {
                 progressDao.save(
                     PlaybackProgressEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = ep.id, positionMs = pos, durationMs = dur),
                 )
             }.onFailure { t ->
-                Log.w(TAG, "saveEpisodeProgressNow progress save failed episodeId=${ep.id} profile=$pid", t)
+                SafeLog.w(TAG, "saveEpisodeProgressNow progress save failed episodeId=${ep.id} profile=$pid", t)
             }
             if (watchNextRestoreCheckedFor !== ref) { // BUG-036: once per start, before this episode is published
                 watchNextRestoreCheckedFor = ref
@@ -916,7 +916,7 @@ class SeriesViewModel(
         _lastPlayedEpisodeId.value = null
         _openedSeriesMeta.value = null
         openedMetaSeriesId = s.id
-        Log.d(TAG, "openSeries seriesId=${s.id} profile=${ctx.value.profileId}")
+        SafeLog.d(TAG, "openSeries seriesId=${s.id} profile=${ctx.value.profileId}")
         val epoch = transitions.epoch
         viewModelScope.launch {
             _episodesLoading.value = true
@@ -985,7 +985,7 @@ class SeriesViewModel(
         openedMetaSeriesId = show.id
         viewModelScope.launch {
             val info = runCatching { seriesRepository.cachedInfo(show) }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "cached series info failed seriesId=${show.id}", it) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "cached series info failed seriesId=${show.id}", it) }
                 .getOrNull()
             // Only if the show is still open and nothing newer filled it in meanwhile.
             if (info != null && _openedSeries.value?.id == show.id && openedMetaSeriesId == show.id && _openedSeriesMeta.value == null) {
@@ -1037,7 +1037,7 @@ class SeriesViewModel(
         seriesVersionsJob = viewModelScope.launch {
             val ui = kotlinx.coroutines.withTimeoutOrNull(VERSION_LOOKUP_TIMEOUT_MS) {
                 runCatching { buildSeriesVersions(show) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "series version lookup failed seriesId=${show.id}", it) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "series version lookup failed seriesId=${show.id}", it) }
                     .getOrNull()
             }
             if (epoch != transitions.epoch) return@launch // asked for by the previous profile
@@ -1173,7 +1173,7 @@ class SeriesViewModel(
         val epoch = transitions.epoch
         episodeVersionsJob = viewModelScope.launch {
             val ui = runCatching { buildEpisodeVersions(show, episode, found) }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "episode version lookup failed episodeId=${episode.id}", it) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "episode version lookup failed episodeId=${episode.id}", it) }
                 .getOrNull()
             if (epoch != transitions.epoch) return@launch // asked for by the previous profile
             _episodeVersions.value = ui ?: tv.own.owntv.features.versions.VersionsUi.single(episode.id)
@@ -1347,7 +1347,7 @@ class SeriesViewModel(
             val show = seriesDao.getSeriesById(episode.seriesId) ?: return@launch
             // BUG-047: the active profile, its hidden/Kids rules and its playlists, read now; fails closed.
             val pid = playbackAccess.authorizeSeries(show) ?: return@launch
-            Log.d(TAG, "playEpisodeExternal episodeId=${episode.id}")
+            SafeLog.d(TAG, "playEpisodeExternal episodeId=${episode.id}")
             val url = resolvedEpisodeUrlOrNull(episode) ?: return@launch
             val userAgent = episodeSourceUa(episode)
             if (!playbackAccess.stillActive(pid)) return@launch // profile switched during the lookup
@@ -1362,10 +1362,10 @@ class SeriesViewModel(
             if (handedOff) restoreWatchNextOnPlay(pid, show.id) // BUG-036: the furthest the app can see playback go
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
-            }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
+            }.onFailure { t -> SafeLog.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
-            }.onFailure { t -> Log.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
+            }.onFailure { t -> SafeLog.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
         }
     }
 
@@ -1441,7 +1441,7 @@ class SeriesViewModel(
             // carries a licence URL, so the other app would open it and fail on the first segment.
             // Play it here instead, where the licence request can actually be made.
             if (settings.externalPlayerSeries.first() && episode.drmConfig == null) {
-                Log.d(TAG, "playEpisodeQueue seriesId=${show.id} episodeId=${episode.id} -> external player")
+                SafeLog.d(TAG, "playEpisodeQueue seriesId=${show.id} episodeId=${episode.id} -> external player")
                 val url = resolvedEpisodeUrlOrNull(episode) ?: return@launch
                 val userAgent = sourceDao.getById(show.sourceId)?.userAgent
                 if (!playbackAccess.stillActive(pid)) return@launch // profile switched during the lookup
@@ -1456,14 +1456,14 @@ class SeriesViewModel(
                 if (handedOff) restoreWatchNextOnPlay(pid, show.id) // BUG-036: the furthest the app can see playback go
                 runCatching {
                     historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
-                }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
+                }.onFailure { t -> SafeLog.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
                 runCatching {
                     historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
-                }.onFailure { t -> Log.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
+                }.onFailure { t -> SafeLog.w(TAG, "external play series history record failed seriesId=${episode.seriesId} profile=$pid", t) }
                 return@launch
             }
             val startIndex = queue.indexOfFirst { it.id == episode.id }.coerceAtLeast(0)
-            Log.d(TAG, "playEpisodeQueue seriesId=${show.id} episodeId=${episode.id} profile=$pid queue=${queue.size} startIndex=$startIndex startPositionMs=$startPositionMs")
+            SafeLog.d(TAG, "playEpisodeQueue seriesId=${show.id} episodeId=${episode.id} profile=$pid queue=${queue.size} startIndex=$startIndex startPositionMs=$startPositionMs")
             val source = sourceDao.getById(show.sourceId)
             val sourceUa = source?.userAgent
             // Stalker (D-2): every queue item resolves its playable URL right before IT loads — the
@@ -1512,12 +1512,12 @@ class SeriesViewModel(
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
             }.onFailure { t ->
-                Log.w(TAG, "playEpisodeQueue episode history record failed episodeId=${episode.id} profile=$pid", t)
+                SafeLog.w(TAG, "playEpisodeQueue episode history record failed episodeId=${episode.id} profile=$pid", t)
             }
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.SERIES, itemId = episode.seriesId))
             }.onFailure { t ->
-                Log.w(TAG, "playEpisodeQueue series history record failed seriesId=${episode.seriesId} profile=$pid", t)
+                SafeLog.w(TAG, "playEpisodeQueue series history record failed seriesId=${episode.seriesId} profile=$pid", t)
             }
         }
     }
@@ -1689,7 +1689,7 @@ class SeriesViewModel(
             } catch (c: kotlinx.coroutines.CancellationException) {
                 throw c
             } catch (e: Exception) {
-                Log.w(TAG, "remove from history failed seriesId=$seriesId profile=$pid", e)
+                SafeLog.w(TAG, "remove from history failed seriesId=$seriesId profile=$pid", e)
                 false
             }
             if (!removed) return@launch // nothing changed: the series does not leave Watch Next either
@@ -1704,7 +1704,7 @@ class SeriesViewModel(
                 } catch (c: kotlinx.coroutines.CancellationException) {
                     throw c
                 } catch (e: Exception) {
-                    Log.w(TAG, "watch next removal not saved seriesId=$seriesId", e)
+                    SafeLog.w(TAG, "watch next removal not saved seriesId=$seriesId", e)
                 }
             }
             refreshWatchNext(pid)
@@ -1729,7 +1729,7 @@ class SeriesViewModel(
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
         } catch (e: Exception) {
-            Log.w(TAG, "watch next restore failed seriesId=$seriesId", e)
+            SafeLog.w(TAG, "watch next restore failed seriesId=$seriesId", e)
             false
         }
         if (restored) refreshWatchNext(profileId)
@@ -1738,7 +1738,7 @@ class SeriesViewModel(
     /** BUG-036: rebuild Android TV's Continue (Watch Next) row from the same rules after a library action. */
     private suspend fun refreshWatchNext(profileId: Long) {
         runCatching { launcherIntegrationRepository.refreshProfile(profileId) }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "watch next refresh failed", it) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "watch next refresh failed", it) }
     }
 
     private fun pagingSource(

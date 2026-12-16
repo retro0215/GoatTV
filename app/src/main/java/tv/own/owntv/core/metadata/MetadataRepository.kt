@@ -1,6 +1,5 @@
 package tv.own.owntv.core.metadata
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
@@ -12,6 +11,7 @@ import tv.own.owntv.core.database.entity.MetadataCacheEntity
 import tv.own.owntv.core.database.entity.MetadataMatchEntity
 import tv.own.owntv.core.database.entity.MovieEntity
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 internal fun profileAllowsAdultMetadata(isKids: Boolean?): Boolean = isKids != true
 
@@ -98,7 +98,7 @@ class MetadataRepository(
         // null = transport failure (offline / rate-limited / proxy down): bail WITHOUT negative-caching,
         // so the title retries next time instead of showing no metadata for 7 days.
         val hits = runCatching { provider.searchMovie(q.query, q.year, includeAdult) }
-            .onFailure { Log.w(TAG, "resolveMovie search failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "resolveMovie search failed: ${it.message}") }
             .getOrNull() ?: return null
 
         // An override is the user telling us the exact name → trust TMDB's top relevance hit directly
@@ -144,7 +144,7 @@ class MetadataRepository(
 
         // Same as resolveMovie: null = transport failure → no negative-cache, retry next open.
         val hits = runCatching { provider.searchTv(q.query, q.year, includeAdult) }
-            .onFailure { Log.w(TAG, "resolveSeries search failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "resolveSeries search failed: ${it.message}") }
             .getOrNull() ?: return null
 
         // An override is the user telling us the exact name → trust TMDB's top relevance hit directly.
@@ -411,7 +411,7 @@ class MetadataRepository(
                 settings.setMetadataMatchHealVersion(MATCH_HEURISTICS_VERSION)
             }
         }.onSuccess { healNeeded.set(false) }
-            .onFailure { Log.w(TAG, "negative-match heal failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "negative-match heal failed: ${it.message}") }
     }
 
     /**

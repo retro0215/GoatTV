@@ -2,7 +2,6 @@ package tv.own.owntv.core.sync
 
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
 import java.io.File
 import java.io.InputStream
 import java.util.Objects
@@ -28,6 +27,7 @@ import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.drm.DrmConfig
 import tv.own.owntv.core.network.StreamHeaders
 import tv.own.owntv.core.parser.M3uParser
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * The M3U import flow (split out of SyncManager, Phase 0 of the Stalker plan). M3U playlists carry
@@ -68,7 +68,7 @@ internal class M3uSyncer(
         // file://content:// URIs) is read straight from the device; a normal URL is downloaded. Same parser.
         val isLocal = s.url.startsWith("/") || s.url.startsWith("file://") || s.url.startsWith("content://")
         val localBytes = if (isLocal) localPlaylistSize(s.url) else null
-        Log.i(TAG, "M3U phase start sourceId=${s.id} local=$isLocal fresh=$freshSource bytesTotal=${localBytes ?: -1}")
+        SafeLog.i(TAG, "M3U phase start sourceId=${s.id} local=$isLocal fresh=$freshSource bytesTotal=${localBytes ?: -1}")
         progress.update(SyncPhase.LIVE, 0)
 
         var processed = 0
@@ -177,7 +177,7 @@ internal class M3uSyncer(
                         if (!freshSource) newCategoriesByType.getOrPut(type) { ArrayList() }.addAll(inserts)
                     }
                 }
-                Log.d(TAG, "M3U categories flush sourceId=${s.id} rows=${pendingCategories.size} ms=${SystemClock.elapsedRealtime() - start}")
+                SafeLog.d(TAG, "M3U categories flush sourceId=${s.id} rows=${pendingCategories.size} ms=${SystemClock.elapsedRealtime() - start}")
                 pendingCategoryKeys.clear()
                 pendingCategories.clear()
             }
@@ -211,7 +211,7 @@ internal class M3uSyncer(
                 val start = SystemClock.elapsedRealtime()
                 val upsert = support.upsertStable(channels, CompletableDeferred(channelHashLookup()), channelAdapter, channelPlanner)
                 processed += channels.size
-                Log.d(
+                SafeLog.d(
                     TAG,
                     "M3U channel flush sourceId=${s.id} rows=${channels.size} dbInserted=${upsert.inserted} " +
                         "dbUpdated=${upsert.updated} dbSkipped=${upsert.skippedUnchanged} processed=$processed " +
@@ -244,7 +244,7 @@ internal class M3uSyncer(
                 val start = SystemClock.elapsedRealtime()
                 val upsert = support.upsertStable(movies, CompletableDeferred(movieHashLookup()), movieAdapter, moviePlanner)
                 moviesProcessed += movies.size
-                Log.d(
+                SafeLog.d(
                     TAG,
                     "M3U movie flush sourceId=${s.id} rows=${movies.size} dbInserted=${upsert.inserted} " +
                         "dbUpdated=${upsert.updated} dbSkipped=${upsert.skippedUnchanged} processed=$moviesProcessed " +
@@ -379,7 +379,7 @@ internal class M3uSyncer(
                 // Continuations must not be counted twice; flushedShows is the set of distinct shows
                 // written by bounded flushes so far.
                 seriesProcessed += inserts.size + changed.size + skipped
-                Log.d(
+                SafeLog.d(
                     TAG,
                     "M3U series flush sourceId=${s.id} final=$final shows=${shows.size} dbInserted=${inserts.size} " +
                         "dbUpdated=${changed.size} dbAppended=${appended.size} dbSkipped=$skipped episodes=$episodesWritten " +
@@ -491,7 +491,7 @@ internal class M3uSyncer(
         stats.processedCounts["channels"] = processed
         if (moviesProcessed > 0) stats.processedCounts["movies"] = moviesProcessed
         if (seriesProcessed > 0) stats.processedCounts["series"] = seriesProcessed
-        Log.i(TAG, "M3U phase end sourceId=${s.id} processed=$processed movies=$moviesProcessed series=$seriesProcessed ms=${SystemClock.elapsedRealtime() - elapsedStart}")
+        SafeLog.i(TAG, "M3U phase end sourceId=${s.id} processed=$processed movies=$moviesProcessed series=$seriesProcessed ms=${SystemClock.elapsedRealtime() - elapsedStart}")
     }
 
     private suspend fun loadHashLookup(
@@ -501,7 +501,7 @@ internal class M3uSyncer(
     ): Map<String, StoredRow> {
         val start = SystemClock.elapsedRealtime()
         return load(sourceId).associateBy({ it.remoteId }, { StoredRow(it.id, it.contentHash, it.sortOrder) }).also {
-            Log.d(TAG, "$label hash map loaded sourceId=$sourceId size=${it.size} ms=${SystemClock.elapsedRealtime() - start}")
+            SafeLog.d(TAG, "$label hash map loaded sourceId=$sourceId size=${it.size} ms=${SystemClock.elapsedRealtime() - start}")
         }
     }
 

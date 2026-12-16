@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import tv.own.owntv.core.ui.findActivity
 import kotlin.math.abs
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Auto frame rate (AFR) — switch the DISPLAY to a refresh rate that matches the video, so 24/25/50 fps
@@ -125,7 +126,7 @@ object FrameRateController {
             if (targetId == null) return
             val waitMs = MODE_CHANGE_COOLDOWN_MS - (android.os.SystemClock.uptimeMillis() - lastChangeAtMs)
             if (lastChangeAtMs != 0L && waitMs > 0) {
-                Log.i(TAG, "AFR: ${fps}fps -> mode $targetId deferred ${waitMs}ms (cooldown)")
+                SafeLog.i(TAG, "AFR: ${fps}fps -> mode $targetId deferred ${waitMs}ms (cooldown)")
                 // Re-resolve on the way out rather than capturing `target`: by then the fps may have moved
                 // again, and the newest reading is the one worth acting on.
                 val task = Runnable { pendingApply = null; apply(activity, fps) }
@@ -136,11 +137,11 @@ object FrameRateController {
             activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = targetId }
             lastChangeAtMs = android.os.SystemClock.uptimeMillis()
             if (target == null) {
-                Log.i(TAG, "AFR: video ${fps}fps matches no mode -> display default")
+                SafeLog.i(TAG, "AFR: video ${fps}fps matches no mode -> display default")
             } else {
-                Log.i(TAG, "AFR: video ${fps}fps -> display mode ${target.modeId} (${target.refreshRate}Hz)")
+                SafeLog.i(TAG, "AFR: video ${fps}fps -> display mode ${target.modeId} (${target.refreshRate}Hz)")
             }
-        }.onFailure { Log.w(TAG, "AFR apply failed: ${it.message}") }
+        }.onFailure { SafeLog.w(TAG, "AFR apply failed: ${it.message}") }
     }
 
     /**
@@ -281,7 +282,7 @@ object FrameRateController {
             // — it starts with a clean cooldown and switches immediately.
             lastChangeAtMs = 0L
             Log.i(TAG, "AFR: display mode released")
-        }.onFailure { Log.w(TAG, "AFR reset failed: ${it.message}") }
+        }.onFailure { SafeLog.w(TAG, "AFR reset failed: ${it.message}") }
     }
 
     /** 1..MAX_MULTIPLE if [refreshRate] is (about) that many times [fps], else null. */

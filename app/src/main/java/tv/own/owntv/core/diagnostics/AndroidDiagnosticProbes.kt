@@ -11,7 +11,6 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
-import android.util.Log
 import android.view.Display
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -291,7 +290,7 @@ class AndroidDiagnosticProbes(
                 .filter { !it.isEncoder }
                 .flatMap { it.supportedTypes.map { t -> t.lowercase(java.util.Locale.ROOT) } }
                 .toSet()
-        }.onFailure { Log.w(TAG, "codec list unavailable: ${it.javaClass.simpleName}") }.getOrDefault(emptySet())
+        }.onFailure { SafeLog.w(TAG, "codec list unavailable: ${it.javaClass.simpleName}") }.getOrDefault(emptySet())
         return CODEC_MIME.mapValues { (_, mime) -> if (mime in decoderTypes) CodecSupport.SUPPORTED else CodecSupport.NOT_REPORTED }
     }
 

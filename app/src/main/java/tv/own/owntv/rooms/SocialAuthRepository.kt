@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import tv.own.owntv.core.diagnostics.SafeLog
 
 interface SocialAuthRepository {
     val currentUser: UserInfo?
@@ -77,7 +78,7 @@ class SupabaseSocialAuthRepository(
         val now = System.currentTimeMillis()
         if (now < cooldownUntilMs) {
             val remainingSec = (cooldownUntilMs - now) / 1000
-            Log.w("SocialAuth", "ROOM_AUTH_RATE_LIMITED: in cooldown for ${remainingSec}s")
+            SafeLog.w("SocialAuth", "ROOM_AUTH_RATE_LIMITED: in cooldown for ${remainingSec}s")
             return Result.failure(IllegalStateException("Authentication rate limited. Cooldown active for ${remainingSec}s."))
         }
 

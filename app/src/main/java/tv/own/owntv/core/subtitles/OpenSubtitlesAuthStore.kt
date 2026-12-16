@@ -4,13 +4,13 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import android.util.Log
 import org.json.JSONObject
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Per-profile OpenSubtitles session storage (subtitle plan §5.4/§5.5, review R5).
@@ -48,7 +48,7 @@ class OpenSubtitlesAuthStore(context: Context) {
     fun load(profileId: Long): Session? {
         val sealed = prefs.getString(key(profileId), null) ?: return null
         return runCatching { decode(decrypt(sealed)) }.getOrElse {
-            Log.w(TAG, "stored session unreadable for profile $profileId — erasing (signed out)")
+            SafeLog.w(TAG, "stored session unreadable for profile $profileId — erasing (signed out)")
             erase(profileId)
             null
         }
@@ -59,7 +59,7 @@ class OpenSubtitlesAuthStore(context: Context) {
         runCatching {
             prefs.edit().putString(key(profileId), encrypt(encode(session))).apply()
         }.onFailure {
-            Log.w(TAG, "could not store session for profile $profileId: ${it.javaClass.simpleName}")
+            SafeLog.w(TAG, "could not store session for profile $profileId: ${it.javaClass.simpleName}")
         }
     }
 

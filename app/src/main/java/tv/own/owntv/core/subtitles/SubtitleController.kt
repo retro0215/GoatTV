@@ -15,6 +15,7 @@ import tv.own.owntv.core.database.entity.SeriesEntity
 import tv.own.owntv.core.metadata.TitleNormalizer
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.player.OwnTVPlayer
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * The bridge between "what movie/episode is playing right now" and the OpenSubtitles feature
@@ -195,7 +196,7 @@ class SubtitleController(
             repository.search(buildQuery(ctx, languages, useQuery, byTmdbId, moviehash))
         } catch (e: java.io.IOException) {
             if (!byTmdbId) throw e
-            android.util.Log.w("OpenSubtitles", "subtitle search by TMDB id failed — retrying by title", e)
+            SafeLog.w("OpenSubtitles", "subtitle search by TMDB id failed — retrying by title", e)
             null
         }
         if (first != null && (!byTmdbId || first.resultCount() > 0)) return first

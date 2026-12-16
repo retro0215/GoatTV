@@ -36,6 +36,7 @@ import tv.own.owntv.core.network.HttpClient
 import java.util.Locale
 import tv.own.owntv.core.drm.toMediaDrmConfiguration
 import tv.own.owntv.core.network.StreamHeaders
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * ExoPlayer (Media3) that drives the muted **in-pane Live preview**. ExoPlayer starts HLS far faster than
@@ -376,7 +377,7 @@ class LivePreviewEngine(
             if (hardware == false && hwDecodingEnabled) {
                 val message = "hardware decoding is ON but '$decoderName' is a software decoder — " +
                     "the renderer fell back after the hardware one failed"
-                android.util.Log.w(LiveDiagnosticsLog.TAG, message)
+                SafeLog.w(LiveDiagnosticsLog.TAG, message)
                 LiveDiagnosticsLog.event(message)
             }
             dropsBaseline = currentDroppedFrames(player) // a new decoder session may start its own counters
@@ -433,9 +434,7 @@ class LivePreviewEngine(
         ) {
             val code = httpStatusOf(error)
             LiveDiagnosticsLog.event(
-                "load_error status=${code ?: -1} type=${error.javaClass.simpleName} " +
-                    "dataType=${mediaLoadData.dataType} canceled=$wasCanceled " +
-                    "uri=${HttpClient.redactUrl(loadEventInfo.uri.toString())}",
+                loadErrorLine(code, error.javaClass.simpleName, mediaLoadData.dataType, wasCanceled, loadEventInfo.uri.toString()),
             )
             if (code == null || wasCanceled) return
             // Checked before the segment filter: the session limit is refused at the *manifest*, because
@@ -902,7 +901,7 @@ class LivePreviewEngine(
                     val detail = "${buffered}ms buffered (needs ${startMs}ms) after ${waitedMs}ms, no frame, " +
                         rendererReadiness()
                     LiveDiagnosticsLog.event("open stalled: $detail — the stream is buffered but unplayable here")
-                    android.util.Log.i(
+                    SafeLog.i(
                         LiveDiagnosticsLog.TAG,
                         "open stalled — $detail" + (hlsShape()?.let { ", $it" } ?: ""),
                     )
@@ -922,7 +921,7 @@ class LivePreviewEngine(
                 if (stuck || tooLong) {
                     val why = if (stuck) "buffer stopped growing at ${buffered}ms" else "still ${buffered}ms after ${waitedMs}ms"
                     LiveDiagnosticsLog.event("pre-buffer unreachable ($why of ${targetMs}ms) — reopening this stream without one")
-                    android.util.Log.i(LiveDiagnosticsLog.TAG, "preroll defeated — $why of ${targetMs}ms, reopening without pre-buffer")
+                    SafeLog.i(LiveDiagnosticsLog.TAG, "preroll defeated — $why of ${targetMs}ms, reopening without pre-buffer")
                     dropPrerollAndReopen(url)
                     return
                 }
@@ -1008,7 +1007,7 @@ class LivePreviewEngine(
         flapWindowStartMs = now; flapCount = 0; flapWindowStartPos = pos
         if (url != null && effectivePrerollSecs() > 0) {
             LiveDiagnosticsLog.event("re-buffer flap ($detail) — this stream can't reach its pre-buffer, reopening without one")
-            android.util.Log.i(LiveDiagnosticsLog.TAG, "preroll defeated — reopening without pre-buffer ($detail)")
+            SafeLog.i(LiveDiagnosticsLog.TAG, "preroll defeated — reopening without pre-buffer ($detail)")
             dropPrerollAndReopen(url)
             return
         }
@@ -1622,7 +1621,7 @@ class LivePreviewEngine(
         val disable = audioSuspended || (muted && hasVideoTrack)
         
         // NVIDIA SHIELD diagnosis: log the exact audio state on every mute change.
-        android.util.Log.i(
+        SafeLog.i(
             LiveDiagnosticsLog.TAG,
             "applyMute: effectivelyMuted=$effectivelyMuted (muted=$muted suspended=$audioSuspended) " +
                 "hasVideo=$hasVideoTrack disableTrack=$disable vol=${p.volume} handleFocus=false"
@@ -2139,7 +2138,7 @@ class LivePreviewEngine(
         _state.value = State.LOADING; _buffering.value = true
         _error.value = null; _errorInfo.value = null
         LiveDiagnosticsLog.event("stream didn't open — trying the ${alt.substringBefore('?').substringAfterLast('.')} form of this channel")
-        android.util.Log.w(LiveDiagnosticsLog.TAG, "trying alternate format: ${HttpClient.redactUrl(alt)}")
+        SafeLog.w(LiveDiagnosticsLog.TAG, "trying alternate format: ${HttpClient.redactUrl(alt)}")
         mainHandler.post {
             if (currentUrl != alt) return@post
             runCatching {
@@ -2171,7 +2170,7 @@ class LivePreviewEngine(
         _state.value = State.LOADING; _buffering.value = true
         _error.value = null; _errorInfo.value = null
         LiveDiagnosticsLog.event("provider refused the default User-Agent — retrying as ${HttpClient.FALLBACK_USER_AGENT}")
-        android.util.Log.w(LiveDiagnosticsLog.TAG, "default User-Agent refused — retrying once as ${HttpClient.FALLBACK_USER_AGENT}")
+        SafeLog.w(LiveDiagnosticsLog.TAG, "default User-Agent refused — retrying once as ${HttpClient.FALLBACK_USER_AGENT}")
         mainHandler.post {
             if (currentUrl != url) return@post
             runCatching {
@@ -2921,7 +2920,7 @@ class LivePreviewEngine(
         )
         // Also to Logcat unconditionally: the diagnostics log is off in a release build, and these numbers
         // are the only way to tell "the setting didn't apply" from "the buffer filled that fast".
-        android.util.Log.i(
+        SafeLog.i(
             LiveDiagnosticsLog.TAG,
             "live_buffer preroll=${effectivePrerollSecs()}s start=${lc.bufferForPlaybackMs}ms " +
                 "min=${lc.minBufferMs}ms max=${lc.maxBufferMs}ms latency=${liveBufferSecs ?: -1}",
@@ -2984,7 +2983,7 @@ class LivePreviewEngine(
                             .setPayload(frameListener)
                             .send()
                     }.onFailure {
-                        android.util.Log.w(LiveDiagnosticsLog.TAG, "frame hook send FAILED (${it.message}) — picture-freeze detection falls back to the no-progress backstop")
+                        SafeLog.w(LiveDiagnosticsLog.TAG, "frame hook send FAILED (${it.message}) — picture-freeze detection falls back to the no-progress backstop")
                     }
                 }
             }
@@ -3139,3 +3138,10 @@ class LivePreviewEngine(
         private const val FPS_MAX_ATTEMPTS = 5
     }
 }
+
+/**
+ * The `load_error` diagnostic line. 4.6.6: after a provider redirect the URI is a CDN address whose session token
+ * is a long path segment; [HttpClient.redactUrl] masks it (SensitiveTextCdnTokenTest covers this exact line).
+ */
+internal fun loadErrorLine(code: Int?, type: String, dataType: Int, canceled: Boolean, uri: String): String =
+    "load_error status=${code ?: -1} type=$type dataType=$dataType canceled=$canceled uri=${HttpClient.redactUrl(uri)}"

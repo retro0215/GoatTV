@@ -52,6 +52,7 @@ import tv.own.owntv.core.profiles.whileProfileShown
 import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.core.repository.activeSourceIds
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 sealed interface EpgMessage {
     data object CreateProfile : EpgMessage
@@ -542,7 +543,7 @@ class EpgViewModel(
         if (source.type == SourceType.STALKER) {
             return channel.remoteId?.let { rid ->
                 runCatching { streamUrlResolver.resolveCatchup(source, rid, programme.startMs, programme.stopMs) }
-                    .onFailure { android.util.Log.w("EpgViewModel", "Stalker catch-up resolve failed channelId=${channel.id}", it) }
+                    .onFailure { SafeLog.w("EpgViewModel", "Stalker catch-up resolve failed channelId=${channel.id}", it) }
                     .getOrNull()
             }
         }

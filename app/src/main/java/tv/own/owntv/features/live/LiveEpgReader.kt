@@ -18,6 +18,7 @@ import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.parser.XtEpgEntry
 import tv.own.owntv.core.parser.XtreamClient
 import tv.own.owntv.core.stalker.StreamUrlResolver
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Archive window assumed when the playlist doesn't say how many days it keeps. One shared value:
  *  the catch-up picker used to assume 1 day while live rewind assumed 7, so the same channel
@@ -313,7 +314,7 @@ internal class LiveEpgReader(
                 // how long a keystroke takes to produce a list, not whether it janks the UI.
                 if (tv.own.owntv.BuildConfig.DEV_TOOLS) {
                     val done = android.os.SystemClock.elapsedRealtime()
-                    Log.i(
+                    SafeLog.i(
                         PERF_TAG,
                         "epg_picker scanned=${all.size} ranked=${ranked.size} " +
                             "queryMs=${fetchedAt - startedAt} rankMs=${done - fetchedAt} totalMs=${done - startedAt}",

@@ -1,6 +1,5 @@
 package tv.own.owntv.features.tutorials
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -11,6 +10,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Outcome of one catalog request. */
 sealed interface VideoTutorialsFetch {
@@ -53,15 +53,15 @@ class VideoTutorialsApi(sharedClient: OkHttpClient) {
         try {
             http.newCall(request).execute().use { response ->
                 interpret(response.code, response.body.string())
-                    .also { if (it is VideoTutorialsFetch.Failure) Log.w(TAG, "catalog → ${it.reason} (HTTP ${response.code})") }
+                    .also { if (it is VideoTutorialsFetch.Failure) SafeLog.w(TAG, "catalog → ${it.reason} (HTTP ${response.code})") }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            Log.w(TAG, "catalog request failed: ${e.javaClass.simpleName}")
+            SafeLog.w(TAG, "catalog request failed: ${e.javaClass.simpleName}")
             VideoTutorialsFetch.Failure(VideoTutorialsFetch.Reason.NETWORK)
         } catch (e: RuntimeException) {
-            Log.w(TAG, "catalog request error: ${e.javaClass.simpleName}")
+            SafeLog.w(TAG, "catalog request error: ${e.javaClass.simpleName}")
             VideoTutorialsFetch.Failure(VideoTutorialsFetch.Reason.NETWORK)
         }
     }

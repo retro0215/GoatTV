@@ -2,10 +2,10 @@ package tv.own.owntv.core.sync.work
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import tv.own.owntv.core.sync.ImportFinalizer
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class ContentIndexWorker(
     context: Context,
@@ -16,9 +16,9 @@ class ContentIndexWorker(
     override suspend fun doWork(): Result {
         val reason = inputData.getString(KEY_REASON) ?: "unknown"
         val startedAt = SystemClock.elapsedRealtime()
-        Log.i(TAG, "Starting content index build reason=$reason")
+        SafeLog.i(TAG, "Starting content index build reason=$reason")
         importFinalizer.ensureContentIndexes()
-        Log.i(TAG, "Content index build finished reason=$reason ms=${SystemClock.elapsedRealtime() - startedAt}")
+        SafeLog.i(TAG, "Content index build finished reason=$reason ms=${SystemClock.elapsedRealtime() - startedAt}")
         return Result.success()
     }
 

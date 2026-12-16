@@ -1,7 +1,6 @@
 package tv.own.owntv.features.shell
 
 import android.os.SystemClock
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.ExistingWorkPolicy
@@ -39,6 +38,7 @@ import tv.own.owntv.ui.theme.FontCustomization
 import tv.own.owntv.ui.theme.ThemeMode
 import tv.own.owntv.ui.theme.UiFontScale
 import tv.own.owntv.ui.theme.UiZoom
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Top-level navigation destinations rendered in the Layer-1 sidebar. */
 enum class MainSection(@param:androidx.annotation.StringRes val labelRes: Int) {
@@ -178,7 +178,7 @@ class ShellViewModel(
             settings.activeProfileId
                 .distinctUntilChanged()
                 .collect { pid ->
-                    Log.d(TAG, "activeProfileChanged profile=$pid androidTvHomeEnabled=${settings.androidTvHomeEnabled.first()}")
+                    SafeLog.d(TAG, "activeProfileChanged profile=$pid androidTvHomeEnabled=${settings.androidTvHomeEnabled.first()}")
                     if (pid >= 0 && settings.androidTvHomeEnabled.first()) {
                         runCatching { launcherIntegrationRepository.refreshProfile(pid, allowBrowsableRequest = true) }
                     }
@@ -223,7 +223,7 @@ class ShellViewModel(
                     val mode = playlistModes[source.id] ?: PlaylistAutoRefresh.OFF
                     if (tv.own.owntv.core.sync.PlaylistAutoRefreshPolicy.isDue(mode, source.lastSyncAt, nowMs, includeStartup)) {
                         val counts = importFinalizer.contentCounts(source.id)
-                        Log.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — enqueuing")
+                        SafeLog.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — enqueuing")
                         catalogSyncScheduler.enqueueSync(
                             source.id,
                             reason = "auto_refresh",
@@ -233,7 +233,7 @@ class ShellViewModel(
                         )
                     } else if (mode == PlaylistAutoRefresh.STARTUP && includeStartup) {
                         // First login: the setup wizard's import finished moments ago in this same session.
-                        Log.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping")
+                        SafeLog.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping")
                     }
                 }
             }
@@ -266,7 +266,7 @@ class ShellViewModel(
             val sources = epgSourceStore.getAll().filter { (it.lastSyncAt ?: 0L) > 0L }
             for (src in sources) {
                 if (epgDao.countForSources(listOf(src.id)) > 0) continue
-                Log.i(TAG, "epgRefill sourceId=${src.id} — synced before but guide is empty, re-fetching")
+                SafeLog.i(TAG, "epgRefill sourceId=${src.id} — synced before but guide is empty, re-fetching")
                 epgSyncScheduler.enqueueSync(
                     src.id,
                     reason = "migration_refill",
@@ -274,7 +274,7 @@ class ShellViewModel(
                     policy = ExistingWorkPolicy.KEEP,
                 )
             }
-        }.onFailure { Log.w(TAG, "epgRefill check failed", it) }
+        }.onFailure { SafeLog.w(TAG, "epgRefill check failed", it) }
         // Marked regardless: a failed check must not retry on every launch forever, and a failed
         // *sync* is already retried by the scheduler's own policy.
         settings.markEpgRefillChecked()

@@ -654,30 +654,45 @@
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}$mask/$mask/${it.groupValues[2]}
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}$mask@
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}${it.groupValues[2]}$mask
-1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}=$mask
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}=$mask
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	&
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?<![A-Za-z0-9_\\-+%~=])(?=[A-Za-z0-9_\\-+%~=]*[0-9])(?=[A-Za-z0-9_\\-+%~=]*[A-Za-z])
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(://[^/\\s]+/(?:live|movie|movies|series|vod|timeshift)/)$STOP+/$STOP+/
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(://[^/\\s]+/)$STOP+/$STOP+/(\\d+(?:\\.[a-z0-9]{2,5})?)(?=$|[\\s?#&"'<>)\\],;])
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[\\-:]){5}[0-9a-f]{2}(?![0-9a-f:])
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![A-Za-z0-9_\\-])(policy|signature|key-pair-id|hdnts|hdnea|hdntl|__token__|st|e|exp|expires|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![A-Za-z0-9_])(username|user|login|password|passwd|pass|pwd|token|access_token|auth_token|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)([a-z][a-z0-9+.\\-]*://)[^/\\s@]+@
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b(authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-api-key|apikey|x-owntv-client)(\\s*[=:]\\s*)[^\\r\\n]+
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=\\-]{6,}
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b[a-z][a-z0-9+.\\-]*://[^\\s"'<>\\\\]+
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	.,;:!)]}
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	://
 2	log	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	<-
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	=
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	BEARER
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	HEADERS
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	JWT
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	MAC_ADDRESS
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	OPAQUE_RUN
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	PARAMS
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	SIGNED_PARAMS
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	URL
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	USERINFO
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	XTREAM_SHORT
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	XTREAM_TYPED
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[A-Za-z0-9_\\-+%~=]{$OPAQUE_RUN_MIN,}
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[^/\\s?#&"'<>]
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[diagnostic text withheld: redaction unavailable]
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	\\beyJ[A-Za-z0-9_\\-]{4,}\\.[A-Za-z0-9_\\-]{4,}\\.[A-Za-z0-9_\\-]{4,}
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	^(.+?)(\\.[A-Za-z0-9]{1,5})$
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	hmac|sign|signed|secure|securetoken|auth_key|authkey|tokenhash|token_hash|md5|wmsauthsign|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	installation_id|client_id|clientid)=([^&\\s"'#<>]+)
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	jwt|mac|sn|serial|device_id|data|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	pairing_code|pairingcode|qr_token|qrtoken|user_id|userid|session_id|tv_session_id|p_tv_session_id|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	play_token|refresh_token|id_token|auth|key|api_key|apikey|signature|sig|hash|session|sessionid|
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	tk|pltoken|playtoken|stoken|vtoken|utoken|dtoken)=([^&\\s"'#<>]+)
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	wowzatoken[a-z]*|nimblesessionid|flussonic[a-z_]*|x-amz-[a-z\\-]+|x-goog-[a-z\\-]+|skoid|sktid|
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	•••
 1	uri	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	/
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	Accept-Encoding
@@ -685,6 +700,21 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	identity
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	ping.bin
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	speedtest.bin
+2	empty	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	\0
+1	file-path	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	${Environment.DIRECTORY_DOWNLOADS}/
+1	sql	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?
+1	file-path	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	.sanitize.tmp
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	DiagSanitizer
+1	compiler	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	InlinedApi
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	OwnTV-diag-sanitize
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	TIMEOUT
+1	preference-key	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	owntv_diagnostics_sanitizer
+1	preference-key	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	sanitized_rules_version
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	stored diagnostics re-redacted (rules v$RULES_VERSION): $counts done=$privateDone
+1	assertion	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	too large or no rules
+1	assertion	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	unreadable
+1	assertion	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	unwritable
+1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	wt
 1	protocol	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	Content-Range
 1	log	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	download ended short id=$id bytes=$size of $total
 1	log	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	download range mismatch id=$id asked=$existing got=$start
@@ -2520,6 +2550,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoderName=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	encoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_error status=${code ?: -1} type=$type dataType=$dataType canceled=$canceled uri=${HttpClient.redactUrl(uri)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	output=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	outputEncoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
@@ -2687,6 +2718,7 @@
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
 1	empty	app/src/main/java/tv/own/owntv/player/PlaybackEngine.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	--- playback session: keep-awake and reconnects (most recent) ---
+1	compiler	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	DEPRECATION
 3	empty	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	${stamp.format(Date())} $safe
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	(handoff grace ${HANDOFF_GRACE_MS / 1000} s)

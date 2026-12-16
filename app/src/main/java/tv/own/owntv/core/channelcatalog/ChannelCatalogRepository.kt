@@ -17,6 +17,7 @@ import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.metadata.OwnTVClientId
 import tv.own.owntv.rooms.BrandResolver
 import tv.own.owntv.rooms.SupabaseClientProvider
+import tv.own.owntv.core.diagnostics.SafeLog
 
 @Serializable
 data class CatalogChannelDto(
@@ -45,7 +46,7 @@ class ChannelCatalogRepository(
 
     suspend fun syncSourceCatalog(source: SourceEntity) {
         if (tv.own.owntv.core.isolation.IsolatedTestBuild.active) {
-            Log.i("ChannelCatalog", "Catalog upload skipped: ${tv.own.owntv.core.isolation.IsolatedTestBuild.REFUSED}")
+            SafeLog.i("ChannelCatalog", "Catalog upload skipped: ${tv.own.owntv.core.isolation.IsolatedTestBuild.REFUSED}")
             return
         }
         val typeStr = when (source.type) {
@@ -53,7 +54,7 @@ class ChannelCatalogRepository(
             SourceType.M3U -> "M3U"
             SourceType.STALKER -> "STALKER"
             else -> {
-                Log.d("ChannelCatalog", "Skipping unsupported source type: ${source.type}")
+                SafeLog.d("ChannelCatalog", "Skipping unsupported source type: ${source.type}")
                 return
             }
         }
@@ -109,7 +110,7 @@ class ChannelCatalogRepository(
             val success = runCatching {
                 okHttpClient.newCall(request).execute().use { response ->
                     val code = response.code
-                    Log.d("ChannelCatalog", "Batch ${index + 1}/${batches.size} submitted for brand=$brandId type=$typeStr size=${batch.size} status=$code") // SEC-004: no client id
+                    SafeLog.d("ChannelCatalog", "Batch ${index + 1}/${batches.size} submitted for brand=$brandId type=$typeStr size=${batch.size} status=$code") // SEC-004: no client id
                     if (code == 429) {
                         Log.w("ChannelCatalog", "Rate limited (429). Stopping remaining batches for this sync.")
                         false

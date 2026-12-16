@@ -4,10 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.util.Log
 import androidx.core.content.edit
 import okhttp3.OkHttpClient
 import tv.own.owntv.BuildConfig
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Independent switches for the device-side Sports layer. Build gates (BuildConfig, generated from
@@ -100,7 +100,7 @@ class SportsFeedSwitchActivity : Activity() {
         val hybrid = if (i?.hasExtra("hybrid") == true) i.getBooleanExtra("hybrid", true) else null
         val match = if (i?.hasExtra("match") == true) i.getBooleanExtra("match", true) else null
         SportsFeedSwitch(applicationContext).set(overlay, hybrid, match)
-        Log.i(TAG, "switch overlay=" + SportsFeedFlags.overlay() + " hybrid=" + SportsFeedFlags.hybrid() + " match=" + SportsFeedFlags.channelMatch())
+        SafeLog.i(TAG, "switch overlay=" + SportsFeedFlags.overlay() + " hybrid=" + SportsFeedFlags.hybrid() + " match=" + SportsFeedFlags.channelMatch())
         finish()
     }
 

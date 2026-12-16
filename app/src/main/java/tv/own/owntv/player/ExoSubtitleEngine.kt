@@ -24,6 +24,7 @@ import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.drm.toMediaDrmConfiguration
 import tv.own.owntv.core.network.StreamHeaders
 import java.util.Locale
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * ExoPlayer (Media3) used **only** for the one case mpv's direct path can't handle: a VOD with an
@@ -143,7 +144,7 @@ class ExoSubtitleEngine(
     @Volatile private var audioOnly = false
     private val noVideoTimeout = Runnable {
         if (!firstFrameSeen && hasVideoTrack && !audioOnly) {
-            android.util.Log.w(
+            SafeLog.w(
                 TAG,
                 "no video frame after ${noVideoTimeoutMs()}ms — falling back " +
                     "(decodedDrops=${currentDroppedFrames(player) - dropsBaseline} format=${player?.videoFormat?.sampleMimeType})",
@@ -178,7 +179,7 @@ class ExoSubtitleEngine(
         if (softwarePreferred) return false
         val height = player?.videoFormat?.height ?: 0
         if (height > 1080) {
-            android.util.Log.i(TAG, "software rescue declined: ${height}p is above the software-decode ceiling")
+            SafeLog.i(TAG, "software rescue declined: ${height}p is above the software-decode ceiling")
             return false
         }
         return true
@@ -208,7 +209,7 @@ class ExoSubtitleEngine(
             // `softwarePreferred` is what this engine ASKED for; [DecoderNames] is what it got. Decoder
             // fallback can put a software decoder behind a hardware request without reporting anything.
             val hardware = DecoderNames.isHardware(decoderName)
-            android.util.Log.i(
+            SafeLog.i(
                 TAG,
                 "video decoder: $decoderName (init ${initializationDurationMs}ms, " +
                     "${when (hardware) { true -> "hardware"; false -> "software"; null -> "kind unknown" }}" +
@@ -222,7 +223,7 @@ class ExoSubtitleEngine(
             format: androidx.media3.common.Format,
             decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
         ) {
-            android.util.Log.i(TAG, "video input format: ${format.sampleMimeType} ${format.width}x${format.height} fps=${format.frameRate}")
+            SafeLog.i(TAG, "video input format: ${format.sampleMimeType} ${format.width}x${format.height} fps=${format.frameRate}")
         }
     }
 
@@ -288,7 +289,7 @@ class ExoSubtitleEngine(
             // and mpv (with its own retry ladder and different HTTP stack) is the better next step.
             val url = currentUrl
             if (error.errorCode in DECODE_ERROR_CODES && softwareRungAvailable() && url != null) {
-                android.util.Log.w(TAG, "software rescue: ${error.errorCodeName} on the hardware decoder, restarting in software decode")
+                SafeLog.w(TAG, "software rescue: ${error.errorCodeName} on the hardware decoder, restarting in software decode")
                 onSoftwareRescue?.invoke(url, isArchiveItem)
                 return
             }
@@ -377,7 +378,7 @@ class ExoSubtitleEngine(
         // cached player built before the session latched to stereo would keep the sink that failed.
         val wantStereo = !AudioOutputPolicy.allowsMultichannel(surroundMode)
         if (player != null && (builtForSoftware != softwarePreferred || builtForStereo != wantStereo)) {
-            android.util.Log.i(TAG, "rebuilding ExoPlayer for ${if (softwarePreferred) "software" else "hardware"} decode, ${if (wantStereo) "stereo" else "device"} audio")
+            SafeLog.i(TAG, "rebuilding ExoPlayer for ${if (softwarePreferred) "software" else "hardware"} decode, ${if (wantStereo) "stereo" else "device"} audio")
             player?.release()
             boost.release() // bound to the outgoing player's audio session
             player = null
@@ -661,7 +662,7 @@ class ExoSubtitleEngine(
 
     private fun applyVideoTrackDisabled(disabled: Boolean) {
         val p = player ?: return
-        android.util.Log.i(TAG, "audio mode: video track ${if (disabled) "off" else "back on"}")
+        SafeLog.i(TAG, "audio mode: video track ${if (disabled) "off" else "back on"}")
         runCatching {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, disabled)
@@ -703,7 +704,7 @@ class ExoSubtitleEngine(
         boost.apply(player?.audioSessionId ?: C.AUDIO_SESSION_ID_UNSET, percent)
     }
 
-    private val boost = VolumeBoost { android.util.Log.i(TAG, it) }
+    private val boost = VolumeBoost { SafeLog.i(TAG, it) }
 
     /** Called on a ~0.5s tick by [OwnTVPlayer] while active, so the HUD scrubber advances. */
     fun emitPositionDuration() {
@@ -758,7 +759,7 @@ class ExoSubtitleEngine(
         // for them. Format details identify a switch that changes encoding, channel count or rate —
         // the three things that force the sink to be torn down and re-created rather than reused.
         val f = runCatching { sel.group.getFormat(sel.trackIndex) }.getOrNull()
-        android.util.Log.i(
+        SafeLog.i(
             TAG,
             "audio track -> id=$id lang=${f?.language} " +
                 "codec=${f?.sampleMimeType} ch=${f?.channelCount} rate=${f?.sampleRate}",
@@ -953,7 +954,7 @@ class ExoSubtitleEngine(
             ?: pendingSubLang?.let { lang -> textTracks.firstOrNull { it.lang.equals(lang, ignoreCase = true) } }
             ?: textTracks.singleOrNull()
         if (target == null) {
-            android.util.Log.w(TAG, "no text track matches the picked subtitle (index=$pendingSubTypeIndex lang=$pendingSubLang) — leaving subtitles off")
+            SafeLog.w(TAG, "no text track matches the picked subtitle (index=$pendingSubTypeIndex lang=$pendingSubLang) — leaving subtitles off")
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
@@ -1090,7 +1091,7 @@ class ExoSubtitleEngine(
             Player.STATE_READY -> "READY"; Player.STATE_ENDED -> "ENDED"; else -> "UNKNOWN"
         }
 
-        android.util.Log.i("EXO_AUDIO_DIAG",
+        SafeLog.i("EXO_AUDIO_DIAG",
             "event=$event " +
             "engine=ExoSubtitle " +
             "audioMimeType=${format?.sampleMimeType ?: "null"} " +

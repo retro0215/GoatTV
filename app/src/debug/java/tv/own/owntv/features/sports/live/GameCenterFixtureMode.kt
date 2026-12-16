@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * DEBUG BUILDS ONLY. Game Center fixture mode for physical inspection on a TV:
@@ -36,7 +37,7 @@ class GameCenterFixturesActivity : Activity() {
         super.onCreate(savedInstanceState)
         val enabled = intent?.getBooleanExtra("enabled", true) ?: true
         GameCenterFixturePrefs.setEnabled(this, enabled)
-        android.util.Log.i("SportsGameCenter", "fixture mode " + (if (enabled) "ON" else "OFF"))
+        SafeLog.i("SportsGameCenter", "fixture mode " + (if (enabled) "ON" else "OFF"))
         finish()
     }
 }

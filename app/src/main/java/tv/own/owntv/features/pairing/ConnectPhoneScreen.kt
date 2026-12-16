@@ -178,7 +178,7 @@ fun ConnectPhoneScreen(
                         val qrBitmap = remember(state.info.qrToken) {
                             val url = state.info.qrUrl()
                             // SEC-004: never the pairing code itself (a live secret any app with log access could read).
-                            Log.d("ConnectPhone", "QR_DEBUG: tokenValid=${state.info.qrToken.isNotBlank()}, codePresent=${state.info.pairingCode.isNotBlank()}")
+                            SafeLog.d("ConnectPhone", "QR_DEBUG: tokenValid=${state.info.qrToken.isNotBlank()}, codePresent=${state.info.pairingCode.isNotBlank()}")
                             CompanionLink.renderQr(url, sizePx = 512)
                         }
 

@@ -1,7 +1,6 @@
 package tv.own.owntv.core.companion
 
 import android.content.Context
-import android.util.Log
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -20,6 +19,7 @@ import tv.own.owntv.R
 import tv.own.owntv.core.i18n.AppLocale
 import tv.own.owntv.core.i18n.LocaleStore
 import tv.own.owntv.core.model.SourceType
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Tiny embedded HTTP listener behind the Remote add-source flow. It serves a mobile-friendly,
@@ -152,13 +152,13 @@ class CompanionHttpServer(
                 val client = try {
                     socket.accept()
                 } catch (e: IOException) {
-                    if (running.get()) Log.w(TAG, "Companion accept failed", e)
+                    if (running.get()) SafeLog.w(TAG, "Companion accept failed", e)
                     break
                 }
                 // C3: shed rather than queue. A queued connection still holds a socket and would be
                 // served long after the client gave up; closing it immediately keeps the cap honest.
                 if (!inFlight.tryAcquire()) {
-                    Log.w(TAG, "Companion connection refused — $MAX_IN_FLIGHT already in flight")
+                    SafeLog.w(TAG, "Companion connection refused — $MAX_IN_FLIGHT already in flight")
                     runCatching { client.close() }
                     continue
                 }
@@ -378,7 +378,7 @@ class CompanionHttpServer(
         val attempts = failedPins.incrementAndGet()
         kotlinx.coroutines.delay(FAILED_PIN_DELAY_MS)
         if (attempts < MAX_PIN_ATTEMPTS) return false
-        Log.w(TAG, "Companion link locked after $attempts incorrect PIN attempts")
+        SafeLog.w(TAG, "Companion link locked after $attempts incorrect PIN attempts")
         onLocked()
         stop()
         return true

@@ -22,6 +22,7 @@ import tv.own.owntv.BuildConfig
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * In-app updates straight from GitHub Releases: checks the repo's latest release, compares its tag
@@ -158,7 +159,7 @@ class UpdateManager(
                 if (ReleaseSelection.isNewer(info.version, currentVersion)) _state.value = State.Available(info)
                 else _state.value = State.UpToDate
             }.onFailure { error ->
-                Log.w(TAG, "update check failed: ${error.message}", error)
+                SafeLog.w(TAG, "update check failed: ${error.message}", error)
                 _state.value = State.Failed(failureFor(error, checking = true))
             }
         }
@@ -195,7 +196,7 @@ class UpdateManager(
                     // main thread: this scope is Dispatchers.IO).
                     verify = {
                         ApkVerifier.verifyPackage(facts.archive(part), facts.installed(), ApkVerifier.Expected(info.version, info.sizeBytes, info.sha256))
-                            ?.also { Log.w(TAG, "update refused before install: $it") }
+                            ?.also { SafeLog.w(TAG, "update refused before install: $it") }
                     },
                     finalize = {
                         if (!part.renameTo(out)) {
@@ -207,7 +208,7 @@ class UpdateManager(
                 )
                 _state.value = State.Available(info) // dialog stays sane if the user cancels install
             }.onFailure { error ->
-                Log.w(TAG, "update download failed: ${error.message}", error)
+                SafeLog.w(TAG, "update download failed: ${error.message}", error)
                 // A failed or cancelled download leaves no partial file. A complete APK whose installer failed to
                 // open is kept as a pending update; the cleanup removes it once that version is installed.
                 runCatching { part.delete() }
@@ -234,7 +235,7 @@ class UpdateManager(
     fun cleanUpDownloadedUpdates(): Int = synchronized(fileLock) {
         runCatching {
             UpdateFileCleanup.sweep(File(context.filesDir, UpdateFileCleanup.DIR), downloading, currentVersion, ::archiveVersionName)
-        }.onFailure { Log.w(TAG, "update file cleanup failed: ${it.javaClass.simpleName}") }.getOrDefault(0)
+        }.onFailure { SafeLog.w(TAG, "update file cleanup failed: ${it.javaClass.simpleName}") }.getOrDefault(0)
     }
 
     /** The versionName inside an APK file, or null when it does not parse as a package. */
@@ -301,7 +302,7 @@ class UpdateManager(
                 UpdateInstaller.Outcome.CANCELLED -> Log.i(TAG, "update install cancelled")
                 UpdateInstaller.Outcome.FAILED -> {
                     val message = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)?.takeIf { it.isNotBlank() }?.take(200)
-                    Log.w(TAG, "update install refused status=$status")
+                    SafeLog.w(TAG, "update install refused status=$status")
                     _state.value = State.Failed(Failure.InstallRejected(message), retryInfo = installingInfo)
                 }
             }

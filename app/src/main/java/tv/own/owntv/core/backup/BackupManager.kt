@@ -1,6 +1,5 @@
 package tv.own.owntv.core.backup
 
-import android.util.Log
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -19,6 +18,7 @@ import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.stalker.StalkerClient
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Phase 12 — backup & restore of the painful-to-re-enter setup: **profiles** (name/avatar/kids/PIN),
@@ -422,7 +422,7 @@ class BackupManager(
             val dest = File(backgroundsDir, "background_${System.currentTimeMillis()}.$ext")
             dest.writeBytes(asset.bytes)
             settings.setBgImagePath(dest.absolutePath)
-        }.onFailure { Log.w(TAG, "Wallpaper restore failed: ${it.message}") }
+        }.onFailure { SafeLog.w(TAG, "Wallpaper restore failed: ${it.message}") }
     }
 
     /**
@@ -599,7 +599,7 @@ class BackupManager(
             // single transaction can cover it; the marker is what makes a half-applied restore
             // visible instead of silent (the shell prompts about it at the next launch).
             settings.markRestoreStarted("${file.name} · ${sections.joinToString(", ") { it.name }}")
-            Log.i(
+            SafeLog.i(
                 TAG,
                 "Restore start file=${file.name} sections=${sections.joinToString(",") { it.name }} " +
                     "encrypted=${crypto != null} key=${key != null} profiles=${fileProfiles.length()} sources=${fileSources.length()}",
@@ -951,7 +951,7 @@ class BackupManager(
             if (localeFieldPresent) {
                 pendingLocaleTag?.let { tag -> settings.applyImportedLocale(tag) }
             }
-            Log.i(TAG, "Restore done items=$count skippedSources=$skippedSources invalidLocale=$invalidLocale")
+            SafeLog.i(TAG, "Restore done items=$count skippedSources=$skippedSources invalidLocale=$invalidLocale")
             ImportSummary(items = count, skippedSources = skippedSources, invalidLocale = invalidLocale, playlistsNeedingLogin = playlistsNeedingLogin)
         }
     }
@@ -1229,7 +1229,7 @@ class BackupManager(
      */
     internal fun sourceFrom(o: JSONObject, unseal: (Any?) -> String?): SourceEntity? {
         val type = parseSourceType(o.optString("type")) ?: run {
-            Log.w(TAG, "Restore: skipping source '${o.optString("name")}' — unknown type '${o.optString("type")}'")
+            SafeLog.w(TAG, "Restore: skipping source '${o.optString("name")}' — unknown type '${o.optString("type")}'")
             return null
         }
         return SourceEntity(

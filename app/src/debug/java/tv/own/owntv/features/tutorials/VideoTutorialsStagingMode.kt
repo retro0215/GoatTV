@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * DEBUG BUILDS ONLY. Points Settings → Video Tutorials at the staging catalog for testing:
@@ -38,7 +39,7 @@ class VideoTutorialsStagingActivity : Activity() {
         val enabled = intent?.getBooleanExtra("enabled", false) ?: false
         VideoTutorialsStagingPrefs.setEnabled(this, enabled)
         val endpoint = VideoTutorialsEndpoints.current()
-        android.util.Log.i("VideoTutorials", "staging switch " + (if (enabled) "ON" else "OFF") + "; catalog = " + endpoint.cacheScope)
+        SafeLog.i("VideoTutorials", "staging switch " + (if (enabled) "ON" else "OFF") + "; catalog = " + endpoint.cacheScope)
         finish()
     }
 }

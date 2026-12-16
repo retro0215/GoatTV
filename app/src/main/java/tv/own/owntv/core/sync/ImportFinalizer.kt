@@ -14,6 +14,7 @@ import tv.own.owntv.core.database.dao.MovieDao
 import tv.own.owntv.core.database.dao.SeriesDao
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.channelcatalog.ChannelCatalogRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Per-type counts after a playlist import, for the success breakdown. */
 data class SyncCounts(val channels: Int, val movies: Int, val series: Int, val epg: Int = 0)
@@ -33,7 +34,7 @@ class ImportFinalizer(
             val cutoff = System.currentTimeMillis() - METADATA_TTL_MS
             val cache = metadataDao.evictCacheOlderThan(cutoff)
             val matches = metadataDao.evictMatchesOlderThan(cutoff)
-            if (cache > 0 || matches > 0) Log.i(TAG, "Metadata eviction: cache=$cache matches=$matches")
+            if (cache > 0 || matches > 0) SafeLog.i(TAG, "Metadata eviction: cache=$cache matches=$matches")
         }
         if (!deferIndexes) {
             ensureContentIndexes()
@@ -43,7 +44,7 @@ class ImportFinalizer(
             runCatching {
                 channelCatalogRepository.syncSourceCatalog(source)
             }.onFailure { e ->
-                Log.w(TAG, "Channel catalog ingestion failed (best-effort): ${e.message}", e)
+                SafeLog.w(TAG, "Channel catalog ingestion failed (best-effort): ${e.message}", e)
             }
         }
         return counts
@@ -64,15 +65,15 @@ class ImportFinalizer(
             listOf("channels", "movies", "series").forEach { table ->
                 OwnTVDatabase.EXPECTED_NON_UNIQUE_INDEXES.getValue(table).forEach { w.execSQL(it) }
             }
-            Log.d(TAG, "ensureContentIndexes create indexes ms=${SystemClock.elapsedRealtime() - indexesStartedAt}")
+            SafeLog.d(TAG, "ensureContentIndexes create indexes ms=${SystemClock.elapsedRealtime() - indexesStartedAt}")
 
             val analyzeStartedAt = SystemClock.elapsedRealtime()
             bulkInsertHelper.analyzeTables("movies", "series", "channels", "categories")
-            Log.d(TAG, "ensureContentIndexes analyze ms=${SystemClock.elapsedRealtime() - analyzeStartedAt}")
+            SafeLog.d(TAG, "ensureContentIndexes analyze ms=${SystemClock.elapsedRealtime() - analyzeStartedAt}")
         }.onSuccess {
-            Log.i(TAG, "ensureContentIndexes end ms=${SystemClock.elapsedRealtime() - startedAt}")
+            SafeLog.i(TAG, "ensureContentIndexes end ms=${SystemClock.elapsedRealtime() - startedAt}")
         }.onFailure {
-            Log.w(TAG, "ensureContentIndexes failed ms=${SystemClock.elapsedRealtime() - startedAt}", it)
+            SafeLog.w(TAG, "ensureContentIndexes failed ms=${SystemClock.elapsedRealtime() - startedAt}", it)
         }
     }
 

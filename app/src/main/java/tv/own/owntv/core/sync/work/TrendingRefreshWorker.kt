@@ -1,7 +1,6 @@
 package tv.own.owntv.core.sync.work
 
 import android.content.Context
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import tv.own.owntv.core.trending.TrendingRefreshOutcome
@@ -9,6 +8,7 @@ import tv.own.owntv.core.trending.TrendingRefreshProgress
 import tv.own.owntv.core.trending.TrendingRepository
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.sync.TrendingActivityTracker
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Optional post-sync enrichment. Every outcome is successful from WorkManager's catalog perspective. */
 class TrendingRefreshWorker(
@@ -24,13 +24,13 @@ class TrendingRefreshWorker(
         val force = inputData.getBoolean(KEY_FORCE, false)
         val sourceName = sourceDao.getById(sourceId)?.name ?: "Playlist"
         activityTracker.started(sourceId, sourceName)
-        Log.i(TAG, "sourceId=$sourceId catalog sync finished; building Now Trending force=$force")
+        SafeLog.i(TAG, "sourceId=$sourceId catalog sync finished; building Now Trending force=$force")
         val outcome = runCatching {
             repository.refresh(sourceId, force = force) { progress -> reportProgress(sourceId, progress) }
         }
-            .onFailure { Log.w(TAG, "Unexpected refresh failure sourceId=$sourceId; preserving snapshot", it) }
+            .onFailure { SafeLog.w(TAG, "Unexpected refresh failure sourceId=$sourceId; preserving snapshot", it) }
             .getOrElse { repository.recordUnexpectedFailure(sourceId) }
-        Log.i(TAG, "Finished sourceId=$sourceId outcome=${outcome.diagnosticName()}")
+        SafeLog.i(TAG, "Finished sourceId=$sourceId outcome=${outcome.diagnosticName()}")
         val replaced = outcome as? TrendingRefreshOutcome.Replaced
         if (outcome == TrendingRefreshOutcome.SkippedProviderMode || outcome == TrendingRefreshOutcome.SkippedHidden) {
             activityTracker.dismiss(sourceId)
@@ -100,7 +100,7 @@ class TrendingRefreshWorker(
                 finalItems = progress.itemCount,
             )
         }
-        Log.i(TAG, "sourceId=$sourceId ${progress.diagnosticText()}")
+        SafeLog.i(TAG, "sourceId=$sourceId ${progress.diagnosticText()}")
     }
 
     companion object {

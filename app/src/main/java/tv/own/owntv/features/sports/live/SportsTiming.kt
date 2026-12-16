@@ -1,6 +1,7 @@
 package tv.own.owntv.features.sports.live
 
 import android.util.Log
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Counts-only timing lines for Sports loading measurements (tag `SportsTiming`): when Sports came on screen, each
@@ -24,7 +25,7 @@ internal object SportsTiming {
         matchDays: List<java.time.LocalDate>? = null, soccer: Boolean = false, lookAhead: Boolean = false,
     ) {
         if (!on()) return
-        Log.i(TAG, scoreboardLine(league, day, code, games, cardDays, cardLeague, matchDays, soccer, lookAhead))
+        SafeLog.i(TAG, scoreboardLine(league, day, code, games, cardDays, cardLeague, matchDays, soccer, lookAhead))
     }
 
     /**
@@ -43,14 +44,14 @@ internal object SportsTiming {
 
     /** An unverified ESPN league code was answered 400 / 404: that league is not asked for a while. */
     fun unsupported(league: String, code: Int) {
-        if (on()) Log.i(TAG, "scoreboard league=$league unsupported code=$code")
+        if (on()) SafeLog.i(TAG, "scoreboard league=$league unsupported code=$code")
     }
 
     /** One Sports backend request (path without query, status or null on failure, body size): traffic estimates. */
     fun backend(path: String, code: Int?, bytes: Int, ms: Long) {
         if (!on()) return
         val p = path.substringBefore('?')
-        Log.i(TAG, "backend path=$p code=${code ?: -1} bytes=$bytes ms=$ms")
+        SafeLog.i(TAG, "backend path=$p code=${code ?: -1} bytes=$bytes ms=$ms")
     }
 
     /**
@@ -58,17 +59,17 @@ internal object SportsTiming {
      * with counts, priorities and timings only (no teams, ids or channel names).
      */
     fun match(line: String) {
-        if (on()) Log.i("SportsMatch", line)
+        if (on()) SafeLog.i("SportsMatch", line)
     }
 
     /** The device-feed grant started or ended at a backend answer ([withheld]: by the GoatTV Test switch). */
     fun grant(on: Boolean, withheld: Boolean) {
-        if (on()) Log.i(TAG, if (on) "grant on" else if (withheld) "grant off withheld" else "grant off")
+        if (on()) SafeLog.i(TAG, if (on) "grant on" else if (withheld) "grant off withheld" else "grant off")
     }
 
     /** Device answers applied to the screen between backend refreshes (count of changed events). */
     fun applied(events: Int) {
-        if (on()) Log.i(TAG, "applied events=$events")
+        if (on()) SafeLog.i(TAG, "applied events=$events")
     }
 
     fun slate(state: SportsLiveState) {
@@ -77,7 +78,7 @@ internal object SportsTiming {
         val line = summarize(slate.eventsById.values)
         if (line == lastSlate) return
         lastSlate = line
-        Log.i(TAG, "slate $line")
+        SafeLog.i(TAG, "slate $line")
     }
 
     /** Per league: live/final/scored counts, only leagues the device feed supports, sorted (stable comparison). */

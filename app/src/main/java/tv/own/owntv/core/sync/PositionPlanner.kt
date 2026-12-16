@@ -1,11 +1,11 @@
 package tv.own.owntv.core.sync
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import tv.own.owntv.core.database.WalGuard
 import tv.own.owntv.core.database.dao.SortOrderMove
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Phase 10O: one sync phase's provider order, collected while the rows stream in and written once at the end.
@@ -98,10 +98,10 @@ internal class PositionPlanner(private val label: String) {
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException || !WalGuard.isStorageFailure(e)) throw e
             complete = false
-            Log.w(TAG, "$label positions stopped for storage after $written of ${moves.size}; the stored order stays valid", e)
+            SafeLog.w(TAG, "$label positions stopped for storage after $written of ${moves.size}; the stored order stays valid", e)
         }
         val result = Result(size, plan.kept, written, plan.renumbered, complete, SystemClock.elapsedRealtime() - startedAt)
-        Log.i(TAG, "$label positions rows=${result.rows} kept=${result.kept} written=${result.written} renumbered=${result.renumbered} complete=$complete ms=${result.ms}")
+        SafeLog.i(TAG, "$label positions rows=${result.rows} kept=${result.kept} written=${result.written} renumbered=${result.renumbered} complete=$complete ms=${result.ms}")
         return result
     }
 

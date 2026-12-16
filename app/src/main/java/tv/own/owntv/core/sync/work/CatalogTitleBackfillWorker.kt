@@ -2,11 +2,11 @@ package tv.own.owntv.core.sync.work
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import tv.own.owntv.core.catalog.versions.CatalogTitleBackfill
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Runs [CatalogTitleBackfill] in the background — enqueued once per app start (unique work, KEEP).
@@ -23,12 +23,12 @@ class CatalogTitleBackfillWorker(
         val startedAt = SystemClock.elapsedRealtime()
         return try {
             val report = backfill.run()
-            Log.i(TAG, "done scanned=${report.scanned} written=${report.written} fullPass=${report.fullPass} ms=${SystemClock.elapsedRealtime() - startedAt}")
+            SafeLog.i(TAG, "done scanned=${report.scanned} written=${report.written} fullPass=${report.fullPass} ms=${SystemClock.elapsedRealtime() - startedAt}")
             Result.success()
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Log.w(TAG, "backfill failed; it runs again on the next start", e)
+            SafeLog.w(TAG, "backfill failed; it runs again on the next start", e)
             Result.success()
         }
     }

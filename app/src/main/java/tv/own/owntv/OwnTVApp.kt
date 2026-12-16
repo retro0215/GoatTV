@@ -86,8 +86,12 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         tv.own.owntv.core.diagnostics.RedactingMedia3Logger.install()
         // If a redaction rule can't compile on this device's regex engine, diagnostics are withheld (never raw).
         tv.own.owntv.core.diagnostics.SensitiveText.unavailableRule?.let {
+            // Raw Log on purpose: SafeLog would withhold this very line when the rules don't compile.
             android.util.Log.e("SensitiveText", "redaction rule $it does not compile here; diagnostic text is withheld")
         }
+        // 4.6.6: diagnostics older builds stored (on customer devices too) can hold a CDN session token the old rules
+        // missed. Re-redact them once, on a low-priority background thread a few seconds after start.
+        tv.own.owntv.core.diagnostics.StoredDiagnosticsSanitizer.startOnce(this)
 
         // Pushwoosh initialization (flavor-isolated via source sets). Never in the isolated test APK,
         // which does not even carry the Pushwoosh/Firebase libraries.

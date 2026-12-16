@@ -82,6 +82,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import tv.own.owntv.ui.theme.Dimens
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.*
+import tv.own.owntv.core.diagnostics.SafeLog
 
 enum class MultiscreenModal { NONE, ACTION_MENU, CHANNEL_PICKER, FULLSCREEN_HUD }
 
@@ -95,7 +96,7 @@ private fun buildMultiscreenLoadControl(context: Context): DefaultLoadControl {
     // PERF-002: the constrained buffers follow the device's memory class, not only the onn's model name.
     val b = MultiscreenBufferPolicy.forDevice(context)
 
-    android.util.Log.d("MultiscreenDiag", "Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}")
+    SafeLog.d("MultiscreenDiag", "Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}")
 
     return DefaultLoadControl.Builder()
         .setBufferDurationsMs(
@@ -848,7 +849,7 @@ private fun MultiscreenTile(
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
                     val format = player.videoFormat
-                    android.util.Log.d("MultiscreenDiag", "TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}")
+                    SafeLog.d("MultiscreenDiag", "TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}")
                 }
             }
         }
@@ -860,7 +861,7 @@ private fun MultiscreenTile(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long
             ) {
-                android.util.Log.d("MultiscreenDiag", "TILE_DECODER channelId=${channel.id} name=${channel.name} decoder=$decoderName")
+                SafeLog.d("MultiscreenDiag", "TILE_DECODER channelId=${channel.id} name=${channel.name} decoder=$decoderName")
             }
 
             override fun onDroppedVideoFrames(
@@ -869,7 +870,7 @@ private fun MultiscreenTile(
                 elapsedMs: Long
             ) {
                 if (droppedFrames > 5) {
-                    android.util.Log.w("MultiscreenDiag", "TILE_DROPPED channelId=${channel.id} name=${channel.name} dropped=$droppedFrames over ${elapsedMs}ms")
+                    SafeLog.w("MultiscreenDiag", "TILE_DROPPED channelId=${channel.id} name=${channel.name} dropped=$droppedFrames over ${elapsedMs}ms")
                 }
             }
         }

@@ -51,7 +51,10 @@ class SensitiveTextIcuSyntaxTest {
         assertTrue(SensitiveText.available)
         assertNull(SensitiveText.unavailableRule)
         assertEquals(
-            listOf("HEADERS", "BEARER", "JWT", "USERINFO", "XTREAM_TYPED", "XTREAM_SHORT", "PARAMS", "MAC_ADDRESS"),
+            listOf(
+                "HEADERS", "BEARER", "JWT", "USERINFO", "XTREAM_TYPED", "XTREAM_SHORT", "PARAMS", "SIGNED_PARAMS", "URL",
+                "OPAQUE_RUN", "MAC_ADDRESS",
+            ),
             SensitiveText.PATTERNS.map { it.first },
         )
     }

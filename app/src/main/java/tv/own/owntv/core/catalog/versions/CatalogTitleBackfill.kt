@@ -1,8 +1,8 @@
 package tv.own.owntv.core.catalog.versions
 
-import android.util.Log
 import tv.own.owntv.core.catalog.ProviderCatalogMetadata
 import tv.own.owntv.core.catalog.ProviderCatalogMetadataParser
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** One table's rows as the backfill pages and rewrites them (movies or series). */
 interface TitleRowStore {
@@ -62,7 +62,7 @@ class CatalogTitleBackfill(
                 after = page.last().id
                 if (page.size < pageSize) break
             }
-            Log.i(TAG, "${store.label}: scanned=$scanned written=$written fullPass=$fullPass")
+            SafeLog.i(TAG, "${store.label}: scanned=$scanned written=$written fullPass=$fullPass")
         }
         if (fullPass) versions.write(currentVersion)
         return Report(scanned, written, fullPass)

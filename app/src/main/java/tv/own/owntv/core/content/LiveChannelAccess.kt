@@ -31,6 +31,7 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Which live channels the active profile may see and play — Live TV's rules, shared by every surface that
@@ -134,7 +135,7 @@ class LiveChannelAccessReader(
         )
     }.catch { e ->
         if (e is CancellationException) throw e
-        android.util.Log.w(TAG, "live channel rules unavailable — failing closed", e)
+        SafeLog.w(TAG, "live channel rules unavailable — failing closed", e)
         emit(null)
     }
 

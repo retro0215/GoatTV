@@ -1,6 +1,5 @@
 package tv.own.owntv.features.sports.live
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import tv.own.owntv.BuildConfig
 import androidx.lifecycle.viewModelScope
@@ -16,6 +15,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Event side of the Sports screen. The channel rows keep their own [tv.own.owntv.features.sports.SportsViewModel];
@@ -135,7 +135,7 @@ class SportsEventsViewModel(
         if (BuildConfig.DEBUG) {
             // Counts only (no URLs, no credentials): how backend matches fare on this device.
             val reasons = resolution.rejected.groupingBy { it.reason }.eachCount()
-            Log.d(TAG, "event=${event.id} refs=${refs.size} accepted=${resolution.accepted.size} rejected=$reasons")
+            SafeLog.d(TAG, "event=${event.id} refs=${refs.size} accepted=${resolution.accepted.size} rejected=$reasons")
         }
         return resolution.accepted
     }

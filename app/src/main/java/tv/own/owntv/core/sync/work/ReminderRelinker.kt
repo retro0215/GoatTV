@@ -1,12 +1,12 @@
 package tv.own.owntv.core.sync.work
 
-import android.util.Log
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ReminderDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.ReminderEntity
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.sync.M3uSyncer
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Keeps reminders attached to their channel across a playlist refresh. Channel rows are rewritten on
@@ -59,11 +59,11 @@ class ReminderRelinker(
         val outcomes = LinkedHashMap<Long, Outcome>()
         for (snap in snapshots) {
             val outcome = runCatching { relinkOne(sourceId, sourceType, snap) }
-                .onFailure { Log.w(TAG, "reminder relink failed id=${snap.reminderId} sourceId=$sourceId", it) }
+                .onFailure { SafeLog.w(TAG, "reminder relink failed id=${snap.reminderId} sourceId=$sourceId", it) }
                 .getOrDefault(Outcome.MISSING)
             outcomes[snap.reminderId] = outcome
             if (outcome != Outcome.UNCHANGED) {
-                Log.i(TAG, "reminder relink id=${snap.reminderId} sourceId=$sourceId outcome=$outcome" +
+                SafeLog.i(TAG, "reminder relink id=${snap.reminderId} sourceId=$sourceId outcome=$outcome" +
                     (snap.unsafeReason?.let { " reason=$it" } ?: ""))
             }
         }
@@ -113,10 +113,10 @@ class ReminderRelinker(
     suspend fun safeTuneChannelId(event: ReminderEntity): Long? {
         val reminder = reminderDao.getById(event.id) ?: event
         val channel: ChannelEntity = channelDao.getById(reminder.channelId) ?: return null.also {
-            Log.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=channel missing")
+            SafeLog.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=channel missing")
         }
         if (channel.sourceId != reminder.sourceId) {
-            Log.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=other playlist")
+            SafeLog.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=other playlist")
             return null
         }
         return channel.id

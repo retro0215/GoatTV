@@ -8,7 +8,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.Process
-import android.util.Log
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * GoatTV Test ONLY (src/tutorialTest; absent from every other APK). Sports fixture mode switch:
@@ -50,12 +50,12 @@ class SportsFixturesActivity : Activity() {
         val i = intent
         i?.getStringExtra("match")?.let {
             SportsFixturePrefs.setFailure(this, it)
-            Log.i(TAG, "fixture channel-match failure=" + SportsFixturePrefs.failure(this).key)
+            SafeLog.i(TAG, "fixture channel-match failure=" + SportsFixturePrefs.failure(this).key)
         }
         if (i?.hasExtra("enabled") == true) {
             val on = i.getBooleanExtra("enabled", false)
             SportsFixturePrefs.setEnabled(this, on, System.currentTimeMillis())
-            Log.i(TAG, "fixture mode " + (if (on) "ON" else "OFF") + "; ending the process so the next launch starts clean")
+            SafeLog.i(TAG, "fixture mode " + (if (on) "ON" else "OFF") + "; ending the process so the next launch starts clean")
             finish()
             Process.killProcess(Process.myPid())
             return
@@ -78,13 +78,13 @@ internal class TutorialSportsFixtures(private val app: Context, epochMs: Long) :
         ).filterValues { it.isNotEmpty() },
         epochMs = epochMs,
     )
-    private val match = SportsFixtureChannelMatch(script, { SportsFixturePrefs.failure(app) }, { Log.i(TAG, it) })
+    private val match = SportsFixtureChannelMatch(script, { SportsFixturePrefs.failure(app) }, { SafeLog.i(TAG, it) })
 
     override val label: String = "TEST FIXTURE"
 
     override fun transport(backend: () -> List<SportsEvent>): EspnTransport = EspnTransport { url ->
         val body = script.body(url, System.currentTimeMillis(), backend())
-        Log.i(TAG, "fixture scoreboard league=" + SportsFixtureScript.leagueOf(url) + " bytes=" + body.length)
+        SafeLog.i(TAG, "fixture scoreboard league=" + SportsFixtureScript.leagueOf(url) + " bytes=" + body.length)
         EspnHttpResponse(200, null, body)
     }
 
@@ -131,12 +131,12 @@ class SportsGrantTestActivity : Activity() {
         if (intent?.hasExtra("withhold") == true) {
             val on = intent.getBooleanExtra("withhold", false)
             SportsGrantTestPrefs.setWithhold(this, on)
-            Log.i(TAG, "grant withhold=" + on + " (takes effect at the next backend answer)")
+            SafeLog.i(TAG, "grant withhold=" + on + " (takes effect at the next backend answer)")
         }
         if (intent?.hasExtra("backendDown") == true) {
             val down = intent.getBooleanExtra("backendDown", false)
             SportsGrantTestPrefs.setBackendDown(this, down)
-            Log.i(TAG, "backend down=" + down + " (Sports refresh requests fail as unreachable)")
+            SafeLog.i(TAG, "backend down=" + down + " (Sports refresh requests fail as unreachable)")
         }
         finish()
     }

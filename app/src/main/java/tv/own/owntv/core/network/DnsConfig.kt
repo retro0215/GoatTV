@@ -1,6 +1,5 @@
 package tv.own.owntv.core.network
 
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +20,7 @@ import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Immutable snapshot of the global custom DNS config — a sibling to the global proxy.
@@ -130,17 +130,17 @@ class DnsConfigHolder(
             val answer = DnsAnswer.merge(a.getOrNull(), aaaa.getOrNull())
             val results = answer.addresses
             if (results.isNotEmpty()) {
-                Log.d(TAG, "DoH lookup $hostname → ${results.map { it.hostAddress }} (server=$dohUrl)")
+                SafeLog.d(TAG, "DoH lookup $hostname → ${results.map { it.hostAddress }} (server=$dohUrl)")
                 answers.put("doh|$dohUrl|$hostname", results, answer.minTtlSecs)
                 results
             } else {
                 if (!fallbackToSystem) return emptyList()
-                Log.w(TAG, "DoH lookup returned no addresses for $hostname, falling back to system DNS")
+                SafeLog.w(TAG, "DoH lookup returned no addresses for $hostname, falling back to system DNS")
                 Dns.SYSTEM.lookup(hostname)
             }
         } catch (e: Exception) {
             if (!fallbackToSystem) throw e
-            Log.w(TAG, "DoH lookup failed for $hostname, falling back to system DNS", e)
+            SafeLog.w(TAG, "DoH lookup failed for $hostname, falling back to system DNS", e)
             Dns.SYSTEM.lookup(hostname)
         }
     }
@@ -180,16 +180,16 @@ class DnsConfigHolder(
                 runCatching { askUdp(hostname, DNS_TYPE_AAAA, server, port) }.getOrNull(),
             )
             val result = answer.addresses
-            Log.d(TAG, "UDP DNS lookup $hostname → ${result.map { it.hostAddress }} (server=$server:$port)")
+            SafeLog.d(TAG, "UDP DNS lookup $hostname → ${result.map { it.hostAddress }} (server=$server:$port)")
             answers.put("udp|$server:$port|$hostname", result, answer.minTtlSecs)
             return if (result.isNotEmpty() || !fallbackToSystem) result else Dns.SYSTEM.lookup(hostname)
         } catch (e: SocketTimeoutException) {
             if (!fallbackToSystem) throw e
-            Log.w(TAG, "UDP DNS timeout for $hostname via $server:$port, falling back to system DNS")
+            SafeLog.w(TAG, "UDP DNS timeout for $hostname via $server:$port, falling back to system DNS")
             return Dns.SYSTEM.lookup(hostname)
         } catch (e: Exception) {
             if (!fallbackToSystem) throw e
-            Log.w(TAG, "UDP DNS lookup failed for $hostname via $server:$port, falling back to system DNS", e)
+            SafeLog.w(TAG, "UDP DNS lookup failed for $hostname via $server:$port, falling back to system DNS", e)
             return Dns.SYSTEM.lookup(hostname)
         }
     }
