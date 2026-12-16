@@ -9,6 +9,94 @@
 > (e.g. `(community PR #40 by @codeVerine)`). Issue numbers that are part of a title (e.g. `(#57)`) are
 > fine; explanatory parentheticals are not. Descriptions belong in CHANGELOG.md, never here.
 
+## v4.6.6 — 2026-12-17
+
+### ✨ What's new
+
+- **📺 Faster Sports Channels**
+   Channels for the game you pick appear in seconds, without long waits or lockouts.
+- **⚽ More Soccer**
+   Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
+- **🇵🇹 Portuguese Soccer**
+   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+- **🏀 More College Basketball Channels**
+   More NCAA basketball games are linked to the channels showing them.
+- **⚡ Smoother Sports**
+   Sports rows start at the first game and stay responsive while you browse.
+- **🚀 Faster Start-up**
+   The home screen is ready sooner after the app opens.
+
+### 🛠️ Fixes
+
+- **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
+- **🔒 Diagnostic logs no longer keep stream session details**
+
+## allaccess-v4.6.6 — 2026-12-17
+
+### ✨ What's new
+
+- **📺 Faster Sports Channels**
+   Channels for the game you pick appear in seconds, without long waits or lockouts.
+- **⚽ More Soccer**
+   Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
+- **🇵🇹 Portuguese Soccer**
+   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+- **🏀 More College Basketball Channels**
+   More NCAA basketball games are linked to the channels showing them.
+- **⚡ Smoother Sports**
+   Sports rows start at the first game and stay responsive while you browse.
+- **🚀 Faster Start-up**
+   The home screen is ready sooner after the app opens.
+
+### 🛠️ Fixes
+
+- **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
+- **🔒 Diagnostic logs no longer keep stream session details**
+
+## 5star-v4.6.6 — 2026-12-17
+
+### ✨ What's new
+
+- **📺 Faster Sports Channels**
+   Channels for the game you pick appear in seconds, without long waits or lockouts.
+- **⚽ More Soccer**
+   Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
+- **🇵🇹 Portuguese Soccer**
+   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+- **🏀 More College Basketball Channels**
+   More NCAA basketball games are linked to the channels showing them.
+- **⚡ Smoother Sports**
+   Sports rows start at the first game and stay responsive while you browse.
+- **🚀 Faster Start-up**
+   The home screen is ready sooner after the app opens.
+
+### 🛠️ Fixes
+
+- **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
+- **🔒 Diagnostic logs no longer keep stream session details**
+
+## supreme-v4.6.6 — 2026-12-17
+
+### ✨ What's new
+
+- **📺 Faster Sports Channels**
+   Channels for the game you pick appear in seconds, without long waits or lockouts.
+- **⚽ More Soccer**
+   Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
+- **🇵🇹 Portuguese Soccer**
+   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+- **🏀 More College Basketball Channels**
+   More NCAA basketball games are linked to the channels showing them.
+- **⚡ Smoother Sports**
+   Sports rows start at the first game and stay responsive while you browse.
+- **🚀 Faster Start-up**
+   The home screen is ready sooner after the app opens.
+
+### 🛠️ Fixes
+
+- **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
+- **🔒 Diagnostic logs no longer keep stream session details**
+
 ## v4.6.5 — 2026-12-14
 
 ### ✨ What's new

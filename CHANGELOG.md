@@ -1,5 +1,25 @@
 # Changelog
 
+## v4.6.6 — 2026-12-17
+
+One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.
+
+### Sports
+- Channel matching runs off the refresh: the selected game is answered first, bounded retries replace the 5-minute lockout, answers are kept between visits, and Where to Watch updates as answers arrive.
+- Rows start at their first game; event rows are built off the main thread; device-feed updates are coalesced and applied off the main thread.
+- Soccer: look-ahead from the ESPN match-day calendar, channel matching for soccer and UFC device games, guide-verified team channels, and a verified kick-off shown as the start (broadcast-only listing times keep the "TV listing" label).
+- Portuguese competitions (Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2, Supertaça) through the device-feed configuration.
+- Honours the server's Retry-After on channel-match rate limits.
+
+### Start-up
+- Background workers wait for the first screen's warm-up while the UI starts.
+
+### Player
+- PLAY-KEEPAWAKE-001: the screen stays on through unattended Live fallbacks and buffering; it is released after stop, pause and errors so the screensaver still starts.
+
+### Privacy
+- Every log path masks CDN session tokens, signed-URL parameters and long opaque values; diagnostics stored by earlier versions are re-masked once at start-up.
+
 ## v4.6.5 — 2026-12-14
 
 One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.
