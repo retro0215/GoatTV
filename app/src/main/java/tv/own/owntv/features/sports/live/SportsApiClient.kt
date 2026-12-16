@@ -164,9 +164,14 @@ class SportsApiClient(
         )
 
         /** Appends `brand=<id>` (validated brand ids only); unbranded paths are unchanged. */
+        /** Capability token for the backend's device-feed config gate (`SPORTS_DEVICE_FEED_CONFIG`, batch 2 item 6). */
+        internal const val FEED_CONFIG_CAP = "feedcfg2"
+
         internal fun withBrand(path: String, brand: String?): String {
             val b = SportsChannelFeature.brandOrNull(brand) ?: return path
-            return path + (if ('?' in path) "&" else "?") + "brand=" + b
+            // Declares this client understands the 4.6.6 device-feed config (look-ahead fields, new league ids); the
+            // backend sends 4.6.5-safe config to clients without it. Ignored by backends that predate it.
+            return path + (if ('?' in path) "&" else "?") + "brand=" + b + "&cap=" + FEED_CONFIG_CAP
         }
 
         /** Epoch millis → `yyyy-MM-ddTHH:mm:ssZ` (UTC, second precision; no java.time on minSdk 24). */

@@ -43,16 +43,16 @@ class SportsRealChannelsTest {
 
     @Test
     fun `branded home, since-feed, extended football and soccer requests`() {
-        assertEquals("/sports/home?brand=goat", SportsApiClient.homePath("goat"))
+        assertEquals("/sports/home?brand=goat&cap=feedcfg2", SportsApiClient.homePath("goat"))
         assertEquals("/sports/home", SportsApiClient.homePath(null))
-        assertEquals("/sports/events?since=2026-10-03T02%3A00%3A00.000Z&brand=goat", SportsApiClient.sincePath("2026-10-03T02:00:00.000Z", "goat"))
+        assertEquals("/sports/events?since=2026-10-03T02%3A00%3A00.000Z&brand=goat&cap=feedcfg2", SportsApiClient.sincePath("2026-10-03T02:00:00.000Z", "goat"))
         val now = SportsApiParser.parseIsoUtcMs("2026-10-03T02:00:00Z")!!
         // Extended football keeps its window: now − 18 h through now + 7 days.
         val football = SportsApiClient.eventsForSportPath(
             "football", now - SportsSlateLogic.HOME_PAST_MS, now + SportsSlateLogic.EXTENDED_WINDOWS.getValue("football"), "goat",
         )
-        assertEquals("/sports/events?sport=football&from=2026-10-02T08%3A00%3A00Z&to=2026-10-10T02%3A00%3A00Z&brand=goat", football)
-        assertTrue(SportsApiClient.eventsForSportPath("soccer", now, now + 1, "goat").endsWith("&brand=goat"))
+        assertEquals("/sports/events?sport=football&from=2026-10-02T08%3A00%3A00Z&to=2026-10-10T02%3A00%3A00Z&brand=goat&cap=feedcfg2", football)
+        assertTrue(SportsApiClient.eventsForSportPath("soccer", now, now + 1, "goat").endsWith("&brand=goat&cap=feedcfg2"))
         // Without a brand the paths are exactly the unbranded ones; a malformed brand is never sent.
         assertFalse(SportsApiClient.eventsForSportPath("football", now, now + 1, null).contains("brand"))
         assertEquals("/sports/home", SportsApiClient.homePath("goat&password=x"))
