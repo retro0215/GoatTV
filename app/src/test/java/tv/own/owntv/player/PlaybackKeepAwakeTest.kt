@@ -340,7 +340,7 @@ class PlaybackKeepAwakeTest {
         assertFalse(module.contains("viewModelOf(::LiveViewModel)"))
         val players = src("di/PlayerModule.kt")
         assertTrue(players.contains("failureMayHandOff = { p.isLiveContent }"))
-        assertTrue(players.contains("attach(\"live\", e.isPlaying, e.buffering, e.error, e.hasMedia, e.pausedByUser, failureMayHandOff = { true })"))
+        assertTrue(players.contains("attach(\"live\", e.isPlaying, e.buffering, e.error, e.hasMedia, e.pausedByUser, failureMayHandOff = { true }, stallIsBuffering = { true })"))
         val ms = src("features/multiscreen/MultiscreenScreen.kt")
         assertTrue(ms.contains("PlaybackKeepAwake.keepAwakeTile(tiles.toList())"))
         assertTrue(ms.contains("LaunchedEffect(keepAwakeEngine)"))

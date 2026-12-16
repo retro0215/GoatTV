@@ -118,9 +118,10 @@ class PlaybackKeepAwake(
         pausedByUser: StateFlow<Boolean>,
         position: Flow<Long>? = null,
         failureMayHandOff: () -> Boolean = { false },
+        stallIsBuffering: () -> Boolean = { false },
     ): Job {
         startTicking()
-        return track(appScope, holder, isPlaying, buffering, error, hasMedia, pausedByUser, position, failureMayHandOff)
+        return track(appScope, holder, isPlaying, buffering, error, hasMedia, pausedByUser, position, failureMayHandOff, stallIsBuffering)
     }
 
     @Synchronized private fun startTicking() {
@@ -322,6 +323,20 @@ class PlaybackKeepAwake(
         }
 
         /**
+         * PLAY-KEEPAWAKE-001 (onn 15 Dec 04:59:32Z): a live stream that stopped playing while it still has media, no
+         * error and no pause the customer asked for is stalled, not paused (ExoPlayer reports READY/not playing between
+         * re-buffers). Live content never pauses by itself, so with [stallIsBuffering] that is BUFFERING: the screen stays
+         * on through the automatic recovery that follows, bounded by [STALE_MS]. Deliberate pauses, stops (no media) and
+         * failures keep their own meaning.
+         */
+        fun liveActivityOf(
+            isPlaying: Boolean, buffering: Boolean, failed: Boolean, hasMedia: Boolean, pausedByUser: Boolean, stallIsBuffering: Boolean,
+        ): Activity {
+            val a = activityOf(isPlaying, buffering, failed, hasMedia)
+            return if (a == Activity.PAUSED && stallIsBuffering && !pausedByUser) Activity.BUFFERING else a
+        }
+
+        /**
          * Multiscreen with every tile muted (PLAY-KEEPAWAKE-001): which tile keeps the screen on. The first playing
          * tile, else the first buffering one, else the first tile; null with no tiles. [tiles] are in screen order.
          */
@@ -353,10 +368,12 @@ fun PlaybackKeepAwake.track(
     pausedByUser: StateFlow<Boolean>,
     position: Flow<Long>? = null,
     failureMayHandOff: () -> Boolean = { false },
+    stallIsBuffering: () -> Boolean = { false },
 ): Job = scope.launch {
     launch {
         combine(isPlaying, buffering, error, hasMedia, pausedByUser) { playing, buf, err, media, paused ->
-            PlaybackKeepAwake.activityOf(playing, buf, err != null, media) to paused
+            val stall = runCatching(stallIsBuffering).getOrDefault(false)
+            PlaybackKeepAwake.liveActivityOf(playing, buf, err != null, media, paused, stall) to paused
         }.distinctUntilChanged().collect { (activity, paused) ->
             val failed = activity == PlaybackKeepAwake.Activity.FAILED
             report(

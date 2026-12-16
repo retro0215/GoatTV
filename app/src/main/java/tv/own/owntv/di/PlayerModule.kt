@@ -28,7 +28,7 @@ val playerModule = module {
     // keeps the handoff grace until the ViewModel starts the handoff or gives up; a VOD failure releases at once.
     single {
         OwnTVPlayer(androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), seriesAudio = get()).also { p ->
-            get<tv.own.owntv.player.PlaybackKeepAwake>().attach("player", p.isPlaying, p.buffering, p.error, p.hasMedia, p.pausedByUser, p.position, failureMayHandOff = { p.isLiveContent })
+            get<tv.own.owntv.player.PlaybackKeepAwake>().attach("player", p.isPlaying, p.buffering, p.error, p.hasMedia, p.pausedByUser, p.position, failureMayHandOff = { p.isLiveContent }, stallIsBuffering = { p.isLiveContent })
             tv.own.owntv.player.PlaybackEngineInstances.created(p)
         }
     }
@@ -37,7 +37,7 @@ val playerModule = module {
     // returns), playbackPrefs (per-channel zoom/volume)
     single {
         LivePreviewEngine(androidContext(), get(), get(), get(), get(), get()).also { e ->
-            get<tv.own.owntv.player.PlaybackKeepAwake>().attach("live", e.isPlaying, e.buffering, e.error, e.hasMedia, e.pausedByUser, failureMayHandOff = { true })
+            get<tv.own.owntv.player.PlaybackKeepAwake>().attach("live", e.isPlaying, e.buffering, e.error, e.hasMedia, e.pausedByUser, failureMayHandOff = { true }, stallIsBuffering = { true })
             tv.own.owntv.player.PlaybackEngineInstances.created(e)
         }
     }
