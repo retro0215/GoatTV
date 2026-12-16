@@ -20,8 +20,8 @@ import java.io.File
  * whole device out for at least 5 min after a 429, and kept answers in memory only. Opening a game changed nothing.
  *
  * Here the overlay [offer]s the games on screen; [run] (started while Sports is visible) sends one request at a time:
- *  - order: the selected game (Where to Watch / Game Center / focused card, [prioritize]) first — it may use the last
- *    request of the minute, which background work never does ([BACKGROUND_PER_MINUTE]); then live games, the league
+ *  - order: the selected game (Where to Watch / Game Center / focused card, [prioritize]) first — it may use the last two
+ *    requests of the minute, which background work never does ([BACKGROUND_PER_MINUTE]); then live games, the league
  *    in view, games starting within [SOON_MS], the rest by start; re-checks of answered games last;
  *  - a game is attempted only when its request really went out ([SportsDiscoveryLinker.lastSentIds]); a failed game
  *    is retried after 15 s, 30 s, 60 s, then every [MAX_GAME_RETRY_MS] (never a 5 min lock-out);
@@ -320,7 +320,7 @@ class SportsMatchQueue(
         const val PRIO_RECHECK_NOW = 5
         const val PRIO_RECHECK = 6
 
-        /** Background work leaves the last request of each minute ([BackendChannelMatchLinker] allows 4) to the selected game. */
+        /** Background work leaves the last 2 requests of each minute ([BackendChannelMatchLinker] allows 5) to opened games. */
         const val BACKGROUND_PER_MINUTE = 3
         const val SOON_MS = 3 * 3_600_000L
         /** An answer is re-checked in the background after this, and still shown meanwhile. */

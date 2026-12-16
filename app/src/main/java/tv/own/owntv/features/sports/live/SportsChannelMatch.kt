@@ -324,7 +324,8 @@ internal class BackendChannelMatchLinker(
     }
 
     companion object {
-        const val MAX_REQUESTS_PER_MINUTE = 4
+        /** 4.6.6: 5 (4.6.5: 4); background matching uses at most 3 ([SportsMatchQueue.BACKGROUND_PER_MINUTE]), so opened games get 2. */
+        const val MAX_REQUESTS_PER_MINUTE = 5
         /** Shortest and longest wait after a refusal or failure (4.6.5: always at least 5 min). */
         const val MIN_BACKOFF_MS = 2_000L
         const val MAX_BACKOFF_MS = 120_000L

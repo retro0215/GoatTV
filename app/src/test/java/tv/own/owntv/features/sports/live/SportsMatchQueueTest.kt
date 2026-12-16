@@ -245,6 +245,29 @@ class SportsMatchQueueTest {
         }
     }
 
+    @Test fun twoGamesOpenedInOneMinuteAreBothAnsweredAtOnce() = runBlocking {
+        // On the onn (16 Dec 2026) a game opened right after another waited 5.1 s for the minute's only reserved request.
+        val linker = FakeLinker(perMinute = BackendChannelMatchLinker.MAX_REQUESTS_PER_MINUTE)
+        val q = queue(linker)
+        val all = (1..60).map { want("$it") } + listOf(want("a", league = "nba"), want("b", league = "nhl"))
+        q.offer(all, emptySet())
+        repeat(3) { q.step() } // background: its 3
+        q.prioritize(setOf(all[60].id)); q.step()
+        q.prioritize(setOf(all[61].id)); q.step()
+        assertTrue(q.answer(all[60].id, all[60].key) != null && q.answer(all[61].id, all[61].key) != null)
+        assertEquals(5, linker.batches.size)
+    }
+
+    @Test fun aRowNotEnteredYetStaysAtItsFirstCard() {
+        // SPORTS-ROW-START-001: games added in front of the first card slid NCAAB's start near its end.
+        assertTrue(SportsBrowseRestoration.keepsStart(entered = false, rowFocused = false, firstIndex = 87, firstOffset = 0, size = 111))
+        assertTrue(SportsBrowseRestoration.keepsStart(entered = false, rowFocused = false, firstIndex = 0, firstOffset = 40, size = 111))
+        assertTrue("already at the start", !SportsBrowseRestoration.keepsStart(false, false, 0, 0, 111))
+        assertTrue("the customer is in it", !SportsBrowseRestoration.keepsStart(false, true, 87, 0, 111))
+        assertTrue("entered before / restored place", !SportsBrowseRestoration.keepsStart(true, false, 87, 0, 111))
+        assertTrue("empty row", !SportsBrowseRestoration.keepsStart(false, false, 3, 0, 0))
+    }
+
     @Test fun theRunLoopAnswersTheSelectedGameAndAnnouncesIt() = runBlocking {
         val linker = FakeLinker()
         val q = SportsMatchQueue(linker, { now }, SportsLinkCache.None, log = {})

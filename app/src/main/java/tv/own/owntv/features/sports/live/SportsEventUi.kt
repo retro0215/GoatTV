@@ -102,8 +102,12 @@ fun SportsEventRow(
     // NAV-ORPHAN-001: a dialog closed after its game left this row: focus the nearest card instead.
     SportsRowFocusReturn(restorer, rowKey, keys, listState, requesters)
     // AND-UX-2: a focused game that re-sorts (LIVE / Final) keeps focus; it never drops to the side menu.
-    val focusMemo = remember(rowKey) { SportsRowFocusMemo() }
+    val focusMemo = remember(rowKey) {
+        // A row restored to a saved place (back from fullscreen / Multiscreen) keeps that place.
+        SportsRowFocusMemo().apply { entered = restorer?.restoring == true && restorer.state.rows[rowKey] != null }
+    }
     SportsRowFocusFollow(focusMemo, keys, listState, requesters)
+    SportsRowKeepStart(focusMemo, keys, listState)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SportsRowHeader(
             title = section.title,
@@ -116,7 +120,10 @@ fun SportsEventRow(
             state = listState,
             modifier = Modifier.fillMaxWidth().onFocusChanged {
                 focusMemo.rowFocused = it.hasFocus
-                if (it.hasFocus) onFocused()
+                if (it.hasFocus) {
+                    focusMemo.entered = true
+                    onFocused()
+                }
             },
             // Vertical room for the focus scale + glow, so the focused card is never clipped.
             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),

@@ -204,13 +204,13 @@ class SportsChannelMatchTest {
         assertEquals(setOf(SportsLinkAnswer.Unresolvable), games.map { answers[it.event.id] }.toSet())
         assertEquals(2, bad.requests.size)
 
-        // Budget: at most 4 requests a minute (backend allows 6); the rest wait for a later refresh.
+        // Budget: at most 5 requests a minute (4.6.6; backend allows 6, background matching uses 3 of them); the rest wait.
         val ok = Backend { q -> SportsApiResult.Success(List(JSONArray(decode(q)).length()) { SportsChannelMatch.Answer.NoChannels }) }
         val budget = BackendChannelMatchLinker(ok::call) { now }
         val sixLeagues = listOf("nfl", "ncaaf", "nba", "ncaab", "nhl", "mlb").map { candidate(league = it, providerId = it) }
-        assertEquals(4, budget.link(sixLeagues).size); assertEquals(4, ok.requests.size)
+        assertEquals(5, budget.link(sixLeagues).size); assertEquals(5, ok.requests.size)
         now += minute
-        assertEquals(4, budget.link(sixLeagues).size); assertEquals(8, ok.requests.size)
+        assertEquals(5, budget.link(sixLeagues).size); assertEquals(10, ok.requests.size)
 
         // Unsendable games are answered locally, without a request.
         val none = Backend { error("must not be called") }

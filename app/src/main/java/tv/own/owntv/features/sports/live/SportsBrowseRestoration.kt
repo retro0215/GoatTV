@@ -77,6 +77,10 @@ object SportsBrowseRestoration {
      */
     fun returnToOpener(opener: SportsFocusTarget?, listedIds: Set<String>): Boolean =
         opener == null || opener.itemKey in listedIds
+
+    /** SPORTS-ROW-START-001: a row not entered yet, not focused and not at its first card goes back to it. */
+    fun keepsStart(entered: Boolean, rowFocused: Boolean, firstIndex: Int, firstOffset: Int, size: Int): Boolean =
+        !entered && !rowFocused && size > 0 && (firstIndex != 0 || firstOffset != 0)
 }
 
 /** Per-row focus memory for [SportsRowFocusFollow]: plain fields, read during composition without recomposing. */
@@ -86,6 +90,9 @@ class SportsRowFocusMemo {
 
     /** The card that last had focus in this row, with its index then. */
     var last: SportsFocusTarget? = null
+
+    /** The customer has been in this row (or it was restored to a saved place): it is no longer held at its start. */
+    var entered: Boolean = false
 }
 
 /**
@@ -168,6 +175,21 @@ fun SportsRowFocusFollow(
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) runCatching { listState.scrollToItem(index) }
         androidx.compose.runtime.withFrameNanos { } // the card is composed and attached at its new place
         runCatching { requesters[keys[index]]?.requestFocus() }
+    }
+}
+
+/**
+ * SPORTS-ROW-START-001 (owner, 16 Dec 2026: "all sports should start at the beginning of the list"): a row keeps its
+ * scroll position anchored to the first card on screen, so games added in front of it while the row fills (device
+ * games, earlier finals) slid NCAAB's start near its end before the customer ever reached it. A row the customer has not
+ * entered yet goes back to its first card whenever its games change; once entered, nothing changes (AND-UX-2 rules).
+ */
+@Composable
+fun SportsRowKeepStart(memo: SportsRowFocusMemo, keys: List<Any>, listState: LazyListState) {
+    androidx.compose.runtime.LaunchedEffect(keys) {
+        if (SportsBrowseRestoration.keepsStart(memo.entered, memo.rowFocused, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, keys.size)) {
+            runCatching { listState.scrollToItem(0) }
+        }
     }
 }
 
