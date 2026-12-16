@@ -54,6 +54,24 @@ class SportsListingTimeTest {
         assertTrue(SportsFixtures.parsed(catalogJson().apply { remove("timeSource") }).startIsListing)
     }
 
+    /** 4.6.6: a verified soccer kick-off is shown as the start; a broadcast time keeps the listing label. */
+    @Test fun verifiedKickoffIsTheStart() {
+        val kickoff = SportsFixtures.parsed(catalogJson().put("startTimeKind", "kickoff"))
+        assertTrue(kickoff.kickoffVerified)
+        assertFalse(kickoff.startIsListing)
+        assertNull(SportsEventPresentation.listingTimes(kickoff))
+        assertTrue(kickoff.isListingOnly) // still no score, never LIVE
+        assertTrue(SportsEventPresentation.fromTvListings(kickoff)) // still "Schedule from TV listings"
+        for (other in listOf("broadcast", "KICKOFF", "", "kick-off")) {
+            val e = SportsFixtures.parsed(catalogJson().put("startTimeKind", other))
+            assertFalse(other, e.kickoffVerified); assertTrue(other, e.startIsListing)
+        }
+        assertFalse(SportsFixtures.parsed(catalogJson()).kickoffVerified) // 4.6.5 backend: field absent
+        // A contradiction (kickoff + uncertain) is treated as a listing.
+        val both = SportsFixtures.parsed(catalogJson(uncertain = true).put("startTimeKind", "kickoff"))
+        assertFalse(both.kickoffVerified); assertTrue(both.startIsListing)
+    }
+
     /** Once the device feed confirms the game (R3), ESPN's start is shown normally: no listing label. */
     @Test fun confirmedListingGameShowsTheOfficialStart() {
         val e = SportsFixtures.parsed(catalogJson(uncertain = true))
