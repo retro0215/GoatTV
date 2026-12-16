@@ -1,8 +1,10 @@
 package tv.own.owntv.features.sports.live
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -220,6 +222,21 @@ class SportsLiveStore(
         const val HOME_RELOAD_MS = 10 * 60_000L
     }
 }
+
+/**
+ * 4.6.6 perf: device answers that arrive close together are applied as one pass. The first is applied at once; any
+ * arriving while a pass runs or within [minSpacingMs] after it are merged into one pass at the end of that spacing
+ * (the latest value wins: each pass reads everything the feed holds, so nothing is lost).
+ */
+internal suspend fun <T> kotlinx.coroutines.flow.Flow<T>.collectPaced(minSpacingMs: Long, action: suspend (T) -> Unit) {
+    conflate().collect {
+        action(it)
+        delay(minSpacingMs)
+    }
+}
+
+/** Shortest gap between two device-update passes on the Sports screen ([collectPaced]). */
+const val DEVICE_APPLY_MIN_SPACING_MS = 2_000L
 
 /** Foreground refresh cadence (pure, unit-tested). */
 internal object SportsRefreshPolicy {

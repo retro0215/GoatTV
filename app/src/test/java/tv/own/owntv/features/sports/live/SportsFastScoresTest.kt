@@ -481,7 +481,7 @@ class SportsFastScoresTest {
         val vm = src("features/sports/live/SportsEventsViewModel.kt")
         val visible = vm.substringAfter("suspend fun runWhileVisible()").substringBefore("} finally {")
         assertTrue(visible.contains("launch { SportsFeedWiring.runScheduler() }"))
-        assertTrue(visible.contains("SportsFeedWiring.revisions().collect { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
+        assertTrue(visible.contains("SportsFeedWiring.revisions().collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
         val flags = src("features/sports/live/SportsFeedFlags.kt")
         assertTrue(flags.contains("scheduled = true"))
         assertTrue(flags.contains("paused = SportsFeedFlags::fixtures"))

@@ -276,10 +276,10 @@ class SportsEventsViewModel(
                 }
                 // Device ESPN scores: their own request scheduler (only while Sports is visible, like this loop; it
                 // works off the main thread), and every stored answer applied to the screen at once instead of at the
-                // next backend refresh (no backend request for that).
+                // next backend refresh (no backend request for that). Answers close together are one pass (4.6.6 perf).
                 launch { SportsFeedWiring.runScheduler() }
                 launch {
-                    SportsFeedWiring.revisions().collect { if (store.applyDeviceUpdate()) wake.trySend(Unit) }
+                    SportsFeedWiring.revisions().collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }
                 }
                 // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
                 store.refreshNowIfFailing()
