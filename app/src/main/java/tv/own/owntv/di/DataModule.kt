@@ -140,6 +140,8 @@ val dataModule = module {
             fastRefresh = tv.own.owntv.features.sports.live.SportsFeedWiring::fastRefresh,
             onDeviceApplied = tv.own.owntv.features.sports.live.SportsTiming::applied,
             renewWithinMs = tv.own.owntv.features.sports.live.SportsFeedWiring::grantRenewMs,
+            // 4.6.6 perf: overlay / pairing / discovery / merge never run on the main thread.
+            work = kotlinx.coroutines.Dispatchers.Default,
         )
     }
     // Wrong-PIN cooldowns for every PIN lock, kept across restarts (BUG-043).

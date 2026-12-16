@@ -5,6 +5,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** The read side of the Sports API the store needs (a seam for tests). */
 interface SportsApi {
@@ -74,16 +77,23 @@ class SportsLiveStore(
      * stop in between and a remote "off" waits up to 5 minutes. Never shorter than [SportsRefreshPolicy.LIVE_MS].
      */
     private val renewWithinMs: () -> Long? = { null },
+    /**
+     * Where a refresh / device update does its work once the lock is held (production: [kotlinx.coroutines.Dispatchers.Default]).
+     * Overlay, pairing, discovery, the team directory and the slate merge are CPU work over every event: on the main
+     * thread they froze the Sports screen for seconds per device answer (4.6.6 perf). Empty = the caller's own context.
+     */
+    private val work: CoroutineContext = EmptyCoroutineContext,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow<SportsLiveState>(SportsLiveState.Loading)
     val state: StateFlow<SportsLiveState> = _state.asStateFlow()
 
     private val mutex = Mutex()
-    private var consecutiveFailures = 0
-    private var nextDueAtMs = 0L
+    // Written under [mutex] on [work]; read without it from the caller (the screen's loop on the main thread).
+    @Volatile private var consecutiveFailures = 0
+    @Volatile private var nextDueAtMs = 0L
     /** The provider asked us to wait (429 Retry-After): no early refresh before this. */
-    private var rateLimitedUntilMs = 0L
+    @Volatile private var rateLimitedUntilMs = 0L
 
     /**
      * BUG-024: the last refresh failed (nothing shown, or stale data). The failure back-off grows to 10 minutes,
@@ -114,7 +124,11 @@ class SportsLiveStore(
     fun millisUntilDue(): Long = (nextDueAtMs - clock()).coerceAtLeast(0)
 
     /** Performs one refresh (home or delta) and schedules the next one. Returns the delay until then. */
-    suspend fun refresh(): Long = mutex.withLock {
+    // The lock is taken on the caller's thread first (as before: a check of [Mutex.isLocked] right after this call starts
+    // sees it held, so Retry / network-back never start a second refresh), then the work moves to [work].
+    suspend fun refresh(): Long = mutex.withLock { withContext(work) { refreshLocked() } }
+
+    private suspend fun refreshLocked(): Long {
         val now = clock()
         val slate = (_state.value as? SportsLiveState.Content)?.slate
         val needsHome = slate == null || now - slate.homeLoadedAtMs >= HOME_RELOAD_MS
@@ -153,16 +167,18 @@ class SportsLiveStore(
             renewWithinMs()?.let { delayMs = minOf(delayMs, it.coerceAtLeast(SportsRefreshPolicy.LIVE_MS)) }
         }
         nextDueAtMs = now + delayMs
-        delayMs
+        return delayMs
     }
 
     /**
      * Applies device-side feed data the moment it arrives ([SportsStatusFeed.revision]), between backend refreshes.
      * No backend request. Returns true when the loop must refresh now (device data has to leave the screen).
      */
-    suspend fun applyDeviceUpdate(): Boolean = mutex.withLock {
-        val current = _state.value as? SportsLiveState.Content ?: return@withLock false
-        when (val u = api.deviceUpdate()) {
+    suspend fun applyDeviceUpdate(): Boolean = mutex.withLock { withContext(work) { applyDeviceUpdateLocked() } }
+
+    private suspend fun applyDeviceUpdateLocked(): Boolean {
+        val current = _state.value as? SportsLiveState.Content ?: return false
+        return when (val u = api.deviceUpdate()) {
             null -> false
             SportsDeviceUpdate.Reload -> {
                 nextDueAtMs = minOf(nextDueAtMs, clock())
