@@ -65,6 +65,19 @@ class SportsEventsViewModel(
     /** Search across team names/abbreviations/titles (architecture for C2 search UI). */
     val query: StateFlow<String> = _query.asStateFlow()
 
+    private val sectionTitles = MutableStateFlow<SportsSectionTitles?>(null)
+
+    /**
+     * The event rows for the current slate, query and titles, computed off the main thread (4.6.6 perf; the screen
+     * computed them in composition after every device update). Null until the screen gave its titles.
+     */
+    val readySections: StateFlow<SportsReadySections?> =
+        SportsSectionsPipeline.sections(state, query, sectionTitles, kotlinx.coroutines.Dispatchers.Default, System::currentTimeMillis)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SECTIONS_STOP_MS), null)
+
+    /** The screen's localized row titles (they follow the app language). */
+    fun setSectionTitles(titles: SportsSectionTitles) { sectionTitles.value = titles }
+
     private val _selectedEventId = MutableStateFlow<String?>(null)
     /** Event whose detail panel is open (OK on a card). */
     val selectedEventId: StateFlow<String?> = _selectedEventId.asStateFlow()
@@ -128,6 +141,7 @@ class SportsEventsViewModel(
 
     companion object {
         private const val TAG = "SportsChannels"
+        private const val SECTIONS_STOP_MS = 5_000L
 
         /** A completed game: OK opens its Game Details (stats) instead of Where to Watch. */
         fun okOpensGameDetails(e: SportsEvent): Boolean = e.status == SportsEventStatus.FINAL

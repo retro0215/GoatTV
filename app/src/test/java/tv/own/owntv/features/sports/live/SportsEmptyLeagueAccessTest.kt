@@ -133,6 +133,7 @@ class SportsEmptyLeagueAccessTest {
         // 4.6.5: plus the device feed's per-league progress (Loading / stale), see SportsLoadingImprovementsTest.
         assertTrue(screen.contains("SportsSlateLogic.emptyReason(it, appStale = state.stale, feed = feedStatus)"))
         assertTrue(row.contains("SportsEmptyReason.LOADING -> R.string.sports_events_loading"))
-        assertTrue(screen.contains("includeEmptyLeagues = query.isBlank()"))
+        // 4.6.6: the rows are built by SportsSectionsPipeline (the view model, off the main thread), same call.
+        assertTrue(java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsSectionsPipeline.kt").readText().contains("includeEmptyLeagues = query.isBlank()"))
     }
 }
