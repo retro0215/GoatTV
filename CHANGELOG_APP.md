@@ -18,7 +18,7 @@
 - **⚽ More Soccer**
    Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
 - **🇵🇹 Portuguese Soccer**
-   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+   Primeira Liga and Taça de Portugal.
 - **🏀 More College Basketball Channels**
    More NCAA basketball games are linked to the channels showing them.
 - **⚡ Smoother Sports**
@@ -40,7 +40,7 @@
 - **⚽ More Soccer**
    Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
 - **🇵🇹 Portuguese Soccer**
-   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+   Primeira Liga and Taça de Portugal.
 - **🏀 More College Basketball Channels**
    More NCAA basketball games are linked to the channels showing them.
 - **⚡ Smoother Sports**
@@ -62,7 +62,7 @@
 - **⚽ More Soccer**
    Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
 - **🇵🇹 Portuguese Soccer**
-   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+   Primeira Liga and Taça de Portugal.
 - **🏀 More College Basketball Channels**
    More NCAA basketball games are linked to the channels showing them.
 - **⚡ Smoother Sports**
@@ -84,7 +84,7 @@
 - **⚽ More Soccer**
    Soccer games show their kick-off time, with look-ahead fixtures and more channels to watch them on.
 - **🇵🇹 Portuguese Soccer**
-   Primeira Liga, Taça de Portugal, Taça da Liga, Liga Portugal 2 and Supertaça.
+   Primeira Liga and Taça de Portugal.
 - **🏀 More College Basketball Channels**
    More NCAA basketball games are linked to the channels showing them.
 - **⚡ Smoother Sports**
