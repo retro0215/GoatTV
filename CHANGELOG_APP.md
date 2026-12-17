@@ -30,6 +30,7 @@
 
 - **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
 - **🔒 Diagnostic logs no longer keep stream session details**
+- **⬆️ In-app updates work again on Android 9 and 10**
 
 ## allaccess-v4.6.6 — 2026-12-17
 
@@ -52,6 +53,7 @@
 
 - **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
 - **🔒 Diagnostic logs no longer keep stream session details**
+- **⬆️ In-app updates work again on Android 9 and 10**
 
 ## 5star-v4.6.6 — 2026-12-17
 
@@ -74,6 +76,7 @@
 
 - **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
 - **🔒 Diagnostic logs no longer keep stream session details**
+- **⬆️ In-app updates work again on Android 9 and 10**
 
 ## supreme-v4.6.6 — 2026-12-17
 
@@ -96,6 +99,7 @@
 
 - **🖥️ Screensaver no longer interrupts Live TV while a stream recovers**
 - **🔒 Diagnostic logs no longer keep stream session details**
+- **⬆️ In-app updates work again on Android 9 and 10**
 
 ## v4.6.5 — 2026-12-14
 

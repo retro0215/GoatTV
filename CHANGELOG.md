@@ -20,6 +20,9 @@ One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme
 ### Privacy
 - Every log path masks CDN session tokens, signed-URL parameters and long opaque values; diagnostics stored by earlier versions are re-masked once at start-up.
 
+### Updates
+- UPD-003: on Android 9 and 10 the in-app updater refused every update as not signed by this app, because the platform only reads and verifies a downloaded APK's certificates there when GET_SIGNATURES is requested. The archive check now requests it as well on those two versions; package, version and signing-certificate checks are unchanged. Devices on 4.6.3–4.6.5 with Android 9 or 10 need one manual update to 4.6.6; it keeps all app data.
+
 ## v4.6.5 — 2026-12-14
 
 One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.
