@@ -59,7 +59,9 @@ object AskAiClaims {
             SubscriptionClaim.Kind.M3U -> source.url.trim()
         } ?: return null
         val subscriberRef = sha256Hex("$SUBSCRIBER_SALT|$brand|${kind.wire}|$identity")
-        val providerRef = sha256Hex(host)
+        // The provider digest is of the bare host (no port), so it matches the host the owner enters in the admin
+        // allow-list, which the service hashes the same way.
+        val providerRef = sha256Hex(host.substringBefore(':'))
         return when (status) {
             is SubscriptionStatus.Verified -> SubscriptionClaim(
                 kind, SubscriptionClaim.State.ACTIVE, status.expiryMs, status.checkedAtMs, status.maxConnections.takeIf { it in 1..50 },

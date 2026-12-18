@@ -212,7 +212,7 @@ class AskAiClaimsTest {
         for (secret in listOf("example", "Example", "customer1", "hunter2", "8080", "http")) assertFalse(secret, json.contains(secret))
         assertEquals(SubscriptionClaim.State.ACTIVE, c.state)
         assertEquals(5, c.maxConnections)
-        assertEquals(AskAiClaims.sha256Hex("line.example.net:8080"), c.providerRef)
+        assertEquals(AskAiClaims.sha256Hex("line.example.net"), c.providerRef)
         assertTrue(c.subscriberRef.matches(Regex("[0-9a-f]{64}")))
         val other = AskAiClaims.from("supreme", xtream, SubscriptionStatus.Verified("Main", null, 5, now), now)!!
         assertNotEquals("the account digest differs per brand", c.subscriberRef, other.subscriberRef)
