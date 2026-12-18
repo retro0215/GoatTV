@@ -1054,6 +1054,33 @@
 1	technical	app/src/main/java/tv/own/owntv/di/DatabaseModule.kt	sqlite
 1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
 1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\0
+1	sql	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	$it*
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	AskAi
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\\s+
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai catalog scope unavailable; failing closed
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${c.id}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${m.id}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${s.id}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	live:${c.sourceId}:${c.remoteId ?: "id${c.id}"}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	movie:$sig
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	movie:${m.sourceId}:${m.remoteId ?: "id${m.id}"}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:$sig
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:${s.sourceId}:${s.remoteId ?: "id${s.id}"}
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	c
+3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiScreen.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	more like ${seed.title}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSubscription.kt	AskAi
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSubscription.kt	account check failed for source ${source.id}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	AskAi
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	answer
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai question failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	failed_${s.problem}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ready
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	thinking
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	unavailable_${s.problem}
 4	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	parent
 1	performance	app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt	Guide.scrollIntoView
@@ -1223,6 +1250,7 @@
 1	log	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	cold_start
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	resume
+1	technical	app/src/main/java/tv/own/owntv/features/shell/components/TopBar.kt	askAiPillAlpha
 6	technical	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	[^A-Z0-9:@ ]
 1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\b(?:NO (?:LIVE )?(?:EVENTS?|GAMES?|MATCH(?:ES)?)|OFFLINE)\\b

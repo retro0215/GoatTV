@@ -18,6 +18,10 @@
     <string name="settings_font_poppins" translatable="false">Poppins</string>
     <!-- Debug-build marker when Video Tutorials read the staging catalog; never shown in release. -->
     <string name="tutorials_staging_marker" translatable="false">STAGING</string>
+    <!-- Ask AI: one product name in all four brands (owner, 17 Dec 2026), never translated. -->
+    <string name="ask_ai_name" translatable="false">Ask AI</string>
+    <!-- Ask AI test builds: marks answers from the offline simulated assistant; never in a customer build. -->
+    <string name="ask_ai_simulated_badge" translatable="false">SIMULATED</string>
     <!-- Video quality and picture-format labels as providers write them; the same in every language. -->
     <string name="content_version_quality_8k" translatable="false">8K</string>
     <string name="content_version_quality_4k" translatable="false">4K</string>

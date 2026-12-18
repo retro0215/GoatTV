@@ -1,0 +1,157 @@
+package tv.own.owntv.features.askai
+
+/**
+ * Ask AI (all four brands, one name). The device side of the contract in goattv-admin
+ * `ask-ai-service/docs/API-CONTRACT.md`:
+ *
+ * - the assistant (simulated for now, the Ask AI service later) only turns a question into an [AskAiIntent] and
+ *   ranks candidates the device sent it;
+ * - everything a customer can see or play comes from this device's own catalog, filtered by the active profile's
+ *   rules ([AskAiCatalog]). A title the catalog does not have is never shown, so availability is never invented;
+ * - nothing here is stored: the conversation lives in memory and ends with the profile or the app (D6).
+ */
+
+enum class AskAiMediaType { MOVIE, SERIES, LIVE }
+
+/** A title the assistant proposes. The device decides whether this customer has it. */
+data class SuggestedTitle(val title: String, val year: Int? = null)
+
+enum class RecentWindow(val days: Int) { TODAY(1), WEEK(7), MONTH(30) }
+
+enum class SubscriptionTopic { EXPIRY, DAYS_LEFT, RENEW, CONNECTIONS }
+
+enum class SupportArea { BUFFERING, FREEZING, AUDIO, LOGIN, CONNECTIVITY, SPORTS, GUIDE, APP_UPDATE, OTHER }
+
+enum class UnsupportedReason { OFF_TOPIC, UNSAFE, UNCLEAR }
+
+/** The server's intent union (contract §5), one Kotlin type per kind. */
+sealed interface AskAiIntent {
+    data class TitleLookup(val query: String, val mediaTypes: Set<AskAiMediaType> = emptySet()) : AskAiIntent
+    data class Discover(
+        val suggestedTitles: List<SuggestedTitle>,
+        val mediaTypes: Set<AskAiMediaType> = emptySet(),
+        val genres: List<String> = emptyList(),
+    ) : AskAiIntent
+    data class MoreLikeThis(val seed: AskAiCard, val suggestedTitles: List<SuggestedTitle>) : AskAiIntent
+    data class RecentlyAdded(val window: RecentWindow, val mediaTypes: Set<AskAiMediaType> = emptySet()) : AskAiIntent
+    data class LiveNow(val query: String?) : AskAiIntent
+    data class Sports(val team: String?, val league: String?) : AskAiIntent
+    data class Channel(val name: String) : AskAiIntent
+    data class Subscription(val topic: SubscriptionTopic) : AskAiIntent
+    data class Support(val area: SupportArea) : AskAiIntent
+    data class Unsupported(val reason: UnsupportedReason) : AskAiIntent
+
+    /** Kinds that need the second (rank) call. The others are answered on the device. */
+    val needsRank: Boolean get() = this is Discover || this is MoreLikeThis
+}
+
+/**
+ * One verified title or channel on this device. [key] is the stable `type:sourceId:remoteId` key (Room ids change on
+ * every re-sync); [id] is the row id at the time of the answer and is re-checked by the existing play/open paths.
+ */
+data class AskAiCard(
+    val key: String,
+    val type: AskAiMediaType,
+    val id: Long,
+    val title: String,
+    val year: Int? = null,
+    val rating: Double? = null,
+    val posterUrl: String? = null,
+    /** Catalog-addition time (provider `added`), kept apart from [year] (release). */
+    val addedAt: Long? = null,
+    /** Series only: [addedAt] may be the provider's last-modified time, so the screen says "updated". */
+    val addedIsUpdate: Boolean = false,
+    /** Short reason from the ranking step, shown on the card. */
+    val reason: String? = null,
+)
+
+/** What the device found for an intent, before ranking. Refs are `c01`… in the order sent. */
+data class AskAiCandidates(val cards: List<AskAiCard>) {
+    fun ref(index: Int): String = "c" + (index + 1).toString().padStart(2, '0')
+    val byRef: Map<String, AskAiCard> get() = cards.mapIndexed { i, c -> ref(i) to c }.toMap()
+}
+
+data class AskAiPick(val ref: String, val reason: String)
+
+data class AskAiRanking(val message: String?, val picks: List<AskAiPick>)
+
+/**
+ * The verified subscription of the account in use. Built on the device from the customer's own login; never sent to
+ * the assistant.
+ */
+sealed interface SubscriptionStatus {
+    val playlistName: String
+
+    /** The provider answered just now. [expiryMs] null = the provider reports no end date. */
+    data class Verified(
+        override val playlistName: String,
+        val expiryMs: Long?,
+        val maxConnections: Int,
+        val checkedAtMs: Long,
+    ) : SubscriptionStatus
+
+    /** The provider could not be reached (or this playlist type cannot be asked): the last confirmed values. */
+    data class NotRefreshed(
+        override val playlistName: String,
+        val expiryMs: Long?,
+        val lastConfirmedMs: Long?,
+        val reason: Reason,
+    ) : SubscriptionStatus {
+        enum class Reason { UNREACHABLE, NOT_SUPPORTED, OFFLINE }
+    }
+
+    /** The provider refused the login as expired. */
+    data class Expired(override val playlistName: String, val expiryMs: Long?) : SubscriptionStatus
+
+    /** M3U and other playlists that report no account at all. */
+    data class NoAccountInfo(override val playlistName: String) : SubscriptionStatus
+
+    data object NoPlaylist : SubscriptionStatus {
+        override val playlistName: String = ""
+    }
+}
+
+/** Device-composed answers. The screen turns them into localized text; the assistant's own words are [Text]. */
+sealed interface AskAiAnswer {
+    data class Picks(val message: String?, override val cards: List<AskAiCard>) : AskAiAnswer
+    data class TitleMatches(val query: String, override val cards: List<AskAiCard>) : AskAiAnswer
+    data class RecentlyAdded(val window: RecentWindow, override val cards: List<AskAiCard>) : AskAiAnswer
+    data class Channels(override val cards: List<AskAiCard>) : AskAiAnswer
+    data class Subscription(val topic: SubscriptionTopic, val status: SubscriptionStatus) : AskAiAnswer
+    data class Sports(val team: String?) : AskAiAnswer
+    /** "What's on now": the TV Guide answers it from the local EPG. */
+    data object LiveGuide : AskAiAnswer
+    data class Support(val area: SupportArea) : AskAiAnswer
+    data class NothingFound(val forRecent: RecentWindow? = null) : AskAiAnswer
+    data class Unsupported(val reason: UnsupportedReason) : AskAiAnswer
+
+    /** The verified cards of this answer (none for device-composed text answers). */
+    val cards: List<AskAiCard> get() = emptyList()
+}
+
+enum class AskAiRole { USER, ASSISTANT }
+
+/** One line of the in-memory conversation. */
+data class AskAiTurn(val role: AskAiRole, val text: String? = null, val answer: AskAiAnswer? = null)
+
+/** Why the assistant cannot answer right now (no card or text from it is shown). */
+enum class AskAiProblem { OFFLINE, NO_PLAYLIST, SERVICE_UNAVAILABLE, BUSY, DAILY_LIMIT, TIMEOUT, FAILED }
+
+sealed interface AskAiStatus {
+    /** Nothing asked yet: the welcome and example questions. */
+    data object Ready : AskAiStatus
+    data object Thinking : AskAiStatus
+    data class Answered(val answer: AskAiAnswer) : AskAiStatus
+    /** Ask AI cannot be used at all at the moment (offline, no playlist, switched off). */
+    data class Unavailable(val problem: AskAiProblem) : AskAiStatus
+    /** This question failed; [retryable] shows Try again. */
+    data class Failed(val problem: AskAiProblem, val retryable: Boolean) : AskAiStatus
+}
+
+data class AskAiUiState(
+    val status: AskAiStatus = AskAiStatus.Ready,
+    val conversation: List<AskAiTurn> = emptyList(),
+    /** The cards on the right; kept while a follow-up question is thinking. */
+    val cards: List<AskAiCard> = emptyList(),
+    val lastQuestion: String? = null,
+)

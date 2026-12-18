@@ -96,6 +96,26 @@ val appModule = module {
     viewModelOf(::SportsViewModel)
     viewModelOf(::SportsEventsViewModel)
     viewModelOf(::SearchViewModel)
+    // Ask AI (flag ASK_AI; GoatTV Test only). The assistant is the tutorialTest-only simulation until the Ask AI
+    // service is approved (no network, no key, no cost). Cards come only from this device's catalog (RoomAskAiCatalog).
+    viewModel {
+        val catalog = tv.own.owntv.features.askai.RoomAskAiCatalog(
+            settings = get(), profileDao = get(), sourceDao = get(), categoryDao = get(), movieDao = get(),
+            seriesDao = get(), channelDao = get(), customize = get(),
+        )
+        val xtream = get<tv.own.owntv.core.parser.XtreamClient>()
+        val subscription = tv.own.owntv.features.askai.RoomAskAiSubscriptionReader(
+            settings = get(), profileDao = get(), sourceDao = get(),
+            accountCheck = { source -> xtream.fetchAccountDetails(source) },
+        )
+        val connectivity = get<tv.own.owntv.core.network.ConnectivityObserver>()
+        tv.own.owntv.features.askai.AskAiViewModel(
+            session = tv.own.owntv.features.askai.AskAiSession(tv.own.owntv.features.askai.AskAiEngines.current(), catalog, subscription),
+            catalog = catalog,
+            isOnline = connectivity::isOnlineNow,
+            activeProfileId = get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId,
+        )
+    }
     viewModelOf(::FavoritesViewModel)
     viewModelOf(::ProfilesViewModel)
     // Activity-scoped session state for the profile gate (configuration-only retention, no saved

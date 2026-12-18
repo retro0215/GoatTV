@@ -1,0 +1,98 @@
+package tv.own.owntv.features.askai
+
+/**
+ * One question, end to end (contract §6), free of Android so it is tested directly:
+ *
+ * 1. a fast path: a question that is exactly a title or channel this customer has needs no assistant at all;
+ * 2. the assistant's interpretation (call 1);
+ * 3. device answers for recently added, subscription, Sports, support and title lookups;
+ * 4. for discovery, the device keeps only proposed titles it has, then the assistant ranks those (call 2) and only
+ *    refs it was sent survive.
+ *
+ * Throws [AskAiEngineException] when the assistant fails; the caller shows the error state.
+ */
+class AskAiSession(
+    private val engine: AskAiEngine,
+    private val catalog: AskAiCatalog,
+    private val subscription: AskAiSubscriptionReader,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    suspend fun ask(question: String, scope: AskAiScope, online: Boolean): AskAiAnswer {
+        val text = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
+        fastPath(text)?.let { return it }
+        return answer(engine.interpret(text, scope.isKids), scope, online)
+    }
+
+    /** "More like this" on a card: the assistant proposes similar titles, the device keeps those it has. */
+    suspend fun moreLikeThis(seed: AskAiCard, scope: AskAiScope): AskAiAnswer {
+        val proposal = engine.interpret("more like ${seed.title}", scope.isKids)
+        val suggested = (proposal as? AskAiIntent.Discover)?.suggestedTitles.orEmpty()
+        val intent = AskAiIntent.MoreLikeThis(seed, suggested)
+        return discover(intent, suggested, setOf(seed.type).filter { it != AskAiMediaType.LIVE }.toSet(), scope, exclude = seed)
+    }
+
+    private suspend fun fastPath(text: String): AskAiAnswer? {
+        val sig = AskAiTitles.signature(text)
+        if (sig.length < 3) return null
+        val exact = catalog.search(text, emptySet(), FAST_PATH_ROWS).filter { AskAiTitles.signature(it.title) == sig }
+        return if (exact.isEmpty()) null else AskAiAnswer.TitleMatches(text, exact.take(AskAiEngine.MAX_PICKS))
+    }
+
+    internal suspend fun answer(intent: AskAiIntent, scope: AskAiScope, online: Boolean): AskAiAnswer = when (intent) {
+        is AskAiIntent.TitleLookup -> {
+            val cards = catalog.search(intent.query, intent.mediaTypes, AskAiEngine.MAX_PICKS)
+            if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.TitleMatches(intent.query, cards)
+        }
+        is AskAiIntent.Channel -> {
+            val cards = catalog.search(intent.name, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)
+            if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Channels(cards)
+        }
+        is AskAiIntent.Discover -> discover(intent, intent.suggestedTitles, intent.mediaTypes, scope, exclude = null)
+        is AskAiIntent.MoreLikeThis -> discover(intent, intent.suggestedTitles, emptySet(), scope, exclude = intent.seed)
+        is AskAiIntent.RecentlyAdded -> {
+            val cards = catalog.recentlyAdded(intent.window, intent.mediaTypes, now(), RECENT_CARDS)
+            if (cards.isEmpty()) AskAiAnswer.NothingFound(forRecent = intent.window) else AskAiAnswer.RecentlyAdded(intent.window, cards)
+        }
+        is AskAiIntent.Subscription -> AskAiAnswer.Subscription(intent.topic, subscription.read(online))
+        is AskAiIntent.Sports -> AskAiAnswer.Sports(intent.team ?: intent.league)
+        is AskAiIntent.LiveNow -> liveNow(intent)
+        is AskAiIntent.Support -> AskAiAnswer.Support(intent.area)
+        is AskAiIntent.Unsupported -> AskAiAnswer.Unsupported(intent.reason)
+    }
+
+    /** Live now lands in the Guide for this milestone; a named channel is searched like a channel command. */
+    private suspend fun liveNow(intent: AskAiIntent.LiveNow): AskAiAnswer {
+        val q = intent.query ?: return AskAiAnswer.LiveGuide
+        val cards = catalog.search(q, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)
+        return if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Channels(cards)
+    }
+
+    private suspend fun discover(
+        intent: AskAiIntent,
+        suggested: List<SuggestedTitle>,
+        types: Set<AskAiMediaType>,
+        scope: AskAiScope,
+        exclude: AskAiCard?,
+    ): AskAiAnswer {
+        val found = catalog.findSuggested(suggested, types, AskAiEngine.MAX_CANDIDATES + 1)
+            .filter { exclude == null || it.key != exclude.key }
+            .take(AskAiEngine.MAX_CANDIDATES)
+        if (found.isEmpty()) return AskAiAnswer.NothingFound()
+        val candidates = AskAiCandidates(found)
+        val ranking = engine.rank(intent, candidates, scope.isKids)
+        val byRef = candidates.byRef
+        // Only refs sent in this request, each once, at most six: the assistant can never add a title.
+        val picks = ranking.picks
+            .distinctBy { it.ref }
+            .mapNotNull { p -> byRef[p.ref]?.copy(reason = p.reason.take(REASON_CHARS).ifBlank { null }) }
+            .take(AskAiEngine.MAX_PICKS)
+        return if (picks.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Picks(ranking.message?.take(MESSAGE_CHARS), picks)
+    }
+
+    private companion object {
+        const val FAST_PATH_ROWS = 12
+        const val RECENT_CARDS = 12
+        const val REASON_CHARS = 120
+        const val MESSAGE_CHARS = 160
+    }
+}

@@ -51,6 +51,11 @@
             android:name="tv.own.owntv.features.sports.live.SportsFixtureInstaller"
             android:authorities="${applicationId}.sportsfeedfixtures"
             android:exported="false" />
+        <!-- Ask AI: the offline simulated assistant (no network, no key, no cost); GoatTV Test only. -->
+        <provider
+            android:name="tv.own.owntv.features.askai.AskAiSimulationInstaller"
+            android:authorities="${applicationId}.askaisimulation"
+            android:exported="false" />
 
         <!-- exported="true" restates the main manifest: the test APK must stay launchable (MAIN/LAUNCHER).
              Only the owntv:// VIEW filter is removed, so no other app can deep-link into the test build. -->

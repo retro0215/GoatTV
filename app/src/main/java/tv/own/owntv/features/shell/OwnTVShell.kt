@@ -232,6 +232,8 @@ fun OwnTVShell(
     val movieVm = org.koin.androidx.compose.koinViewModel<MovieViewModel>()
     val seriesVm = org.koin.androidx.compose.koinViewModel<SeriesViewModel>()
     val searchVm = org.koin.androidx.compose.koinViewModel<SearchViewModel>()
+    // Ask AI (flag ASK_AI, GoatTV Test only for now): resolved only in builds that have it.
+    val askAiVm = if (MainSection.askAiEnabled) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>() else null
     val favoritesVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.favorites.FavoritesViewModel>()
     val liveVm = org.koin.androidx.compose.koinViewModel<LiveViewModel>()
     val epgVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.epg.EpgViewModel>()
@@ -779,7 +781,35 @@ fun OwnTVShell(
           )
       } else {
         // Browse UI — hidden while the player is fullscreen.
-        if (playerMode != PlayerMode.FULLSCREEN) {
+        if (playerMode != PlayerMode.FULLSCREEN && selectedSection == MainSection.ASK_AI && askAiVm != null) {
+          // Ask AI is full screen (approved design): no rail or top bar. Playback started here returns here,
+          // because the section stays Ask AI while the player is full screen.
+          tv.own.owntv.features.askai.AskAiScreen(
+              vm = askAiVm,
+              simulated = tv.own.owntv.features.askai.AskAiEngines.simulated,
+              actions = tv.own.owntv.features.askai.AskAiActions(
+                  onBack = { onSelectSection(MainSection.HOME) },
+                  onPlayMovie = { id -> scope.launch { if (movieVm.playByIdAsync(id) && movieVm.opensInAppById(id)) openFullscreen(MainSection.MOVIES) } },
+                  onOpenSeries = { id ->
+                      seriesVm.openSeriesById(id)
+                      favoritesReturn = tv.own.owntv.features.favorites.FavoritesReturn.openedDetails(favoritesReturn, MainSection.SERIES, returnTo = MainSection.ASK_AI)
+                      onSelectSection(MainSection.SERIES)
+                  },
+                  onPlayChannel = { id -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
+                  onOpenSports = { onSelectSection(MainSection.SPORTS) },
+                  onOpenGuide = { onSelectSection(MainSection.EPG) },
+                  onOpenSearch = { q ->
+                      searchVm.setQuery(q)
+                      trendingSearchActive = false
+                      restoreTrendingSearchFocus = false
+                      onSelectSection(MainSection.SEARCH)
+                  },
+              ),
+              modifier = Modifier.fillMaxSize()
+                  .onFocusChanged { shellHasFocus = it.hasFocus; if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }
+                  .focusRequester(shellContentFocus).focusGroup(),
+          )
+        } else if (playerMode != PlayerMode.FULLSCREEN) {
           Column(modifier = Modifier.fillMaxSize().onFocusChanged { shellHasFocus = it.hasFocus }.focusRequester(shellContentFocus).focusGroup()) {
             if (isOffline) OfflineBanner()
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -824,6 +854,8 @@ fun OwnTVShell(
                     weatherInfo = weatherInfo,
                     weatherFahrenheit = weatherFahrenheit,
                     searchVisible = focusedLayer == ShellLayer.SIDEBAR,
+                    askAiAvailable = MainSection.askAiEnabled,
+                    onAskAiClick = { onSelectSection(MainSection.ASK_AI) },
                     playlistInteractive = playlists.size > 1,
                     onPlaylistClick = { showPlaylistPicker = true },
                     playlistDownFocusRequester = homeFirstRowFocus.takeIf { selectedSection == MainSection.HOME },
@@ -1281,10 +1313,11 @@ private val MainSection.emptyIcon: OwnTVIcon
         MainSection.MULTISCREEN -> OwnTVIcon.ZOOM
         MainSection.SOCIAL_ROOMS -> OwnTVIcon.PERSON
         MainSection.SETTINGS -> OwnTVIcon.SETTINGS
+        MainSection.ASK_AI -> OwnTVIcon.SPARKLE
     }
 
 private fun railCategoriesFor(section: MainSection): List<RailCategory> = when (section) {
-    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS -> emptyList()
+    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS, MainSection.ASK_AI -> emptyList()
     MainSection.LIVE_TV -> listOf(
         RailCategory("Favorites", OwnTVIcon.FAVORITE, R.string.content_category_favorites),
         RailCategory("History", OwnTVIcon.HISTORY, R.string.content_category_history),
@@ -1321,7 +1354,7 @@ private fun railCategoriesFor(section: MainSection): List<RailCategory> = when (
 
 @Composable
 private fun placeholderCount(section: MainSection): String = when (section) {
-    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS -> ""
+    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS, MainSection.ASK_AI -> ""
     MainSection.LIVE_TV -> stringResource(R.string.content_zero_channels)
     MainSection.MOVIES -> stringResource(R.string.content_zero_movies)
     MainSection.SERIES -> stringResource(R.string.content_zero_series)

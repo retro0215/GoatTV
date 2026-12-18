@@ -1,0 +1,71 @@
+package tv.own.owntv.features.askai
+
+/** Test doubles: no database, no network. */
+internal class FakeCatalog(
+    var scope: AskAiScope? = AskAiScope(profileId = 1, isKids = false, hasMovies = true, hasSeries = true, hasLive = true),
+    /** The "library": only these titles exist on the device. */
+    val library: List<AskAiCard> = emptyList(),
+    val recent: List<AskAiCard> = emptyList(),
+) : AskAiCatalog {
+    val searches = mutableListOf<String>()
+    var lastRecentWindow: RecentWindow? = null
+
+    override suspend fun scope(): AskAiScope? = scope
+
+    override suspend fun findSuggested(suggested: List<SuggestedTitle>, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard> =
+        suggested.mapNotNull { s ->
+            library.firstOrNull { c ->
+                AskAiTitles.signature(c.title) == AskAiTitles.signature(s.title) && (types.isEmpty() || c.type in types)
+            }
+        }.distinctBy { it.key }.take(limit)
+
+    override suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard> {
+        searches += query
+        val sig = AskAiTitles.signature(query)
+        return library.filter { AskAiTitles.signature(it.title).contains(sig) && (types.isEmpty() || it.type in types) }.take(limit)
+    }
+
+    override suspend fun recentlyAdded(window: RecentWindow, types: Set<AskAiMediaType>, nowMs: Long, limit: Int): List<AskAiCard> {
+        lastRecentWindow = window
+        return recent.filter { (it.addedAt ?: 0) >= nowMs - window.days * 86_400_000L }.take(limit)
+    }
+}
+
+internal class FakeEngine(
+    var intent: AskAiIntent = AskAiIntent.Unsupported(UnsupportedReason.UNCLEAR),
+    var ranking: ((AskAiCandidates) -> AskAiRanking)? = null,
+    var failure: AskAiEngineException? = null,
+) : AskAiEngine {
+    val interpreted = mutableListOf<String>()
+    val ranked = mutableListOf<AskAiCandidates>()
+
+    override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent {
+        interpreted += question
+        failure?.let { throw it }
+        return intent
+    }
+
+    override suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking {
+        ranked += candidates
+        failure?.let { throw it }
+        return ranking?.invoke(candidates)
+            ?: AskAiRanking("picks", candidates.cards.indices.map { AskAiPick(candidates.ref(it), "reason") })
+    }
+}
+
+internal class FakeSubscription(var status: SubscriptionStatus = SubscriptionStatus.NoPlaylist) : AskAiSubscriptionReader {
+    val reads = mutableListOf<Boolean>()
+    override suspend fun read(online: Boolean): SubscriptionStatus {
+        reads += online
+        return status
+    }
+}
+
+internal fun movie(title: String, id: Long = title.hashCode().toLong(), year: Int? = null, addedAt: Long? = null) =
+    AskAiCard(key = "movie:1:$id", type = AskAiMediaType.MOVIE, id = id, title = title, year = year, addedAt = addedAt)
+
+internal fun series(title: String, id: Long = title.hashCode().toLong(), addedAt: Long? = null) =
+    AskAiCard(key = "series:1:$id", type = AskAiMediaType.SERIES, id = id, title = title, addedAt = addedAt, addedIsUpdate = true)
+
+internal fun channel(title: String, id: Long = title.hashCode().toLong()) =
+    AskAiCard(key = "live:1:$id", type = AskAiMediaType.LIVE, id = id, title = title)

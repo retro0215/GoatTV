@@ -97,6 +97,14 @@
       "approval": "Test-only; never in a customer build."
     },
     {
+      "flag": "ASK_AI",
+      "status": "shared",
+      "value": false,
+      "buildTypes": { "tutorialTest": true },
+      "summary": "Ask AI: the full-screen assistant opened from the button after Search, with simulated answers while the Ask AI service is not approved. Off in every customer build of all four brands; on only in the isolated GoatTV Test build type.",
+      "approval": "Owner 18 Dec 2026: Ask AI Android interface milestone. Disabled for production customers; physical testing on GoatTV Test only. Promotion to customers needs a separate owner approval."
+    },
+    {
       "flag": "SPORTS_FEED_PERSIST",
       "status": "shared",
       "value": true,

@@ -66,6 +66,9 @@ fun TopBar(
     weatherInfo: WeatherInfo? = null,
     weatherFahrenheit: Boolean = false,
     searchVisible: Boolean = true,
+    // Ask AI (flag ASK_AI): the compact sparkle button right after Search. False = not in this build.
+    askAiAvailable: Boolean = false,
+    onAskAiClick: () -> Unit = {},
     playlistInteractive: Boolean = false,
     onPlaylistClick: () -> Unit = {},
     playlistDownFocusRequester: FocusRequester? = null,
@@ -109,6 +112,7 @@ fun TopBar(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionChip(label = sectionLabel)
             SearchPill(onClick = onSearchClick, visible = searchVisible)
+            if (askAiAvailable) AskAiPill(onClick = onAskAiClick, visible = searchVisible)
             // Only focusable while the nav panel holds focus (same rule as the search pill) so it can
             // never trap D-pad focus inside a section.
             if (continueLabel != null) {
@@ -176,6 +180,43 @@ private fun SearchPill(onClick: () -> Unit, visible: Boolean) {
                     .then(
                         if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier,
                     ),
+            )
+        }
+    }
+}
+
+/**
+ * Ask AI: same chrome and the same focus rule as [SearchPill] (focusable only while the nav panel holds focus, so it
+ * can never trap D-pad focus inside a section); the brand accent fills it on focus.
+ */
+@Composable
+private fun AskAiPill(onClick: () -> Unit, visible: Boolean) {
+    val colors = OwnTVTheme.colors
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, ownTvTween(160), label = "askAiPillAlpha")
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier
+            .widthIn(max = 160.dp)
+            .graphicsLayer { this.alpha = alpha }
+            .focusProperties { canFocus = visible },
+        shape = RoundedCornerShape(TopBarChipCorner),
+        surface = GlassSurface.TOPBAR,
+        glassFrostScale = TopBarFrost,
+        glassIdleRimAlpha = 0.18f,
+        glassCondensesWithContent = true,
+        focusedContainerColor = colors.primaryContainer,
+        unfocusedContainerColor = colors.surfaceContainer.copy(alpha = 0.6f),
+        contentAlignment = Alignment.Center,
+    ) { focused ->
+        val fg = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tv.own.owntv.features.askai.Sparkle(color = if (focused) colors.onPrimaryContainer else colors.primary, modifier = Modifier.size(16.dp))
+            Text(
+                stringResource(R.string.ask_ai_name),
+                style = MaterialTheme.typography.labelLarge,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

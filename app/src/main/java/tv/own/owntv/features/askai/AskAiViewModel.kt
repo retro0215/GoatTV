@@ -1,0 +1,138 @@
+package tv.own.owntv.features.askai
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import tv.own.owntv.core.diagnostics.SafeLog
+
+/**
+ * The Ask AI screen's state. The conversation exists only here, in memory: it is never written to disk or logged,
+ * and it ends when the profile changes or the app closes (D6). Logs carry outcomes only, never question text.
+ */
+class AskAiViewModel(
+    private val session: AskAiSession,
+    private val catalog: AskAiCatalog,
+    private val isOnline: () -> Boolean,
+    activeProfileId: Flow<Long>,
+    private val questionTimeoutMs: Long = 20_000,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(AskAiUiState())
+    val state: StateFlow<AskAiUiState> = _state.asStateFlow()
+
+    private var job: Job? = null
+
+    init {
+        // A profile change starts over: one profile never sees another's questions or picks.
+        activeProfileId.distinctUntilChanged().drop(1).onEach { reset() }.launchIn(viewModelScope)
+    }
+
+    /** The screen opened: show Ready, or why Ask AI cannot be used right now. */
+    fun onOpened() {
+        if (_state.value.status is AskAiStatus.Thinking) return
+        viewModelScope.launch {
+            val problem = availabilityProblem()
+            _state.value = _state.value.copy(
+                status = when {
+                    problem != null -> AskAiStatus.Unavailable(problem)
+                    _state.value.status is AskAiStatus.Unavailable -> if (_state.value.conversation.isEmpty()) AskAiStatus.Ready else lastAnswerStatus()
+                    else -> _state.value.status
+                },
+            )
+        }
+    }
+
+    fun ask(question: String) {
+        val q = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
+        if (q.isEmpty()) return
+        val turns = (_state.value.conversation + AskAiTurn(AskAiRole.USER, text = q)).takeLast(MAX_TURNS)
+        _state.value = _state.value.copy(conversation = turns, lastQuestion = q)
+        run { scope -> session.ask(q, scope, isOnline()) }
+    }
+
+    /** Try the last question again, without repeating it in the conversation. */
+    fun retry() {
+        val q = _state.value.lastQuestion ?: return
+        run { scope -> session.ask(q, scope, isOnline()) }
+    }
+
+    fun moreLikeThis(card: AskAiCard) {
+        run { scope -> session.moreLikeThis(card, scope) }
+    }
+
+    /** Leaves the conversation but stops any question still thinking. */
+    fun cancel() {
+        job?.cancel()
+        if (_state.value.status is AskAiStatus.Thinking) _state.value = _state.value.copy(status = lastAnswerStatus())
+    }
+
+    fun reset() {
+        job?.cancel()
+        _state.value = AskAiUiState()
+    }
+
+    private fun run(block: suspend (AskAiScope) -> AskAiAnswer) {
+        job?.cancel()
+        _state.value = _state.value.copy(status = AskAiStatus.Thinking)
+        job = viewModelScope.launch {
+            val started = System.nanoTime()
+            val status = try {
+                val problem = availabilityProblem()
+                if (problem != null) {
+                    AskAiStatus.Unavailable(problem)
+                } else {
+                    val scope = catalog.scope() ?: throw AskAiEngineException(AskAiProblem.NO_PLAYLIST, retryable = false)
+                    val answer = withTimeout(questionTimeoutMs) { block(scope) }
+                    val turns = (_state.value.conversation + AskAiTurn(AskAiRole.ASSISTANT, answer = answer)).takeLast(MAX_TURNS)
+                    _state.value = _state.value.copy(conversation = turns, cards = answer.cards)
+                    AskAiStatus.Answered(answer)
+                }
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                AskAiStatus.Failed(AskAiProblem.TIMEOUT, retryable = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AskAiEngineException) {
+                if (e.problem == AskAiProblem.SERVICE_UNAVAILABLE || e.problem == AskAiProblem.NO_PLAYLIST) AskAiStatus.Unavailable(e.problem)
+                else AskAiStatus.Failed(e.problem, e.retryable)
+            } catch (e: Exception) {
+                SafeLog.w(TAG, "ask ai question failed", e)
+                AskAiStatus.Failed(AskAiProblem.FAILED, retryable = true)
+            }
+            _state.value = _state.value.copy(status = status)
+            SafeLog.i(TAG, "ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}")
+        }
+    }
+
+    private suspend fun availabilityProblem(): AskAiProblem? {
+        if (!isOnline()) return AskAiProblem.OFFLINE
+        val scope = catalog.scope()
+        return if (scope == null || !scope.hasAny) AskAiProblem.NO_PLAYLIST else null
+    }
+
+    private fun lastAnswerStatus(): AskAiStatus =
+        _state.value.conversation.lastOrNull { it.answer != null }?.answer?.let { AskAiStatus.Answered(it) } ?: AskAiStatus.Ready
+
+    private fun outcomeOf(s: AskAiStatus): String = when (s) {
+        is AskAiStatus.Answered -> s.answer::class.simpleName ?: "answer"
+        is AskAiStatus.Failed -> "failed_${s.problem}"
+        is AskAiStatus.Unavailable -> "unavailable_${s.problem}"
+        AskAiStatus.Ready -> "ready"
+        AskAiStatus.Thinking -> "thinking"
+    }
+
+    private companion object {
+        const val TAG = "AskAi"
+        const val MAX_TURNS = 12
+    }
+}

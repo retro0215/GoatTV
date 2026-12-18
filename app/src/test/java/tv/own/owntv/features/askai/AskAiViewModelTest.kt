@@ -1,0 +1,113 @@
+package tv.own.owntv.features.askai
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import tv.own.owntv.features.shell.MainSection
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AskAiViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val profile = MutableStateFlow(1L)
+    private var online = true
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private fun vm(engine: FakeEngine, catalog: FakeCatalog = FakeCatalog(library = listOf(movie("The Dark Knight", 1)))) =
+        AskAiViewModel(AskAiSession(engine, catalog, FakeSubscription()), catalog, { online }, profile)
+
+    @Test
+    fun aQuestionGoesThinkingThenAnswered_withCardsOnTheRight() = runTest(dispatcher) {
+        val engine = FakeEngine(intent = AskAiIntent.Discover(listOf(SuggestedTitle("The Dark Knight"))))
+        val vm = vm(engine)
+        vm.ask("find me an action movie with a great story")
+        assertEquals(AskAiStatus.Thinking, vm.state.value.status)
+        advanceUntilIdle()
+        val s = vm.state.value
+        assertTrue(s.status is AskAiStatus.Answered)
+        assertEquals(listOf("The Dark Knight"), s.cards.map { it.title })
+        assertEquals(listOf(AskAiRole.USER, AskAiRole.ASSISTANT), s.conversation.map { it.role })
+    }
+
+    @Test
+    fun offlineIsUnavailable_andNothingIsAsked() = runTest(dispatcher) {
+        online = false
+        val engine = FakeEngine()
+        val vm = vm(engine)
+        vm.onOpened(); advanceUntilIdle()
+        assertEquals(AskAiStatus.Unavailable(AskAiProblem.OFFLINE), vm.state.value.status)
+        vm.ask("hello there friend"); advanceUntilIdle()
+        assertEquals(AskAiStatus.Unavailable(AskAiProblem.OFFLINE), vm.state.value.status)
+        assertTrue(engine.interpreted.isEmpty())
+    }
+
+    @Test
+    fun noPlaylistIsUnavailable() = runTest(dispatcher) {
+        val vm = vm(FakeEngine(), FakeCatalog(scope = AskAiScope(1, false, false, false, false)))
+        vm.onOpened(); advanceUntilIdle()
+        assertEquals(AskAiStatus.Unavailable(AskAiProblem.NO_PLAYLIST), vm.state.value.status)
+    }
+
+    @Test
+    fun aBusyServiceFails_retryAsksAgainWithoutRepeatingTheQuestion() = runTest(dispatcher) {
+        val engine = FakeEngine(failure = AskAiEngineException(AskAiProblem.BUSY, retryable = true))
+        val vm = vm(engine)
+        vm.ask("what should i watch tonight"); advanceUntilIdle()
+        assertEquals(AskAiStatus.Failed(AskAiProblem.BUSY, retryable = true), vm.state.value.status)
+        engine.failure = null
+        engine.intent = AskAiIntent.Support(SupportArea.OTHER)
+        vm.retry(); advanceUntilIdle()
+        assertEquals(AskAiStatus.Answered(AskAiAnswer.Support(SupportArea.OTHER)), vm.state.value.status)
+        assertEquals(1, vm.state.value.conversation.count { it.role == AskAiRole.USER })
+    }
+
+    @Test
+    fun aDailyLimitIsNotRetryable() = runTest(dispatcher) {
+        val vm = vm(FakeEngine(failure = AskAiEngineException(AskAiProblem.DAILY_LIMIT, retryable = false)))
+        vm.ask("one more question please"); advanceUntilIdle()
+        assertEquals(AskAiStatus.Failed(AskAiProblem.DAILY_LIMIT, retryable = false), vm.state.value.status)
+    }
+
+    @Test
+    fun aSwitchedOffServiceIsUnavailable() = runTest(dispatcher) {
+        val vm = vm(FakeEngine(failure = AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)))
+        vm.ask("anything good tonight"); advanceUntilIdle()
+        assertEquals(AskAiStatus.Unavailable(AskAiProblem.SERVICE_UNAVAILABLE), vm.state.value.status)
+    }
+
+    @Test
+    fun aProfileChangeForgetsTheConversation() = runTest(dispatcher) {
+        val engine = FakeEngine(intent = AskAiIntent.Support(SupportArea.OTHER))
+        val vm = vm(engine)
+        advanceUntilIdle()
+        vm.ask("help me please now"); advanceUntilIdle()
+        assertTrue(vm.state.value.conversation.isNotEmpty())
+        profile.value = 2L; advanceUntilIdle()
+        assertEquals(AskAiUiState(), vm.state.value)
+    }
+
+    @Test
+    fun theConversationIsBounded() = runTest(dispatcher) {
+        val vm = vm(FakeEngine(intent = AskAiIntent.Support(SupportArea.OTHER)))
+        repeat(20) { vm.ask("question number $it here"); advanceUntilIdle() }
+        assertEquals(12, vm.state.value.conversation.size)
+    }
+
+    @Test
+    fun askAiIsNeverARailItem() {
+        assertTrue(!MainSection.ASK_AI.isBrowse)
+        assertTrue(MainSection.ASK_AI !in MainSection.browseOrderFor(true))
+        assertTrue(MainSection.ASK_AI !in MainSection.dynamicVisible(hasLive = true, hasMovies = true, hasSeries = true, favoritesEnabled = true))
+    }
+}

@@ -1,0 +1,48 @@
+package tv.own.owntv.features.askai
+
+/**
+ * The assistant: the two model calls of the contract. Implemented by [SimulatedAskAiEngine] for this milestone; the
+ * Ask AI service client (enrollment token, `/v1/interpret`, `/v1/rank`) replaces it once the service is approved.
+ * Neither call ever sees catalog data the device did not choose to send, nor any account data.
+ */
+interface AskAiEngine {
+    /** Call 1: a customer's question (≤ [MAX_QUESTION_CHARS]) to an intent. */
+    suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent
+
+    /** Call 2: picks among [candidates] only (≤ [MAX_CANDIDATES]); unknown refs are dropped by the caller too. */
+    suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking
+
+    companion object {
+        const val MAX_QUESTION_CHARS = 300
+        const val MAX_CANDIDATES = 40
+        const val MAX_PICKS = 6
+    }
+}
+
+/** A failed assistant call, mapped from the contract's error codes. Never carries the question or a response body. */
+class AskAiEngineException(val problem: AskAiProblem, val retryable: Boolean) : Exception(problem.name)
+
+/**
+ * Which assistant this build uses. The offline simulated assistant exists only in the `tutorialTest` source set
+ * (GoatTV Test APK), which installs it at process start; customer APKs contain no simulation code. With no assistant
+ * installed (or the [tv.own.owntv.BuildConfig.ASK_AI] gate off) every question answers "unavailable".
+ */
+object AskAiEngines {
+    /** Set by the tutorialTest installer at process start; never set in any other build. */
+    @Volatile
+    var installed: (() -> AskAiEngine)? = null
+
+    fun current(gate: Boolean = tv.own.owntv.BuildConfig.ASK_AI): AskAiEngine =
+        (if (gate) installed?.invoke() else null) ?: Unavailable
+
+    /** True while the simulated (test) assistant answers: the screen shows a marker. */
+    val simulated: Boolean get() = tv.own.owntv.BuildConfig.ASK_AI && installed != null
+
+    private object Unavailable : AskAiEngine {
+        override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent =
+            throw AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)
+
+        override suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking =
+            throw AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)
+    }
+}

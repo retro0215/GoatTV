@@ -97,7 +97,7 @@ fun Sidebar(
     // v4.3.0 — the selected section may also be hidden (Nav menu customization); if so, land focus on the
     // first visible browse item (or Settings if every browse item is hidden) so the rail always has a target.
     val focusSection = when {
-        selected == MainSection.SEARCH -> MainSection.HOME
+        selected == MainSection.SEARCH || selected == MainSection.ASK_AI -> MainSection.HOME
         selected == MainSection.SETTINGS -> MainSection.SETTINGS
         selected in visibleSections -> selected
         else -> MainSection.fallback(visibleSections) // Home first, even with Favorites above it
@@ -449,4 +449,5 @@ private val MainSection.navIcon: OwnTVIcon
         MainSection.EPG -> OwnTVIcon.EPG
         MainSection.MULTISCREEN -> OwnTVIcon.ZOOM
         MainSection.SETTINGS -> OwnTVIcon.SETTINGS
+        MainSection.ASK_AI -> OwnTVIcon.SPARKLE
     }

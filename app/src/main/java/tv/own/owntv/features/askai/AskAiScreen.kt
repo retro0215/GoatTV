@@ -1,0 +1,810 @@
+package tv.own.owntv.features.askai
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.text.format.DateFormat
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import tv.own.owntv.R
+import tv.own.owntv.ui.components.FocusableSurface
+import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.ui.components.leaveOnVerticalDpad
+import tv.own.owntv.ui.theme.OwnTVTheme
+import java.util.Date
+
+/** What a card or answer may open. The shell owns playback and navigation; each path re-checks access itself. */
+class AskAiActions(
+    val onBack: () -> Unit,
+    val onPlayMovie: (Long) -> Unit,
+    val onOpenSeries: (Long) -> Unit,
+    val onPlayChannel: (Long) -> Unit,
+    val onOpenSports: () -> Unit,
+    val onOpenGuide: () -> Unit,
+    val onOpenSearch: (String) -> Unit,
+)
+
+private val PanelCorner = RoundedCornerShape(20.dp)
+private val ChipCorner = RoundedCornerShape(14.dp)
+private val AvailableGreen = Color(0xFF4ADE80)
+
+/**
+ * The full-screen assistant (approved concept, 17 Dec 2026, with the universal "Ask AI" name): a header with Home,
+ * the conversation and question field on the left, verified cards and their actions on the right. Colors come from
+ * the active brand theme ([OwnTVTheme]), so each brand shows its own accent.
+ */
+@Composable
+fun AskAiScreen(
+    vm: AskAiViewModel,
+    actions: AskAiActions,
+    simulated: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val colors = OwnTVTheme.colors
+    var question by remember { mutableStateOf("") }
+    var voiceMissing by remember { mutableStateOf(false) }
+    val inputFocus = remember { FocusRequester() }
+    val firstCardFocus = remember { FocusRequester() }
+    val primaryActionFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) { vm.onOpened() }
+    BackHandler { vm.cancel(); actions.onBack() }
+
+    val submit: (String) -> Unit = { text ->
+        if (text.isNotBlank()) {
+            voiceMissing = false
+            vm.ask(text)
+            question = ""
+        }
+    }
+    val voicePrompt = stringResource(R.string.ask_ai_voice_prompt)
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) submit(spoken)
+    }
+    val startVoice: () -> Unit = {
+        // D5: the device's own speech recognizer; no microphone permission and no paid transcription.
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        voiceMissing = try {
+            voice.launch(intent); false
+        } catch (e: ActivityNotFoundException) {
+            true
+        }
+    }
+
+    // Focus: the question field first; the first card when picks arrive; Try again after a failure.
+    val status = state.status
+    LaunchedEffect(Unit) { delay(50); runCatching { inputFocus.requestFocus() } }
+    LaunchedEffect(status) {
+        when {
+            status is AskAiStatus.Answered && state.cards.isNotEmpty() -> { delay(60); runCatching { firstCardFocus.requestFocus() } }
+            status is AskAiStatus.Answered || status is AskAiStatus.Failed -> { delay(60); runCatching { primaryActionFocus.requestFocus() } }
+            else -> Unit
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            // The remote's search/voice key starts voice input while Ask AI is open.
+            .onPreviewKeyEvent {
+                if ((it.key == Key.Search || it.key == Key.VoiceAssist) && it.type == KeyEventType.KeyUp) { startVoice(); true } else false
+            },
+    ) {
+        Header(simulated = simulated, onBack = { vm.cancel(); actions.onBack() })
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            ConversationPanel(
+                state = state,
+                question = question,
+                onQuestionChange = { question = it.take(AskAiEngine.MAX_QUESTION_CHARS) },
+                onSubmit = { submit(question) },
+                onMic = startVoice,
+                voiceMissing = voiceMissing,
+                inputFocus = inputFocus,
+                modifier = Modifier.weight(0.38f).fillMaxHeight(),
+            )
+            ResultsPanel(
+                state = state,
+                actions = actions,
+                onAsk = submit,
+                onRetry = vm::retry,
+                onMoreLikeThis = vm::moreLikeThis,
+                firstCardFocus = firstCardFocus,
+                primaryActionFocus = primaryActionFocus,
+                modifier = Modifier.weight(0.62f).fillMaxHeight(),
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- header
+
+@Composable
+private fun Header(simulated: Boolean, onBack: () -> Unit) {
+    val colors = OwnTVTheme.colors
+    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        FocusableSurface(
+            onClick = onBack,
+            shape = ChipCorner,
+            focusedContainerColor = colors.primaryContainer,
+            unfocusedContainerColor = colors.surfaceContainer.copy(alpha = 0.7f),
+        ) { focused ->
+            val fg = if (focused) colors.onPrimaryContainer else colors.onSurface
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OwnTVIcon(icon = OwnTVIcon.BACK, tint = fg, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.ask_ai_back_home), style = MaterialTheme.typography.labelLarge, color = fg, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.width(18.dp))
+        Sparkle(color = colors.primary, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.ask_ai_name), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.Bold)
+        if (simulated) {
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.clip(ChipCorner).background(colors.tertiaryContainer).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                Text(stringResource(R.string.ask_ai_simulated_badge), style = MaterialTheme.typography.labelSmall, color = colors.onTertiaryContainer)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(22.dp).background(colors.outlineVariant))
+        Clock()
+    }
+}
+
+@Composable
+private fun Clock() {
+    val colors = OwnTVTheme.colors
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(15_000); now = System.currentTimeMillis() } }
+    val text = remember(now) { DateFormat.getTimeFormat(context).format(Date(now)) }
+    Box(Modifier.clip(ChipCorner).background(colors.surfaceContainer.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 7.dp)) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+    }
+}
+
+/** The four-point sparkle of the design, drawn in the brand accent. */
+@Composable
+internal fun Sparkle(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val c = Offset(w / 2, h / 2)
+        val path = Path().apply {
+            moveTo(c.x, 0f)
+            quadraticTo(c.x + w * 0.08f, c.y - h * 0.08f, w, c.y)
+            quadraticTo(c.x + w * 0.08f, c.y + h * 0.08f, c.x, h)
+            quadraticTo(c.x - w * 0.08f, c.y + h * 0.08f, 0f, c.y)
+            quadraticTo(c.x - w * 0.08f, c.y - h * 0.08f, c.x, 0f)
+            close()
+        }
+        drawPath(path, color)
+    }
+}
+
+// ---------------------------------------------------------------- left: conversation and input
+
+@Composable
+private fun ConversationPanel(
+    state: AskAiUiState,
+    question: String,
+    onQuestionChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onMic: () -> Unit,
+    voiceMissing: Boolean,
+    inputFocus: FocusRequester,
+    modifier: Modifier,
+) {
+    val colors = OwnTVTheme.colors
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.conversation.size, state.status) {
+        val last = state.conversation.size + (if (state.status is AskAiStatus.Thinking) 1 else 0) - 1
+        if (last >= 0) listState.animateScrollToItem(last)
+    }
+    Column(
+        modifier
+            .clip(PanelCorner)
+            .background(colors.surfaceContainerLow)
+            .padding(16.dp),
+    ) {
+        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            itemsIndexed(state.conversation) { _, turn -> TurnBubble(turn) }
+            if (state.status is AskAiStatus.Thinking) item { ThinkingBubble() }
+        }
+        Spacer(Modifier.height(12.dp))
+        QuestionField(question, onQuestionChange, onSubmit, onMic, inputFocus)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(if (voiceMissing) R.string.ask_ai_voice_unavailable else R.string.ask_ai_input_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (voiceMissing) colors.tertiary else colors.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
+private fun TurnBubble(turn: AskAiTurn) {
+    val colors = OwnTVTheme.colors
+    if (turn.role == AskAiRole.USER) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.ask_ai_you), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(turn.text.orEmpty(), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth()) {
+            Sparkle(colors.primary, Modifier.padding(top = 2.dp).size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(colors.primaryContainer.copy(alpha = 0.35f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Text(answerSummary(turn.answer), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThinkingBubble() {
+    val colors = OwnTVTheme.colors
+    var dots by remember { mutableIntStateOf(1) }
+    LaunchedEffect(Unit) { while (true) { delay(400); dots = dots % 3 + 1 } }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Sparkle(colors.primary.copy(alpha = 0.4f + 0.2f * dots), Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.ask_ai_thinking), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    }
+}
+
+/**
+ * Two-stage TV field (as [tv.own.owntv.ui.components.OwnTVTextField]): focus highlights it, OK starts typing, the
+ * keyboard's Send/Done asks. A microphone button sits at its start, as in the design.
+ */
+@Composable
+private fun QuestionField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onMic: () -> Unit,
+    focus: FocusRequester,
+) {
+    val colors = OwnTVTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val fieldFocused by interaction.collectIsFocusedAsState()
+    var editing by remember { mutableStateOf(false) }
+    val innerFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val shape = RoundedCornerShape(26.dp)
+    val active = fieldFocused || editing
+    LaunchedEffect(editing) {
+        if (editing) { runCatching { innerFocus.requestFocus() }; keyboard?.show() }
+    }
+    fun finish(send: Boolean) {
+        editing = false
+        keyboard?.hide()
+        runCatching { focus.requestFocus() }
+        if (send) onSubmit()
+    }
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(shape).background(colors.surfaceContainerHigh)
+            .border(if (active) 2.dp else 1.dp, if (active) colors.focusBorder else colors.outlineVariant, shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val micLabel = stringResource(R.string.ask_ai_mic)
+        FocusableSurface(
+            onClick = onMic,
+            modifier = Modifier.padding(start = 6.dp).size(44.dp).semantics { contentDescription = micLabel },
+            shape = RoundedCornerShape(22.dp),
+            focusedContainerColor = colors.primary,
+            unfocusedContainerColor = Color.Transparent,
+        ) { focused ->
+            MicIcon(if (focused) colors.onPrimary else colors.primary, Modifier.size(22.dp))
+        }
+        Box(
+            Modifier.weight(1f).fillMaxHeight().focusRequester(focus)
+                .clickable(interactionSource = interaction, indication = null) { editing = true },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { finish(send = true) }, onDone = { finish(send = true) }),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                    .focusRequester(innerFocus)
+                    .focusProperties { canFocus = editing }
+                    .onFocusChanged { if (editing && !it.isFocused) editing = false }
+                    .leaveOnVerticalDpad { direction ->
+                        finish(send = false)
+                        focusManager.moveFocus(direction)
+                    }
+                    .onPreviewKeyEvent {
+                        if (it.key == Key.Back) {
+                            if (it.type == KeyEventType.KeyUp) finish(send = false)
+                            true
+                        } else false
+                    },
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxWidth()) {
+                        if (value.isEmpty()) {
+                            Text(stringResource(R.string.ask_ai_input_placeholder), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
+        if (value.isNotBlank()) {
+            val sendLabel = stringResource(R.string.ask_ai_send)
+            FocusableSurface(
+                onClick = { finish(send = true) },
+                modifier = Modifier.padding(end = 6.dp).semantics { contentDescription = sendLabel },
+                shape = RoundedCornerShape(22.dp),
+                focusedContainerColor = colors.primary,
+                unfocusedContainerColor = colors.primaryContainer,
+            ) { focused ->
+                Text(sendLabel, style = MaterialTheme.typography.labelLarge, color = if (focused) colors.onPrimary else colors.onPrimaryContainer, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MicIcon(color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val s = size.minDimension / 24f
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * s, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawRoundRect(color, topLeft = Offset(9f * s, 3f * s), size = androidx.compose.ui.geometry.Size(6f * s, 11f * s), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f * s), style = stroke)
+        val arc = Path().apply {
+            moveTo(5.5f * s, 11f * s)
+            cubicTo(5.5f * s, 18f * s, 18.5f * s, 18f * s, 18.5f * s, 11f * s)
+        }
+        drawPath(arc, color, style = stroke)
+        drawLine(color, Offset(12f * s, 17.5f * s), Offset(12f * s, 21f * s), strokeWidth = 2f * s, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+// ---------------------------------------------------------------- right: results
+
+@Composable
+private fun ResultsPanel(
+    state: AskAiUiState,
+    actions: AskAiActions,
+    onAsk: (String) -> Unit,
+    onRetry: () -> Unit,
+    onMoreLikeThis: (AskAiCard) -> Unit,
+    firstCardFocus: FocusRequester,
+    primaryActionFocus: FocusRequester,
+    modifier: Modifier,
+) {
+    val colors = OwnTVTheme.colors
+    Box(modifier.clip(PanelCorner).background(colors.surfaceContainerLow.copy(alpha = 0.6f)).padding(18.dp).focusGroup()) {
+        when (val s = state.status) {
+            AskAiStatus.Ready -> Welcome(onAsk)
+            AskAiStatus.Thinking -> if (state.cards.isNotEmpty()) CardsAndActions(state.cards, actions, onMoreLikeThis, firstCardFocus, dimmed = true)
+                else Centered { ThinkingBubble() }
+            is AskAiStatus.Unavailable -> Message(
+                text = stringResource(problemText(s.problem)),
+                button = stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
+                focus = primaryActionFocus,
+            )
+            is AskAiStatus.Failed -> Message(
+                text = stringResource(problemText(s.problem)),
+                button = if (s.retryable) stringResource(R.string.ask_ai_try_again) to onRetry
+                else stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
+                focus = primaryActionFocus,
+            )
+            is AskAiStatus.Answered -> when (val a = s.answer) {
+                is AskAiAnswer.Subscription -> SubscriptionPanel(a.status, primaryActionFocus)
+                is AskAiAnswer.Sports -> Message(stringResource(R.string.ask_ai_sports), stringResource(R.string.ask_ai_open_sports) to actions.onOpenSports, primaryActionFocus)
+                AskAiAnswer.LiveGuide -> Message(stringResource(R.string.ask_ai_live_guide), stringResource(R.string.ask_ai_open_guide) to actions.onOpenGuide, primaryActionFocus)
+                is AskAiAnswer.Support -> Message(stringResource(R.string.ask_ai_support_soon), null, primaryActionFocus)
+                is AskAiAnswer.NothingFound, is AskAiAnswer.Unsupported -> Message(
+                    answerSummary(a),
+                    stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
+                    primaryActionFocus,
+                )
+                else -> Column(Modifier.fillMaxSize()) {
+                    if (a is AskAiAnswer.RecentlyAdded) {
+                        Text(stringResource(R.string.ask_ai_recent_note), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    CardsAndActions(state.cards, actions, onMoreLikeThis, firstCardFocus, dimmed = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun Welcome(onAsk: (String) -> Unit) {
+    val colors = OwnTVTheme.colors
+    val examples = listOf(
+        stringResource(R.string.ask_ai_example_action),
+        stringResource(R.string.ask_ai_example_new),
+        stringResource(R.string.ask_ai_example_subscription),
+        stringResource(R.string.ask_ai_example_funny),
+    )
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Sparkle(colors.primary, Modifier.size(40.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.ask_ai_welcome_title), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.ask_ai_welcome_body, stringResource(R.string.app_name)), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(20.dp))
+        examples.forEach { example ->
+            FocusableSurface(
+                onClick = { onAsk(example) },
+                modifier = Modifier.padding(bottom = 10.dp).widthIn(max = 460.dp),
+                shape = ChipCorner,
+                focusedContainerColor = colors.primaryContainer,
+                unfocusedContainerColor = colors.surfaceContainerHigh,
+                contentAlignment = Alignment.CenterStart,
+            ) { focused ->
+                Text(stringResource(R.string.ask_ai_example_quoted, example), style = MaterialTheme.typography.bodyLarge, color = if (focused) colors.onPrimaryContainer else colors.onSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(text: String, button: Pair<String, () -> Unit>?, focus: FocusRequester) {
+    val colors = OwnTVTheme.colors
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Sparkle(colors.primary, Modifier.size(32.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(text, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+        if (button != null) {
+            Spacer(Modifier.height(20.dp))
+            ActionButton(button.first, primary = true, onClick = button.second, modifier = Modifier.focusRequester(focus))
+        }
+    }
+}
+
+@Composable
+private fun CardsAndActions(
+    cards: List<AskAiCard>,
+    actions: AskAiActions,
+    onMoreLikeThis: (AskAiCard) -> Unit,
+    firstCardFocus: FocusRequester,
+    dimmed: Boolean,
+) {
+    var selected by remember(cards) { mutableIntStateOf(0) }
+    val cardFocus = remember(cards) { List(cards.size) { FocusRequester() } }
+    val card = cards.getOrNull(selected) ?: return
+    Column(Modifier.fillMaxSize().then(if (dimmed) Modifier.focusProperties { canFocus = false } else Modifier)) {
+        LazyRow(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            itemsIndexed(cards, key = { _, c -> c.key }) { i, c ->
+                AskAiCardView(
+                    card = c,
+                    onClick = { primaryAction(c, actions) },
+                    onFocused = { selected = i },
+                    modifier = Modifier
+                        .focusRequester(cardFocus[i])
+                        .then(if (i == 0) Modifier.focusRequester(firstCardFocus) else Modifier),
+                    dimmed = dimmed,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        // Up from an action goes back to the card it acts on, not to whichever card is nearest.
+        val upToCard = Modifier.focusProperties { up = cardFocus.getOrNull(selected) ?: FocusRequester.Default }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+            ActionButton(
+                text = stringResource(if (card.type == AskAiMediaType.SERIES) R.string.ask_ai_open_series else R.string.ask_ai_watch_now),
+                primary = true,
+                icon = OwnTVIcon.PLAY,
+                onClick = { primaryAction(card, actions) },
+                modifier = upToCard,
+            )
+            if (card.type != AskAiMediaType.LIVE) {
+                ActionButton(stringResource(R.string.ask_ai_more_like_this), primary = false, onClick = { onMoreLikeThis(card) }, modifier = upToCard)
+            }
+        }
+    }
+}
+
+private fun primaryAction(card: AskAiCard, actions: AskAiActions) = when (card.type) {
+    AskAiMediaType.MOVIE -> actions.onPlayMovie(card.id)
+    AskAiMediaType.SERIES -> actions.onOpenSeries(card.id)
+    AskAiMediaType.LIVE -> actions.onPlayChannel(card.id)
+}
+
+@Composable
+private fun ActionButton(text: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: OwnTVIcon? = null) {
+    val colors = OwnTVTheme.colors
+    FocusableSurface(
+        onClick = onClick,
+        modifier = modifier.height(52.dp).widthIn(min = 200.dp),
+        shape = ChipCorner,
+        focusedContainerColor = colors.primary,
+        unfocusedContainerColor = if (primary) colors.primary.copy(alpha = 0.75f) else colors.surfaceContainerHigh,
+    ) { focused ->
+        val fg = if (focused || primary) colors.onPrimary else colors.onSurface
+        Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (icon != null) OwnTVIcon(icon = icon, tint = fg, modifier = Modifier.size(18.dp), filled = true)
+            Text(text, style = MaterialTheme.typography.titleMedium, color = fg, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun AskAiCardView(card: AskAiCard, onClick: () -> Unit, onFocused: () -> Unit, modifier: Modifier, dimmed: Boolean) {
+    val colors = OwnTVTheme.colors
+    val meta = cardMeta(card)
+    val status = cardStatus(card)
+    val a11y = stringResource(R.string.ask_ai_card_a11y, card.title, meta, status)
+    FocusableSurface(
+        onClick = onClick,
+        modifier = modifier
+            .width(158.dp)
+            .fillMaxHeight()
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .semantics { contentDescription = a11y },
+        shape = RoundedCornerShape(16.dp),
+        focusedContainerColor = colors.surfaceContainerHigh,
+        unfocusedContainerColor = colors.surfaceContainer,
+        focusedScale = 1.04f,
+        contentAlignment = Alignment.TopStart,
+    ) { _ ->
+        Column(Modifier.fillMaxSize().then(if (dimmed) Modifier.background(colors.background.copy(alpha = 0.35f)) else Modifier)) {
+            Box(
+                Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(card.title.take(1).uppercase(), style = MaterialTheme.typography.displaySmall, color = colors.onSurfaceVariant)
+                if (!card.posterUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = card.posterUrl,
+                        contentDescription = null,
+                        contentScale = if (card.type == AskAiMediaType.LIVE) ContentScale.Fit else ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().then(if (card.type == AskAiMediaType.LIVE) Modifier.padding(18.dp) else Modifier),
+                    )
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text(card.title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(meta, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(status, style = MaterialTheme.typography.labelMedium, color = AvailableGreen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun cardMeta(card: AskAiCard): String {
+    val type = stringResource(
+        when (card.type) {
+            AskAiMediaType.MOVIE -> R.string.ask_ai_card_movie
+            AskAiMediaType.SERIES -> R.string.ask_ai_card_series
+            AskAiMediaType.LIVE -> R.string.ask_ai_card_channel
+        },
+    )
+    return card.year?.let { stringResource(R.string.ask_ai_card_meta, it.toString(), type) } ?: type
+}
+
+@Composable
+private fun cardStatus(card: AskAiCard): String {
+    val added = card.addedAt ?: return stringResource(R.string.ask_ai_available)
+    val ageMs = System.currentTimeMillis() - added
+    if (ageMs < 0 || ageMs > 31L * 86_400_000L) return stringResource(R.string.ask_ai_available)
+    val rel = DateUtils.getRelativeTimeSpanString(added, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+    return stringResource(if (card.addedIsUpdate) R.string.ask_ai_card_updated else R.string.ask_ai_card_added, rel)
+}
+
+// ---------------------------------------------------------------- subscription
+
+@Composable
+private fun SubscriptionPanel(status: SubscriptionStatus, focus: FocusRequester) {
+    val colors = OwnTVTheme.colors
+    val now = System.currentTimeMillis()
+    val verified = status is SubscriptionStatus.Verified
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Text(stringResource(R.string.ask_ai_sub_title), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        Text(subscriptionSentence(status, now), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        val note = subscriptionNote(status, now)
+        if (note != null) {
+            // Focusable so the remote can reach (and a screen reader read) the verification status.
+            FocusableSurface(
+                onClick = {},
+                modifier = Modifier.focusRequester(focus),
+                shape = ChipCorner,
+                focusedContainerColor = colors.surfaceContainerHigh,
+                unfocusedContainerColor = if (verified) AvailableGreen.copy(alpha = 0.14f) else colors.tertiaryContainer,
+                contentAlignment = Alignment.CenterStart,
+            ) { _ ->
+                Text(note, style = MaterialTheme.typography.bodyLarge, color = if (verified) AvailableGreen else colors.onTertiaryContainer, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            }
+        }
+        if (status is SubscriptionStatus.Verified && status.maxConnections > 0) {
+            Spacer(Modifier.height(10.dp))
+            Text(pluralStringResource(R.plurals.ask_ai_sub_connections, status.maxConnections, status.maxConnections), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        }
+        if (status !is SubscriptionStatus.NoPlaylist) {
+            Spacer(Modifier.height(18.dp))
+            Text(stringResource(R.string.ask_ai_sub_renew), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun formatDate(ms: Long): String {
+    val context = LocalContext.current
+    return remember(ms) { DateFormat.getLongDateFormat(context).format(Date(ms)) }
+}
+
+@Composable
+private fun daysText(expiryMs: Long, now: Long): String {
+    val days = daysLeft(expiryMs, now)
+    return if (days <= 0) stringResource(R.string.ask_ai_sub_last_day)
+    else pluralStringResource(R.plurals.ask_ai_sub_days_left, days.toInt(), days.toInt())
+}
+
+@Composable
+internal fun subscriptionSentence(status: SubscriptionStatus, now: Long): String = when (status) {
+    is SubscriptionStatus.Verified -> status.expiryMs?.let {
+        stringResource(R.string.ask_ai_sub_expires, status.playlistName, formatDate(it), daysText(it, now))
+    } ?: stringResource(R.string.ask_ai_sub_no_end, status.playlistName)
+    is SubscriptionStatus.NotRefreshed -> status.expiryMs?.let {
+        if (it <= now) stringResource(R.string.ask_ai_sub_expired, status.playlistName, formatDate(it))
+        else stringResource(R.string.ask_ai_sub_expires, status.playlistName, formatDate(it), daysText(it, now))
+    } ?: stringResource(R.string.ask_ai_sub_no_date, status.playlistName)
+    is SubscriptionStatus.Expired -> status.expiryMs?.let { stringResource(R.string.ask_ai_sub_expired, status.playlistName, formatDate(it)) }
+        ?: stringResource(R.string.ask_ai_sub_expired_no_date, status.playlistName)
+    is SubscriptionStatus.NoAccountInfo -> stringResource(R.string.ask_ai_sub_no_info, status.playlistName)
+    SubscriptionStatus.NoPlaylist -> stringResource(R.string.ask_ai_sub_no_playlist)
+}
+
+@Composable
+private fun subscriptionNote(status: SubscriptionStatus, now: Long): String? = when (status) {
+    is SubscriptionStatus.Verified -> stringResource(R.string.ask_ai_sub_verified)
+    is SubscriptionStatus.NotRefreshed -> {
+        val head = status.lastConfirmedMs?.let {
+            stringResource(R.string.ask_ai_sub_last_confirmed, DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS).toString())
+        } ?: stringResource(R.string.ask_ai_sub_not_refreshed)
+        val reason = stringResource(
+            when (status.reason) {
+                SubscriptionStatus.NotRefreshed.Reason.OFFLINE -> R.string.ask_ai_sub_reason_offline
+                SubscriptionStatus.NotRefreshed.Reason.UNREACHABLE -> R.string.ask_ai_sub_reason_unreachable
+                SubscriptionStatus.NotRefreshed.Reason.NOT_SUPPORTED -> R.string.ask_ai_sub_reason_unsupported
+            },
+        )
+        stringResource(R.string.ask_ai_sub_note, head, reason)
+    }
+    else -> null
+}
+
+// ---------------------------------------------------------------- text for answers
+
+@Composable
+private fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
+    null -> ""
+    is AskAiAnswer.Picks -> answer.message ?: pluralStringResource(R.plurals.ask_ai_picks, answer.cards.size, answer.cards.size)
+    is AskAiAnswer.TitleMatches -> stringResource(R.string.ask_ai_title_matches, answer.query)
+    is AskAiAnswer.RecentlyAdded -> stringResource(
+        when (answer.window) {
+            RecentWindow.TODAY -> R.string.ask_ai_recent_today
+            RecentWindow.WEEK -> R.string.ask_ai_recent_week
+            RecentWindow.MONTH -> R.string.ask_ai_recent_month
+        },
+    )
+    is AskAiAnswer.Channels -> stringResource(R.string.ask_ai_channels)
+    is AskAiAnswer.Subscription -> subscriptionSentence(answer.status, System.currentTimeMillis())
+    is AskAiAnswer.Sports -> stringResource(R.string.ask_ai_sports)
+    AskAiAnswer.LiveGuide -> stringResource(R.string.ask_ai_live_guide)
+    is AskAiAnswer.Support -> stringResource(R.string.ask_ai_support_soon)
+    is AskAiAnswer.NothingFound -> stringResource(if (answer.forRecent != null) R.string.ask_ai_nothing_recent else R.string.ask_ai_nothing_found)
+    is AskAiAnswer.Unsupported -> stringResource(
+        when (answer.reason) {
+            UnsupportedReason.OFF_TOPIC -> R.string.ask_ai_unsupported_off_topic
+            UnsupportedReason.UNSAFE -> R.string.ask_ai_unsupported_unsafe
+            UnsupportedReason.UNCLEAR -> R.string.ask_ai_unsupported_unclear
+        },
+    )
+}
+
+private fun problemText(p: AskAiProblem): Int = when (p) {
+    AskAiProblem.OFFLINE -> R.string.ask_ai_unavailable_offline
+    AskAiProblem.NO_PLAYLIST -> R.string.ask_ai_unavailable_no_playlist
+    AskAiProblem.SERVICE_UNAVAILABLE -> R.string.ask_ai_unavailable_service
+    AskAiProblem.BUSY -> R.string.ask_ai_error_busy
+    AskAiProblem.DAILY_LIMIT -> R.string.ask_ai_error_limit
+    AskAiProblem.TIMEOUT -> R.string.ask_ai_error_timeout
+    AskAiProblem.FAILED -> R.string.ask_ai_error_failed
+}

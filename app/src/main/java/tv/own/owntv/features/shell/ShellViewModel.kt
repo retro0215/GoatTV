@@ -54,14 +54,19 @@ enum class MainSection(@param:androidx.annotation.StringRes val labelRes: Int) {
     DOWNLOADS(tv.own.owntv.R.string.common_nav_downloads),
     EPG(tv.own.owntv.R.string.common_nav_guide),
     MULTISCREEN(tv.own.owntv.R.string.content_multiscreen),
-    SETTINGS(tv.own.owntv.R.string.common_nav_settings); // pinned at the bottom of the nav
+    SETTINGS(tv.own.owntv.R.string.common_nav_settings), // pinned at the bottom of the nav
+    /** Ask AI: full screen, opened from the top bar right after Search; never a rail item (flag [askAiEnabled]). */
+    ASK_AI(tv.own.owntv.R.string.ask_ai_name);
 
     /** Shown as an icon in the left nav rail. Phase 4 moved Search to the top bar, so it's excluded. */
-    val isBrowse: Boolean get() = this != SETTINGS && this != SEARCH && this != MULTISCREEN
+    val isBrowse: Boolean get() = this != SETTINGS && this != SEARCH && this != MULTISCREEN && this != ASK_AI
 
     companion object {
         /** Brand flag: Favorites in the rail (and, in later phases, the tabbed Search/Favorites screens). */
         val favoritesNavEnabled: Boolean get() = tv.own.owntv.BuildConfig.NAV_FAVORITES_SEARCH_TABS
+
+        /** Brand flag: Ask AI. Off in every customer build; on in the GoatTV Test build type only. */
+        val askAiEnabled: Boolean get() = tv.own.owntv.BuildConfig.ASK_AI
 
         /** Where the app opens, and where it falls back to — never Favorites, even though it is listed first. */
         val LAUNCH: MainSection get() = HOME
@@ -389,6 +394,8 @@ class ShellViewModel(
     val selectedSection: StateFlow<MainSection> = _selectedSection.asStateFlow()
 
     fun selectSection(section: MainSection) {
+        // A build without Ask AI can never open it, whatever asks.
+        if (section == MainSection.ASK_AI && !MainSection.askAiEnabled) return
         _selectedSection.value = section
     }
 
@@ -460,7 +467,7 @@ class ShellViewModel(
         visibleSections
             .onEach { visible ->
                 val current = _selectedSection.value
-                if (current in visible || current == MainSection.SETTINGS || current == MainSection.SEARCH) return@onEach
+                if (current in visible || current == MainSection.SETTINGS || current == MainSection.SEARCH || current == MainSection.ASK_AI) return@onEach
                 _selectedSection.value = MainSection.fallback(visible)
             }
             .launchIn(viewModelScope)
