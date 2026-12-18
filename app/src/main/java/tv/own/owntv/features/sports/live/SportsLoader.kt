@@ -65,6 +65,9 @@ class SportsLoader(
     @Volatile var fillDone: Boolean = false
         private set
 
+    /** Backend refreshes made by the engine (each renews the device-feed grant when the backend gives one). */
+    @Volatile private var refreshes = 0
+
     /** Wakes the refresh loop after a refresh made outside it (Retry, network back), so it never repeats one. */
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
@@ -102,6 +105,9 @@ class SportsLoader(
         var activeMs = 0L
         // Starts held: the first pass below releases it at once unless a video is already playing.
         var held = true
+        // The fill is judged only on a backend answer newer than the last pause: a long pause lets the device-feed
+        // grant lapse, and "no grant" must not be read as "this brand has no device feed" (onn, 18 Dec 2026).
+        var judgeAfter = refreshes
         var reason = "cap"
         try {
             while (true) {
@@ -114,11 +120,11 @@ class SportsLoader(
                     focus.background = !hold
                     log(if (hold) "background pause" else "background run")
                     // Nothing is lost if the device-feed grant lapses during a long playback: unsaved answers go to disk.
-                    if (hold) withContext(NonCancellable) { runCatching { flushFeed() } } else wake.trySend(Unit)
+                    if (hold) withContext(NonCancellable) { runCatching { flushFeed() } } else { judgeAfter = refreshes; wake.trySend(Unit) }
                 }
                 if (!hold) {
                     activeMs += (now - lastTickMs).coerceIn(0, TICK_MS * 4)
-                    if (firstFillDone()) { reason = "done"; break }
+                    if (firstFillDone(confirmed = refreshes > judgeAfter)) { reason = "done"; break }
                     if (activeMs >= MAX_BACKGROUND_MS) break
                 }
                 lastTickMs = now
@@ -135,10 +141,15 @@ class SportsLoader(
         }
     }
 
-    /** The backend slate is loaded and every first device request was made (or there is no device feed to fill). */
-    private fun firstFillDone(): Boolean {
+    /**
+     * The backend slate is loaded and every first device request was made, or there is no device feed to fill.
+     * "No device feed" counts only when [confirmed] by a backend refresh made since the last pause: before that, a
+     * missing grant may just have lapsed during playback (the refresh renews it).
+     */
+    private fun firstFillDone(confirmed: Boolean): Boolean {
         if (store.state.value !is SportsLiveState.Content) return false
-        if (!network() || fixtures()) return true
+        if (fixtures()) return true
+        if (!network()) return confirmed
         return !feedFillPending() && !matchFirstPassPending()
     }
 
@@ -183,6 +194,7 @@ class SportsLoader(
                 continue
             }
             store.refresh()
+            refreshes++
         }
     }
 

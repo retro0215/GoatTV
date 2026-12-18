@@ -430,6 +430,7 @@ class EspnSportsStatusFeed(
         lastAttemptMs.clear()
         restoredFromDisk = false
         unsaved = false
+        fillPending = true // everything is asked again once allowed (4.6.7: the background fill is not done)
         if (lastStatus.isNotEmpty()) { lastStatus = emptyMap(); onLeagueStatus(lastStatus) }
     }
 

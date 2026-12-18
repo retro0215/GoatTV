@@ -37,6 +37,8 @@ class SportsLoaderTest {
         var matchPending = false
         var network = true
         var homeCalls = 0
+        var eventsCalls = 0
+        var onHome: () -> Unit = {}
         var schedulerStarts = 0
         var schedulerStops = 0
         var matcherStarts = 0
@@ -45,9 +47,14 @@ class SportsLoaderTest {
         private val api = object : SportsApi {
             override suspend fun home(): SportsApiResult<SportsHomePayload> {
                 homeCalls++
+                onHome()
                 return SportsApiResult.Success(SportsHomePayload(0L, "c0", emptyList(), emptyList(), emptyList()))
             }
-            override suspend fun eventsSince(cursor: String) = SportsApiResult.Success(SportsEventsPayload("c1", emptyList()))
+            override suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload> {
+                eventsCalls++
+                onHome()
+                return SportsApiResult.Success(SportsEventsPayload("c1", emptyList()))
+            }
             override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long) = SportsApiResult.Success(SportsEventsPayload("c0", emptyList()))
         }
         val store = SportsLiveStore(api, clock = { scope.testScheduler.currentTime })
@@ -146,6 +153,32 @@ class SportsLoaderTest {
         assertTrue(SportsFeedFocus.background)
         assertEquals(1, r.schedulerStarts)
         assertEquals(1, r.flushes)
+    }
+
+    /** onn, 18 Dec 2026: a 2-minute playback let the device-feed grant lapse; the fill must not end on that. */
+    @Test fun aGrantThatLapsedDuringPlaybackDoesNotEndTheFill_theRenewingRefreshDecides() = runTest {
+        val r = Rig(this)
+        val job = backgroundScope.launch { r.loader.runBackground(sportsShown = true, startDelayMs = 0) }
+        advanceTimeBy(5 * second); runCurrent()
+        r.playing = true
+        advanceTimeBy(3 * minute); runCurrent()
+        r.network = false // the grant lapsed while nothing refreshed
+        r.playing = false
+        // The first check after the resume would see "no grant": it must wait for the refresh that renews it.
+        val homeBefore = r.homeCalls
+        var renewedFirst = true
+        r.onHome = { if (job.isCompleted) renewedFirst = false; r.network = true }
+        advanceTimeBy(SportsLoader.RESUME_QUIET_MS + 2 * second); runCurrent()
+        assertFalse("no grant yet, but no refresh since the pause either: not judged", job.isCompleted)
+        // The store's next refresh (here its idle schedule; in production the grant renewal makes it due at once).
+        advanceTimeBy(3 * minute); runCurrent()
+        assertTrue("a refresh renewed the grant", r.homeCalls > homeBefore || r.eventsCalls > 0)
+        assertTrue(renewedFirst)
+        assertFalse("still filling: nothing was asked during the pause", job.isCompleted)
+        r.fillPending = false
+        advanceTimeBy(10 * second); runCurrent()
+        assertTrue(job.isCompleted)
+        assertTrue(r.lines.any { it.startsWith("background end reason=done") })
     }
 
     @Test fun aVideoAlreadyPlayingWhenItWouldStartKeepsItWaiting() = runTest {
