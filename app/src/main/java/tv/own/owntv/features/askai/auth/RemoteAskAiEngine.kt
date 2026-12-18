@@ -4,6 +4,9 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import tv.own.owntv.features.askai.AskAiCandidates
+import tv.own.owntv.features.askai.AskAiDeviceFacts
+import tv.own.owntv.features.askai.AskAiSupportReply
+import tv.own.owntv.features.askai.SupportContact
 import tv.own.owntv.features.askai.AskAiEngine
 import tv.own.owntv.features.askai.AskAiEngineException
 import tv.own.owntv.features.askai.AskAiIntent
@@ -66,6 +69,29 @@ class RemoteAskAiEngine(
         }
     }
 
+    override suspend fun support(question: String, area: SupportArea, facts: AskAiDeviceFacts): AskAiSupportReply {
+        // Same requestId as the interpret that classified it: one customer question.
+        val requestId = lastInterpret?.takeIf { it.first == AskAiIntent.Support(area) }?.second ?: UUID.randomUUID().toString()
+        lastInterpret = null
+        val device = JSONObject().put("network", facts.network)
+        if (facts.appVersion.isNotBlank()) device.put("appVersion", facts.appVersion)
+        if (facts.androidSdk > 0) device.put("androidSdk", facts.androidSdk)
+        val body = JSONObject()
+            .put("requestId", requestId)
+            .put("text", question)
+            .put("area", area.name.lowercase(Locale.ROOT))
+            .put("locale", locale())
+            .put("device", device)
+        val o = call(PATH_SUPPORT, body)
+        return parse {
+            val c = o.optJSONObject("contact")
+            AskAiSupportReply(
+                steps = if (o.optBoolean("escalate", true) || o.isNull("answer")) null else o.optString("answer").takeIf { it.isNotBlank() },
+                contact = c?.let { SupportContact(it.getString("label"), it.getString("method"), it.getString("value")) },
+            )
+        }
+    }
+
     private suspend fun call(path: String, body: JSONObject): JSONObject {
         val r = try {
             auth.send("POST", path, body.toString().toByteArray(Charsets.UTF_8))
@@ -87,6 +113,7 @@ class RemoteAskAiEngine(
     companion object {
         const val PATH_INTERPRET = "/v1/interpret"
         const val PATH_RANK = "/v1/rank"
+        const val PATH_SUPPORT = "/v1/support/answer"
     }
 }
 

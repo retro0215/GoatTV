@@ -16,12 +16,13 @@ class AskAiSession(
     private val catalog: AskAiCatalog,
     private val subscription: AskAiSubscriptionReader,
     private val now: () -> Long = System::currentTimeMillis,
+    private val deviceFacts: () -> AskAiDeviceFacts = { AskAiDeviceFacts(appVersion = "", androidSdk = 0) },
 ) {
     suspend fun ask(question: String, scope: AskAiScope, online: Boolean): AskAiAnswer {
         val text = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
         fastPath(text)?.let { return it }
         AskAiLocalRouter.subscriptionTopic(text)?.let { return AskAiAnswer.Subscription(it, subscription.read(online)) }
-        return answer(engine.interpret(text, scope.isKids), scope, online)
+        return answer(engine.interpret(text, scope.isKids), scope, online, text)
     }
 
     /** "More like this" on a card: the assistant proposes similar titles, the device keeps those it has. */
@@ -39,7 +40,7 @@ class AskAiSession(
         return if (exact.isEmpty()) null else AskAiAnswer.TitleMatches(text, exact.take(AskAiEngine.MAX_PICKS))
     }
 
-    internal suspend fun answer(intent: AskAiIntent, scope: AskAiScope, online: Boolean): AskAiAnswer = when (intent) {
+    internal suspend fun answer(intent: AskAiIntent, scope: AskAiScope, online: Boolean, question: String = ""): AskAiAnswer = when (intent) {
         is AskAiIntent.TitleLookup -> {
             val cards = catalog.search(intent.query, intent.mediaTypes, AskAiEngine.MAX_PICKS)
             if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.TitleMatches(intent.query, cards)
@@ -57,8 +58,22 @@ class AskAiSession(
         is AskAiIntent.Subscription -> AskAiAnswer.Subscription(intent.topic, subscription.read(online))
         is AskAiIntent.Sports -> AskAiAnswer.Sports(intent.team ?: intent.league)
         is AskAiIntent.LiveNow -> liveNow(intent)
-        is AskAiIntent.Support -> AskAiAnswer.Support(intent.area)
+        is AskAiIntent.Support -> support(question, intent.area)
         is AskAiIntent.Unsupported -> AskAiAnswer.Unsupported(intent.reason)
+    }
+
+    /**
+     * Steps from the brand's help articles. If the brand has support switched off (or the build has no service),
+     * the general help message is shown instead of an error: the rest of Ask AI keeps working.
+     */
+    private suspend fun support(question: String, area: SupportArea): AskAiAnswer {
+        val reply = try {
+            engine.support(question, area, deviceFacts())
+        } catch (e: AskAiEngineException) {
+            if (e.problem != AskAiProblem.SERVICE_UNAVAILABLE) throw e
+            AskAiSupportReply(null, null)
+        }
+        return AskAiAnswer.Support(area, reply.steps?.take(SUPPORT_CHARS)?.ifBlank { null }, reply.contact)
     }
 
     /** Live now lands in the Guide for this milestone; a named channel is searched like a channel command. */
@@ -95,5 +110,6 @@ class AskAiSession(
         const val RECENT_CARDS = 12
         const val REASON_CHARS = 120
         const val MESSAGE_CHARS = 160
+        const val SUPPORT_CHARS = 900
     }
 }

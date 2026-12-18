@@ -340,10 +340,45 @@ private fun ThinkingBubble() {
     val colors = OwnTVTheme.colors
     var dots by remember { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { while (true) { delay(400); dots = dots % 3 + 1 } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Sparkle(colors.primary.copy(alpha = 0.4f + 0.2f * dots), Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.ask_ai_thinking), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    // Real assistant answers usually take 1–4 s; past 6 s the customer is told it is still working (R3).
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(SLOW_ANSWER_MS); slow = true }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Sparkle(colors.primary.copy(alpha = 0.4f + 0.2f * dots), Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.ask_ai_thinking), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        if (slow) {
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.ask_ai_thinking_long), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+private const val SLOW_ANSWER_MS = 6_000L
+
+/** Steps from the help articles, or the no-fix message, then the brand's support contact when there is one. */
+@Composable
+private fun SupportPanel(a: AskAiAnswer.Support) {
+    val colors = OwnTVTheme.colors
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Sparkle(colors.primary, Modifier.size(32.dp))
+        Spacer(Modifier.height(14.dp))
+        if (a.steps != null) {
+            Text(stringResource(R.string.ask_ai_support_steps), style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            Spacer(Modifier.height(10.dp))
+            Text(a.steps, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+        } else {
+            Text(
+                stringResource(if (a.contact != null) R.string.ask_ai_support_no_article else R.string.ask_ai_support_soon),
+                style = MaterialTheme.typography.titleLarge, color = colors.onSurface,
+            )
+        }
+        a.contact?.let { c ->
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.ask_ai_support_contact, c.label, c.value), style = MaterialTheme.typography.bodyLarge, color = colors.primary)
+        }
     }
 }
 
@@ -496,7 +531,7 @@ private fun ResultsPanel(
                 is AskAiAnswer.Subscription -> SubscriptionPanel(a.status)
                 is AskAiAnswer.Sports -> Message(stringResource(R.string.ask_ai_sports), stringResource(R.string.ask_ai_open_sports) to actions.onOpenSports, primaryActionFocus)
                 AskAiAnswer.LiveGuide -> Message(stringResource(R.string.ask_ai_live_guide), stringResource(R.string.ask_ai_open_guide) to actions.onOpenGuide, primaryActionFocus)
-                is AskAiAnswer.Support -> Message(stringResource(R.string.ask_ai_support_soon), null, primaryActionFocus)
+                is AskAiAnswer.Support -> SupportPanel(a)
                 is AskAiAnswer.NothingFound, is AskAiAnswer.Unsupported -> Message(
                     answerSummary(a),
                     stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
@@ -800,7 +835,13 @@ private fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
     is AskAiAnswer.Subscription -> subscriptionSentence(answer.status, System.currentTimeMillis())
     is AskAiAnswer.Sports -> stringResource(R.string.ask_ai_sports)
     AskAiAnswer.LiveGuide -> stringResource(R.string.ask_ai_live_guide)
-    is AskAiAnswer.Support -> stringResource(R.string.ask_ai_support_soon)
+    is AskAiAnswer.Support -> stringResource(
+        when {
+            answer.steps != null -> R.string.ask_ai_support_steps
+            answer.contact != null -> R.string.ask_ai_support_no_article
+            else -> R.string.ask_ai_support_soon
+        },
+    )
     is AskAiAnswer.NothingFound -> stringResource(if (answer.forRecent != null) R.string.ask_ai_nothing_recent else R.string.ask_ai_nothing_found)
     is AskAiAnswer.Unsupported -> stringResource(
         when (answer.reason) {

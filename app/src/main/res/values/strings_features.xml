@@ -499,8 +499,16 @@
     <string name="ask_ai_open_sports">Open Sports</string>
     <!-- Translators: Button that opens Search with the customer's question. -->
     <string name="ask_ai_open_search">Search instead</string>
-    <!-- Translators: Ask AI answer to a help or troubleshooting question, before the help articles exist. -->
-    <string name="ask_ai_support_soon">Help answers are coming to Ask AI soon. For now, please contact your provider’s support team.</string>
+    <!-- Translators: Ask AI answer to a help question when no help article fits and no support contact is set. -->
+    <string name="ask_ai_support_soon">I couldn’t find a fix for that in our help articles. Please contact your provider’s support team.</string>
+    <!-- Translators: Ask AI answer to a help question when no help article fits; a support contact follows below. -->
+    <string name="ask_ai_support_no_article">I couldn’t find a fix for that in our help articles.</string>
+    <!-- Translators: Heading above troubleshooting steps taken from the help articles. -->
+    <string name="ask_ai_support_steps">Try these steps</string>
+    <!-- Translators: Support contact line. %1$s = contact name (e.g. "GoatTV support"), %2$s = phone, e-mail or link. -->
+    <string name="ask_ai_support_contact">Still not working? Contact %1$s: %2$s</string>
+    <!-- Translators: Shown under "Looking through your library…" when an answer takes longer than usual. -->
+    <string name="ask_ai_thinking_long">Still working on it…</string>
     <!-- Translators: Ask AI answer to a question about something other than TV. -->
     <string name="ask_ai_unsupported_off_topic">I can help with movies, shows, live TV, sports and your subscription.</string>
     <!-- Translators: Ask AI answer when it did not understand the question. -->

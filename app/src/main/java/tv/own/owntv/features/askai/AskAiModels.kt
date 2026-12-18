@@ -121,13 +121,29 @@ sealed interface AskAiAnswer {
     data class Sports(val team: String?) : AskAiAnswer
     /** "What's on now": the TV Guide answers it from the local EPG. */
     data object LiveGuide : AskAiAnswer
-    data class Support(val area: SupportArea) : AskAiAnswer
+    /**
+     * Troubleshooting. [steps] come from the brand's published help articles (server-filtered), or are null when no
+     * article fits; [contact] is the brand's support contact from the same service.
+     */
+    data class Support(val area: SupportArea, val steps: String? = null, val contact: SupportContact? = null) : AskAiAnswer
     data class NothingFound(val forRecent: RecentWindow? = null) : AskAiAnswer
     data class Unsupported(val reason: UnsupportedReason) : AskAiAnswer
 
     /** The verified cards of this answer (none for device-composed text answers). */
     val cards: List<AskAiCard> get() = emptyList()
 }
+
+/** A brand's support contact, as the owner entered it in the dashboard. */
+data class SupportContact(val label: String, val method: String, val value: String)
+
+/** The support service's reply: [steps] null means no help article fits (escalate). */
+data class AskAiSupportReply(val steps: String?, val contact: SupportContact?)
+
+/**
+ * Non-identifying facts sent with a support question (contract §4.6): versions and category codes only, never URLs,
+ * hosts, logs, channel names or account data.
+ */
+data class AskAiDeviceFacts(val appVersion: String, val androidSdk: Int, val network: String = "unknown")
 
 enum class AskAiRole { USER, ASSISTANT }
 

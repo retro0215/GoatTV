@@ -128,4 +128,26 @@ class AskAiSessionTest {
         session(engine, FakeCatalog()).ask("x".repeat(1000) + " y", scope, true)
         assertEquals(AskAiEngine.MAX_QUESTION_CHARS, engine.interpreted.single().length)
     }
+
+    @Test
+    fun supportStepsComeFromTheServiceWithTheQuestionAndDeviceFacts() = runTest {
+        val contact = SupportContact("GoatTV support", "whatsapp", "+1 555 010 0200")
+        val engine = FakeEngine(intent = AskAiIntent.Support(SupportArea.BUFFERING), supportReply = AskAiSupportReply("1. Restart your router.", contact))
+        val facts = AskAiDeviceFacts("4.6.7", 30, "wifi")
+        val s = AskAiSession(engine, FakeCatalog(), FakeSubscription(), deviceFacts = { facts })
+        assertEquals(AskAiAnswer.Support(SupportArea.BUFFERING, "1. Restart your router.", contact), s.ask("it keeps buffering", scope, true))
+        assertEquals(Triple("it keeps buffering", SupportArea.BUFFERING, facts), engine.supported.single())
+    }
+
+    @Test
+    fun supportSwitchedOffShowsTheGeneralHelpButOtherFailuresStillShow() = runTest {
+        val engine = FakeEngine(
+            intent = AskAiIntent.Support(SupportArea.AUDIO),
+            supportFailure = AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false),
+        )
+        assertEquals(AskAiAnswer.Support(SupportArea.AUDIO), session(engine, FakeCatalog()).ask("no sound", scope, true))
+        engine.supportFailure = AskAiEngineException(AskAiProblem.DAILY_LIMIT, retryable = false)
+        val e = runCatching { session(engine, FakeCatalog()).ask("no sound", scope, true) }.exceptionOrNull()
+        assertEquals(AskAiProblem.DAILY_LIMIT, (e as AskAiEngineException).problem)
+    }
 }

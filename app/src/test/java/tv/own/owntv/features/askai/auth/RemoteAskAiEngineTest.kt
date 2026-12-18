@@ -9,13 +9,17 @@ import org.junit.Assert.fail
 import org.junit.Test
 import tv.own.owntv.features.askai.AskAiCandidates
 import tv.own.owntv.features.askai.AskAiCard
+import tv.own.owntv.features.askai.AskAiDeviceFacts
 import tv.own.owntv.features.askai.AskAiEngineException
 import tv.own.owntv.features.askai.AskAiIntent
 import tv.own.owntv.features.askai.AskAiMediaType
 import tv.own.owntv.features.askai.AskAiProblem
+import tv.own.owntv.features.askai.AskAiSupportReply
 import tv.own.owntv.features.askai.RecentWindow
 import tv.own.owntv.features.askai.SubscriptionTopic
 import tv.own.owntv.features.askai.SuggestedTitle
+import tv.own.owntv.features.askai.SupportArea
+import tv.own.owntv.features.askai.SupportContact
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
@@ -32,6 +36,7 @@ class RemoteAskAiEngineTest {
     private val bodies = mutableMapOf<String, MutableList<JSONObject>>()
     private var interpretReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
     private var rankReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
+    private var supportReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
 
     private val transport = AskAiTransport { _, path, body, _ ->
         val o = body?.let { JSONObject(String(it)) } ?: JSONObject()
@@ -41,6 +46,7 @@ class RemoteAskAiEngineTest {
             AskAiAuthClient.PATH_SESSION -> AskAiHttpResponse(200, """{"token":"t","sessionId":"s","tier":"verified","expiresAt":"2099-01-01T00:00:00Z"}""")
             RemoteAskAiEngine.PATH_INTERPRET -> interpretReply(o)
             RemoteAskAiEngine.PATH_RANK -> rankReply(o)
+            RemoteAskAiEngine.PATH_SUPPORT -> supportReply(o)
             else -> AskAiHttpResponse(404, "{}")
         }
     }
@@ -133,5 +139,29 @@ class RemoteAskAiEngineTest {
                 // expected
             }
         }
+    }
+
+    @Test
+    fun supportContinuesTheInterpretQuestionAndSendsOnlyCategoryFacts() = runTest {
+        interpretReply = { ok(JSONObject().put("available", true).put("intent", JSONObject("""{"kind":"support","area":"buffering"}"""))) }
+        supportReply = {
+            ok(JSONObject("""{"answer":"1. Restart your router.","articleIds":["a"],"escalate":false,
+               "contact":{"label":"GoatTV support","method":"whatsapp","value":"+1 555"}}"""))
+        }
+        val intent = engine.interpret("it keeps buffering", kidsProfile = false)
+        assertEquals(AskAiIntent.Support(SupportArea.BUFFERING), intent)
+        val reply = engine.support("it keeps buffering", SupportArea.BUFFERING, AskAiDeviceFacts("4.6.7", 30, "wifi"))
+        assertEquals(AskAiSupportReply("1. Restart your router.", SupportContact("GoatTV support", "whatsapp", "+1 555")), reply)
+        val sent = bodies.getValue(RemoteAskAiEngine.PATH_SUPPORT).single()
+        assertEquals(bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET).single().getString("requestId"), sent.getString("requestId"))
+        assertEquals("buffering", sent.getString("area"))
+        assertEquals(setOf("appVersion", "androidSdk", "network"), sent.getJSONObject("device").keys().asSequence().toSet())
+        // Escalation: no steps, the contact only.
+        supportReply = { ok(JSONObject("""{"answer":null,"articleIds":[],"escalate":true,"contact":null}""")) }
+        assertEquals(AskAiSupportReply(null, null), engine.support("remote broken", SupportArea.OTHER, AskAiDeviceFacts("", 0)))
+        // Support switched off for the brand.
+        supportReply = { AskAiHttpResponse(403, """{"error":{"code":"DISABLED"}}""") }
+        val e = runCatching { engine.support("x", SupportArea.OTHER, AskAiDeviceFacts("", 0)) }.exceptionOrNull() as AskAiEngineException
+        assertEquals(AskAiProblem.SERVICE_UNAVAILABLE, e.problem)
     }
 }

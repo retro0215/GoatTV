@@ -12,6 +12,12 @@ interface AskAiEngine {
     /** Call 2: picks among [candidates] only (≤ [MAX_CANDIDATES]); unknown refs are dropped by the caller too. */
     suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking
 
+    /**
+     * Call 2 for a support question: steps from the brand's help articles. An assistant without a knowledge base
+     * answers with nothing, and the screen shows the general help message.
+     */
+    suspend fun support(question: String, area: SupportArea, facts: AskAiDeviceFacts): AskAiSupportReply = AskAiSupportReply(null, null)
+
     companion object {
         const val MAX_QUESTION_CHARS = 300
         const val MAX_CANDIDATES = 40

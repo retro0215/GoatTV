@@ -35,9 +35,18 @@ internal class FakeEngine(
     var intent: AskAiIntent = AskAiIntent.Unsupported(UnsupportedReason.UNCLEAR),
     var ranking: ((AskAiCandidates) -> AskAiRanking)? = null,
     var failure: AskAiEngineException? = null,
+    var supportReply: AskAiSupportReply = AskAiSupportReply(null, null),
+    var supportFailure: AskAiEngineException? = null,
 ) : AskAiEngine {
     val interpreted = mutableListOf<String>()
     val ranked = mutableListOf<AskAiCandidates>()
+    val supported = mutableListOf<Triple<String, SupportArea, AskAiDeviceFacts>>()
+
+    override suspend fun support(question: String, area: SupportArea, facts: AskAiDeviceFacts): AskAiSupportReply {
+        supported += Triple(question, area, facts)
+        supportFailure?.let { throw it }
+        return supportReply
+    }
 
     override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent {
         interpreted += question

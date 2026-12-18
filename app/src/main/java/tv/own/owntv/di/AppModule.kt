@@ -116,6 +116,13 @@ val appModule = module {
                 ),
                 catalog,
                 subscription,
+                deviceFacts = {
+                    tv.own.owntv.features.askai.AskAiDeviceFacts(
+                        appVersion = tv.own.owntv.BuildConfig.VERSION_NAME.substringBefore('-'),
+                        androidSdk = android.os.Build.VERSION.SDK_INT,
+                        network = connectivity.networkKind(),
+                    )
+                },
             ),
             catalog = catalog,
             isOnline = connectivity::isOnlineNow,
