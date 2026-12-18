@@ -446,6 +446,8 @@
     <string name="ask_ai_card_a11y"><xliff:g id="title">%1$s</xliff:g>, <xliff:g id="details">%2$s</xliff:g>, <xliff:g id="status">%3$s</xliff:g></string>
     <!-- Translators: Subscription status: "status" says it couldn't be refreshed, "reason" says why. -->
     <string name="ask_ai_sub_note"><xliff:g id="status">%1$s</xliff:g> <xliff:g id="reason">%2$s</xliff:g></string>
+    <!-- Translators: The customer's request in the Ask AI conversation after choosing "More like this" on a title. "title" is that title. -->
+    <string name="ask_ai_more_like_turn">More like <xliff:g id="title">%1$s</xliff:g></string>
     <!-- Translators: Shown while Ask AI is working on a question. -->
     <string name="ask_ai_thinking">Looking through your library…</string>
     <!-- Translators: Button that plays the selected movie or channel. -->

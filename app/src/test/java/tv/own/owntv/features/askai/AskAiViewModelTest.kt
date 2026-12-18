@@ -105,6 +105,27 @@ class AskAiViewModelTest {
     }
 
     @Test
+    fun moreLikeThisShowsTheRequest_andTryAgainRepeatsIt() = runTest(dispatcher) {
+        val seed = movie("Step Brothers", 5)
+        val engine = FakeEngine(failure = AskAiEngineException(AskAiProblem.BUSY, retryable = true))
+        val vm = vm(engine)
+        vm.moreLikeThis(seed); advanceUntilIdle()
+        assertEquals(AskAiTurn(AskAiRole.USER, moreLike = "Step Brothers"), vm.state.value.conversation.last())
+        engine.failure = null
+        engine.intent = AskAiIntent.Discover(listOf(SuggestedTitle("The Dark Knight")))
+        vm.retry(); advanceUntilIdle()
+        assertEquals(listOf("more like Step Brothers", "more like Step Brothers"), engine.interpreted)
+        assertEquals(1, vm.state.value.conversation.count { it.role == AskAiRole.USER })
+    }
+
+    @Test
+    fun theOpenedCardIsRemembered() = runTest(dispatcher) {
+        val vm = vm(FakeEngine())
+        vm.onCardOpened(movie("The Hangover", 2))
+        assertEquals("movie:1:2", vm.state.value.openedKey)
+    }
+
+    @Test
     fun askAiIsNeverARailItem() {
         assertTrue(!MainSection.ASK_AI.isBrowse)
         assertTrue(MainSection.ASK_AI !in MainSection.browseOrderFor(true))

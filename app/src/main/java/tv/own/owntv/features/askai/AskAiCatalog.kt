@@ -54,6 +54,10 @@ interface AskAiCatalog {
 internal object AskAiTitles {
     fun signature(title: String): String = title.filter(Char::isLetterOrDigit).lowercase()
 
+    /** Provider tags in front of a name ("ARG: ", "24/7: ", "US | ") are not part of what the customer asks for. */
+    private val PREFIX = Regex("^\\s*[\\p{Lu}0-9/+]{1,6}\\s*[:|]\\s*")
+    fun withoutPrefix(title: String): String = title.replaceFirst(PREFIX, "")
+
     /** FTS4 prefix query from a title, or null when nothing searchable remains. */
     fun ftsQuery(text: String): String? {
         val tokens = text.split(Regex("\\s+")).map { t -> t.filter(Char::isLetterOrDigit) }.filter { it.isNotEmpty() }
@@ -177,9 +181,9 @@ class RoomAskAiCatalog(
         val fts = AskAiTitles.ftsQuery(query) ?: return emptyList()
         val sig = AskAiTitles.signature(query)
         val found = mutableListOf<Pair<Int, AskAiCard>>() // (match quality, card): 0 exact, 1 starts with, 2 other
-        fun quality(candidate: String): Int {
-            val s = AskAiTitles.signature(candidate)
-            return when {
+        fun quality(candidate: String): Int = listOf(candidate, AskAiTitles.withoutPrefix(candidate)).minOf { name ->
+            val s = AskAiTitles.signature(name)
+            when {
                 s == sig -> 0
                 s.startsWith(sig) -> 1
                 else -> 2
@@ -202,7 +206,11 @@ class RoomAskAiCatalog(
                 .distinctBy { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } to (it.parsedYear ?: it.year) }
                 .forEach { s -> found += quality(s.canonicalTitle.ifBlank { s.name }) to c.card(s) }
         }
-        return found.sortedBy { it.first }.map { it.second }.distinctBy { it.key }.take(limit)
+        // Equal matches: a live channel first (a short name like "ESPN" is usually the channel), then the shortest name.
+        return found.sortedWith(
+            compareBy<Pair<Int, AskAiCard>>({ it.first }, { it.second.type.ordinal.let { o -> if (it.second.type == AskAiMediaType.LIVE) -1 else o } })
+                .thenBy { AskAiTitles.signature(AskAiTitles.withoutPrefix(it.second.title)).length },
+        ).map { it.second }.distinctBy { it.key }.take(limit)
     }
 
     override suspend fun recentlyAdded(window: RecentWindow, types: Set<AskAiMediaType>, nowMs: Long, limit: Int): List<AskAiCard> {

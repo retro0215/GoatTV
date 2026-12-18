@@ -152,11 +152,16 @@ fun AskAiScreen(
     val status = state.status
     LaunchedEffect(Unit) { delay(50); runCatching { inputFocus.requestFocus() } }
     LaunchedEffect(status) {
-        when {
-            status is AskAiStatus.Answered && state.cards.isNotEmpty() -> { delay(60); runCatching { firstCardFocus.requestFocus() } }
-            status is AskAiStatus.Answered || status is AskAiStatus.Failed -> { delay(60); runCatching { primaryActionFocus.requestFocus() } }
-            else -> Unit
+        delay(60)
+        val moved = when {
+            status is AskAiStatus.Answered && state.cards.isNotEmpty() -> runCatching { firstCardFocus.requestFocus() }.isSuccess
+            status is AskAiStatus.Answered || status is AskAiStatus.Failed || status is AskAiStatus.Unavailable ->
+                runCatching { primaryActionFocus.requestFocus() }.isSuccess
+            else -> false
         }
+        // Thinking (the cards are dimmed and not focusable) or nothing to act on: the question field, never the
+        // Home button.
+        if (!moved) runCatching { inputFocus.requestFocus() }
     }
 
     Column(
@@ -188,6 +193,7 @@ fun AskAiScreen(
                 onAsk = submit,
                 onRetry = vm::retry,
                 onMoreLikeThis = vm::moreLikeThis,
+                onOpened = vm::onCardOpened,
                 firstCardFocus = firstCardFocus,
                 primaryActionFocus = primaryActionFocus,
                 modifier = Modifier.weight(0.62f).fillMaxHeight(),
@@ -312,7 +318,7 @@ private fun TurnBubble(turn: AskAiTurn) {
             Text(stringResource(R.string.ask_ai_you), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Box(Modifier.clip(RoundedCornerShape(16.dp)).background(colors.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(turn.text.orEmpty(), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+                Text(turn.moreLike?.let { stringResource(R.string.ask_ai_more_like_turn, it) } ?: turn.text.orEmpty(), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
             }
         }
     } else {
@@ -462,15 +468,18 @@ private fun ResultsPanel(
     onAsk: (String) -> Unit,
     onRetry: () -> Unit,
     onMoreLikeThis: (AskAiCard) -> Unit,
+    onOpened: (AskAiCard) -> Unit,
     firstCardFocus: FocusRequester,
     primaryActionFocus: FocusRequester,
     modifier: Modifier,
 ) {
+    val open: (AskAiCard) -> Unit = { card -> onOpened(card); primaryAction(card, actions) }
+    val focusKey = state.openedKey
     val colors = OwnTVTheme.colors
     Box(modifier.clip(PanelCorner).background(colors.surfaceContainerLow.copy(alpha = 0.6f)).padding(18.dp).focusGroup()) {
         when (val s = state.status) {
             AskAiStatus.Ready -> Welcome(onAsk)
-            AskAiStatus.Thinking -> if (state.cards.isNotEmpty()) CardsAndActions(state.cards, actions, onMoreLikeThis, firstCardFocus, dimmed = true)
+            AskAiStatus.Thinking -> if (state.cards.isNotEmpty()) CardsAndActions(state.cards, open, onMoreLikeThis, firstCardFocus, focusKey, dimmed = true)
                 else Centered { ThinkingBubble() }
             is AskAiStatus.Unavailable -> Message(
                 text = stringResource(problemText(s.problem)),
@@ -484,7 +493,7 @@ private fun ResultsPanel(
                 focus = primaryActionFocus,
             )
             is AskAiStatus.Answered -> when (val a = s.answer) {
-                is AskAiAnswer.Subscription -> SubscriptionPanel(a.status, primaryActionFocus)
+                is AskAiAnswer.Subscription -> SubscriptionPanel(a.status)
                 is AskAiAnswer.Sports -> Message(stringResource(R.string.ask_ai_sports), stringResource(R.string.ask_ai_open_sports) to actions.onOpenSports, primaryActionFocus)
                 AskAiAnswer.LiveGuide -> Message(stringResource(R.string.ask_ai_live_guide), stringResource(R.string.ask_ai_open_guide) to actions.onOpenGuide, primaryActionFocus)
                 is AskAiAnswer.Support -> Message(stringResource(R.string.ask_ai_support_soon), null, primaryActionFocus)
@@ -498,7 +507,7 @@ private fun ResultsPanel(
                         Text(stringResource(R.string.ask_ai_recent_note), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                     }
-                    CardsAndActions(state.cards, actions, onMoreLikeThis, firstCardFocus, dimmed = false)
+                    CardsAndActions(state.cards, open, onMoreLikeThis, firstCardFocus, focusKey, dimmed = false)
                 }
             }
         }
@@ -519,17 +528,23 @@ private fun Welcome(onAsk: (String) -> Unit) {
         stringResource(R.string.ask_ai_example_subscription),
         stringResource(R.string.ask_ai_example_funny),
     )
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+    val firstExample = remember { FocusRequester() }
+    Column(
+        // Entering from the question field lands on the first example, not on whichever is nearest.
+        Modifier.fillMaxSize().focusProperties { onEnter = { runCatching { firstExample.requestFocus() } } }.focusGroup(),
+        verticalArrangement = Arrangement.Center,
+    ) {
         Sparkle(colors.primary, Modifier.size(40.dp))
         Spacer(Modifier.height(14.dp))
         Text(stringResource(R.string.ask_ai_welcome_title), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(stringResource(R.string.ask_ai_welcome_body, stringResource(R.string.app_name)), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
-        examples.forEach { example ->
+        examples.forEachIndexed { i, example ->
             FocusableSurface(
                 onClick = { onAsk(example) },
-                modifier = Modifier.padding(bottom = 10.dp).widthIn(max = 460.dp),
+                modifier = Modifier.padding(bottom = 10.dp).widthIn(max = 460.dp)
+                    .then(if (i == 0) Modifier.focusRequester(firstExample) else Modifier),
                 shape = ChipCorner,
                 focusedContainerColor = colors.primaryContainer,
                 unfocusedContainerColor = colors.surfaceContainerHigh,
@@ -558,24 +573,28 @@ private fun Message(text: String, button: Pair<String, () -> Unit>?, focus: Focu
 @Composable
 private fun CardsAndActions(
     cards: List<AskAiCard>,
-    actions: AskAiActions,
+    open: (AskAiCard) -> Unit,
     onMoreLikeThis: (AskAiCard) -> Unit,
     firstCardFocus: FocusRequester,
+    focusKey: String?,
     dimmed: Boolean,
 ) {
-    var selected by remember(cards) { mutableIntStateOf(0) }
+    // Back from playback or episodes: focus returns to the card that was opened.
+    val start = cards.indexOfFirst { it.key == focusKey }.coerceAtLeast(0)
+    var selected by remember(cards) { mutableIntStateOf(start) }
     val cardFocus = remember(cards) { List(cards.size) { FocusRequester() } }
+    val rowState = rememberLazyListState(initialFirstVisibleItemIndex = start)
     val card = cards.getOrNull(selected) ?: return
     Column(Modifier.fillMaxSize().then(if (dimmed) Modifier.focusProperties { canFocus = false } else Modifier)) {
-        LazyRow(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(Modifier.weight(1f).fillMaxWidth(), state = rowState, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(cards, key = { _, c -> c.key }) { i, c ->
                 AskAiCardView(
                     card = c,
-                    onClick = { primaryAction(c, actions) },
+                    onClick = { open(c) },
                     onFocused = { selected = i },
                     modifier = Modifier
                         .focusRequester(cardFocus[i])
-                        .then(if (i == 0) Modifier.focusRequester(firstCardFocus) else Modifier),
+                        .then(if (i == start) Modifier.focusRequester(firstCardFocus) else Modifier),
                     dimmed = dimmed,
                 )
             }
@@ -588,7 +607,7 @@ private fun CardsAndActions(
                 text = stringResource(if (card.type == AskAiMediaType.SERIES) R.string.ask_ai_open_series else R.string.ask_ai_watch_now),
                 primary = true,
                 icon = OwnTVIcon.PLAY,
-                onClick = { primaryAction(card, actions) },
+                onClick = { open(card) },
                 modifier = upToCard,
             )
             if (card.type != AskAiMediaType.LIVE) {
@@ -689,7 +708,7 @@ private fun cardStatus(card: AskAiCard): String {
 // ---------------------------------------------------------------- subscription
 
 @Composable
-private fun SubscriptionPanel(status: SubscriptionStatus, focus: FocusRequester) {
+private fun SubscriptionPanel(status: SubscriptionStatus) {
     val colors = OwnTVTheme.colors
     val now = System.currentTimeMillis()
     val verified = status is SubscriptionStatus.Verified
@@ -700,15 +719,8 @@ private fun SubscriptionPanel(status: SubscriptionStatus, focus: FocusRequester)
         Spacer(Modifier.height(12.dp))
         val note = subscriptionNote(status, now)
         if (note != null) {
-            // Focusable so the remote can reach (and a screen reader read) the verification status.
-            FocusableSurface(
-                onClick = {},
-                modifier = Modifier.focusRequester(focus),
-                shape = ChipCorner,
-                focusedContainerColor = colors.surfaceContainerHigh,
-                unfocusedContainerColor = if (verified) AvailableGreen.copy(alpha = 0.14f) else colors.tertiaryContainer,
-                contentAlignment = Alignment.CenterStart,
-            ) { _ ->
+            // Not focusable: nothing to press. The same sentence is in the conversation for screen readers.
+            Box(Modifier.clip(ChipCorner).background(if (verified) AvailableGreen.copy(alpha = 0.14f) else colors.tertiaryContainer)) {
                 Text(note, style = MaterialTheme.typography.bodyLarge, color = if (verified) AvailableGreen else colors.onTertiaryContainer, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }

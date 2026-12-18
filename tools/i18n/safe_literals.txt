@@ -1054,10 +1054,11 @@
 1	technical	app/src/main/java/tv/own/owntv/di/DatabaseModule.kt	sqlite
 1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
 1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
-1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\0
+2	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\0
 1	sql	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	$it*
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	AskAi
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	^\\s*[\\p{Lu}0-9/+]{1,6}\\s*[:|]\\s*
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai catalog scope unavailable; failing closed
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${c.id}
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${m.id}

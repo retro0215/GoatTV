@@ -132,7 +132,13 @@ sealed interface AskAiAnswer {
 enum class AskAiRole { USER, ASSISTANT }
 
 /** One line of the in-memory conversation. */
-data class AskAiTurn(val role: AskAiRole, val text: String? = null, val answer: AskAiAnswer? = null)
+data class AskAiTurn(
+    val role: AskAiRole,
+    val text: String? = null,
+    val answer: AskAiAnswer? = null,
+    /** A "More like this" request: the seed title, shown as "More like <title>". */
+    val moreLike: String? = null,
+)
 
 /** Why the assistant cannot answer right now (no card or text from it is shown). */
 enum class AskAiProblem { OFFLINE, NO_PLAYLIST, SERVICE_UNAVAILABLE, BUSY, DAILY_LIMIT, TIMEOUT, FAILED }
@@ -154,4 +160,8 @@ data class AskAiUiState(
     /** The cards on the right; kept while a follow-up question is thinking. */
     val cards: List<AskAiCard> = emptyList(),
     val lastQuestion: String? = null,
+    /** Set while the last request was "More like this", so Try again repeats that. */
+    val lastSeed: AskAiCard? = null,
+    /** The card last opened from Ask AI; focus returns to it when the customer comes back. */
+    val openedKey: String? = null,
 )

@@ -57,18 +57,26 @@ class AskAiViewModel(
         val q = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
         if (q.isEmpty()) return
         val turns = (_state.value.conversation + AskAiTurn(AskAiRole.USER, text = q)).takeLast(MAX_TURNS)
-        _state.value = _state.value.copy(conversation = turns, lastQuestion = q)
+        _state.value = _state.value.copy(conversation = turns, lastQuestion = q, lastSeed = null)
         run { scope -> session.ask(q, scope, isOnline()) }
     }
 
     /** Try the last question again, without repeating it in the conversation. */
     fun retry() {
+        _state.value.lastSeed?.let { seed -> run { scope -> session.moreLikeThis(seed, scope) }; return }
         val q = _state.value.lastQuestion ?: return
         run { scope -> session.ask(q, scope, isOnline()) }
     }
 
     fun moreLikeThis(card: AskAiCard) {
+        val turns = (_state.value.conversation + AskAiTurn(AskAiRole.USER, moreLike = card.title)).takeLast(MAX_TURNS)
+        _state.value = _state.value.copy(conversation = turns, lastSeed = card)
         run { scope -> session.moreLikeThis(card, scope) }
+    }
+
+    /** A card was opened (played or its episodes shown); focus comes back to it. */
+    fun onCardOpened(card: AskAiCard) {
+        _state.value = _state.value.copy(openedKey = card.key)
     }
 
     /** Leaves the conversation but stops any question still thinking. */
