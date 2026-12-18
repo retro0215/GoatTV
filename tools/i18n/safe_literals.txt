@@ -2174,6 +2174,16 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	ok
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	provider_listing
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	unavailable
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background end reason=$reason activeS=${activeMs / 1000}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background pause
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background run
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background start
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	cap
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	done
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	engine start
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	engine stop
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	foreground off
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	foreground on
 1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	\0
 2	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	.tmp
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	answer n=${batch.size} matched=$matched none=$none failed=$failed ms=${at - started}$sel
@@ -2371,6 +2381,7 @@
 4	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	$league=${list.size}/L$live/F$final/S$scored
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	,
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsLoader
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsMatch
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	ahead=1

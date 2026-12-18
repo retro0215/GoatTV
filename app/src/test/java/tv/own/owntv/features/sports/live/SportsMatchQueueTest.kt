@@ -310,4 +310,30 @@ class SportsMatchQueueTest {
         assertEquals(sentBefore, calls.size)
         assertTrue(l.lastSentIds().isEmpty())
     }
+
+    // ---- 4.6.7 background initialization ----
+
+    @Test fun firstPassPendingUntilEveryOfferedGameWasAskedOnce() = runBlocking {
+        val linker = FakeLinker()
+        val q = queue(linker)
+        assertTrue("nothing offered: nothing pending", !q.firstPassPending())
+        q.offer(listOf(want("1"), want("2")), emptySet())
+        assertTrue(q.firstPassPending())
+        while (q.firstPassPending()) { q.step(); now += minute }
+        assertEquals("each game asked once", 2, linker.batches.flatten().toSet().size)
+    }
+
+    @Test fun aPausedQueueSendsNothing_andGoesOnWhenLoadingResumes() = runBlocking {
+        val linker = FakeLinker()
+        val q = queue(linker)
+        q.offer(listOf(want("1")), emptySet())
+        var paused = true
+        val job = launch { q.run(paused = { paused }) }
+        delay(300)
+        assertTrue("no match request while background loading waits for playback", linker.batches.isEmpty())
+        paused = false
+        withTimeout(5_000) { while (linker.batches.isEmpty()) delay(50) }
+        job.cancel()
+        assertEquals(1, linker.batches.size)
+    }
 }

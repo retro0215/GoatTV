@@ -112,6 +112,17 @@ class SportsMatchQueue(
         }
     }
 
+    /**
+     * 4.6.7 background initialization: a game offered for matching has never been asked yet (or is being asked now).
+     * Retries after a failure do not count: the first fill is done once every offered game was asked once.
+     */
+    fun firstPassPending(): Boolean {
+        val now = clock()
+        return synchronized(lock) {
+            inFlight.isNotEmpty() || wants.values.any { validLocked(it.id, it.key, now) == null && tries[it.id] == null }
+        }
+    }
+
     /** Matching switched off: forget everything held in memory (the disk copy ages out on its own). */
     fun reset() = synchronized(lock) {
         wants.clear(); held.clear(); tries.clear()
@@ -121,12 +132,14 @@ class SportsMatchQueue(
      * Runs while Sports is visible (cancelled when it leaves): one request at a time, highest priority first, waiting
      * for the linker's budget instead of polling it.
      */
-    suspend fun run() {
+    suspend fun run(paused: () -> Boolean = { false }) {
         running = true
         try {
             withContext(Dispatchers.Default) {
                 ensureLoaded()
                 while (true) {
+                    // 4.6.7: background loading held for playback: nothing new is sent (a request on the wire finishes).
+                    if (paused()) { withTimeoutOrNull(PAUSED_POLL_MS) { wake.receive() }; continue }
                     val waitMs = step()
                     if (waitMs > 0) withTimeoutOrNull(waitMs) { wake.receive() }
                 }
@@ -332,6 +345,8 @@ class SportsMatchQueue(
         const val SLOW_SHOW_MS = 60 * 60_000L
         const val MAX_GAME_RETRY_MS = 120_000L
         const val IDLE_MS = 30_000L
+        /** How often a paused queue (background loading held for playback) looks again. */
+        const val PAUSED_POLL_MS = 1_000L
         const val MIN_WAIT_MS = 250L
 
         fun revalidateMs(a: SportsLinkAnswer): Long = if (a is SportsLinkAnswer.Channels) REVALIDATE_MS else SLOW_REVALIDATE_MS

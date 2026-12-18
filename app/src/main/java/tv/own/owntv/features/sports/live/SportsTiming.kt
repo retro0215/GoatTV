@@ -58,6 +58,11 @@ internal object SportsTiming {
      * 4.6.6 MATCH-LATENCY: channel-match queue lines (tag `SportsMatch`): open / send / answer / deferred / restored,
      * with counts, priorities and timings only (no teams, ids or channel names).
      */
+    /** 4.6.7 background initialization: loader mode changes (counts and reasons only). */
+    fun loader(line: String) {
+        if (on()) SafeLog.i("SportsLoader", line)
+    }
+
     fun match(line: String) {
         if (on()) SafeLog.i("SportsMatch", line)
     }

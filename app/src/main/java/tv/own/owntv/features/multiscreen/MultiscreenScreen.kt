@@ -235,6 +235,8 @@ fun MultiscreenScreen(
     modifier: Modifier = Modifier,
     vm: MultiscreenViewModel = koinViewModel()
 ) {
+    // 4.6.7: background work (Sports' first fill) waits while Multiscreen is open.
+    tv.own.owntv.player.PlaybackActivityHold()
     val context = LocalContext.current
     val streamingHttp = koinInject<StreamingHttpClient>()
     val settings = koinInject<SettingsRepository>()

@@ -2,12 +2,21 @@ package tv.own.owntv.features.sports.live
 
 /**
  * What the Sports screen shows right now, for the device feed's adaptive polling ([EspnPollingPolicy]).
- * Set only by [SportsEventsViewModel.runWhileVisible]: [visible] while the Sports screen is composed and the app is
- * started; [leagues] = leagues of the game in the preview pane / Game Center / open detail panel.
+ * Set by [SportsEventsViewModel.runWhileVisible]: [visible] while the Sports screen is composed and the app is
+ * started; [leagues] = leagues of the game in the preview pane / Game Center / open detail panel and of the focused
+ * row (4.6.7: the selected sport first). [background] is set by [SportsLoader].
  */
 object SportsFeedFocus {
     @Volatile var visible: Boolean = false
+    /**
+     * 4.6.7 background initialization: the first fill runs while Sports is not on screen (the app started, the main screen
+     * ready, no video playing). [SportsLoader] alone sets it.
+     */
+    @Volatile var background: Boolean = false
     @Volatile var leagues: Set<String> = emptySet()
+
+    /** Device requests (ESPN scores, channel matching) may be sent now: Sports on screen, or the background fill. */
+    fun loading(): Boolean = visible || background
     /** Leagues with backend games in the loaded window (set by the overlay); null until the first /home. */
     @Volatile var activeLeagues: Set<String>? = null
     /** The feed still has active league-days it has never asked (set by the feed): the store refreshes faster. */
@@ -23,6 +32,7 @@ object SportsFeedFocus {
     /** Tests only. */
     internal fun reset() {
         visible = false
+        background = false
         leagues = emptySet()
         activeLeagues = null
         populating = true

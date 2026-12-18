@@ -497,6 +497,22 @@ fun OwnTVShell(
     }
 
     LaunchedEffect(Unit) { tv.own.owntv.Perf.stamp("shell-composed"); runCatching { sidebarFocus.requestFocus() } }
+    // 4.6.7 Sports background initialization: once the main screen is ready, Sports' first fill loads in the background
+    // while the app is started (it waits while any video plays and stops when done); entering Sports carries it on.
+    // The Sports stack is built only after the start delay, and off the main thread (never part of startup itself).
+    val sportsKoin = org.koin.compose.getKoin()
+    val sportsShown = MainSection.SPORTS in visibleSections
+    val sportsLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(sportsLifecycle, sportsShown) {
+        if (!sportsShown) return@LaunchedEffect
+        sportsLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            kotlinx.coroutines.delay(tv.own.owntv.features.sports.live.SportsLoader.START_DELAY_MS)
+            val sportsLoader = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                sportsKoin.get<tv.own.owntv.features.sports.live.SportsLoader>()
+            }
+            sportsLoader.runBackground(sportsShown = true, startDelayMs = 0)
+        }
+    }
 
     LaunchedEffect(pendingDeepLink, activeProfileId) {
         val deepLink = pendingDeepLink ?: return@LaunchedEffect

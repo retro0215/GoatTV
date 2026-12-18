@@ -85,7 +85,7 @@ class GameCenterVisibilityTest {
 
     @Test fun `wiring - the detail loop follows the slate loop's visible window`() {
         val vm = source("features/sports/live/SportsEventsViewModel.kt").substringAfter("suspend fun runWhileVisible()")
-        assertTrue(vm.indexOf("preview.onVisible()") in 0 until vm.indexOf("while (true)"))
+        assertTrue(vm.indexOf("preview.onVisible()") in 0 until vm.indexOf("loader.runForeground()"))
         assertTrue(vm.substringAfter("} finally {").trimStart().startsWith("preview.onHidden()"))
         assertTrue(source("features/sports/SportsScreen.kt").contains("repeatOnLifecycle(Lifecycle.State.STARTED) { eventsVm.runWhileVisible() }"))
     }

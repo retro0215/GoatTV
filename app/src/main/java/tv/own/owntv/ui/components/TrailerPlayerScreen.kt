@@ -64,6 +64,8 @@ import tv.own.owntv.ui.theme.OwnTVTheme
  */
 @Composable
 fun TrailerPlayerScreen(videoKey: String, onExit: () -> Unit) {
+    // 4.6.7: background work (Sports' first fill) waits while a trailer plays.
+    tv.own.owntv.player.PlaybackActivityHold()
     val context = LocalContext.current
     val colors = OwnTVTheme.colors
 

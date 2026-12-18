@@ -34,6 +34,8 @@ class RoomPlayback(
     data class Request(val url: String, val headers: Map<String, String>, val userAgent: String?, val drmConfig: String?)
 
     private var player: Player? = null
+    /** 4.6.7: background work (Sports' first fill) waits while a room's video plays. */
+    private val activity = tv.own.owntv.player.PlaybackActivity.hold()
     private var request: Request? = null
     private var surface: Surface? = null
     private var foreground = foreground
@@ -76,6 +78,7 @@ class RoomPlayback(
         val r = request ?: return
         val p = newPlayer()
         player = p
+        activity.set(true)
         surface?.let(p::setSurface)
         p.start(r)
     }
@@ -83,6 +86,7 @@ class RoomPlayback(
     private fun releasePlayer() {
         val p = player ?: return
         player = null
+        activity.set(false)
         runCatching { p.release() }
     }
 }

@@ -1941,6 +1941,8 @@ private fun HeroPreviewSurface(
         // only receives the lifecycle events from then on, so it would never get the ON_STOP that pauses it.
         val surfaceLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
         if (!HomeAutoPreview.foreground(surfaceLifecycle.isAtLeast(Lifecycle.State.STARTED))) return
+        // 4.6.7: background work (Sports' first fill) waits while the trailer preview plays.
+        tv.own.owntv.player.PlaybackActivityHold()
 
         val settings = koinInject<SettingsRepository>()
         val previewAudioEnabled by settings.livePreviewAudio.collectAsStateWithLifecycle(initialValue = true)

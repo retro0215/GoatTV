@@ -378,6 +378,7 @@ fun SportsScreen(
                         eventsVm.openEvent(event.id)
                     },
                     onFocused = onChildFocused,
+                    onSectionFocused = eventsVm::onSectionFocused,
                     onEventFocused = onEventFocused,
                     restorer = restorer,
                     okGestures = okGestures,
@@ -641,6 +642,8 @@ private fun SportsEventsArea(
     onSectionTitles: (tv.own.owntv.features.sports.live.SportsSectionTitles) -> Unit,
     onEventClick: (SportsEvent, androidx.compose.ui.focus.FocusRequester) -> Unit,
     onFocused: () -> Unit,
+    /** 4.6.7: a row gained focus: its sport is loaded first. */
+    onSectionFocused: (tv.own.owntv.features.sports.live.SportsEventSection) -> Unit,
     onEventFocused: (SportsEvent) -> Unit,
     restorer: SportsBrowseRestorer,
     okGestures: SportsEventOkHandlers?,
@@ -730,14 +733,14 @@ private fun SportsEventsArea(
                         tv.own.owntv.features.sports.live.SportsEmptyLeagueRow(
                             section = section,
                             reason = emptyReasons[section.key] ?: SportsSlateLogic.emptyReason(section, appStale = state.stale, feed = feedStatus),
-                            onFocused = onFocused,
+                            onFocused = { onFocused(); onSectionFocused(section) },
                         )
                     } else {
                         SportsEventRow(
                             section = section,
                             leaguesById = leaguesById,
                             onEventClick = onEventClick,
-                            onFocused = onFocused,
+                            onFocused = { onFocused(); onSectionFocused(section) },
                             onEventFocused = onEventFocused,
                             restorer = restorer,
                             okGestures = okGestures,

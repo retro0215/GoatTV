@@ -345,7 +345,8 @@ class SportsSoccerLookAheadTest {
         assertTrue(off.read(setOf("epl"), restart).isEmpty())
     }
 
-    @Test fun scheduledFeed_lookAheadComesLastAndStaysInsideTheBudget() = runTest {
+    /** 4.6.7 (owner 18 Dec 2026): each competition's NEXT match day is an upcoming fixture, asked before history. */
+    @Test fun scheduledFeed_nextMatchDayBeforeHistory_laterLookAheadLast_insideTheBudget() = runTest {
         val clock = { now0 + testScheduler.currentTime }
         val t = espn()
         val access = EspnAccess(EspnRequestBudget(6, 3))
@@ -359,12 +360,15 @@ class SportsSoccerLookAheadTest {
         backgroundScope.launch { f.runScheduler() }
         advanceTimeBy(4 * minute); runCurrent()
         val games = read()
-        val ahead = setOf("20261219", "20261220", "20261226", "20261227")
-        val firstAhead = t.asked.indexOfFirst { it.substringAfter(' ') in ahead }
-        assertTrue("look-ahead asked: ${t.asked}", firstAhead >= 0)
-        val common = t.asked.withIndex().filter { (_, a) -> a.substringAfter(' ') !in ahead && !a.startsWith("basketball/nba") }
-        assertTrue("every soccer today before any look-ahead day: ${t.asked}", common.filter { it.value.endsWith("20261215") }.all { it.index < firstAhead })
-        assertTrue("NBA's days before any look-ahead day: ${t.asked}", t.asked.withIndex().filter { it.value.startsWith("basketball/nba") }.take(3).all { it.index < firstAhead })
+        val next = setOf("soccer/eng.1 20261219", "soccer/por.1 20261220") // each competition's next match day
+        val later = setOf("soccer/eng.1 20261226", "soccer/por.1 20261227")
+        val at = { s: String -> t.asked.indexOf(s).also { assertTrue("$s asked: ${t.asked}", it >= 0) } }
+        val today = listOf("basketball/nba 20261215", "soccer/eng.1 20261215", "soccer/por.1 20261215").map(at)
+        val tomorrow = at("basketball/nba 20261216")
+        val yesterday = at("basketball/nba 20261214")
+        assertTrue("today first: ${t.asked}", today.all { it < next.minOf(at) })
+        assertTrue("next match days before yesterday's results: ${t.asked}", next.all { at(it) < yesterday } && tomorrow < yesterday)
+        assertTrue("later match days after everything else: ${t.asked}", later.all { at(it) > yesterday })
         assertTrue("never above the budget: ${t.asked.size}", t.asked.size <= 3 + 4 * 6)
         assertTrue(games.any { EspnScoreboard.espnDay(it.startTimeMs).toString() == "2026-12-27" })
     }

@@ -125,7 +125,7 @@ class EspnPollingPolicyTest {
         val f = EspnSportsStatusFeed(t, { true }, { clock }, EspnPollingPolicy::intervalMs, { setOf("nfl") }, { true }, EspnRequestBudget(6, 3))
         val window = { clock - 21 * hour to clock + 51 * hour }
         val first = f.matches(setOf("nfl"), window().first, window().second)
-        assertEquals(listOf("20261206", "20261205", "20261207"), t.urls.map(::day)) // today first
+        assertEquals(listOf("20261206", "20261207", "20261205"), t.urls.map(::day)) // today first, then upcoming (4.6.7)
         assertEquals(setOf("1", "2"), first.map { it.providerEventId }.toSet())
         repeat(10) { clock += 30_000; f.matches(setOf("nfl"), window().first, window().second) } // 5 minutes
         val perDay = t.urls.groupingBy(::day).eachCount()
@@ -188,7 +188,10 @@ class EspnPollingPolicyTest {
     @Test fun productionWiringUsesTheAdaptivePolicy() {
         val flags = File("src/main/java/tv/own/owntv/features/sports/live/SportsFeedFlags.kt").readText()
         assertTrue(flags.contains("interval = { m, v, now -> SportsDeviceFeedRemote.config().intervalMs(m, v, now) }"))
-        assertTrue(flags.contains("visible = { SportsFeedFocus.visible }"))
+        // 4.6.7: Sports on screen, or the background first fill (SportsLoader) while no video plays.
+        assertTrue(flags.contains("visible = SportsFeedFocus::loading,"))
+        val focus = File("src/main/java/tv/own/owntv/features/sports/live/EspnPollingPolicy.kt").readText()
+        assertTrue(focus.contains("fun loading(): Boolean = visible || background"))
         // The ceiling is fixed in code; the grant's settings can only lower it.
         assertTrue(flags.contains("budget = EspnRequestBudget(perMinute = 6, burst = 3, limits = ::remoteLimits)"))
         val vm = File("src/main/java/tv/own/owntv/features/sports/live/SportsEventsViewModel.kt").readText()

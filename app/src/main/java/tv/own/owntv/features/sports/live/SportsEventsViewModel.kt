@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,7 +23,7 @@ import tv.own.owntv.core.diagnostics.SafeLog
 class SportsEventsViewModel(
     private val store: SportsLiveStore,
     gameCenter: SportsGameCenterConfig,
-    private val connectivity: tv.own.owntv.core.network.ConnectivityObserver,
+    private val loader: SportsLoader,
     settings: tv.own.owntv.features.settings.data.SettingsRepository,
 ) : ViewModel() {
 
@@ -272,10 +270,19 @@ class SportsEventsViewModel(
     /** A Sports channel gained focus: the existing channel video preview takes the pane back. */
     fun onChannelFocused() = preview.onChannelFocused()
 
+    /** 4.6.7: the leagues of the focused row (its sport is loaded first); empty for Popular. */
+    private val rowLeagues = MutableStateFlow<Set<String>>(emptySet())
+
+    /** A row gained focus: a league row's league, or a sport group's competitions, go first in the device feed. */
+    fun onSectionFocused(section: SportsEventSection) {
+        rowLeagues.value = section.league?.let { setOf(it.id) } ?: section.competitions.mapTo(HashSet()) { it.id }
+    }
+
     /**
-     * Refresh loop for the visible screen: call from a lifecycle-scoped effect (cancelled when Sports
-     * leaves composition or the app stops), so there is never more than one loop and nothing polls in
-     * the background. Respects the store's schedule, so returning to Sports doesn't refetch early.
+     * Runs while the screen is visible: call from a lifecycle-scoped effect (cancelled when Sports leaves composition
+     * or the app stops). The loading itself is the app-wide [SportsLoader]'s (4.6.7): there is never more than one
+     * loop, a background fill already under way carries on without a restart, and returning to Sports doesn't refetch
+     * early. This adds what only the screen knows: the game and row in focus.
      */
     suspend fun runWhileVisible() {
         // BUG-022: the Game Center loop now follows the same window as the slate loop (Sports composed AND the app
@@ -287,9 +294,10 @@ class SportsEventsViewModel(
             kotlinx.coroutines.coroutineScope {
                 launch { store.state.collect { SportsTiming.slate(it) } } // counts-only timing lines (measurements)
                 launch { store.state.collect { SportsTrace.slate(it) } } // GoatTV Test only, adb-enabled per-event trace
-                // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view".
+                // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view",
+                // and (4.6.7) the leagues of the focused row: the selected sport is asked first.
                 launch {
-                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state, whereToWatch) { mode, selected, slateState, wtw ->
+                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state, whereToWatch, rowLeagues) { mode, selected, slateState, wtw, row ->
                         val byId = (slateState as? SportsLiveState.Content)?.slate?.eventsById.orEmpty()
                         val focused = when (mode) {
                             is SportsPreviewMode.EventGameCenter -> mode.eventId
@@ -297,7 +305,7 @@ class SportsEventsViewModel(
                             SportsPreviewMode.ChannelVideo -> null
                         }
                         val ids = listOfNotNull(wtw?.eventId, focused, selected).filterTo(LinkedHashSet()) { it in byId }
-                        ids to ids.mapNotNullTo(HashSet()) { byId[it]?.leagueId }
+                        ids to (ids.mapNotNullTo(HashSet()) { byId[it]?.leagueId } + row)
                     }.distinctUntilChanged().collect { (ids, leagues) ->
                         // 4.6.6 MATCH-LATENCY: the game in Where to Watch / Game Center / the pane is matched first.
                         SportsFeedWiring.prioritizeMatch(ids)
@@ -307,39 +315,8 @@ class SportsEventsViewModel(
                         }
                     }
                 }
-                // Device ESPN scores: their own request scheduler (only while Sports is visible, like this loop; it
-                // works off the main thread), and every stored answer applied to the screen at once instead of at the
-                // next backend refresh (no backend request for that). Answers close together are one pass (4.6.6 perf).
-                launch { SportsFeedWiring.runScheduler() }
-                // 4.6.6 MATCH-LATENCY: channel matching runs on its own queue (never inside a backend refresh), and each
-                // answer is applied like a score answer: at once, paced with them, off the main thread.
-                // Started at once (before the first refresh below), so a refresh never sends match requests itself.
-                launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { SportsFeedWiring.runMatcher() }
-                launch {
-                    kotlinx.coroutines.flow.merge(SportsFeedWiring.revisions(), SportsFeedWiring.matchRevisions())
-                        .collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }
-                }
-                // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
-                store.refreshNowIfFailing()
-                // GoatTV Test device feed not filled yet: ask now, so the league in view appears first and quickly.
-                store.refreshSoonIfFilling()
-                // ...and the moment the network returns while it is failing (a change only; not the current value).
-                launch {
-                    connectivity.isOnline
-                        .distinctUntilChanged()
-                        .drop(1)
-                        .filter { it }
-                        .collect { if (store.refreshNowIfFailing()) wake.trySend(Unit) }
-                }
-                while (true) {
-                    val wait = store.millisUntilDue()
-                    if (wait > 0) {
-                        // A refresh made in between (Retry, network back) moves the schedule: wake and re-read it.
-                        kotlinx.coroutines.withTimeoutOrNull(wait) { wake.receive() }
-                        continue
-                    }
-                    store.refresh()
-                }
+                // Backend refresh, device ESPN scores, channel matching and device updates: the loader's one engine.
+                loader.runForeground()
             }
         } finally {
             preview.onHidden()
@@ -349,12 +326,9 @@ class SportsEventsViewModel(
         }
     }
 
-    /** Wakes the refresh loop after a refresh made outside it (Retry, network back), so it never repeats one. */
-    private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
-
     /** BUG-024: the Retry button on "temporarily unavailable". */
     fun retryNow() {
-        viewModelScope.launch { if (store.refreshNowIfFailing()) wake.trySend(Unit) }
+        viewModelScope.launch { loader.retryNow() }
     }
 }
 

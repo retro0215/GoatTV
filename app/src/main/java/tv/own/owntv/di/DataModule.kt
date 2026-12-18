@@ -144,6 +144,16 @@ val dataModule = module {
             work = kotlinx.coroutines.Dispatchers.Default,
         )
     }
+    // 4.6.7 Sports background initialization: the one driver of Sports loading (the Sports screen while visible, and the
+    // first fill in the background from the main screen; it waits while any video plays).
+    single {
+        tv.own.owntv.features.sports.live.SportsLoader(
+            store = get(),
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
+            isOnline = get<tv.own.owntv.core.network.ConnectivityObserver>().isOnline,
+            playbackActive = tv.own.owntv.player.PlaybackActivity::activeNow,
+        )
+    }
     // Wrong-PIN cooldowns for every PIN lock, kept across restarts (BUG-043).
     single { tv.own.owntv.core.util.PinAttemptLimiter(tv.own.owntv.core.util.SharedPrefsPinAttemptStore(androidContext())) }
     // Who may change profiles (Settings → Profiles, onboarding from the gate, restore) — BUG-046.

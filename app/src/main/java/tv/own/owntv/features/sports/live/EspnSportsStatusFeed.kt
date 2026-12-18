@@ -150,6 +150,12 @@ class EspnSportsStatusFeed(
     /** New answers not yet written to the persistent cache, and when it was last written (writes are throttled). */
     private var unsaved = false
     private var lastSaveMs = Long.MIN_VALUE
+    /**
+     * 4.6.7 background initialization: the first fill is not finished yet (an active league-day, or a soccer competition's
+     * next match day, never asked). Updated by the scheduler; true until it has looked.
+     */
+    @Volatile var fillPending: Boolean = true
+        private set
     /** The per-league status last told to [onLeagueStatus]. */
     private var lastStatus: Map<String, SportsFeedLeagueStatus> = emptyMap()
 
@@ -222,7 +228,10 @@ class EspnSportsStatusFeed(
     }
 
     /** [lookAhead]: an upcoming soccer match day beyond the common days ([lookAheadDays]). */
-    private class DayUnit(val league: String, val day: LocalDate, val rank: Int, val today: Boolean, val lookAhead: Boolean = false) {
+    /** [firstAhead]: the competition's next look-ahead match day (4.6.7: an upcoming fixture, asked before history). */
+    private class DayUnit(
+        val league: String, val day: LocalDate, val rank: Int, val today: Boolean, val lookAhead: Boolean = false, val firstAhead: Boolean = false,
+    ) {
         val key = Key(league, day.toString())
     }
 
@@ -308,7 +317,7 @@ class EspnSportsStatusFeed(
             }
             // SOC-LOOKAHEAD-001: upcoming match days of a soccer competition, whatever the backend lists (lowest priority).
             val ahead = lookAheadDays(league, fromMs, toMs, now, cfg).filter { d -> common.none { it.day == d } }
-                .mapIndexed { i, d -> DayUnit(league, d, days.size + LOOKAHEAD_RANK + i, false, lookAhead = true) }
+                .mapIndexed { i, d -> DayUnit(league, d, days.size + LOOKAHEAD_RANK + i, false, lookAhead = true, firstAhead = i == 0) }
             common + ahead
         }
     }
@@ -324,12 +333,15 @@ class EspnSportsStatusFeed(
         val leagueRank = { league: String -> cfg.leaguePriority.indexOf(league).let { if (it < 0) Int.MAX_VALUE else it } }
         val lastByLeague = HashMap<String, Long>()
         for ((k, t) in lastAttemptMs) lastByLeague[k.league] = maxOf(lastByLeague[k.league] ?: Long.MIN_VALUE, t)
+        val espnToday = EspnScoreboard.espnDay(now)
         return compareBy<DayUnit>(
             { priority(it, isActive(it.league), focus, cfg, now) },
             { if (it.key !in lastAttemptMs && (it.league in live || restoredHot(it.key, now))) 0 else 1 },
             { lastAttemptMs[it.key] ?: Long.MIN_VALUE },
             { if (it.league in focus) 0 else 1 },
             { leagueRank(it.league) },
+            // 4.6.7: upcoming fixtures before historical results (today / tomorrow / next match day before yesterday).
+            { if (it.day.isBefore(espnToday)) 1 else 0 },
             { it.rank },
             // Same class, same day: a league the backend has games for, then one this device last saw games in (the
             // persistent cache), then the usual US order, so an off-season league never delays an in-season one.
@@ -342,46 +354,50 @@ class EspnSportsStatusFeed(
     }
 
     /**
-     * Priority classes (lower first). 4.6.5 (owner 14 Dec 2026): today's games of the major US leagues first, then their
-     * recent completed games, then everything else, whether or not the backend lists games for a league (its ingest
-     * may be down: "inactive" must not mean "last" for a first answer).
+     * Priority classes (lower first). 4.6.5 (owner 14 Dec 2026): today's games of the major US leagues first, whether
+     * or not the backend lists games for a league (its ingest may be down: "inactive" must not mean "last" for a first
+     * answer). 4.6.7 (owner 18 Dec 2026): upcoming fixtures before historical results.
      * 0 a today never asked: every US team league, plus any league on screen, looking live on the backend, or holding
      *   a live / starting-soon game in the persistent cache (those lead the class);
      * 1 a re-poll of a day with a live / starting-soon game;
-     * 2 a US league's yesterday never asked (recent finals), and a re-poll of an active league's today;
-     * 3 a US league's tomorrow never asked;
-     * 4 any other day never asked (soccer, UFC and other competitions: their today first by day rank);
+     * 2 a re-poll of an active league's today; the next look-ahead match day of the soccer competition on screen;
+     * 3 upcoming days never asked: a US league's tomorrow, any other league's today, and each soccer competition's next
+     *   look-ahead match day (SOC-LOOKAHEAD-001);
+     * 4 any other day never asked: every yesterday (recent finals), and other leagues' tomorrow;
      * 5 re-polls of other days;
      * 6 re-polls of inactive leagues (off season: hourly discovery) and the day before yesterday (completed games only).
-     * 7 soccer look-ahead days (upcoming fixtures beyond tomorrow, SOC-LOOKAHEAD-001): asked or re-asked only when
-     *   nothing else is due, never starved up.
+     * 7 the later soccer look-ahead days, and every look-ahead re-ask: only when nothing else is due, never starved up.
      * With [SportsFeedConfig.todayFirst] off, days are not told apart (every never-asked US day is class 0).
      * Starvation guard: a league-day in classes 2 to 5 overdue by [STARVE_MS] or more joins class 1, so no league waits
-     * more than a few minutes (the longest-waiting goes first within a class). Only the order changes: which league-
-     * days are asked and how often ([dueMs], the shared budget) is the same as before.
+     * more than a few minutes (the longest-waiting goes first within a class; upcoming days before past ones). Only the
+     * order changes: which league-days are asked and how often ([dueMs], the shared budget) is the same as before.
      */
     private fun priority(u: DayUnit, active: Boolean, focus: Set<String>, cfg: SportsFeedConfig, now: Long): Int {
-        if (u.lookAhead) return LOOKAHEAD_CLASS
-        // A day read back from disk is not a live re-poll yet: it is asked like a day never asked (today first).
-        val cached = cache[u.key]?.takeIf { !it.restored }?.matches
-        val today = u.today || !cfg.todayFirst
         val last = lastAttemptMs[u.key]
-        val espnToday = EspnScoreboard.espnDay(now)
-        val us = !extraLeague(u.league)
-        val base = when {
-            cached != null && cached.any { hot(it, now) } -> 1
-            // The day before yesterday holds only completed games kept on screen: lowest priority, never starved up.
-            u.day.isBefore(espnToday.minusDays(1)) -> return 6
-            last == null && today && (us || u.league in focus || u.league in liveHint() || restoredHot(u.key, now)) -> 0
-            last == null && us && u.day.isBefore(espnToday) -> 2
-            last == null && us -> 3
-            last == null -> 4
-            !active -> return 6
-            today && !(extraLeague(u.league) && u.league !in focus) -> 2
-            else -> 5
+        if (u.lookAhead && (!u.firstAhead || last != null)) return LOOKAHEAD_CLASS
+        val base = if (u.lookAhead) {
+            if (u.league in focus) 2 else 3
+        } else {
+            // A day read back from disk is not a live re-poll yet: it is asked like a day never asked (today first).
+            val cached = cache[u.key]?.takeIf { !it.restored }?.matches
+            val today = u.today || !cfg.todayFirst
+            val espnToday = EspnScoreboard.espnDay(now)
+            val us = !extraLeague(u.league)
+            when {
+                cached != null && cached.any { hot(it, now) } -> 1
+                // The day before yesterday holds only completed games kept on screen: lowest priority, never starved up.
+                u.day.isBefore(espnToday.minusDays(1)) -> return 6
+                last == null && today && (us || u.league in focus || u.league in liveHint() || restoredHot(u.key, now)) -> 0
+                last == null && us && u.day.isAfter(espnToday) -> 3
+                last == null && u.today -> 3
+                last == null -> 4
+                !active -> return 6
+                today && !(extraLeague(u.league) && u.league !in focus) -> 2
+                else -> 5
+            }
         }
         if (base <= 1) return base
-        val dueAt = if (last == null) demandSinceMs else last + dueMs(u.key, u.league in focus, active, now)
+        val dueAt = if (last == null) demandSinceMs else last + dueMs(u.key, u.league in focus, active, now, u.lookAhead)
         return if (now - dueAt >= STARVE_MS) 1 else base
     }
 
@@ -466,8 +482,8 @@ class EspnSportsStatusFeed(
     /**
      * Reads the persistent cache back once (per in-memory reset), only when [persist] allows it. Days outside the
      * current yesterday..tomorrow or older than [SportsFeedConfig.cacheMaxAgeMs] are skipped. A league-day whose games
-     * are all finished counts as asked at its fetch time, so it is asked again at its quiet interval (final-score
-     * correction check); anything else is asked as soon as the budget allows.
+     * are all finished, or that is still fresh (4.6.7), counts as asked at its fetch time, so it is asked again at its
+     * own interval; anything else is asked as soon as the budget allows.
      */
     private suspend fun restorePersisted(now: Long, currentDays: Set<String>, cfg: SportsFeedConfig) {
         if (restoredFromDisk || !persist()) return
@@ -484,7 +500,11 @@ class EspnSportsStatusFeed(
             if (cache.containsKey(key)) continue
             val matches = d.matches.map { if (it.cachedAtMs == null) it.copy(cachedAtMs = d.atMs) else it }
             cache[key] = LeagueCache(d.atMs, matches, restored = true)
-            if (matches.isNotEmpty() && matches.all { done(it) }) lastAttemptMs.putIfAbsent(key, d.atMs)
+            // 4.6.7: a day read back while still fresh (younger than its own polling interval: e.g. a day of later games
+            // 30 min, a look-ahead match day 1 h) counts as asked at its fetch time, so it is asked again only when due,
+            // not at once. A day with a live / starting-soon game is due within minutes anyway (its live pace).
+            val fresh = now - d.atMs < dueMs(key, inView = false, active = true, now = now, lookAhead = d.day !in currentDays)
+            if (fresh || (matches.isNotEmpty() && matches.all { done(it) })) lastAttemptMs.putIfAbsent(key, d.atMs)
         }
         if (cache.values.any { it.restored }) _revision.value++
     }
@@ -623,6 +643,9 @@ class EspnSportsStatusFeed(
         withContext(io) { scoreCache.save(days) }
     }
 
+    /** Writes the answers not yet on disk now (4.6.7: background loading pauses for playback; nothing is lost if the grant lapses meanwhile). */
+    suspend fun flush() = saveIfDue(force = true)
+
     /** Wakes the scheduler early (the league on screen changed, an answer arrived, the demand changed). */
     fun wake() {
         wakeSignal.trySend(Unit)
@@ -706,10 +729,13 @@ class EspnSportsStatusFeed(
             dropAll()
             _revision.value++
         }
+        // Nothing on screen reads the status while Sports is neither visible nor loading in the background (4.6.7: the
+        // background fill waits here while a video plays, so this wait stays a cheap check).
+        if (!visible()) return Pick.Wait(IDLE_WAIT_MS)
         publishStatus(now)
-        if (paused() || !visible() || !networkAllowed()) return Pick.Wait(IDLE_WAIT_MS)
+        if (paused() || !networkAllowed()) return Pick.Wait(IDLE_WAIT_MS)
         val d = demand ?: return Pick.Wait(IDLE_WAIT_MS)
-        if (access.refused) return Pick.Wait(MAX_WAIT_MS)
+        if (access.refused) { fillPending = false; return Pick.Wait(MAX_WAIT_MS) }
         if (access.blocked(now)) return Pick.Wait((access.backoffUntilMs - now).coerceIn(IDLE_WAIT_MS, MAX_WAIT_MS))
         if (inFlight.size >= MAX_IN_FLIGHT) return Pick.Wait(MAX_WAIT_MS) // an answer wakes us
         val days = EspnScoreboard.daysFor(d.fromMs, d.toMs, now)
@@ -733,6 +759,7 @@ class EspnSportsStatusFeed(
             if (now >= at || now < last) true else { nextDue = minOf(nextDue, at - now); false }
         }
         onPopulating(all.any { !it.lookAhead && isActive(it.league) && it.key !in lastAttemptMs })
+        fillPending = all.any { u -> u.key !in lastAttemptMs && (if (u.lookAhead) u.firstAhead && !aheadHeld else isActive(u.league)) }
         val best = due.minWithOrNull(order(focus, isActive, cfg, now))
             ?: return Pick.Wait(nextDue.coerceIn(IDLE_WAIT_MS, MAX_WAIT_MS))
         val path = EspnScoreboard.pathFor(best.league) ?: return Pick.Wait(IDLE_WAIT_MS)

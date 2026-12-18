@@ -182,7 +182,9 @@ object SportsFeedWiring {
                 // adaptive: live/soon/later/quiet x in view or not, with the grant's validated intervals
                 interval = { m, v, now -> SportsDeviceFeedRemote.config().intervalMs(m, v, now) },
                 inView = { SportsFeedFocus.leagues },
-                visible = { SportsFeedFocus.visible }, // no request while Sports is not on screen
+                // No request unless Sports is on screen, or the first fill runs in the background with no video playing
+                // (4.6.7, SportsLoader).
+                visible = SportsFeedFocus::loading,
                 active = { SportsFeedFocus.activeLeagues }, // off-season leagues: hourly discovery only
                 onPopulating = { SportsFeedFocus.populating = it },
                 onLeagueStatus = { SportsFeedFocus.leagueStatus.value = it }, // empty-row wording (Loading / No games)
@@ -224,7 +226,7 @@ object SportsFeedWiring {
         }
     }
 
-    /** Runs the live feed's scheduler until cancelled (Sports visible); returns at once without a live feed. */
+    /** Runs the live feed's scheduler until cancelled (Sports loading); returns at once without a live feed. */
     suspend fun runScheduler() {
         feed?.runScheduler()
     }
@@ -277,9 +279,20 @@ object SportsFeedWiring {
     @Volatile
     private var matcher: SportsMatchQueue? = null
 
-    /** Runs the channel-match queue until cancelled (Sports visible); returns at once without one. */
+    /** Runs the channel-match queue until cancelled (Sports loading); returns at once without one. */
     suspend fun runMatcher() {
-        matcher?.run()
+        matcher?.run(paused = { !SportsFeedFocus.loading() })
+    }
+
+    /** 4.6.7: a game offered for channel matching was never asked yet (false without a matcher). */
+    fun matchFirstPassPending(): Boolean = matcher?.firstPassPending() == true
+
+    /** 4.6.7: the live feed's first fill is not finished (false without a live feed). */
+    fun feedFillPending(): Boolean = feed?.fillPending == true
+
+    /** 4.6.7: writes the live feed's unsaved answers to the persistent cache now (no-op without one). */
+    suspend fun flushFeed() {
+        feed?.flush()
     }
 
     /** A new channel-match answer (or a failed check); empty without a matcher. */

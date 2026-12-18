@@ -478,14 +478,18 @@ class SportsFastScoresTest {
     private fun src(rel: String) = listOf(File("src/main/java/tv/own/owntv/$rel"), File("app/src/main/java/tv/own/owntv/$rel")).first { it.exists() }.readText()
 
     @Test fun theSchedulerRunsOnlyWhileSportsIsVisibleAndOffTheMainThread() {
+        // 4.6.7: the screen's loop is the app-wide SportsLoader's one engine (Sports visible, or the background first fill).
         val vm = src("features/sports/live/SportsEventsViewModel.kt")
-        val visible = vm.substringAfter("suspend fun runWhileVisible()").substringBefore("} finally {")
-        assertTrue(visible.contains("launch { SportsFeedWiring.runScheduler() }"))
+        assertTrue(vm.substringAfter("suspend fun runWhileVisible()").substringBefore("} finally {").contains("loader.runForeground()"))
+        val loader = src("features/sports/live/SportsLoader.kt")
+        val engine = loader.substringAfter("private suspend fun runEngine()").substringBefore("suspend fun retryNow()")
+        assertTrue(engine.contains("launch { runScheduler() }"))
+        assertTrue(loader.contains("private val runScheduler: suspend () -> Unit = SportsFeedWiring::runScheduler,"))
         // 4.6.6 MATCH-LATENCY: score answers and channel-match answers share one paced apply (never two passes at once).
-        assertTrue(visible.contains("kotlinx.coroutines.flow.merge(SportsFeedWiring.revisions(), SportsFeedWiring.matchRevisions())"))
-        assertTrue(visible.contains(".collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
-        // The matching queue runs only while Sports is visible too, off the main thread.
-        assertTrue(visible.contains("launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { SportsFeedWiring.runMatcher() }"))
+        assertTrue(loader.contains("{ merge(SportsFeedWiring.revisions(), SportsFeedWiring.matchRevisions()) }"))
+        assertTrue(engine.contains(".collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
+        // The matching queue runs only while Sports is loading too, off the main thread.
+        assertTrue(engine.contains("launch(start = CoroutineStart.UNDISPATCHED) { runMatcher() }"))
         assertTrue(src("features/sports/live/SportsMatchQueue.kt").contains("withContext(Dispatchers.Default) {"))
         val flags = src("features/sports/live/SportsFeedFlags.kt")
         assertTrue(flags.contains("scheduled = true"))

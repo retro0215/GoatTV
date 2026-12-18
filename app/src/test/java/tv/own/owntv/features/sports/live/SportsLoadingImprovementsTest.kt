@@ -43,16 +43,17 @@ class SportsLoadingImprovementsTest {
 
     // ---- 1. request order ------------------------------------------------------------------------------------
 
-    @Test fun withTheBackendDownUsTodayComesFirstThenRecentFinalsThenTomorrowThenSoccer() = runBlocking {
+    /** 4.6.7 (owner 18 Dec 2026): upcoming fixtures before historical results. */
+    @Test fun withTheBackendDownUsTodayComesFirstThenUpcomingThenRecentFinals() = runBlocking {
         val t = Counting()
         val f = EspnSportsStatusFeed(t, { true }, { at }, EspnPollingPolicy::intervalMs, active = { emptySet() }) // backend: no games anywhere
         val (from, to) = window(at)
         runCatching { f.matches((us + soccer).toSet(), from, to) }
         val asked = t.urls.map { leagueOf(it) to day(it) }
         assertEquals(us.map { it to "20261214" }, asked.take(7)) // every US league's today, in-season order
-        assertEquals(us.map { it to "20261213" }, asked.subList(7, 14)) // then yesterday: recent completed games
-        assertEquals(us.map { it to "20261215" }, asked.subList(14, 21)) // then tomorrow
-        assertEquals(soccer.map { it to "20261214" }, asked.drop(21)) // soccer still asked (today; more once it has games)
+        assertEquals(soccer.map { it to "20261214" }, asked.subList(7, 9)) // then upcoming: soccer's today...
+        assertEquals(us.map { it to "20261215" }, asked.subList(9, 16)) // ...and tomorrow
+        assertEquals(us.map { it to "20261213" }, asked.drop(16)) // then yesterday: recent completed games
         assertEquals(asked.size, asked.toSet().size) // each league-day once
     }
 
