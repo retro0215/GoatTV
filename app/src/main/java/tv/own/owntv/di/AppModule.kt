@@ -110,7 +110,13 @@ val appModule = module {
         )
         val connectivity = get<tv.own.owntv.core.network.ConnectivityObserver>()
         tv.own.owntv.features.askai.AskAiViewModel(
-            session = tv.own.owntv.features.askai.AskAiSession(tv.own.owntv.features.askai.AskAiEngines.current(), catalog, subscription),
+            session = tv.own.owntv.features.askai.AskAiSession(
+                tv.own.owntv.features.askai.AskAiEngines.current(
+                    deps = tv.own.owntv.features.askai.AskAiRemoteDeps(androidContext(), get(), subscription::readWithSource),
+                ),
+                catalog,
+                subscription,
+            ),
             catalog = catalog,
             isOnline = connectivity::isOnlineNow,
             activeProfileId = get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId,

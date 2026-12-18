@@ -553,6 +553,7 @@
     <string name="ask_ai_unavailable_offline">Ask AI needs an internet connection. Search still works offline.</string>
     <!-- Translators: Ask AI cannot be used without a playlist. -->
     <string name="ask_ai_unavailable_no_playlist">Ask AI needs a playlist with movies, series or channels.</string>
+    <string name="ask_ai_unavailable_subscription_inactive">Ask AI needs an active subscription. To renew, contact the provider or reseller you bought it from.</string>
     <!-- Translators: Ask AI is switched off or its service is down. -->
     <string name="ask_ai_unavailable_service">Ask AI isn’t available right now. Search and everything else work as usual.</string>
     <!-- Translators: Ask AI error. -->

@@ -234,10 +234,15 @@ class SimulatedAskAiEngine(
     }
 }
 
-/** Installs the simulated assistant at process start (tutorialTest manifest only). */
+/**
+ * Installs the simulated assistant at process start (tutorialTest manifest only), and the staging hook: when the
+ * tester has written `files/askai-staging.json` into this app's private storage (`adb shell run-as`), Ask AI talks to
+ * that staging service instead, with the real automatic authorization. Customer builds have neither.
+ */
 class AskAiSimulationInstaller : android.content.ContentProvider() {
     override fun onCreate(): Boolean {
         AskAiEngines.installed = { SimulatedAskAiEngine() }
+        AskAiEngines.remote = AskAiStagingHook::engine
         return true
     }
 
@@ -246,4 +251,51 @@ class AskAiSimulationInstaller : android.content.ContentProvider() {
     override fun insert(uri: android.net.Uri, values: android.content.ContentValues?): android.net.Uri? = null
     override fun delete(uri: android.net.Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
     override fun update(uri: android.net.Uri, values: android.content.ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+}
+
+/**
+ * `files/askai-staging.json` = `{"url": "https://…" | "http://127.0.0.1:<port>", "attestation": true|false,
+ * "subscription": "real"|"expired"}`. `attestation: false` acts as a box without attestation support (public key
+ * only), for the Limited-tier test; `subscription: "expired"` reports the real account as expired yesterday, for the
+ * refusal test (the server cannot tell it from a real expiry: it only ever sees the report).
+ * One engine (one session) per process and configuration; delete the file and restart the app to go back.
+ */
+internal object AskAiStagingHook {
+    private const val FILE = "askai-staging.json"
+    private var cached: Pair<String, AskAiEngine>? = null
+
+    @Synchronized
+    fun engine(deps: AskAiRemoteDeps): AskAiEngine? {
+        val file = java.io.File(deps.context.filesDir, FILE)
+        val text = runCatching { file.takeIf { it.isFile && it.length() < 4096 }?.readText() }.getOrNull() ?: return null
+        cached?.takeIf { it.first == text }?.let { return it.second }
+        val cfg = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return null
+        val url = cfg.optString("url").trim()
+        val attest = cfg.optBoolean("attestation", true)
+        val expired = cfg.optString("subscription") == "expired"
+        val transport = runCatching { tv.own.owntv.features.askai.auth.OkHttpAskAiTransport(url, deps.http) }.getOrNull() ?: return null
+        val brand = tv.own.owntv.rooms.BrandResolver.resolveBrandId()
+        val installId = tv.own.owntv.features.askai.auth.AskAiInstallId(deps.context)
+        val auth = tv.own.owntv.features.askai.auth.AskAiAuthClient(
+            transport = transport,
+            keys = tv.own.owntv.features.askai.auth.KeystoreAskAiKeyFactory(attest = attest),
+            // Without attestation the test build declares the customer package, exactly as the customer app on a box
+            // without attestation support does (with no hardware evidence the server cannot tell them apart).
+            identity = {
+                val pkg = if (attest) deps.context.packageName else deps.context.packageName.removeSuffix(".tutorialtest")
+                tv.own.owntv.features.askai.auth.AskAiIdentity(brand, pkg, installId.get())
+            },
+            claim = {
+                val (source, status) = deps.subscription(true)
+                val now = System.currentTimeMillis()
+                tv.own.owntv.features.askai.auth.AskAiClaims.from(brand, source, status, now)?.let {
+                    if (expired) it.copy(state = tv.own.owntv.features.askai.auth.SubscriptionClaim.State.EXPIRED, expiresAtMs = now - 86_400_000L, checkedAtMs = now) else it
+                }
+            },
+        )
+        val engine = tv.own.owntv.features.askai.auth.RemoteAskAiEngine(auth)
+        cached = text to engine
+        android.util.Log.i("AskAiStaging", "staging service on (attestation=$attest, expired=$expired)")
+        return engine
+    }
 }

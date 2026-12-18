@@ -141,7 +141,7 @@ data class AskAiTurn(
 )
 
 /** Why the assistant cannot answer right now (no card or text from it is shown). */
-enum class AskAiProblem { OFFLINE, NO_PLAYLIST, SERVICE_UNAVAILABLE, BUSY, DAILY_LIMIT, TIMEOUT, FAILED }
+enum class AskAiProblem { OFFLINE, NO_PLAYLIST, SUBSCRIPTION_INACTIVE, SERVICE_UNAVAILABLE, BUSY, DAILY_LIMIT, TIMEOUT, FAILED }
 
 sealed interface AskAiStatus {
     /** Nothing asked yet: the welcome and example questions. */

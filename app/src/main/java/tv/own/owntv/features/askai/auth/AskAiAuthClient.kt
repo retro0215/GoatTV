@@ -148,7 +148,7 @@ class AskAiAuthClient(
             "QUOTA_EXCEEDED" -> AskAiEngineException(AskAiProblem.DAILY_LIMIT, retryable = false)
             "RATE_LIMITED", "BUDGET_EXHAUSTED", "BREAKER_OPEN", "MODEL_UNAVAILABLE" -> AskAiEngineException(AskAiProblem.BUSY, retryable = true)
             "MODEL_TIMEOUT" -> AskAiEngineException(AskAiProblem.TIMEOUT, retryable = true)
-            "SUBSCRIPTION_INACTIVE" -> AskAiEngineException(AskAiProblem.NO_PLAYLIST, retryable = false)
+            "SUBSCRIPTION_INACTIVE" -> AskAiEngineException(AskAiProblem.SUBSCRIPTION_INACTIVE, retryable = false)
             "DISABLED", "APP_NOT_GENUINE", "ATTESTATION_REJECTED", "INSTALL_LIMIT", "BLOCKED", "UNAUTHENTICATED" ->
                 AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)
             else -> AskAiEngineException(if (status >= 500) AskAiProblem.BUSY else AskAiProblem.FAILED, retryable = status >= 500)

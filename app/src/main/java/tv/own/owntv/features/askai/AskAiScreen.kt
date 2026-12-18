@@ -814,6 +814,7 @@ private fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
 private fun problemText(p: AskAiProblem): Int = when (p) {
     AskAiProblem.OFFLINE -> R.string.ask_ai_unavailable_offline
     AskAiProblem.NO_PLAYLIST -> R.string.ask_ai_unavailable_no_playlist
+    AskAiProblem.SUBSCRIPTION_INACTIVE -> R.string.ask_ai_unavailable_subscription_inactive
     AskAiProblem.SERVICE_UNAVAILABLE -> R.string.ask_ai_unavailable_service
     AskAiProblem.BUSY -> R.string.ask_ai_error_busy
     AskAiProblem.DAILY_LIMIT -> R.string.ask_ai_error_limit

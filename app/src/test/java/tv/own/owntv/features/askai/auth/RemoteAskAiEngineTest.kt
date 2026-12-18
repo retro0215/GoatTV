@@ -1,0 +1,137 @@
+package tv.own.owntv.features.askai.auth
+
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import tv.own.owntv.features.askai.AskAiCandidates
+import tv.own.owntv.features.askai.AskAiCard
+import tv.own.owntv.features.askai.AskAiEngineException
+import tv.own.owntv.features.askai.AskAiIntent
+import tv.own.owntv.features.askai.AskAiMediaType
+import tv.own.owntv.features.askai.AskAiProblem
+import tv.own.owntv.features.askai.RecentWindow
+import tv.own.owntv.features.askai.SubscriptionTopic
+import tv.own.owntv.features.askai.SuggestedTitle
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
+
+class RemoteAskAiEngineTest {
+    private class Key : AskAiSessionKey {
+        private val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        override val chain: List<ByteArray> = emptyList()
+        override val publicKeySpki: ByteArray = pair.public.encoded
+        override fun sign(data: ByteArray): ByteArray = Signature.getInstance("SHA256withECDSA").run { initSign(pair.private); update(data); sign() }
+    }
+
+    private val bodies = mutableMapOf<String, MutableList<JSONObject>>()
+    private var interpretReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
+    private var rankReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
+
+    private val transport = AskAiTransport { _, path, body, _ ->
+        val o = body?.let { JSONObject(String(it)) } ?: JSONObject()
+        bodies.getOrPut(path) { mutableListOf() } += o
+        when (path) {
+            AskAiAuthClient.PATH_CHALLENGE -> AskAiHttpResponse(200, JSONObject().put("challenge", Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32))).toString())
+            AskAiAuthClient.PATH_SESSION -> AskAiHttpResponse(200, """{"token":"t","sessionId":"s","tier":"verified","expiresAt":"2099-01-01T00:00:00Z"}""")
+            RemoteAskAiEngine.PATH_INTERPRET -> interpretReply(o)
+            RemoteAskAiEngine.PATH_RANK -> rankReply(o)
+            else -> AskAiHttpResponse(404, "{}")
+        }
+    }
+
+    private val claim = SubscriptionClaim(SubscriptionClaim.Kind.XTREAM, SubscriptionClaim.State.ACTIVE, null, System.currentTimeMillis(), 1, "a".repeat(64), null)
+    private val engine = RemoteAskAiEngine(
+        AskAiAuthClient(transport, { Key() }, { AskAiIdentity("goat", "tv.own.owntv", "installid0123456789") }, { claim }),
+        locale = { "en-US" },
+    )
+
+    private fun ok(o: JSONObject) = AskAiHttpResponse(200, o.toString())
+
+    @Test
+    fun interpretThenRankIsOneQuestionAndOnlyChosenFieldsLeaveTheDevice() = runTest {
+        interpretReply = {
+            ok(JSONObject().put("requestId", it.getString("requestId")).put("available", true).put("intent", JSONObject(
+                """{"kind":"discover","mediaTypes":["movie"],"genres":["Action"],"people":[],"mood":null,"yearFrom":null,"yearTo":null,
+                   "suggestedTitles":[{"title":"Heat","year":1995},{"title":"Ronin","year":null}]}""",
+            )))
+        }
+        rankReply = { ok(JSONObject("""{"message":"Two picks.","picks":[{"ref":"c02","reason":"Tense."}]}""")) }
+        val intent = engine.interpret("a tense heist movie", kidsProfile = false)
+        assertEquals(AskAiIntent.Discover(listOf(SuggestedTitle("Heat", 1995), SuggestedTitle("Ronin")), setOf(AskAiMediaType.MOVIE), listOf("Action")), intent)
+        val cards = AskAiCandidates(listOf(
+            AskAiCard("movie:1:10", AskAiMediaType.MOVIE, 5, "Heat", 1995, 8.3, posterUrl = "http://img.example/p.jpg"),
+            AskAiCard("movie:1:11", AskAiMediaType.MOVIE, 6, "Ronin", 1998),
+        ))
+        val ranking = engine.rank(intent, cards, kidsProfile = false)
+        assertEquals("Two picks.", ranking.message)
+        assertEquals(listOf("c02"), ranking.picks.map { it.ref })
+        val i = bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET).single()
+        val r = bodies.getValue(RemoteAskAiEngine.PATH_RANK).single()
+        assertEquals("the rank continues the same question", i.getString("requestId"), r.getString("requestId"))
+        val sent = r.toString()
+        for (secret in listOf("movie:1:10", "img.example", "\"id\"", "key")) assertFalse(secret, sent.contains(secret))
+        assertEquals("c01", r.getJSONArray("candidates").getJSONObject(0).getString("ref"))
+        // A second question gets a new requestId.
+        engine.interpret("another one", kidsProfile = true)
+        assertTrue(bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET)[1].getJSONObject("profile").getBoolean("kids"))
+        assertFalse(bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET)[1].getString("requestId") == i.getString("requestId"))
+    }
+
+    @Test
+    fun everyIntentKindMaps() {
+        fun of(json: String) = AskAiWire.intentOf(JSONObject(json))
+        assertEquals(AskAiIntent.RecentlyAdded(RecentWindow.TODAY, emptySet()), of("""{"kind":"recently_added","window":"today","mediaTypes":[],"genres":[]}"""))
+        assertEquals(AskAiIntent.Subscription(SubscriptionTopic.DAYS_LEFT), of("""{"kind":"subscription","topic":"days_left"}"""))
+        assertEquals(AskAiIntent.LiveNow(null), of("""{"kind":"live_now","query":null,"genres":[]}"""))
+        assertEquals(AskAiIntent.Sports("Eagles", null), of("""{"kind":"sports","sport":null,"league":null,"team":"Eagles","when":null}"""))
+        assertEquals(AskAiIntent.Channel("ESPN"), of("""{"kind":"channel","name":"ESPN"}"""))
+        assertEquals(AskAiIntent.TitleLookup("Heat", setOf(AskAiMediaType.MOVIE)), of("""{"kind":"title_lookup","query":"Heat","mediaTypes":["movie"]}"""))
+        assertTrue(of("""{"kind":"something_new"}""") is AskAiIntent.Unsupported)
+    }
+
+    @Test
+    fun serviceRefusalsBecomeScreenStates() = runTest {
+        interpretReply = { AskAiHttpResponse(429, """{"error":{"code":"QUOTA_EXCEEDED","retryAfterSec":600}}""") }
+        try {
+            engine.interpret("q", false)
+            fail()
+        } catch (e: AskAiEngineException) {
+            assertEquals(AskAiProblem.DAILY_LIMIT, e.problem)
+        }
+        interpretReply = { AskAiHttpResponse(429, """{"error":{"code":"BUDGET_EXHAUSTED","retryAfterSec":600}}""") }
+        try {
+            engine.interpret("q", false)
+            fail()
+        } catch (e: AskAiEngineException) {
+            assertEquals(AskAiProblem.BUSY, e.problem)
+        }
+        interpretReply = { ok(JSONObject().put("available", false).put("intent", JSONObject("""{"kind":"sports","team":null,"league":null}"""))) }
+        try {
+            engine.interpret("q", false)
+            fail()
+        } catch (e: AskAiEngineException) {
+            assertEquals(AskAiProblem.SERVICE_UNAVAILABLE, e.problem)
+        }
+    }
+
+    @Test
+    fun transportIsHttpsOnlyExceptLoopback() {
+        val c = okhttp3.OkHttpClient()
+        OkHttpAskAiTransport("https://ask.example", c)
+        OkHttpAskAiTransport("http://127.0.0.1:8787", c)
+        for (bad in listOf("http://ask.example", "http://127.0.0.1.evil.example:80", "http://192.168.1.5:8787")) {
+            try {
+                OkHttpAskAiTransport(bad, c)
+                fail(bad)
+            } catch (e: IllegalArgumentException) {
+                // expected
+            }
+        }
+    }
+}

@@ -31,7 +31,11 @@ fun interface AskAiKeyFactory {
  * Keystore cannot attest (some older boxes) still get a Keystore key without a chain, which the service treats as
  * Limited. Each new session replaces the previous key.
  */
-class KeystoreAskAiKeyFactory(private val alias: String = ALIAS) : AskAiKeyFactory {
+class KeystoreAskAiKeyFactory(
+    private val alias: String = ALIAS,
+    /** False only for staging tests that act as a device without attestation support (sends the public key only). */
+    private val attest: Boolean = true,
+) : AskAiKeyFactory {
 
     override fun create(challenge: ByteArray): AskAiSessionKey {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -39,7 +43,7 @@ class KeystoreAskAiKeyFactory(private val alias: String = ALIAS) : AskAiKeyFacto
         // StrongBox first where the API exists (it throws when the device has none), then the TEE, then — on boxes whose
         // Keystore cannot attest — an ordinary Keystore key without a chain.
         val hasStrongBoxApi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-        val attested = (hasStrongBoxApi && tryGenerate(challenge, strongBox = true)) || tryGenerate(challenge, strongBox = false)
+        val attested = attest && ((hasStrongBoxApi && tryGenerate(challenge, strongBox = true)) || tryGenerate(challenge, strongBox = false))
         if (!attested) generate(null, strongBox = false)
         val chain = store.getCertificateChain(alias)?.map { it.encoded }.orEmpty()
         val cert = store.getCertificate(alias) ?: error("no key")

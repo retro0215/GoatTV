@@ -19,6 +19,14 @@ interface AskAiEngine {
     }
 }
 
+/** What a service-backed assistant needs from the app (built in the DI module; holds no account data itself). */
+class AskAiRemoteDeps(
+    val context: android.content.Context,
+    val http: okhttp3.OkHttpClient,
+    /** The playlist in use and its subscription status, checked with the provider when [online]. */
+    val subscription: suspend (online: Boolean) -> Pair<tv.own.owntv.core.database.entity.SourceEntity?, SubscriptionStatus>,
+)
+
 /** A failed assistant call, mapped from the contract's error codes. Never carries the question or a response body. */
 class AskAiEngineException(val problem: AskAiProblem, val retryable: Boolean) : Exception(problem.name)
 
@@ -32,11 +40,25 @@ object AskAiEngines {
     @Volatile
     var installed: (() -> AskAiEngine)? = null
 
-    fun current(gate: Boolean = tv.own.owntv.BuildConfig.ASK_AI): AskAiEngine =
-        (if (gate) installed?.invoke() else null) ?: Unavailable
+    /**
+     * Set only by the tutorialTest installer: the Ask AI service client for a staging test, returned when that build
+     * has been pointed at a staging service (otherwise null and [installed] answers). Never set in customer builds.
+     */
+    @Volatile
+    var remote: ((AskAiRemoteDeps) -> AskAiEngine?)? = null
+
+    @Volatile
+    private var remoteActive = false
+
+    fun current(gate: Boolean = tv.own.owntv.BuildConfig.ASK_AI, deps: AskAiRemoteDeps? = null): AskAiEngine {
+        if (!gate) return Unavailable
+        val service = deps?.let { d -> remote?.invoke(d) }
+        remoteActive = service != null
+        return service ?: installed?.invoke() ?: Unavailable
+    }
 
     /** True while the simulated (test) assistant answers: the screen shows a marker. */
-    val simulated: Boolean get() = tv.own.owntv.BuildConfig.ASK_AI && installed != null
+    val simulated: Boolean get() = tv.own.owntv.BuildConfig.ASK_AI && installed != null && !remoteActive
 
     private object Unavailable : AskAiEngine {
         override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent =

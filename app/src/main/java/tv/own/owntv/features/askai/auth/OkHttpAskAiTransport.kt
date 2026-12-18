@@ -28,7 +28,8 @@ class OkHttpAskAiTransport(
     client: OkHttpClient,
 ) : AskAiTransport {
     init {
-        require(baseUrl.startsWith("https://")) { "Ask AI service must be https" }
+        // https only; plain http is accepted for this device's own loopback (an adb-reversed local test server).
+        require(baseUrl.startsWith("https://") || LOOPBACK.matches(baseUrl)) { "Ask AI service must be https" }
     }
 
     private val http = client.newBuilder()
@@ -55,6 +56,7 @@ class OkHttpAskAiTransport(
 
     private companion object {
         val JSON_TYPE = "application/json".toMediaType()
+        val LOOPBACK = Regex("""^http://(127\.0\.0\.1|localhost):[0-9]{2,5}/?$""")
         const val MAX_BODY_BYTES = 64L * 1024
     }
 }

@@ -156,7 +156,7 @@ class AskAiAuthTest {
     @Test
     fun refusalsMapToWhatTheScreenShows() = runTest {
         val cases = mapOf(
-            "SUBSCRIPTION_INACTIVE" to AskAiProblem.NO_PLAYLIST,
+            "SUBSCRIPTION_INACTIVE" to AskAiProblem.SUBSCRIPTION_INACTIVE,
             "APP_NOT_GENUINE" to AskAiProblem.SERVICE_UNAVAILABLE,
             "INSTALL_LIMIT" to AskAiProblem.SERVICE_UNAVAILABLE,
             "DISABLED" to AskAiProblem.SERVICE_UNAVAILABLE,

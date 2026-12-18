@@ -111,7 +111,7 @@ class AskAiViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AskAiEngineException) {
-                if (e.problem == AskAiProblem.SERVICE_UNAVAILABLE || e.problem == AskAiProblem.NO_PLAYLIST) AskAiStatus.Unavailable(e.problem)
+                if (e.problem in UNAVAILABLE) AskAiStatus.Unavailable(e.problem)
                 else AskAiStatus.Failed(e.problem, e.retryable)
             } catch (e: Exception) {
                 SafeLog.w(TAG, "ask ai question failed", e)
@@ -142,5 +142,8 @@ class AskAiViewModel(
     private companion object {
         const val TAG = "AskAi"
         const val MAX_TURNS = 12
+
+        /** Problems that make Ask AI unusable until something outside it changes (no Try again). */
+        val UNAVAILABLE = setOf(AskAiProblem.SERVICE_UNAVAILABLE, AskAiProblem.NO_PLAYLIST, AskAiProblem.SUBSCRIPTION_INACTIVE)
     }
 }

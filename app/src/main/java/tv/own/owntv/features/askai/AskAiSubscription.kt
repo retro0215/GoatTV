@@ -55,6 +55,12 @@ class RoomAskAiSubscriptionReader(
         return statusFor(source, online)
     }
 
+    /** The playlist in use with its status: the Ask AI session's subscription report is built from both. */
+    suspend fun readWithSource(online: Boolean): Pair<SourceEntity?, SubscriptionStatus> {
+        val source = currentSource() ?: return null to SubscriptionStatus.NoPlaylist
+        return source to statusFor(source, online)
+    }
+
     internal suspend fun statusFor(source: SourceEntity, online: Boolean): SubscriptionStatus {
         val name = source.name
         return when (source.type) {
