@@ -273,6 +273,9 @@ internal object AskAiStagingHook {
         val url = cfg.optString("url").trim()
         val attest = cfg.optBoolean("attestation", true)
         val expired = cfg.optString("subscription") == "expired"
+        // Test only: claim another package than the one the hardware evidence names (how a clone posing as an official
+        // app looks to the server). Must stay a short dotted name.
+        val declare = cfg.optString("declarePackage").trim().takeIf { Regex("^[a-z][a-z0-9_.]{2,60}$").matches(it) }
         val transport = runCatching { tv.own.owntv.features.askai.auth.OkHttpAskAiTransport(url, timedClient(deps.http)) }.getOrNull() ?: return null
         val brand = tv.own.owntv.rooms.BrandResolver.resolveBrandId()
         val installId = tv.own.owntv.features.askai.auth.AskAiInstallId(deps.context)
@@ -282,7 +285,7 @@ internal object AskAiStagingHook {
             // Without attestation the test build declares the customer package, exactly as the customer app on a box
             // without attestation support does (with no hardware evidence the server cannot tell them apart).
             identity = {
-                val pkg = if (attest) deps.context.packageName else deps.context.packageName.removeSuffix(".tutorialtest")
+                val pkg = declare ?: if (attest) deps.context.packageName else deps.context.packageName.removeSuffix(".tutorialtest")
                 tv.own.owntv.features.askai.auth.AskAiIdentity(brand, pkg, installId.get())
             },
             claim = {
@@ -295,7 +298,7 @@ internal object AskAiStagingHook {
         )
         val engine = tv.own.owntv.features.askai.auth.RemoteAskAiEngine(auth)
         cached = text to engine
-        android.util.Log.i("AskAiStaging", "staging service on (attestation=$attest, expired=$expired)")
+        android.util.Log.i("AskAiStaging", "staging service on (attestation=$attest, expired=$expired, declare=${declare ?: "-"})")
         return engine
     }
 
