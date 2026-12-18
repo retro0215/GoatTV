@@ -20,6 +20,7 @@ class AskAiSession(
     suspend fun ask(question: String, scope: AskAiScope, online: Boolean): AskAiAnswer {
         val text = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
         fastPath(text)?.let { return it }
+        AskAiLocalRouter.subscriptionTopic(text)?.let { return AskAiAnswer.Subscription(it, subscription.read(online)) }
         return answer(engine.interpret(text, scope.isKids), scope, online)
     }
 

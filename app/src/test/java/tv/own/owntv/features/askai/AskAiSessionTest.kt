@@ -98,7 +98,10 @@ class AskAiSessionTest {
         assertEquals(AskAiAnswer.Subscription(SubscriptionTopic.EXPIRY, verified), a)
         assertEquals(listOf(false), sub.reads)
         assertTrue(engine.ranked.isEmpty())
-        assertEquals(listOf("when does my subscription expire"), engine.interpreted)
+        assertTrue("recognised on the device: no AI question used", engine.interpreted.isEmpty())
+        // A phrasing the device does not recognise still reaches the assistant (the service gives that question back).
+        assertEquals(AskAiAnswer.Subscription(SubscriptionTopic.EXPIRY, verified), session(engine, FakeCatalog(), sub).ask("is my thing still good", scope, online = false))
+        assertEquals(listOf("is my thing still good"), engine.interpreted)
     }
 
     @Test

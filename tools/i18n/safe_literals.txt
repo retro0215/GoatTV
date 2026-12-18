@@ -1068,6 +1068,14 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	movie:${m.sourceId}:${m.remoteId ?: "id${m.id}"}
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:$sig
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:${s.sourceId}:${s.remoteId ?: "id${s.id}"}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many (screens|devices|connections)|max(imum)? (screens|connections)|connections? (do|does|can) i)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many days|days (are |do i have |have i got )?left|days remaining)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(my|our|i|me)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(renew|renewal|extend|top ?up)\\b.*\\b(subscription|account|plan|service)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(when (does|will|is) my (subscription|account|plan|service)|(subscription|account|plan|service) (end|ends|expire|expires|expiry|expiration)|my (subscription|account|plan) (status|date)|expir(e|es|y|ation) date)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\s+
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	subscription
 1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	\0
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	c
 3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiScreen.kt	\0
@@ -1082,6 +1090,86 @@
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ready
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	thinking
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	unavailable_${s.problem}
+1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	/v1/session
+1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	/v1/session/challenge
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	APP_NOT_GENUINE
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	ATTESTATION_REJECTED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	BLOCKED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	BREAKER_OPEN
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	BUDGET_EXHAUSTED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	CHALLENGE_INVALID
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	CLAIM_STALE
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	DISABLED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	INSTALL_LIMIT
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	MODEL_TIMEOUT
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	MODEL_UNAVAILABLE
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	POST
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	QUOTA_EXCEEDED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	RATE_LIMITED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	SUBSCRIPTION_INACTIVE
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	UNAUTHENTICATED
+1	mime	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	application/json
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	brand
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	challenge
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	code
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	content-type
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	error
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	expiresAt
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	installId
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	keyChain
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	packageName
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	publicKey
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	retryAfterSec
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	sessionId
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	subscription
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	tier
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	token
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	$SUBSCRIBER_SALT|$brand|${kind.wire}|$identity
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	$h:${u.port}
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	$host|$it
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	%02x
+1	url	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	://
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	SHA-256
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	active
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	askai-subscriber-v1
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	checkedAt
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	expired
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	expiresAt
+1	url	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	http://$it
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	kind
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	m3u
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	maxConnections
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	providerRef
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	stalker
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	state
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	subscriberRef
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	unknown
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	xtream
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	AndroidKeyStore
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	SHA256withECDSA
+1	compiler	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	TooGenericExceptionCaught
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	askai_session_key
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	no key
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	secp256r1
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	$AUTH_SCHEME $token
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	$SESSION_PREFIX ${sha256Hex(rawBody)}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	%02x
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	ASKAI-REQ-V1
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	ASKAI-SESSION-V1
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	AskAI
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	SHA-256
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	authorization
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-nonce
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-proof
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-signature
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-time
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	Ask AI service must be https
+1	mime	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	application/json
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	askai_install
+1	url	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	https://
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	install_id
 4	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	parent
 1	performance	app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt	Guide.scrollIntoView
