@@ -273,7 +273,7 @@ internal object AskAiStagingHook {
         val url = cfg.optString("url").trim()
         val attest = cfg.optBoolean("attestation", true)
         val expired = cfg.optString("subscription") == "expired"
-        val transport = runCatching { tv.own.owntv.features.askai.auth.OkHttpAskAiTransport(url, deps.http) }.getOrNull() ?: return null
+        val transport = runCatching { tv.own.owntv.features.askai.auth.OkHttpAskAiTransport(url, timedClient(deps.http)) }.getOrNull() ?: return null
         val brand = tv.own.owntv.rooms.BrandResolver.resolveBrandId()
         val installId = tv.own.owntv.features.askai.auth.AskAiInstallId(deps.context)
         val auth = tv.own.owntv.features.askai.auth.AskAiAuthClient(
@@ -298,4 +298,23 @@ internal object AskAiStagingHook {
         android.util.Log.i("AskAiStaging", "staging service on (attestation=$attest, expired=$expired)")
         return engine
     }
+
+    private val ERROR_CODE = Regex("\"code\"\\s*:\\s*\"([A-Z_]{2,40})\"")
+
+    /**
+     * Logs each staging call as "method path status ms [error code]" so latency can be measured over HTTPS.
+     * Never logs bodies, tokens, headers or the host.
+     */
+    private fun timedClient(http: okhttp3.OkHttpClient): okhttp3.OkHttpClient = http.newBuilder()
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val started = System.nanoTime()
+            val response = chain.proceed(request)
+            val ms = (System.nanoTime() - started) / 1_000_000
+            val code = if (response.isSuccessful) "" else
+                runCatching { ERROR_CODE.find(response.peekBody(512).string())?.groupValues?.get(1) }.getOrNull().orEmpty()
+            android.util.Log.i("AskAiStaging", "call ${request.method} ${request.url.encodedPath} ${response.code} ${ms}ms $code".trim())
+            response
+        }
+        .build()
 }
