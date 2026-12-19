@@ -18,12 +18,18 @@ class AskAiSession(
     private val now: () -> Long = System::currentTimeMillis,
     private val deviceFacts: () -> AskAiDeviceFacts = { AskAiDeviceFacts(appVersion = "", androidSdk = 0) },
 ) {
-    suspend fun ask(question: String, scope: AskAiScope, online: Boolean): AskAiAnswer {
+    suspend fun ask(question: String, scope: AskAiScope, online: Boolean, context: List<AskAiContextTurn> = emptyList()): AskAiAnswer {
         val text = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
         fastPath(text)?.let { return it }
         AskAiLocalRouter.subscriptionTopic(text)?.let { return AskAiAnswer.Subscription(it, subscription.read(online)) }
-        return answer(engine.interpret(text, scope.isKids), scope, online, text)
+        // Plain commands ("pause", "subtitles off", "abre deportes") never reach the assistant (roadmap: local first).
+        AskAiCommandRouter.parse(text)?.let { return action(it, scope, APP_CONTROL in engine.capabilities()) }
+        return answer(engine.interpret(text, scope.isKids, context), scope, online, text)
     }
+
+    /** Whether an action may run, from the brand's switch, the profile and the screen; the app runs READY ones. */
+    private fun action(a: AskAiAction, scope: AskAiScope, appControl: Boolean): AskAiAnswer =
+        AskAiAnswer.Action(a, AskAiActionCheck.decide(a, appControl, scope.isKids))
 
     /** "More like this" on a card: the assistant proposes similar titles, the device keeps those it has. */
     suspend fun moreLikeThis(seed: AskAiCard, scope: AskAiScope): AskAiAnswer {
@@ -74,6 +80,7 @@ class AskAiSession(
         is AskAiIntent.LiveNow -> liveNow(intent)
         is AskAiIntent.Support -> support(question, intent.area)
         is AskAiIntent.Unsupported -> AskAiAnswer.Unsupported(intent.reason)
+        is AskAiIntent.Action -> action(intent.action, scope, intent.available)
     }
 
     /**
@@ -126,6 +133,7 @@ class AskAiSession(
 
     private companion object {
         const val FAST_PATH_ROWS = 12
+        const val APP_CONTROL = "appControl"
         const val RECENT_CARDS = 12
         const val REASON_CHARS = 120
         const val MESSAGE_CHARS = 160

@@ -172,6 +172,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     openEpgAdd: Boolean = false,
     onEpgAddConsumed: () -> Unit = {},
+    /** Ask AI "run a speed test": open the Diagnostic Center directly. */
+    openDiagnostics: Boolean = false,
+    onDiagnosticsConsumed: () -> Unit = {},
 ) {
     // A cross-script language change recreates the Activity so Android can apply the new script's
     // shaping and font fallback. Keep the open settings sub-screen across that configuration change
@@ -384,6 +387,9 @@ fun SettingsScreen(
     }
     LaunchedEffect(openEpgAdd) {
         if (openEpgAdd) { consumeEpgAdd = true; open(SettingsTab.EPG); onEpgAddConsumed() }
+    }
+    LaunchedEffect(openDiagnostics) {
+        if (openDiagnostics) { open(SettingsTab.DIAGNOSTICS); onDiagnosticsConsumed() }
     }
 
     when (tab) {

@@ -171,6 +171,7 @@ fun OwnTVShell(
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var playerMode by remember { mutableStateOf(PlayerMode.NONE) }
     var openEpgAdd by remember { mutableStateOf(false) }
+    var openDiagnostics by remember { mutableStateOf(false) }
     var restoreFocus by remember { mutableStateOf(false) }
     var restoreTrendingSearchFocus by remember { mutableStateOf(false) }
     var trendingSearchActive by remember { mutableStateOf(false) }
@@ -815,6 +816,30 @@ fun OwnTVShell(
                           }
                       }
                   },
+                  // Ask AI 2.0 Phase 1: actions that need no playback. Playback actions arrive with the in-player
+                  // Ask AI (Phase 3); anything not handled here answers "I can't do that from here yet".
+                  onAction = { action ->
+                      when (action.kind) {
+                          tv.own.owntv.features.askai.AskAiActionKind.OPEN_SECTION -> {
+                              val target = askAiSection(action.section)
+                              when {
+                                  target == null -> false
+                                  target == MainSection.ASK_AI -> true
+                                  target.isBrowse && target !in visibleSections -> false
+                                  target == MainSection.MULTISCREEN -> { multiscreenReturnSection = MainSection.HOME; onSelectSection(target); true }
+                                  else -> { onSelectSection(target); true }
+                              }
+                          }
+                          tv.own.owntv.features.askai.AskAiActionKind.GO_BACK -> { onSelectSection(MainSection.HOME); true }
+                          // Continue watching is the first row on Home.
+                          tv.own.owntv.features.askai.AskAiActionKind.CONTINUE_WATCHING -> { onSelectSection(MainSection.HOME); true }
+                          tv.own.owntv.features.askai.AskAiActionKind.MULTISCREEN_OPEN -> {
+                              multiscreenReturnSection = MainSection.HOME; onSelectSection(MainSection.MULTISCREEN); true
+                          }
+                          tv.own.owntv.features.askai.AskAiActionKind.RUN_DIAGNOSTICS -> { openDiagnostics = true; onSelectSection(MainSection.SETTINGS); true }
+                          else -> false
+                      }
+                  },
               ),
               modifier = Modifier.fillMaxSize()
                   .onFocusChanged { shellHasFocus = it.hasFocus; if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }
@@ -939,6 +964,7 @@ fun OwnTVShell(
                             themeMode = themeMode, uiZoomPercent = uiZoomPercent, onSetZoom = onSetZoom,
                             fontCustomization = fontCustomization, onSetFontCustomization = onSetFontCustomization,
                             onOpenPlaylist = {}, openEpgAdd = openEpgAdd, onEpgAddConsumed = { openEpgAdd = false },
+                            openDiagnostics = openDiagnostics, onDiagnosticsConsumed = { openDiagnostics = false },
                             modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }.focusGroup(),
                         )
                         selectedSection == MainSection.HOME -> HomeScreen(
@@ -1560,4 +1586,21 @@ private fun ReminderWarningButton(
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** The app section for an Ask AI "open" action (Ask AI 2.0 contract §5.1). */
+internal fun askAiSection(s: tv.own.owntv.features.askai.AskAiSection?): MainSection? = when (s) {
+    null -> null
+    tv.own.owntv.features.askai.AskAiSection.HOME -> MainSection.HOME
+    tv.own.owntv.features.askai.AskAiSection.LIVE -> MainSection.LIVE_TV
+    tv.own.owntv.features.askai.AskAiSection.GUIDE -> MainSection.EPG
+    tv.own.owntv.features.askai.AskAiSection.MOVIES -> MainSection.MOVIES
+    tv.own.owntv.features.askai.AskAiSection.SERIES -> MainSection.SERIES
+    tv.own.owntv.features.askai.AskAiSection.SPORTS -> MainSection.SPORTS
+    tv.own.owntv.features.askai.AskAiSection.MULTISCREEN -> MainSection.MULTISCREEN
+    tv.own.owntv.features.askai.AskAiSection.FAVORITES -> MainSection.FAVORITES
+    tv.own.owntv.features.askai.AskAiSection.SEARCH -> MainSection.SEARCH
+    tv.own.owntv.features.askai.AskAiSection.DOWNLOADS -> MainSection.DOWNLOADS
+    tv.own.owntv.features.askai.AskAiSection.SETTINGS -> MainSection.SETTINGS
+    tv.own.owntv.features.askai.AskAiSection.ASK_AI -> MainSection.ASK_AI
 }

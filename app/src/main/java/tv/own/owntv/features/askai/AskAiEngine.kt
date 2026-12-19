@@ -9,6 +9,16 @@ interface AskAiEngine {
     /** Call 1: a customer's question (≤ [MAX_QUESTION_CHARS]) to an intent. */
     suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent
 
+    /** Call 1 with the last turns of the conversation, so follow-ups ("the second one", "in Spanish") are understood. */
+    suspend fun interpret(question: String, kidsProfile: Boolean, context: List<AskAiContextTurn>): AskAiIntent =
+        interpret(question, kidsProfile)
+
+    /**
+     * The Ask AI 2.0 capabilities this brand has switched on (service grant, e.g. "appControl"). Empty when unknown:
+     * a capability nobody confirmed stays off.
+     */
+    suspend fun capabilities(): Set<String> = emptySet()
+
     /** Call 2: picks among [candidates] only (≤ [MAX_CANDIDATES]); unknown refs are dropped by the caller too. */
     suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking
 

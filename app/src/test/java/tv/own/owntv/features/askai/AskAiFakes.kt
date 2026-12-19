@@ -44,8 +44,17 @@ internal class FakeEngine(
     var failure: AskAiEngineException? = null,
     var supportReply: AskAiSupportReply = AskAiSupportReply(null, null),
     var supportFailure: AskAiEngineException? = null,
+    var caps: Set<String> = emptySet(),
 ) : AskAiEngine {
     val interpreted = mutableListOf<String>()
+    val contexts = mutableListOf<List<AskAiContextTurn>>()
+
+    override suspend fun capabilities(): Set<String> = caps
+
+    override suspend fun interpret(question: String, kidsProfile: Boolean, context: List<AskAiContextTurn>): AskAiIntent {
+        contexts += context
+        return interpret(question, kidsProfile)
+    }
     val ranked = mutableListOf<AskAiCandidates>()
     val supported = mutableListOf<Triple<String, SupportArea, AskAiDeviceFacts>>()
 

@@ -41,6 +41,8 @@ sealed interface AskAiIntent {
     data class Subscription(val topic: SubscriptionTopic) : AskAiIntent
     data class Support(val area: SupportArea) : AskAiIntent
     data class Unsupported(val reason: UnsupportedReason) : AskAiIntent
+    /** Ask AI 2.0: something the app should do ([available] false: the brand has app control switched off). */
+    data class Action(val action: AskAiAction, val available: Boolean = true) : AskAiIntent
 
     /** Kinds that need the second (rank) call. The others are answered on the device. */
     val needsRank: Boolean get() = this is Discover || this is MoreLikeThis
@@ -140,6 +142,8 @@ sealed interface AskAiAnswer {
     ) : AskAiAnswer
     data class NothingFound(val forRecent: RecentWindow? = null) : AskAiAnswer
     data class Unsupported(val reason: UnsupportedReason) : AskAiAnswer
+    /** Ask AI 2.0 app control: the action and what happened to it (the screen hands READY ones to the app). */
+    data class Action(val action: AskAiAction, val outcome: AskAiActionOutcome) : AskAiAnswer
 
     /** The verified cards of this answer (none for device-composed text answers). */
     val cards: List<AskAiCard> get() = emptyList()

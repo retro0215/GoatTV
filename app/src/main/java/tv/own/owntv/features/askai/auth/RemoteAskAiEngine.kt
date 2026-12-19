@@ -3,7 +3,15 @@ package tv.own.owntv.features.askai.auth
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import tv.own.owntv.features.askai.AskAiAction
+import tv.own.owntv.features.askai.AskAiActionCheck
+import tv.own.owntv.features.askai.AskAiActionKind
 import tv.own.owntv.features.askai.AskAiCandidates
+import tv.own.owntv.features.askai.AskAiContextTurn
+import tv.own.owntv.features.askai.AskAiEngineChoice
+import tv.own.owntv.features.askai.AskAiQuality
+import tv.own.owntv.features.askai.AskAiSection
+import tv.own.owntv.features.askai.AskAiVolume
 import tv.own.owntv.features.askai.AskAiDeviceFacts
 import tv.own.owntv.features.askai.AskAiSupportReply
 import tv.own.owntv.features.askai.AskAiTitlePrefs
@@ -38,13 +46,18 @@ class RemoteAskAiEngine(
     private var lastInterpret: Pair<AskAiIntent, String>? = null
     private var supportOff = false
 
-    override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent {
+    override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent = interpret(question, kidsProfile, emptyList())
+
+    override suspend fun interpret(question: String, kidsProfile: Boolean, context: List<AskAiContextTurn>): AskAiIntent {
         val requestId = UUID.randomUUID().toString()
         val body = JSONObject()
             .put("requestId", requestId)
             .put("text", question)
             .put("locale", locale())
             .put("profile", JSONObject().put("kids", kidsProfile))
+        if (context.isNotEmpty()) {
+            body.put("conversation", JSONArray(context.map { JSONObject().put("role", if (it.user) "user" else "assistant").put("text", it.text) }))
+        }
         val o = call(PATH_INTERPRET, body)
         val available = o.optBoolean("available", true)
         val intent = if (available) parse { AskAiWire.intentOf(o.getJSONObject("intent")) }
@@ -52,9 +65,34 @@ class RemoteAskAiEngine(
         // Support switched off for this brand: the question is still a support question, and the session shows the
         // general help message for it (found on the onn: the whole screen said "Ask AI isn't available").
         supportOff = !available && intent is AskAiIntent.Support
+        // App control switched off: the screen says it cannot do that here, and the rest of Ask AI keeps working.
+        if (!available && intent is AskAiIntent.Action) return intent.copy(available = false).also { lastInterpret = it to requestId }
         if (!available && !supportOff) throw AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)
         lastInterpret = intent!! to requestId
         return intent
+    }
+
+    @Volatile
+    private var capabilityCache: Pair<Long, Set<String>>? = null
+
+    /** The brand's switched-on features from the grant (free, no question used), kept for [CAPABILITY_TTL_MS]. */
+    override suspend fun capabilities(): Set<String> {
+        capabilityCache?.let { (at, set) -> if (System.currentTimeMillis() - at < CAPABILITY_TTL_MS) return set }
+        val set = try {
+            val r = auth.send("GET", PATH_GRANT, null)
+            if (r.status != 200) return emptySet()
+            val o = JSONObject(r.body)
+            val f = o.optJSONObject("features")
+            if (!o.optBoolean("enabled", false) || f == null) emptySet() else f.keys().asSequence().filter { f.optBoolean(it, false) }.toSet()
+        } catch (e: IOException) {
+            return emptySet()
+        } catch (e: JSONException) {
+            return emptySet()
+        } catch (e: AskAiEngineException) {
+            return emptySet()
+        }
+        capabilityCache = System.currentTimeMillis() to set
+        return set
     }
 
     override suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking {
@@ -123,6 +161,8 @@ class RemoteAskAiEngine(
         const val PATH_INTERPRET = "/v1/interpret"
         const val PATH_RANK = "/v1/rank"
         const val PATH_SUPPORT = "/v1/support/answer"
+        const val PATH_GRANT = "/v1/grant"
+        const val CAPABILITY_TTL_MS = 5 * 60_000L
     }
 }
 
@@ -143,7 +183,30 @@ internal object AskAiWire {
         "subscription" -> AskAiIntent.Subscription(enumOf(o.getString("topic"), SubscriptionTopic.EXPIRY))
         "support" -> AskAiIntent.Support(enumOf(o.getString("area"), SupportArea.OTHER))
         "unsupported" -> AskAiIntent.Unsupported(enumOf(o.getString("reason"), UnsupportedReason.UNCLEAR))
+        "action" -> actionOf(o)?.let { AskAiIntent.Action(it) } ?: AskAiIntent.Unsupported(UnsupportedReason.UNCLEAR)
         else -> AskAiIntent.Unsupported(UnsupportedReason.UNCLEAR)
+    }
+
+    /** Contract §5.1, checked again here: an unknown action or a missing parameter is "unclear", never run. */
+    fun actionOf(o: JSONObject): AskAiAction? {
+        val kind = AskAiActionKind.ofWire(o.optString("action")) ?: return null
+        fun int(k: String) = if (o.has(k) && !o.isNull(k)) o.optInt(k, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } else null
+        fun text(k: String) = o.optStringOrNull(k)?.trim()?.take(AskAiActionCheck.TARGET_CHARS)?.ifBlank { null }
+        val a = AskAiAction(
+            kind = kind,
+            section = AskAiSection.ofWire(o.optStringOrNull("section")),
+            seconds = int("seconds"),
+            position = int("position"),
+            language = o.optStringOrNull("language")?.lowercase(Locale.ROOT),
+            engine = o.optStringOrNull("engine")?.let { e -> AskAiEngineChoice.entries.firstOrNull { it.name.equals(e, ignoreCase = true) } },
+            quality = o.optStringOrNull("quality")?.let { q -> AskAiQuality.entries.firstOrNull { it.name.equals(q, ignoreCase = true) } },
+            volume = o.optStringOrNull("volume")?.let { v -> AskAiVolume.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } },
+            speed = if (o.has("speed") && !o.isNull("speed")) o.optDouble("speed").toFloat() else null,
+            minutes = int("minutes"),
+            target = text("target"),
+            tile = int("tile"),
+        )
+        return a.takeIf(AskAiActionCheck::valid)
     }
 
     fun intentJson(intent: AskAiIntent): JSONObject = when (intent) {

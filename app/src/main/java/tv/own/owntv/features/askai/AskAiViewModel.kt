@@ -57,15 +57,31 @@ class AskAiViewModel(
         val q = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
         if (q.isEmpty()) return
         val turns = (_state.value.conversation + AskAiTurn(AskAiRole.USER, text = q)).takeLast(MAX_TURNS)
+        val context = AskAiContext.of(_state.value.conversation)
         _state.value = _state.value.copy(conversation = turns, lastQuestion = q, lastSeed = null)
-        run { scope -> session.ask(q, scope, isOnline()) }
+        run { scope -> session.ask(q, scope, isOnline(), context) }
+    }
+
+    /** The customer answered "Do it?" for an action that asks first. */
+    fun confirmAction(yes: Boolean) = setActionOutcome(if (yes) AskAiActionOutcome.READY else AskAiActionOutcome.CANCELLED)
+
+    /** The screen handed a READY action to the app: [ran] false when the app cannot do it from here yet. */
+    fun actionRan(ran: Boolean) = setActionOutcome(if (ran) AskAiActionOutcome.DONE else AskAiActionOutcome.UNAVAILABLE)
+
+    private fun setActionOutcome(outcome: AskAiActionOutcome) {
+        val current = (_state.value.status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Action ?: return
+        val updated = current.copy(outcome = outcome)
+        val turns = _state.value.conversation.map { if (it.answer === current) it.copy(answer = updated) else it }
+        _state.value = _state.value.copy(conversation = turns, status = AskAiStatus.Answered(updated))
+        SafeLog.i(TAG, "ask ai action=${updated.action.kind.wire} outcome=$outcome")
     }
 
     /** Try the last question again, without repeating it in the conversation. */
     fun retry() {
         _state.value.lastSeed?.let { seed -> run { scope -> session.moreLikeThis(seed, scope) }; return }
         val q = _state.value.lastQuestion ?: return
-        run { scope -> session.ask(q, scope, isOnline()) }
+        val context = AskAiContext.of(_state.value.conversation.dropLast(1))
+        run { scope -> session.ask(q, scope, isOnline(), context) }
     }
 
     fun moreLikeThis(card: AskAiCard) {

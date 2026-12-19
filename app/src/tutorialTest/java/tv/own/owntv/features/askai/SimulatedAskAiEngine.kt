@@ -18,6 +18,9 @@ class SimulatedAskAiEngine(
     private val rankDelayMs: Long = 500,
 ) : AskAiEngine {
 
+    /** The offline test assistant can show app control (Ask AI 2.0 Phase 1). */
+    override suspend fun capabilities(): Set<String> = setOf("appControl")
+
     override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent {
         delay(interpretDelayMs)
         val q = normalize(question)

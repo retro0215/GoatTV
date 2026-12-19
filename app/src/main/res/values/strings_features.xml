@@ -521,6 +521,22 @@
     <!-- Translators: Ask AI answer to a question about something other than TV. -->
     <string name="ask_ai_unsupported_off_topic">I can help with movies, shows, live TV, sports and your subscription.</string>
     <!-- Translators: Ask AI answer when it did not understand the question. -->
+    <!-- Ask AI 2.0 app control: what happened to a spoken or typed command ("open Sports", "set a sleep timer"). -->
+    <string name="ask_ai_action_working">On it…</string>
+    <string name="ask_ai_action_done">Done.</string>
+    <string name="ask_ai_action_cancelled">OK, I won’t do that.</string>
+    <string name="ask_ai_action_not_allowed">That isn’t available on this profile.</string>
+    <string name="ask_ai_action_needs_playback">I can do that while something is playing. Start a movie, show or channel first.</string>
+    <string name="ask_ai_action_unavailable">I can’t do that from here yet. Please use your remote or the menu.</string>
+    <!-- Translators: Asked before an app action that cannot be undone easily; answered with Yes or No. -->
+    <string name="ask_ai_action_confirm">Do you want me to do that?</string>
+    <string name="ask_ai_action_confirm_multiscreen_clear">Remove every channel from Multiscreen?</string>
+    <plurals name="ask_ai_action_confirm_sleep">
+        <item quantity="one">Stop playing in %d minute?</item>
+        <item quantity="other">Stop playing in %d minutes?</item>
+    </plurals>
+    <string name="ask_ai_action_yes">Yes</string>
+    <string name="ask_ai_action_no">No</string>
     <string name="ask_ai_unsupported_unclear">Sorry, I didn’t understand. Try a title, a genre or an actor.</string>
     <!-- Translators: Ask AI answer to an unsafe request. -->
     <string name="ask_ai_unsupported_unsafe">I can’t help with that.</string>

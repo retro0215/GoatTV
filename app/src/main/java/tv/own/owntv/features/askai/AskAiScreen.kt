@@ -104,6 +104,11 @@ class AskAiActions(
     /** The customer chose a film's version in the picker: play it the way the details page does. */
     val onPlayMovieVersion: (tv.own.owntv.features.versions.VersionsUi, tv.own.owntv.features.versions.VersionOption) -> Unit =
         { _, option -> onPlayMovie(option.itemId) },
+    /**
+     * Ask AI 2.0: run a checked action ([AskAiActionCheck.decide] said READY). False when the app cannot do it from
+     * this screen yet; the answer then says so.
+     */
+    val onAction: (AskAiAction) -> Boolean = { false },
 )
 
 private val PanelCorner = RoundedCornerShape(20.dp)
@@ -230,6 +235,8 @@ fun AskAiScreen(
                 onAsk = submit,
                 onRetry = vm::retry,
                 onMoreLikeThis = vm::moreLikeThis,
+                onConfirmAction = vm::confirmAction,
+                onActionRan = vm::actionRan,
                 open = watch,
                 firstCardFocus = firstCardFocus,
                 primaryActionFocus = primaryActionFocus,
@@ -562,6 +569,8 @@ private fun ResultsPanel(
     onAsk: (String) -> Unit,
     onRetry: () -> Unit,
     onMoreLikeThis: (AskAiCard) -> Unit,
+    onConfirmAction: (Boolean) -> Unit,
+    onActionRan: (Boolean) -> Unit,
     open: (AskAiCard) -> Unit,
     firstCardFocus: FocusRequester,
     primaryActionFocus: FocusRequester,
@@ -590,6 +599,7 @@ private fun ResultsPanel(
                 is AskAiAnswer.Sports -> Message(stringResource(R.string.ask_ai_sports), stringResource(R.string.ask_ai_open_sports) to actions.onOpenSports, primaryActionFocus)
                 AskAiAnswer.LiveGuide -> Message(stringResource(R.string.ask_ai_live_guide), stringResource(R.string.ask_ai_open_guide) to actions.onOpenGuide, primaryActionFocus)
                 is AskAiAnswer.Support -> SupportPanel(a)
+                is AskAiAnswer.Action -> ActionPanel(a, actions, onConfirmAction, onActionRan, primaryActionFocus)
                 is AskAiAnswer.NothingFound, is AskAiAnswer.Unsupported -> Message(
                     answerSummary(a),
                     stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
@@ -605,6 +615,53 @@ private fun ResultsPanel(
             }
         }
     }
+}
+
+/**
+ * An app action: asks first when it must, runs once when ready (the outcome is then DONE, so coming back to Ask AI
+ * never runs it again), and otherwise says why it cannot run.
+ */
+@Composable
+private fun ActionPanel(
+    a: AskAiAnswer.Action,
+    actions: AskAiActions,
+    onConfirm: (Boolean) -> Unit,
+    onRan: (Boolean) -> Unit,
+    focus: FocusRequester,
+) {
+    if (a.outcome == AskAiActionOutcome.READY) {
+        LaunchedEffect(a) { onRan(actions.onAction(a.action)) }
+    }
+    if (a.outcome != AskAiActionOutcome.CONFIRM) {
+        Message(actionSentence(a), button = null, focus = focus)
+        return
+    }
+    val colors = OwnTVTheme.colors
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Sparkle(colors.primary, Modifier.size(32.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(actionSentence(a), style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ActionButton(stringResource(R.string.ask_ai_action_yes), primary = true, onClick = { onConfirm(true) }, modifier = Modifier.focusRequester(focus))
+            ActionButton(stringResource(R.string.ask_ai_action_no), primary = false, onClick = { onConfirm(false) })
+        }
+    }
+}
+
+@Composable
+private fun actionSentence(a: AskAiAnswer.Action): String = when (a.outcome) {
+    AskAiActionOutcome.CONFIRM -> when (a.action.kind) {
+        AskAiActionKind.MULTISCREEN_CLEAR -> stringResource(R.string.ask_ai_action_confirm_multiscreen_clear)
+        AskAiActionKind.SLEEP_TIMER -> pluralStringResource(R.plurals.ask_ai_action_confirm_sleep, a.action.minutes ?: 0, a.action.minutes ?: 0)
+        else -> stringResource(R.string.ask_ai_action_confirm)
+    }
+    AskAiActionOutcome.READY -> stringResource(R.string.ask_ai_action_working)
+    AskAiActionOutcome.DONE -> stringResource(R.string.ask_ai_action_done)
+    AskAiActionOutcome.CANCELLED -> stringResource(R.string.ask_ai_action_cancelled)
+    AskAiActionOutcome.NOT_ALLOWED -> stringResource(R.string.ask_ai_action_not_allowed)
+    AskAiActionOutcome.NEEDS_PLAYBACK -> stringResource(R.string.ask_ai_action_needs_playback)
+    AskAiActionOutcome.UNAVAILABLE -> stringResource(R.string.ask_ai_action_unavailable)
 }
 
 @Composable
@@ -901,6 +958,7 @@ private fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
             else -> R.string.ask_ai_support_soon
         },
     )
+    is AskAiAnswer.Action -> actionSentence(answer)
     is AskAiAnswer.NothingFound -> stringResource(if (answer.forRecent != null) R.string.ask_ai_nothing_recent else R.string.ask_ai_nothing_found)
     is AskAiAnswer.Unsupported -> stringResource(
         when (answer.reason) {
