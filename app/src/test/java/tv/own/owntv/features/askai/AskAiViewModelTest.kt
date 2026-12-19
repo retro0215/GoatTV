@@ -131,4 +131,46 @@ class AskAiViewModelTest {
         assertTrue(MainSection.ASK_AI !in MainSection.browseOrderFor(true))
         assertTrue(MainSection.ASK_AI !in MainSection.dynamicVisible(hasLive = true, hasMovies = true, hasSeries = true, favoritesEnabled = true))
     }
+    // ------------------------------------------------------------ Ask AI 2.0 Phase 1: app actions
+
+    private fun lastAction(vm: AskAiViewModel) = (vm.state.value.status as AskAiStatus.Answered).answer as AskAiAnswer.Action
+
+    @Test
+    fun anActionThatAsksFirstRunsOnlyAfterYes() = runTest(dispatcher) {
+        val vm = vm(FakeEngine(caps = setOf("appControl")))
+        vm.ask("set a sleep timer for 45 minutes"); advanceUntilIdle()
+        assertEquals(AskAiActionOutcome.CONFIRM, lastAction(vm).outcome)
+        vm.confirmAction(true)
+        assertEquals(AskAiActionOutcome.READY, lastAction(vm).outcome)
+        vm.actionRan(true)
+        assertEquals(AskAiActionOutcome.DONE, lastAction(vm).outcome)
+        // The conversation keeps the final outcome, so coming back never runs it again.
+        assertEquals(AskAiActionOutcome.DONE, (vm.state.value.conversation.last().answer as AskAiAnswer.Action).outcome)
+    }
+
+    @Test
+    fun noCancelsAndAnActionTheAppCannotRunSaysSo() = runTest(dispatcher) {
+        val vm = vm(FakeEngine(caps = setOf("appControl")))
+        vm.ask("cancel the sleep timer"); advanceUntilIdle()
+        assertEquals(AskAiActionOutcome.READY, lastAction(vm).outcome)
+        vm.actionRan(false)
+        assertEquals(AskAiActionOutcome.UNAVAILABLE, lastAction(vm).outcome)
+        vm.ask("clear multiscreen"); advanceUntilIdle()
+        vm.ask("set a sleep timer for 30 minutes"); advanceUntilIdle()
+        vm.confirmAction(false)
+        assertEquals(AskAiActionOutcome.CANCELLED, lastAction(vm).outcome)
+    }
+
+    @Test
+    fun followUpsSendTheEarlierTurns() = runTest(dispatcher) {
+        val engine = FakeEngine(intent = AskAiIntent.Discover(listOf(SuggestedTitle("The Dark Knight"))))
+        val vm = vm(engine)
+        vm.ask("find me an action movie with a great story"); advanceUntilIdle()
+        vm.ask("something older than that please"); advanceUntilIdle()
+        assertEquals(emptyList<AskAiContextTurn>(), engine.contexts.first())
+        val ctx = engine.contexts.last()
+        assertEquals(listOf(true, false), ctx.map { it.user })
+        assertEquals("find me an action movie with a great story", ctx.first().text)
+        assertEquals("showed: The Dark Knight", ctx.last().text)
+    }
 }
