@@ -2,6 +2,7 @@ package tv.own.owntv.features.askai
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import tv.own.owntv.core.catalog.ProviderCatalogMetadataParser
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.database.dao.CategoryDao
@@ -214,6 +215,20 @@ class RoomAskAiCatalog(
 
     private fun wants(types: Set<AskAiMediaType>, t: AskAiMediaType) = types.isEmpty() || t in types
 
+    /**
+     * Quality as the version picker labels it (VersionLabels): the stronger of the title's tag and its category's. A
+     * "4KDV: …" copy in "4K Movies Dolby Vision" has no 4K tag the title parser knows, but its category says 4K.
+     */
+    private class Ranks(private val byCategory: Map<Long, Int>) {
+        fun of(stored: Int, categoryId: Long?): Int = maxOf(stored, categoryId?.let { byCategory[it] } ?: 0)
+    }
+
+    private suspend fun ranks(categoryIds: Collection<Long?>): Ranks = Ranks(
+        categoryIds.filterNotNull().distinct().associateWith { id ->
+            categoryDao.getById(id)?.name?.takeIf { it.isNotBlank() }?.let(ProviderCatalogMetadataParser::extractQualityRank) ?: 0
+        },
+    )
+
     override suspend fun findSuggested(
         suggested: List<SuggestedTitle>,
         types: Set<AskAiMediaType>,
@@ -234,7 +249,7 @@ class RoomAskAiCatalog(
                             AskAiTitles.yearsAgree(s.year, m.parsedYear ?: m.year) &&
                             c.rules.allowsMovieInDiscovery(m)
                     }
-                    .minByOrNull { AskAiTitles.versionOrder(it.qualityRank, prefs.want4k) }
+                    .let { rows -> ranks(rows.map { it.categoryId }).let { r -> rows.minByOrNull { AskAiTitles.versionOrder(r.of(it.qualityRank, it.categoryId), prefs.want4k) } } }
                     ?.let { m -> out.putIfAbsent("movie:$sig", c.card(m)) }
             }
             if (out.size >= limit) break
@@ -245,7 +260,7 @@ class RoomAskAiCatalog(
                             AskAiTitles.yearsAgree(s.year, sr.parsedYear ?: sr.year) &&
                             c.rules.allowsSeriesInDiscovery(sr)
                     }
-                    .minByOrNull { AskAiTitles.versionOrder(it.qualityRank, prefs.want4k) }
+                    .let { rows -> ranks(rows.map { it.categoryId }).let { r -> rows.minByOrNull { AskAiTitles.versionOrder(r.of(it.qualityRank, it.categoryId), prefs.want4k) } } }
                     ?.let { sr -> out.putIfAbsent("series:$sig", c.card(sr)) }
             }
         }
@@ -275,13 +290,19 @@ class RoomAskAiCatalog(
         if (wants(types, AskAiMediaType.MOVIE) && c.movieIds.isNotEmpty()) {
             movieDao.searchListFts(fts, c.movieIds, SEARCH_ROWS)
                 .filter { c.rules.allowsMovie(it) }
-                .let { rows -> AskAiTitles.preferredCopies(rows, movieSig, { it.parsedYear ?: it.year }, { it.qualityRank }, prefs.want4k) }
+                .let { rows ->
+                    val r = ranks(rows.map { it.categoryId })
+                    AskAiTitles.preferredCopies(rows, movieSig, { it.parsedYear ?: it.year }, { r.of(it.qualityRank, it.categoryId) }, prefs.want4k)
+                }
                 .forEach { m -> found += quality(m.canonicalTitle.ifBlank { m.name }) to c.card(m) }
         }
         if (wants(types, AskAiMediaType.SERIES) && c.seriesIds.isNotEmpty()) {
             seriesDao.searchListFts(fts, c.seriesIds, SEARCH_ROWS)
                 .filter { c.rules.allowsSeries(it) }
-                .let { rows -> AskAiTitles.preferredCopies(rows, seriesSig, { it.parsedYear ?: it.year }, { it.qualityRank }, prefs.want4k) }
+                .let { rows ->
+                    val r = ranks(rows.map { it.categoryId })
+                    AskAiTitles.preferredCopies(rows, seriesSig, { it.parsedYear ?: it.year }, { r.of(it.qualityRank, it.categoryId) }, prefs.want4k)
+                }
                 .forEach { s -> found += quality(s.canonicalTitle.ifBlank { s.name }) to c.card(s) }
         }
         return AskAiTitles.orderSearch(found, prefs).distinctBy { it.key }.take(limit)
@@ -293,13 +314,17 @@ class RoomAskAiCatalog(
         val movies = if (!wants(types, AskAiMediaType.MOVIE) || c.movieIds.isEmpty()) emptyList()
         else pageNewest(since, limit, { it.addedAt }, { n, off -> movieDao.recentlyAdded(c.movieIds, n, off) }) { m ->
             c.rules.allowsMovieInDiscovery(m)
-        }.let { rows -> standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { it.qualityRank }) }
-            .map { c.card(it) }
+        }.let { rows ->
+            val r = ranks(rows.map { it.categoryId })
+            standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { r.of(it.qualityRank, it.categoryId) })
+        }.map { c.card(it) }
         val series = if (!wants(types, AskAiMediaType.SERIES) || c.seriesIds.isEmpty()) emptyList()
         else pageNewest(since, limit, { it.addedAt }, { n, off -> seriesDao.recentlyAdded(c.seriesIds, n, off) }) { s ->
             c.rules.allowsSeriesInDiscovery(s)
-        }.let { rows -> standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { it.qualityRank }) }
-            .map { c.card(it) }
+        }.let { rows ->
+            val r = ranks(rows.map { it.categoryId })
+            standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { r.of(it.qualityRank, it.categoryId) })
+        }.map { c.card(it) }
         return (movies + series).sortedByDescending { it.addedAt ?: 0L }.take(limit)
     }
 
