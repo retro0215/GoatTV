@@ -175,4 +175,23 @@ class AskAiSessionTest {
         assertEquals(VersionWish.DOLBY_VISION, (s.ask("Dune in Dolby Vision", scope, true) as AskAiAnswer.TitleMatches).cards.single().wish)
         assertEquals(VersionWish.STANDARD, (s.ask("Dune", scope, true) as AskAiAnswer.TitleMatches).cards.single().wish)
     }
+
+    @Test
+    fun aDescribedTitleIsFoundWithoutItsDescriptiveWords() = runTest {
+        val engine = FakeEngine(intent = AskAiIntent.TitleLookup("DeLorean 1981 documentary", setOf(AskAiMediaType.MOVIE)))
+        val catalog = FakeCatalog(library = listOf(movie("DeLorean", 7)))
+        val a = session(engine, catalog).ask("DeLorean 1981 documentary", scope, true)
+        assertTrue(a is AskAiAnswer.TitleMatches)
+        assertEquals(listOf(7L), a.cards.map { it.id })
+        assertEquals("DeLorean", catalog.searches.last())
+        assertEquals(1981, catalog.prefsSeen.last().year)
+    }
+
+    @Test
+    fun theServicesYearIsUsedWhenTheQuestionHasNone() = runTest {
+        val engine = FakeEngine(intent = AskAiIntent.TitleLookup("DeLorean", setOf(AskAiMediaType.MOVIE), year = 1981))
+        val catalog = FakeCatalog(library = listOf(movie("DeLorean", 7)))
+        session(engine, catalog).ask("that documentary about John DeLorean from the early eighties", scope, true)
+        assertEquals(1981, catalog.prefsSeen.last().year)
+    }
 }

@@ -6,6 +6,7 @@ import org.json.JSONObject
 import tv.own.owntv.features.askai.AskAiCandidates
 import tv.own.owntv.features.askai.AskAiDeviceFacts
 import tv.own.owntv.features.askai.AskAiSupportReply
+import tv.own.owntv.features.askai.AskAiTitlePrefs
 import tv.own.owntv.features.askai.SupportContact
 import tv.own.owntv.features.askai.AskAiEngine
 import tv.own.owntv.features.askai.AskAiEngineException
@@ -128,7 +129,10 @@ class RemoteAskAiEngine(
 /** Contract §5 intent and §4.4 candidate JSON. */
 internal object AskAiWire {
     fun intentOf(o: JSONObject): AskAiIntent = when (o.getString("kind")) {
-        "title_lookup" -> AskAiIntent.TitleLookup(o.getString("query"), mediaTypes(o))
+        "title_lookup" -> AskAiIntent.TitleLookup(
+            o.getString("query"), mediaTypes(o),
+            year = o.optInt("year", 0).takeIf { it in AskAiTitlePrefs.YEARS },
+        )
         "discover" -> AskAiIntent.Discover(suggested(o), mediaTypes(o), strings(o, "genres"))
         // "More like this" with a seed is started on the device; a question phrased that way searches by suggestions.
         "more_like_this" -> AskAiIntent.Discover(suggested(o), emptySet(), strings(o, "genres"))

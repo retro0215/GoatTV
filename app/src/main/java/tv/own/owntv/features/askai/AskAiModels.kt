@@ -26,7 +26,8 @@ enum class UnsupportedReason { OFF_TOPIC, UNSAFE, UNCLEAR }
 
 /** The server's intent union (contract §5), one Kotlin type per kind. */
 sealed interface AskAiIntent {
-    data class TitleLookup(val query: String, val mediaTypes: Set<AskAiMediaType> = emptySet()) : AskAiIntent
+    /** [year]: a release year the viewer gave ("DeLorean 1981 documentary"), which picks among same-name titles. */
+    data class TitleLookup(val query: String, val mediaTypes: Set<AskAiMediaType> = emptySet(), val year: Int? = null) : AskAiIntent
     data class Discover(
         val suggestedTitles: List<SuggestedTitle>,
         val mediaTypes: Set<AskAiMediaType> = emptySet(),

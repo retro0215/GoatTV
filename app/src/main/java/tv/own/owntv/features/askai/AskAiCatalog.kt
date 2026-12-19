@@ -45,6 +45,8 @@ data class AskAiTitlePrefs(
     val newest: Boolean = false,
     /** The question asks for Dolby Vision (a 4K picture format): the 4K copy for the card, the DV version highlighted. */
     val wantDolbyVision: Boolean = false,
+    /** A release year the question gives ("DeLorean 1981 documentary"): among equally good matches, that year first. */
+    val year: Int? = null,
 ) {
     /** Which version Watch now highlights in the version picker. */
     val wish: VersionWish get() = when {
@@ -61,9 +63,18 @@ data class AskAiTitlePrefs(
 
         private val DOLBY_VISION = Regex("""(?i)(?<![\p{L}\p{N}])(?:dolby\s*vision|vision\s*dolby|dv|dovi)(?![\p{L}\p{N}])""")
 
+        /** Release years a question can name. */
+        val YEARS = 1900..2099
+        private val YEAR = Regex("""(?<!\p{N})(?:19|20)\d\d(?!\p{N})""")
+
         fun from(question: String): AskAiTitlePrefs {
             val dv = DOLBY_VISION.containsMatchIn(question)
-            return AskAiTitlePrefs(want4k = dv || UHD.containsMatchIn(question), newest = NEWEST.containsMatchIn(question), wantDolbyVision = dv)
+            return AskAiTitlePrefs(
+                want4k = dv || UHD.containsMatchIn(question),
+                newest = NEWEST.containsMatchIn(question),
+                wantDolbyVision = dv,
+                year = YEAR.findAll(question).map { it.value.toInt() }.singleOrNull(),
+            )
         }
     }
 }
@@ -98,6 +109,21 @@ internal object AskAiTitles {
     /** Provider tags in front of a name ("ARG: ", "24/7: ", "US | ") are not part of what the customer asks for. */
     private val PREFIX = Regex("^\\s*[\\p{Lu}0-9/+]{1,6}\\s*[:|]\\s*")
     fun withoutPrefix(title: String): String = title.replaceFirst(PREFIX, "")
+
+    // Words that describe a title rather than name it ("DeLorean 1981 documentary", "Dune movie in 4K"), and years.
+    private val DESCRIPTIVE = Regex(
+        """(?i)(?<![\p{L}\p{N}])(?:movies?|films?|documentar(?:y|ies)|docuseries|docs?|series|tv\s+shows?|shows?|miniseries|episodes?|seasons?|version|in\s+4k|4k|uhd|hd|1080p|(?:19|20)\d\d)(?![\p{L}\p{N}])""",
+    )
+    private val SPACES = Regex("""\s+""")
+
+    /**
+     * The query with descriptive words and years taken out, for a second search when the first finds nothing; null
+     * when nothing is left or nothing was taken out.
+     */
+    fun bareTitle(query: String): String? {
+        val bare = DESCRIPTIVE.replace(query, " ").replace(SPACES, " ").trim()
+        return bare.takeIf { it.isNotEmpty() && it != query.trim() && ftsQuery(it) != null }
+    }
 
     /** FTS4 prefix query from a title, or null when nothing searchable remains. */
     fun ftsQuery(text: String): String? {
@@ -148,6 +174,8 @@ internal object AskAiTitles {
         } else {
             compareBy { it.first }
         }
+        // A year the viewer gave: the title from that year (or one off, as providers list them) before the others.
+        if (prefs.year != null) order = order.thenBy { if (it.second.year != null && yearsAgree(it.second.year, prefs.year)) 0 else 1 }
         order = order.thenBy { if (it.second.type == AskAiMediaType.LIVE) -1 else it.second.type.ordinal }
             .thenBy { signature(withoutPrefix(it.second.title)).length }
         return found.sortedWith(order).map { it.second }

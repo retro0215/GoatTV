@@ -45,9 +45,18 @@ class AskAiSession(
         is AskAiIntent.TitleLookup -> {
             // The question decides the copy and the order ("the new Dune movie", "Dune in 4K"); the assistant's query
             // is only the title.
-            val prefs = AskAiTitlePrefs.from(question)
-            val cards = catalog.search(intent.query, intent.mediaTypes, AskAiEngine.MAX_PICKS, prefs).wished(prefs)
-            if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.TitleMatches(intent.query, cards)
+            val asked = AskAiTitlePrefs.from(question)
+            val prefs = asked.copy(year = intent.year ?: asked.year)
+            // Customers describe titles ("DeLorean 1981 documentary"): if the query as given finds nothing, the same
+            // query without its descriptive words and year.
+            val bare = AskAiTitles.bareTitle(intent.query)
+            var query = intent.query
+            var cards = catalog.search(query, intent.mediaTypes, AskAiEngine.MAX_PICKS, prefs)
+            if (cards.isEmpty() && bare != null) {
+                query = bare
+                cards = catalog.search(bare, intent.mediaTypes, AskAiEngine.MAX_PICKS, prefs)
+            }
+            if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.TitleMatches(query, cards.wished(prefs))
         }
         is AskAiIntent.Channel -> {
             val cards = catalog.search(intent.name, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)

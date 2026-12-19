@@ -82,4 +82,22 @@ class AskAiTitlesTest {
         assertFalse(AskAiTitlePrefs.from("Dune").want4k)
         assertFalse(AskAiTitlePrefs.from("Channel 4KIDS").want4k)
     }
+
+    @Test
+    fun describedTitlesLoseTheirDescriptiveWordsAndYear() {
+        assertEquals("DeLorean", AskAiTitles.bareTitle("DeLorean 1981 documentary"))
+        assertEquals("the John DeLorean", AskAiTitles.bareTitle("the 1981 John DeLorean documentary"))
+        assertEquals("Dune", AskAiTitles.bareTitle("Dune movie in 4K"))
+        assertEquals("Breaking Bad", AskAiTitles.bareTitle("Breaking Bad series"))
+        assertEquals("nothing taken out", null, AskAiTitles.bareTitle("Dune"))
+        assertEquals("nothing left", null, AskAiTitles.bareTitle("2049 movie"))
+    }
+
+    @Test
+    fun aGivenYearPutsThatYearsTitleFirstAmongEqualMatches() {
+        val found = listOf(0 to card("DeLorean", 2019), 0 to card("DeLorean", 1981), 2 to card("DeLorean: Back from the Brink", 1981))
+        assertEquals(listOf(1981, 2019, 1981), AskAiTitles.orderSearch(found, AskAiTitlePrefs(year = 1981)).map { it.year })
+        assertEquals(1981, AskAiTitlePrefs.from("DeLorean 1981 documentary").year)
+        assertEquals("two years: none", null, AskAiTitlePrefs.from("movies from 1980 or 1990").year)
+    }
 }
