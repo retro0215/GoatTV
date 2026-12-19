@@ -144,8 +144,31 @@ sealed interface AskAiAnswer {
     val cards: List<AskAiCard> get() = emptyList()
 }
 
-/** A brand's support contact, as the owner entered it in the dashboard. */
-data class SupportContact(val label: String, val method: String, val value: String)
+/**
+ * A brand's support contact, as the owner entered it in the Ask AI dashboard: a display name and only the methods the
+ * owner configured (phone also means SMS). Nothing is built into the APK: the service sends the contact of the
+ * device's own brand with each support answer, so a change takes effect without an app update.
+ */
+data class SupportContact(
+    val label: String,
+    val phone: String? = null,
+    val whatsapp: String? = null,
+    val email: String? = null,
+    val telegram: String? = null,
+    val website: String? = null,
+) {
+    enum class Method { PHONE, WHATSAPP, EMAIL, TELEGRAM, WEBSITE }
+
+    /** The configured methods in display order; never empty for a contact the service sent. */
+    val methods: List<Pair<Method, String>>
+        get() = listOfNotNull(
+            phone?.let { Method.PHONE to it },
+            whatsapp?.let { Method.WHATSAPP to it },
+            email?.let { Method.EMAIL to it },
+            telegram?.let { Method.TELEGRAM to it },
+            website?.let { Method.WEBSITE to it },
+        )
+}
 
 /** The support service's reply: [steps] null means no help article fits (escalate). */
 data class AskAiSupportReply(val steps: String?, val contact: SupportContact?)

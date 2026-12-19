@@ -146,12 +146,12 @@ class RemoteAskAiEngineTest {
         interpretReply = { ok(JSONObject().put("available", true).put("intent", JSONObject("""{"kind":"support","area":"buffering"}"""))) }
         supportReply = {
             ok(JSONObject("""{"answer":"1. Restart your router.","articleIds":["a"],"escalate":false,
-               "contact":{"label":"GoatTV support","method":"whatsapp","value":"+1 555"}}"""))
+               "contact":{"label":"GoatTV support","whatsapp":"+1 555"}}"""))
         }
         val intent = engine.interpret("it keeps buffering", kidsProfile = false)
         assertEquals(AskAiIntent.Support(SupportArea.BUFFERING), intent)
         val reply = engine.support("it keeps buffering", SupportArea.BUFFERING, AskAiDeviceFacts("4.6.7", 30, "wifi"))
-        assertEquals(AskAiSupportReply("1. Restart your router.", SupportContact("GoatTV support", "whatsapp", "+1 555")), reply)
+        assertEquals(AskAiSupportReply("1. Restart your router.", SupportContact("GoatTV support", whatsapp = "+1 555")), reply)
         val sent = bodies.getValue(RemoteAskAiEngine.PATH_SUPPORT).single()
         assertEquals(bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET).single().getString("requestId"), sent.getString("requestId"))
         assertEquals("buffering", sent.getString("area"))
@@ -171,5 +171,17 @@ class RemoteAskAiEngineTest {
         supportReply = { AskAiHttpResponse(403, """{"error":{"code":"DISABLED"}}""") }
         val e = runCatching { engine.support("x", SupportArea.OTHER, AskAiDeviceFacts("", 0)) }.exceptionOrNull() as AskAiEngineException
         assertEquals(AskAiProblem.SERVICE_UNAVAILABLE, e.problem)
+    }
+
+    @Test
+    fun `a support contact keeps only the methods the brand configured`() {
+        val all = supportContact(JSONObject("""{"label":"Help desk","phone":"+1 555 010 0100","whatsapp":"+1 555 010 0200",
+            "email":"help@example.com","telegram":"@help","website":"https://help.example.com"}"""))!!
+        assertEquals(SupportContact.Method.entries.toList(), all.methods.map { it.first })
+        val some = supportContact(JSONObject("""{"label":"Help desk","email":"help@example.com","phone":null,"telegram":"  "}"""))!!
+        assertEquals(listOf(SupportContact.Method.EMAIL to "help@example.com"), some.methods)
+        assertEquals(null, supportContact(JSONObject("""{"label":"Help desk"}""")))
+        assertEquals(null, supportContact(JSONObject("""{"email":"help@example.com"}""")))
+        assertEquals(null, supportContact(JSONObject("""{"label":"Help desk","website":"http://plain.example.com"}""")))
     }
 }

@@ -131,7 +131,7 @@ class AskAiSessionTest {
 
     @Test
     fun supportStepsComeFromTheServiceWithTheQuestionAndDeviceFacts() = runTest {
-        val contact = SupportContact("GoatTV support", "whatsapp", "+1 555 010 0200")
+        val contact = SupportContact("GoatTV support", whatsapp = "+1 555 010 0200")
         val engine = FakeEngine(intent = AskAiIntent.Support(SupportArea.BUFFERING), supportReply = AskAiSupportReply("1. Restart your router.", contact))
         val facts = AskAiDeviceFacts("4.6.7", 30, "wifi")
         val s = AskAiSession(engine, FakeCatalog(), FakeSubscription(), deviceFacts = { facts })

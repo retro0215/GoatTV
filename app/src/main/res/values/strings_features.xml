@@ -510,7 +510,12 @@
     <!-- Translators: Heading above troubleshooting steps taken from the help articles. -->
     <string name="ask_ai_support_steps">Try these steps</string>
     <!-- Translators: Support contact line. %1$s = contact name (e.g. "GoatTV support"), %2$s = phone, e-mail or link. -->
-    <string name="ask_ai_support_contact">Still not working? Contact %1$s: %2$s</string>
+    <string name="ask_ai_support_contact">Still not working? Contact %1$s:</string>
+    <string name="ask_ai_contact_phone">Phone or SMS: %1$s</string>
+    <string name="ask_ai_contact_whatsapp">WhatsApp: %1$s</string>
+    <string name="ask_ai_contact_email">Email: %1$s</string>
+    <string name="ask_ai_contact_telegram">Telegram: %1$s</string>
+    <string name="ask_ai_contact_website">Website: %1$s</string>
     <!-- Translators: Shown under "Looking through your library…" when an answer takes longer than usual. -->
     <string name="ask_ai_thinking_long">Still working on it…</string>
     <!-- Translators: Ask AI answer to a question about something other than TV. -->

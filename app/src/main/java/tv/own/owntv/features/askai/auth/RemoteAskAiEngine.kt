@@ -95,7 +95,7 @@ class RemoteAskAiEngine(
             val c = o.optJSONObject("contact")
             AskAiSupportReply(
                 steps = if (o.optBoolean("escalate", true) || o.isNull("answer")) null else o.optString("answer").takeIf { it.isNotBlank() },
-                contact = c?.let { SupportContact(it.getString("label"), it.getString("method"), it.getString("value")) },
+                contact = c?.let(::supportContact),
             )
         }
     }
@@ -194,3 +194,23 @@ internal object AskAiWire {
     private inline fun <reified E : Enum<E>> enumOf(wire: String, fallback: E): E =
         enumValues<E>().firstOrNull { it.name.equals(wire, ignoreCase = true) } ?: fallback
 }
+
+/**
+ * The support contact the service sent, keeping only the methods it carries (each a non-blank string of at most 200
+ * characters). No label or no method means no contact: the app then shows its general help text.
+ */
+internal fun supportContact(o: JSONObject): SupportContact? {
+    fun field(name: String): String? =
+        o.optString(name).trim().takeIf { it.isNotEmpty() && it.length <= CONTACT_CHARS && !o.isNull(name) }
+    val contact = SupportContact(
+        label = field("label") ?: return null,
+        phone = field("phone"),
+        whatsapp = field("whatsapp"),
+        email = field("email"),
+        telegram = field("telegram"),
+        website = field("website")?.takeIf { it.startsWith("https://") },
+    )
+    return contact.takeIf { it.methods.isNotEmpty() }
+}
+
+private const val CONTACT_CHARS = 200

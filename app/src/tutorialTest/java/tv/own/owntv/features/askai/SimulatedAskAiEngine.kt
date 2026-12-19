@@ -298,7 +298,7 @@ internal object AskAiStagingHook {
         )
         val engine = tv.own.owntv.features.askai.auth.RemoteAskAiEngine(auth)
         cached = text to engine
-        android.util.Log.i("AskAiStaging", "staging service on (attestation=$attest, expired=$expired, declare=${declare ?: "-"})")
+        tv.own.owntv.core.diagnostics.SafeLog.i("AskAiStaging", "staging service on (attestation=$attest, expired=$expired, declare=${declare ?: "-"})")
         return engine
     }
 
@@ -316,7 +316,7 @@ internal object AskAiStagingHook {
             val ms = (System.nanoTime() - started) / 1_000_000
             val code = if (response.isSuccessful) "" else
                 runCatching { ERROR_CODE.find(response.peekBody(512).string())?.groupValues?.get(1) }.getOrNull().orEmpty()
-            android.util.Log.i("AskAiStaging", "call ${request.method} ${request.url.encodedPath} ${response.code} ${ms}ms $code".trim())
+            tv.own.owntv.core.diagnostics.SafeLog.i("AskAiStaging", "call ${request.method} ${request.url.encodedPath} ${response.code} ${ms}ms $code".trim())
             response
         }
         .build()

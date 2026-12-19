@@ -431,7 +431,12 @@ private fun SupportPanel(a: AskAiAnswer.Support) {
         }
         a.contact?.let { c ->
             Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.ask_ai_support_contact, c.label, c.value), style = MaterialTheme.typography.bodyLarge, color = colors.primary)
+            Text(stringResource(R.string.ask_ai_support_contact, c.label), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+            // Only the methods the owner configured for this brand.
+            c.methods.forEach { (method, value) ->
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(contactMethodLabel(method), value), style = MaterialTheme.typography.bodyLarge, color = colors.primary)
+            }
         }
     }
 }
@@ -915,4 +920,12 @@ private fun problemText(p: AskAiProblem): Int = when (p) {
     AskAiProblem.DAILY_LIMIT -> R.string.ask_ai_error_limit
     AskAiProblem.TIMEOUT -> R.string.ask_ai_error_timeout
     AskAiProblem.FAILED -> R.string.ask_ai_error_failed
+}
+
+private fun contactMethodLabel(method: SupportContact.Method): Int = when (method) {
+    SupportContact.Method.PHONE -> R.string.ask_ai_contact_phone
+    SupportContact.Method.WHATSAPP -> R.string.ask_ai_contact_whatsapp
+    SupportContact.Method.EMAIL -> R.string.ask_ai_contact_email
+    SupportContact.Method.TELEGRAM -> R.string.ask_ai_contact_telegram
+    SupportContact.Method.WEBSITE -> R.string.ask_ai_contact_website
 }
