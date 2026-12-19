@@ -4548,10 +4548,8 @@
 1	app/src/main/java/tv/own/owntv/rooms/RoomRepository.kt	user_id
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	\0
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	429
-2	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Authentication rate limited. Cooldown active for ${remainingSec}s.
+1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Authentication rate limited. Cooldown active for ${remainingSec}s.
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Failed to sign in anonymously
-1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_ERROR: anonymous sign-in failed: $msg
-1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_RATE_LIMITED: hit rate limit (429), set cooldown 60s: $msg
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_RATE_LIMITED: in cooldown for ${remainingSec}s
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_START: attempting anonymous sign-in
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	id
