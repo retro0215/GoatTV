@@ -133,11 +133,15 @@ class AskAiViewModelTest {
     }
     // ------------------------------------------------------------ Ask AI 2.0 Phase 1: app actions
 
+    /** As the in-player Ask AI will: every action can run (so the Yes/No step is exercised). */
+    private fun vmAll(engine: FakeEngine, catalog: FakeCatalog = FakeCatalog()) =
+        AskAiViewModel(AskAiSession(engine, catalog, FakeSubscription(), runnable = AskAiActionKind.entries.toSet()), catalog, { online }, profile)
+
     private fun lastAction(vm: AskAiViewModel) = (vm.state.value.status as AskAiStatus.Answered).answer as AskAiAnswer.Action
 
     @Test
     fun anActionThatAsksFirstRunsOnlyAfterYes() = runTest(dispatcher) {
-        val vm = vm(FakeEngine(caps = setOf("appControl")))
+        val vm = vmAll(FakeEngine(caps = setOf("appControl")))
         vm.ask("set a sleep timer for 45 minutes"); advanceUntilIdle()
         assertEquals(AskAiActionOutcome.CONFIRM, lastAction(vm).outcome)
         vm.confirmAction(true)
@@ -150,7 +154,7 @@ class AskAiViewModelTest {
 
     @Test
     fun noCancelsAndAnActionTheAppCannotRunSaysSo() = runTest(dispatcher) {
-        val vm = vm(FakeEngine(caps = setOf("appControl")))
+        val vm = vmAll(FakeEngine(caps = setOf("appControl")))
         vm.ask("cancel the sleep timer"); advanceUntilIdle()
         assertEquals(AskAiActionOutcome.READY, lastAction(vm).outcome)
         vm.actionRan(false)
@@ -159,6 +163,10 @@ class AskAiViewModelTest {
         vm.ask("set a sleep timer for 30 minutes"); advanceUntilIdle()
         vm.confirmAction(false)
         assertEquals(AskAiActionOutcome.CANCELLED, lastAction(vm).outcome)
+        // On the Ask AI screen today the sleep timer cannot run: it says so at once and never asks first.
+        val screen = vm(FakeEngine(caps = setOf("appControl")))
+        screen.ask("set a sleep timer for 30 minutes"); advanceUntilIdle()
+        assertEquals(AskAiActionOutcome.UNAVAILABLE, lastAction(screen).outcome)
     }
 
     @Test

@@ -17,6 +17,8 @@ class AskAiSession(
     private val subscription: AskAiSubscriptionReader,
     private val now: () -> Long = System::currentTimeMillis,
     private val deviceFacts: () -> AskAiDeviceFacts = { AskAiDeviceFacts(appVersion = "", androidSdk = 0) },
+    /** The app actions this screen can run (Ask AI 2.0 Phase 1: navigation only). */
+    private val runnable: Set<AskAiActionKind> = AskAiActionCheck.SCREEN_ACTIONS,
 ) {
     suspend fun ask(question: String, scope: AskAiScope, online: Boolean, context: List<AskAiContextTurn> = emptyList()): AskAiAnswer {
         val text = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
@@ -29,7 +31,7 @@ class AskAiSession(
 
     /** Whether an action may run, from the brand's switch, the profile and the screen; the app runs READY ones. */
     private fun action(a: AskAiAction, scope: AskAiScope, appControl: Boolean): AskAiAnswer =
-        AskAiAnswer.Action(a, AskAiActionCheck.decide(a, appControl, scope.isKids))
+        AskAiAnswer.Action(a, AskAiActionCheck.decide(a, appControl, scope.isKids, runnable = runnable))
 
     /** "More like this" on a card: the assistant proposes similar titles, the device keeps those it has. */
     suspend fun moreLikeThis(seed: AskAiCard, scope: AskAiScope): AskAiAnswer {

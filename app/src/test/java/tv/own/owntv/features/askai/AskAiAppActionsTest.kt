@@ -103,11 +103,14 @@ class AskAiAppActionsTest {
         assertEquals("brand switch off", AskAiActionOutcome.UNAVAILABLE, AskAiActionCheck.decide(sports, appControl = false, kidsProfile = false))
         val pause = AskAiAction(AskAiActionKind.PAUSE)
         assertEquals(AskAiActionOutcome.NEEDS_PLAYBACK, AskAiActionCheck.decide(pause, true, false))
-        assertEquals(AskAiActionOutcome.READY, AskAiActionCheck.decide(pause, true, false, playing = true))
-        assertEquals(AskAiActionOutcome.CONFIRM, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.STOP), true, false, playing = true))
-        assertEquals(AskAiActionOutcome.CONFIRM, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.SLEEP_TIMER, minutes = 30), true, false))
-        assertEquals("cancelling a timer asks nothing", AskAiActionOutcome.READY, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.SLEEP_TIMER, minutes = 0), true, false))
-        assertEquals(AskAiActionOutcome.CONFIRM, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.MULTISCREEN_CLEAR), true, false))
+        val all = AskAiActionKind.entries.toSet()
+        assertEquals(AskAiActionOutcome.READY, AskAiActionCheck.decide(pause, true, false, playing = true, runnable = all))
+        assertEquals(AskAiActionOutcome.CONFIRM, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.STOP), true, false, playing = true, runnable = all))
+        assertEquals(AskAiActionOutcome.CONFIRM, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.SLEEP_TIMER, minutes = 30), true, false, runnable = all))
+        assertEquals("cancelling a timer asks nothing", AskAiActionOutcome.READY, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.SLEEP_TIMER, minutes = 0), true, false, runnable = all))
+        assertEquals(AskAiActionOutcome.CONFIRM, AskAiActionCheck.decide(AskAiAction(AskAiActionKind.MULTISCREEN_CLEAR), true, false, runnable = all))
+        assertEquals("never asks first for what this screen cannot do", AskAiActionOutcome.UNAVAILABLE,
+            AskAiActionCheck.decide(AskAiAction(AskAiActionKind.SLEEP_TIMER, minutes = 30), true, false))
     }
 
     @Test

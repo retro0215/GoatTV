@@ -195,6 +195,9 @@ fun AskAiScreen(
     LaunchedEffect(status) {
         delay(60)
         val moved = when {
+            // An app action with nothing to press (done, cancelled, not possible): back to the question field.
+            status is AskAiStatus.Answered && status.answer is AskAiAnswer.Action &&
+                (status.answer as AskAiAnswer.Action).outcome != AskAiActionOutcome.CONFIRM -> false
             status is AskAiStatus.Answered && state.cards.isNotEmpty() -> runCatching { firstCardFocus.requestFocus() }.isSuccess
             status is AskAiStatus.Answered || status is AskAiStatus.Failed || status is AskAiStatus.Unavailable ->
                 runCatching { primaryActionFocus.requestFocus() }.isSuccess

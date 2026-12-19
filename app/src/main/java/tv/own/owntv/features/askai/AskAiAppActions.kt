@@ -124,13 +124,30 @@ object AskAiActionCheck {
      * Whether an action may run here: the brand's switch, the profile, and (until the in-player Ask AI exists) the
      * absence of playback on the Ask AI screen. Returns [AskAiActionOutcome.READY] or [AskAiActionOutcome.CONFIRM] when it may.
      */
-    fun decide(a: AskAiAction, appControl: Boolean, kidsProfile: Boolean, playing: Boolean = false): AskAiActionOutcome = when {
+    fun decide(
+        a: AskAiAction,
+        appControl: Boolean,
+        kidsProfile: Boolean,
+        playing: Boolean = false,
+        runnable: Set<AskAiActionKind> = SCREEN_ACTIONS,
+    ): AskAiActionOutcome = when {
         !appControl || !valid(a) -> AskAiActionOutcome.UNAVAILABLE
         kidsProfile && (!a.kind.kids || a.section == AskAiSection.SETTINGS) -> AskAiActionOutcome.NOT_ALLOWED
         a.kind.needsPlayback && !playing -> AskAiActionOutcome.NEEDS_PLAYBACK
+        // Never ask "Do it?" for something this screen cannot do (found on the onn: the sleep timer asked first).
+        a.kind !in runnable -> AskAiActionOutcome.UNAVAILABLE
         a.needsConfirmation -> AskAiActionOutcome.CONFIRM
         else -> AskAiActionOutcome.READY
     }
+
+    /**
+     * What the Ask AI screen can run in Phase 1 (the shell's dispatcher). Playback actions arrive with the in-player
+     * Ask AI (Phase 3); Multiscreen tiles and the sleep timer when the app has them.
+     */
+    val SCREEN_ACTIONS: Set<AskAiActionKind> = setOf(
+        AskAiActionKind.OPEN_SECTION, AskAiActionKind.GO_BACK, AskAiActionKind.CONTINUE_WATCHING,
+        AskAiActionKind.MULTISCREEN_OPEN, AskAiActionKind.RUN_DIAGNOSTICS,
+    )
 
     const val OFF = "off"
     const val TARGET_CHARS = 80
