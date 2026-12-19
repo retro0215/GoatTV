@@ -280,6 +280,9 @@ class OwnTVPlayer(
          *  executor can be busy with a real command (a load, a decoder switch) and no readout is worth
          *  holding a caller behind one. */
         internal const val MPV_READ_TIMEOUT_MS = 1_000L
+
+        /** How long the main thread waits for mpv to release a closing surface (PLAY-ANR-001); far below the 5 s ANR. */
+        internal const val SURFACE_DETACH_WAIT_MS = 1_500L
         internal const val STREAM_RECONNECT_OPTIONS =
             "reconnect=1,reconnect_streamed=1,reconnect_delay_max=8,reconnect_on_http_error=5xx"
 
@@ -4182,9 +4185,14 @@ class OwnTVPlayer(
             }
             return
         }
-        mpv?.attachSurface(surface)
-        mpv?.setOptionString("force-window", "yes")
-        mpv?.setOptionString("vo", targetVo())
+        // On the mpv thread, in order behind any detach still waiting there (PLAY-ANR-001): libmpv calls block while
+        // the core is busy, and a new surface must never overtake the old one's detach.
+        val vo = targetVo()
+        mpvAsync {
+            attachSurface(surface)
+            setOptionString("force-window", "yes")
+            setOptionString("vo", vo)
+        }
         // Flush a load that was waiting for the surface (so video output inits correctly the first time).
         pendingUrl?.let { startLoad(it) }
     }
@@ -4215,9 +4223,22 @@ class OwnTVPlayer(
         heavySurface.onDetach()
         if (exoActive) { exoEngine?.setSurface(null); return }
         if (!initialized) return
-        mpv?.setPropertyString("vo", "null")
-        mpv?.setOptionString("force-window", "no")
-        mpv?.detachSurface()
+        val m = mpv ?: return
+        // PLAY-ANR-001: mpv must let go of the surface before this callback returns, so the main thread waits for the
+        // detach — but only briefly. Leaving a 4K title that is still opening kept the core busy for many seconds, the
+        // main thread sat in libmpv, and Android killed the app (ANR). mpv holds its own reference to the window, so
+        // a detach that completes a little later only writes into an abandoned buffer queue.
+        val detached = MpvSurfaceDetach.runBounded(mpvExecutor, SURFACE_DETACH_WAIT_MS) {
+            m.setPropertyString("vo", "null")
+            m.setOptionString("force-window", "no")
+            m.detachSurface()
+        }
+        if (!detached) {
+            SafeLog.w(TAG, "surface detach still queued after ${SURFACE_DETACH_WAIT_MS} ms; continuing (mpvThread=${mpvThreadTop()})")
+            // The player was left (nothing to keep playing): abort the open from a fresh thread. stop is an abort
+            // command, so libmpv cancels the blocked open before it waits for the core; the queued detach then runs.
+            if (currentUrl == null) MpvSurfaceDetach.abortOpen { runCatching { m.command(arrayOf("stop")) } }
+        }
     }
 
     // --- Audio Mode (Audio Mode plan §5) ---

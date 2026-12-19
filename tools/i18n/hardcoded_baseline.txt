@@ -4263,7 +4263,6 @@
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	slang
 3	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	speed
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	stereo
-2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	stop
 3	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	stream-lavf-o
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	streamLavfO="${streamLavfOptionsFor(url, isLiveContent, effectiveHls)}"
 5	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sub
