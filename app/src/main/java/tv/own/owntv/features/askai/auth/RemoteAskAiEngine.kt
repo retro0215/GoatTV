@@ -35,6 +35,7 @@ class RemoteAskAiEngine(
 
     @Volatile
     private var lastInterpret: Pair<AskAiIntent, String>? = null
+    private var supportOff = false
 
     override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent {
         val requestId = UUID.randomUUID().toString()
@@ -44,9 +45,14 @@ class RemoteAskAiEngine(
             .put("locale", locale())
             .put("profile", JSONObject().put("kids", kidsProfile))
         val o = call(PATH_INTERPRET, body)
-        if (!o.optBoolean("available", true)) throw AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)
-        val intent = parse { AskAiWire.intentOf(o.getJSONObject("intent")) }
-        lastInterpret = intent to requestId
+        val available = o.optBoolean("available", true)
+        val intent = if (available) parse { AskAiWire.intentOf(o.getJSONObject("intent")) }
+        else runCatching { AskAiWire.intentOf(o.getJSONObject("intent")) }.getOrNull()
+        // Support switched off for this brand: the question is still a support question, and the session shows the
+        // general help message for it (found on the onn: the whole screen said "Ask AI isn't available").
+        supportOff = !available && intent is AskAiIntent.Support
+        if (!available && !supportOff) throw AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)
+        lastInterpret = intent!! to requestId
         return intent
     }
 
@@ -71,8 +77,10 @@ class RemoteAskAiEngine(
 
     override suspend fun support(question: String, area: SupportArea, facts: AskAiDeviceFacts): AskAiSupportReply {
         // Same requestId as the interpret that classified it: one customer question.
-        val requestId = lastInterpret?.takeIf { it.first == AskAiIntent.Support(area) }?.second ?: UUID.randomUUID().toString()
+        val continued = lastInterpret?.takeIf { it.first == AskAiIntent.Support(area) }
+        val requestId = continued?.second ?: UUID.randomUUID().toString()
         lastInterpret = null
+        if (continued != null && supportOff) throw AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false)
         val device = JSONObject().put("network", facts.network)
         if (facts.appVersion.isNotBlank()) device.put("appVersion", facts.appVersion)
         if (facts.androidSdk > 0) device.put("androidSdk", facts.androidSdk)

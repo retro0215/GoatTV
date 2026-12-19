@@ -159,7 +159,15 @@ class RemoteAskAiEngineTest {
         // Escalation: no steps, the contact only.
         supportReply = { ok(JSONObject("""{"answer":null,"articleIds":[],"escalate":true,"contact":null}""")) }
         assertEquals(AskAiSupportReply(null, null), engine.support("remote broken", SupportArea.OTHER, AskAiDeviceFacts("", 0)))
-        // Support switched off for the brand.
+        // Support switched off for the brand: interpret still classifies the question, and support() reports the switch
+        // without a network call (the session then shows the general help message, not "Ask AI isn't available").
+        interpretReply = { ok(JSONObject().put("available", false).put("intent", JSONObject("""{"kind":"support","area":"login"}"""))) }
+        assertEquals(AskAiIntent.Support(SupportArea.LOGIN), engine.interpret("cannot log in", kidsProfile = false))
+        val supportCalls = bodies.getValue(RemoteAskAiEngine.PATH_SUPPORT).size
+        val off = runCatching { engine.support("cannot log in", SupportArea.LOGIN, AskAiDeviceFacts("", 0)) }.exceptionOrNull() as AskAiEngineException
+        assertEquals(AskAiProblem.SERVICE_UNAVAILABLE, off.problem)
+        assertEquals(supportCalls, bodies.getValue(RemoteAskAiEngine.PATH_SUPPORT).size)
+        // The server's own refusal is mapped the same way.
         supportReply = { AskAiHttpResponse(403, """{"error":{"code":"DISABLED"}}""") }
         val e = runCatching { engine.support("x", SupportArea.OTHER, AskAiDeviceFacts("", 0)) }.exceptionOrNull() as AskAiEngineException
         assertEquals(AskAiProblem.SERVICE_UNAVAILABLE, e.problem)
