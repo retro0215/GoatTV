@@ -36,20 +36,24 @@ class AskAiSession(
     private suspend fun fastPath(text: String): AskAiAnswer? {
         val sig = AskAiTitles.signature(text)
         if (sig.length < 3) return null
-        val exact = catalog.search(text, emptySet(), FAST_PATH_ROWS).filter { AskAiTitles.signature(it.title) == sig }
+        val exact = catalog.search(text, emptySet(), FAST_PATH_ROWS, AskAiTitlePrefs.from(text)).filter { AskAiTitles.signature(it.title) == sig }
         return if (exact.isEmpty()) null else AskAiAnswer.TitleMatches(text, exact.take(AskAiEngine.MAX_PICKS))
     }
 
     internal suspend fun answer(intent: AskAiIntent, scope: AskAiScope, online: Boolean, question: String = ""): AskAiAnswer = when (intent) {
         is AskAiIntent.TitleLookup -> {
-            val cards = catalog.search(intent.query, intent.mediaTypes, AskAiEngine.MAX_PICKS)
+            // The question decides the copy and the order ("the new Dune movie", "Dune in 4K"); the assistant's query
+            // is only the title.
+            val prefs = AskAiTitlePrefs.from(question)
+            val cards = catalog.search(intent.query, intent.mediaTypes, AskAiEngine.MAX_PICKS, prefs)
             if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.TitleMatches(intent.query, cards)
         }
         is AskAiIntent.Channel -> {
             val cards = catalog.search(intent.name, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)
             if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Channels(cards)
         }
-        is AskAiIntent.Discover -> discover(intent, intent.suggestedTitles, intent.mediaTypes, scope, exclude = null)
+        is AskAiIntent.Discover ->
+            discover(intent, intent.suggestedTitles, intent.mediaTypes, scope, exclude = null, prefs = AskAiTitlePrefs.from(question))
         is AskAiIntent.MoreLikeThis -> discover(intent, intent.suggestedTitles, emptySet(), scope, exclude = intent.seed)
         is AskAiIntent.RecentlyAdded -> {
             val cards = catalog.recentlyAdded(intent.window, intent.mediaTypes, now(), RECENT_CARDS)
@@ -71,7 +75,7 @@ class AskAiSession(
             engine.support(question, area, deviceFacts())
         } catch (e: AskAiEngineException) {
             if (e.problem != AskAiProblem.SERVICE_UNAVAILABLE) throw e
-            AskAiSupportReply(null, null)
+            return AskAiAnswer.Support(area, available = false)
         }
         return AskAiAnswer.Support(area, reply.steps?.take(SUPPORT_CHARS)?.ifBlank { null }, reply.contact)
     }
@@ -89,8 +93,9 @@ class AskAiSession(
         types: Set<AskAiMediaType>,
         scope: AskAiScope,
         exclude: AskAiCard?,
+        prefs: AskAiTitlePrefs = AskAiTitlePrefs(),
     ): AskAiAnswer {
-        val found = catalog.findSuggested(suggested, types, AskAiEngine.MAX_CANDIDATES + 1)
+        val found = catalog.findSuggested(suggested, types, AskAiEngine.MAX_CANDIDATES + 1, prefs)
             .filter { exclude == null || it.key != exclude.key }
             .take(AskAiEngine.MAX_CANDIDATES)
         if (found.isEmpty()) return AskAiAnswer.NothingFound()

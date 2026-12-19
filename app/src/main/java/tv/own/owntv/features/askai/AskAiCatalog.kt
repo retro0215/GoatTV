@@ -33,6 +33,27 @@ data class AskAiScope(
 }
 
 /**
+ * What the question says about which copy of a title to show. Duplicates of a film (a "4K:" copy beside the standard
+ * one) collapse into one card: the standard 1080p copy unless the customer asked for 4K. The details page still
+ * offers every version (the version picker); this only decides which copy the card opens.
+ */
+data class AskAiTitlePrefs(
+    /** The question asks for 4K / UHD. */
+    val want4k: Boolean = false,
+    /** The question asks for the new / latest one: among equally good matches the most recent release comes first. */
+    val newest: Boolean = false,
+) {
+    companion object {
+        private val UHD = Regex("""(?i)(?<![\p{L}\p{N}])(?:4k|uhd|ultra\s*hd|2160p?)(?![\p{L}\p{N}])""")
+        private val NEWEST = Regex(
+            """(?i)(?<!\p{L})(?:new|newest|newer|latest|recent|most\s+recent|nuev[oa]s?|nouveaux?|nouvelles?|derni[e\u00e8]re?s?|[u\u00fa]ltim[oa]s?|reciente|recentes?|novos?|novas?|neue[nrs]?|neueste[nrs]?)(?!\p{L})""",
+        )
+
+        fun from(question: String) = AskAiTitlePrefs(want4k = UHD.containsMatchIn(question), newest = NEWEST.containsMatchIn(question))
+    }
+}
+
+/**
  * Where every Ask AI card comes from (D1: device-side discovery). Each method returns only titles of the active
  * profile's playlists that its rules allow; a failed read returns nothing (fail closed), never unchecked rows.
  */
@@ -41,10 +62,15 @@ interface AskAiCatalog {
     suspend fun scope(): AskAiScope?
 
     /** The assistant's proposals, kept only when this customer has them (exact title, year within one). */
-    suspend fun findSuggested(suggested: List<SuggestedTitle>, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard>
+    suspend fun findSuggested(
+        suggested: List<SuggestedTitle>,
+        types: Set<AskAiMediaType>,
+        limit: Int,
+        prefs: AskAiTitlePrefs = AskAiTitlePrefs(),
+    ): List<AskAiCard>
 
-    /** An ordinary title/channel search, exact title first. */
-    suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard>
+    /** An ordinary title/channel search, exact title first; one card per film or series (see [AskAiTitlePrefs]). */
+    suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int, prefs: AskAiTitlePrefs = AskAiTitlePrefs()): List<AskAiCard>
 
     /** Titles added to the catalog within [window] (catalog-addition date, not release date). */
     suspend fun recentlyAdded(window: RecentWindow, types: Set<AskAiMediaType>, nowMs: Long, limit: Int): List<AskAiCard>
@@ -66,6 +92,45 @@ internal object AskAiTitles {
 
     /** Years agree when either is unknown or they differ by at most one (provider years are often off by one). */
     fun yearsAgree(a: Int?, b: Int?): Boolean = a == null || b == null || kotlin.math.abs(a - b) <= 1
+
+    /**
+     * Order of preference among copies of one title by their quality rank (ProviderCatalogMetadataParser: 0 unknown,
+     * 1 SD, 2 HD, 3 FHD/1080p, 4 4K/UHD, 5 8K); lower is preferred. Standard: 1080p, then an untagged copy (usually the
+     * provider's standard one), 720p, SD, and 4K/8K last (they start slowly on low-end boxes). Asked for 4K: 4K first.
+     */
+    fun versionOrder(qualityRank: Int, want4k: Boolean): Int = if (want4k) {
+        when (qualityRank) { 4 -> 0; 5 -> 1; 3 -> 2; 0 -> 3; 2 -> 4; else -> 5 }
+    } else {
+        when (qualityRank) { 3 -> 0; 0 -> 1; 2 -> 2; 1 -> 3; 4 -> 4; else -> 5 }
+    }
+
+    /**
+     * Groups copies of the same title and release (same signature, years within one or unknown) and keeps the
+     * preferred copy of each group, in the order the groups were first seen.
+     */
+    fun <T> preferredCopies(rows: List<T>, signature: (T) -> String, year: (T) -> Int?, rank: (T) -> Int, want4k: Boolean): List<T> {
+        val groups = mutableListOf<MutableList<T>>()
+        for (row in rows) {
+            val sig = signature(row)
+            val group = groups.firstOrNull { g ->
+                signature(g[0]) == sig && g.all { yearsAgree(year(it), year(row)) }
+            }
+            if (group != null) group += row else groups += mutableListOf(row)
+        }
+        return groups.map { g -> g.minWith(compareBy<T> { versionOrder(rank(it), want4k) }) }
+    }
+
+    /**
+     * Search order: match quality (exact, starts with, other); for "the new …" the most recent release next; then a live
+     * channel before titles (a short name like "ESPN" is usually the channel) and the shortest name.
+     */
+    fun orderSearch(found: List<Pair<Int, AskAiCard>>, prefs: AskAiTitlePrefs): List<AskAiCard> {
+        var order = compareBy<Pair<Int, AskAiCard>> { it.first }
+        if (prefs.newest) order = order.thenByDescending { it.second.year ?: Int.MIN_VALUE }
+        order = order.thenBy { if (it.second.type == AskAiMediaType.LIVE) -1 else it.second.type.ordinal }
+            .thenBy { signature(withoutPrefix(it.second.title)).length }
+        return found.sortedWith(order).map { it.second }
+    }
 
     fun movieKey(m: MovieEntity) = "movie:${m.sourceId}:${m.remoteId ?: "id${m.id}"}"
     fun seriesKey(s: SeriesEntity) = "series:${s.sourceId}:${s.remoteId ?: "id${s.id}"}"
@@ -143,7 +208,12 @@ class RoomAskAiCatalog(
 
     private fun wants(types: Set<AskAiMediaType>, t: AskAiMediaType) = types.isEmpty() || t in types
 
-    override suspend fun findSuggested(suggested: List<SuggestedTitle>, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard> {
+    override suspend fun findSuggested(
+        suggested: List<SuggestedTitle>,
+        types: Set<AskAiMediaType>,
+        limit: Int,
+        prefs: AskAiTitlePrefs,
+    ): List<AskAiCard> {
         val c = ctx() ?: return emptyList()
         val out = LinkedHashMap<String, AskAiCard>()
         for (s in suggested) {
@@ -158,7 +228,7 @@ class RoomAskAiCatalog(
                             AskAiTitles.yearsAgree(s.year, m.parsedYear ?: m.year) &&
                             c.rules.allowsMovieInDiscovery(m)
                     }
-                    .maxByOrNull { it.qualityRank }
+                    .minByOrNull { AskAiTitles.versionOrder(it.qualityRank, prefs.want4k) }
                     ?.let { m -> out.putIfAbsent("movie:$sig", c.card(m)) }
             }
             if (out.size >= limit) break
@@ -169,18 +239,20 @@ class RoomAskAiCatalog(
                             AskAiTitles.yearsAgree(s.year, sr.parsedYear ?: sr.year) &&
                             c.rules.allowsSeriesInDiscovery(sr)
                     }
-                    .maxByOrNull { it.qualityRank }
+                    .minByOrNull { AskAiTitles.versionOrder(it.qualityRank, prefs.want4k) }
                     ?.let { sr -> out.putIfAbsent("series:$sig", c.card(sr)) }
             }
         }
         return out.values.take(limit)
     }
 
-    override suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard> {
+    override suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int, prefs: AskAiTitlePrefs): List<AskAiCard> {
         val c = ctx() ?: return emptyList()
         val fts = AskAiTitles.ftsQuery(query) ?: return emptyList()
         val sig = AskAiTitles.signature(query)
         val found = mutableListOf<Pair<Int, AskAiCard>>() // (match quality, card): 0 exact, 1 starts with, 2 other
+        val movieSig = { m: MovieEntity -> m.titleSignature.ifBlank { AskAiTitles.signature(m.name) } }
+        val seriesSig = { s: SeriesEntity -> s.titleSignature.ifBlank { AskAiTitles.signature(s.name) } }
         fun quality(candidate: String): Int = listOf(candidate, AskAiTitles.withoutPrefix(candidate)).minOf { name ->
             val s = AskAiTitles.signature(name)
             when {
@@ -197,20 +269,16 @@ class RoomAskAiCatalog(
         if (wants(types, AskAiMediaType.MOVIE) && c.movieIds.isNotEmpty()) {
             movieDao.searchListFts(fts, c.movieIds, SEARCH_ROWS)
                 .filter { c.rules.allowsMovie(it) }
-                .distinctBy { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } to (it.parsedYear ?: it.year) }
+                .let { rows -> AskAiTitles.preferredCopies(rows, movieSig, { it.parsedYear ?: it.year }, { it.qualityRank }, prefs.want4k) }
                 .forEach { m -> found += quality(m.canonicalTitle.ifBlank { m.name }) to c.card(m) }
         }
         if (wants(types, AskAiMediaType.SERIES) && c.seriesIds.isNotEmpty()) {
             seriesDao.searchListFts(fts, c.seriesIds, SEARCH_ROWS)
                 .filter { c.rules.allowsSeries(it) }
-                .distinctBy { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } to (it.parsedYear ?: it.year) }
+                .let { rows -> AskAiTitles.preferredCopies(rows, seriesSig, { it.parsedYear ?: it.year }, { it.qualityRank }, prefs.want4k) }
                 .forEach { s -> found += quality(s.canonicalTitle.ifBlank { s.name }) to c.card(s) }
         }
-        // Equal matches: a live channel first (a short name like "ESPN" is usually the channel), then the shortest name.
-        return found.sortedWith(
-            compareBy<Pair<Int, AskAiCard>>({ it.first }, { it.second.type.ordinal.let { o -> if (it.second.type == AskAiMediaType.LIVE) -1 else o } })
-                .thenBy { AskAiTitles.signature(AskAiTitles.withoutPrefix(it.second.title)).length },
-        ).map { it.second }.distinctBy { it.key }.take(limit)
+        return AskAiTitles.orderSearch(found, prefs).distinctBy { it.key }.take(limit)
     }
 
     override suspend fun recentlyAdded(window: RecentWindow, types: Set<AskAiMediaType>, nowMs: Long, limit: Int): List<AskAiCard> {
@@ -219,13 +287,19 @@ class RoomAskAiCatalog(
         val movies = if (!wants(types, AskAiMediaType.MOVIE) || c.movieIds.isEmpty()) emptyList()
         else pageNewest(since, limit, { it.addedAt }, { n, off -> movieDao.recentlyAdded(c.movieIds, n, off) }) { m ->
             c.rules.allowsMovieInDiscovery(m)
-        }.distinctBy { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }.map { c.card(it) }
+        }.let { rows -> standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { it.qualityRank }) }
+            .map { c.card(it) }
         val series = if (!wants(types, AskAiMediaType.SERIES) || c.seriesIds.isEmpty()) emptyList()
         else pageNewest(since, limit, { it.addedAt }, { n, off -> seriesDao.recentlyAdded(c.seriesIds, n, off) }) { s ->
             c.rules.allowsSeriesInDiscovery(s)
-        }.distinctBy { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }.map { c.card(it) }
+        }.let { rows -> standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { it.qualityRank }) }
+            .map { c.card(it) }
         return (movies + series).sortedByDescending { it.addedAt ?: 0L }.take(limit)
     }
+
+    /** One card per title among recent additions (newest first): its standard copy, as for any other answer. */
+    private fun <T> standardCopies(rows: List<T>, signature: (T) -> String, rank: (T) -> Int): List<T> =
+        rows.groupBy(signature).values.map { g -> g.minWith(compareBy<T> { AskAiTitles.versionOrder(rank(it), want4k = false) }) }
 
     /** Pages newest-first rows until they are older than [since] or [limit] allowed rows were found. */
     private suspend fun <T> pageNewest(

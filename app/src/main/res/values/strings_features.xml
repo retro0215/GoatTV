@@ -501,6 +501,10 @@
     <string name="ask_ai_open_search">Search instead</string>
     <!-- Translators: Ask AI answer to a help question when no help article fits and no support contact is set. -->
     <string name="ask_ai_support_soon">I couldn’t find a fix for that in our help articles. Please contact your provider’s support team.</string>
+    <!-- Translators: Ask AI answer to a help question (buffering, no sound…) when this provider has no help answers in Ask AI. -->
+    <string name="ask_ai_support_off">I can’t help with app or playback problems here yet. Please contact your provider’s support team.</string>
+    <!-- Translators: Second line under ask_ai_support_off: what Ask AI can still do. -->
+    <string name="ask_ai_support_off_more">You can still ask me for movies, shows, live channels, sports or when your subscription ends.</string>
     <!-- Translators: Ask AI answer to a help question when no help article fits; a support contact follows below. -->
     <string name="ask_ai_support_no_article">I couldn’t find a fix for that in our help articles.</string>
     <!-- Translators: Heading above troubleshooting steps taken from the help articles. -->

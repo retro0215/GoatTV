@@ -145,9 +145,24 @@ class AskAiSessionTest {
             intent = AskAiIntent.Support(SupportArea.AUDIO),
             supportFailure = AskAiEngineException(AskAiProblem.SERVICE_UNAVAILABLE, retryable = false),
         )
-        assertEquals(AskAiAnswer.Support(SupportArea.AUDIO), session(engine, FakeCatalog()).ask("no sound", scope, true))
+        // Support switched off is its own answer ("can't help with app problems here yet"), not "no article found".
+        assertEquals(AskAiAnswer.Support(SupportArea.AUDIO, available = false), session(engine, FakeCatalog()).ask("no sound", scope, true))
         engine.supportFailure = AskAiEngineException(AskAiProblem.DAILY_LIMIT, retryable = false)
         val e = runCatching { session(engine, FakeCatalog()).ask("no sound", scope, true) }.exceptionOrNull()
         assertEquals(AskAiProblem.DAILY_LIMIT, (e as AskAiEngineException).problem)
+    }
+
+    @Test
+    fun theQuestionDecidesTheCopyAndTheOrderNotOnlyTheAssistantsQuery() = runTest {
+        val engine = FakeEngine(intent = AskAiIntent.TitleLookup("Dune", setOf(AskAiMediaType.MOVIE)))
+        val catalog = FakeCatalog()
+        session(engine, catalog).ask("the new Dune movie", scope, true)
+        session(engine, catalog).ask("Dune in 4K", scope, true)
+        session(engine, catalog).ask("play Dune", scope, true)
+        // Each question: the fast-path lookup, then the assistant's title lookup with the question's preferences.
+        assertEquals(
+            listOf(AskAiTitlePrefs(newest = true), AskAiTitlePrefs(want4k = true), AskAiTitlePrefs()),
+            catalog.prefsSeen.filterIndexed { i, _ -> i % 2 == 1 },
+        )
     }
 }

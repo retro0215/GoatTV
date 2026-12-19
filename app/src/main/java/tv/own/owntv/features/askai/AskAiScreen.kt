@@ -369,6 +369,10 @@ private fun SupportPanel(a: AskAiAnswer.Support) {
             Text(stringResource(R.string.ask_ai_support_steps), style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
             Spacer(Modifier.height(10.dp))
             Text(a.steps, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+        } else if (!a.available) {
+            Text(stringResource(R.string.ask_ai_support_off), style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.ask_ai_support_off_more), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
         } else {
             Text(
                 stringResource(if (a.contact != null) R.string.ask_ai_support_no_article else R.string.ask_ai_support_soon),
@@ -838,6 +842,7 @@ private fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
     is AskAiAnswer.Support -> stringResource(
         when {
             answer.steps != null -> R.string.ask_ai_support_steps
+            !answer.available -> R.string.ask_ai_support_off
             answer.contact != null -> R.string.ask_ai_support_no_article
             else -> R.string.ask_ai_support_soon
         },

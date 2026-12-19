@@ -125,7 +125,13 @@ sealed interface AskAiAnswer {
      * Troubleshooting. [steps] come from the brand's published help articles (server-filtered), or are null when no
      * article fits; [contact] is the brand's support contact from the same service.
      */
-    data class Support(val area: SupportArea, val steps: String? = null, val contact: SupportContact? = null) : AskAiAnswer
+    data class Support(
+        val area: SupportArea,
+        val steps: String? = null,
+        val contact: SupportContact? = null,
+        /** False: this provider has no help answers in Ask AI (switched off, or a build without the service). */
+        val available: Boolean = true,
+    ) : AskAiAnswer
     data class NothingFound(val forRecent: RecentWindow? = null) : AskAiAnswer
     data class Unsupported(val reason: UnsupportedReason) : AskAiAnswer
 

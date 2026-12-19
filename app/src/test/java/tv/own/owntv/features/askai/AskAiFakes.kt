@@ -8,19 +8,26 @@ internal class FakeCatalog(
     val recent: List<AskAiCard> = emptyList(),
 ) : AskAiCatalog {
     val searches = mutableListOf<String>()
+    val prefsSeen = mutableListOf<AskAiTitlePrefs>()
     var lastRecentWindow: RecentWindow? = null
 
     override suspend fun scope(): AskAiScope? = scope
 
-    override suspend fun findSuggested(suggested: List<SuggestedTitle>, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard> =
-        suggested.mapNotNull { s ->
+    override suspend fun findSuggested(
+        suggested: List<SuggestedTitle>,
+        types: Set<AskAiMediaType>,
+        limit: Int,
+        prefs: AskAiTitlePrefs,
+    ): List<AskAiCard> =
+        suggested.also { prefsSeen += prefs }.mapNotNull { s ->
             library.firstOrNull { c ->
                 AskAiTitles.signature(c.title) == AskAiTitles.signature(s.title) && (types.isEmpty() || c.type in types)
             }
         }.distinctBy { it.key }.take(limit)
 
-    override suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int): List<AskAiCard> {
+    override suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int, prefs: AskAiTitlePrefs): List<AskAiCard> {
         searches += query
+        prefsSeen += prefs
         val sig = AskAiTitles.signature(query)
         return library.filter { AskAiTitles.signature(it.title).contains(sig) && (types.isEmpty() || it.type in types) }.take(limit)
     }
