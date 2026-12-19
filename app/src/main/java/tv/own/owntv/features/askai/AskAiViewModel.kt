@@ -26,6 +26,10 @@ class AskAiViewModel(
     private val isOnline: () -> Boolean,
     activeProfileId: Flow<Long>,
     private val questionTimeoutMs: Long = 20_000,
+    /** Spoken-reply choices on this device (Ask AI 2.0 Phase 2). */
+    private val voiceStore: AskAiVoiceStore = InMemoryAskAiVoiceStore(),
+    /** The brand's switched-on 2.0 capabilities (service grant); voice needs "voice". */
+    private val capabilities: suspend () -> Set<String> = { emptySet() },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AskAiUiState())
@@ -33,14 +37,50 @@ class AskAiViewModel(
 
     private var job: Job? = null
 
+    /** The last reply already handed to the speaker: a reply is spoken once, never again on coming back. */
+    private var spokenSeq = 0L
+
     init {
         // A profile change starts over: one profile never sees another's questions or picks.
         activeProfileId.distinctUntilChanged().drop(1).onEach { reset() }.launchIn(viewModelScope)
+        voiceStore.settings.onEach { v -> _state.value = _state.value.copy(voice = _state.value.voice.copy(settings = v)) }
+            .launchIn(viewModelScope)
+    }
+
+    /** Whether the reply numbered [seq] should be spoken now; true once per reply. */
+    fun takeSpeakable(seq: Long): Boolean {
+        if (seq <= spokenSeq) return false
+        spokenSeq = seq // a reply that arrived with voice off is never spoken later
+        return _state.value.voice.active
+    }
+
+    fun setVoiceEnabled(on: Boolean) {
+        voiceStore.update { it.copy(enabled = on) }
+        SafeLog.i(TAG, "ask ai voice enabled=$on")
+    }
+
+    fun setVoiceRate(rate: AskAiVoiceRate) = voiceStore.update { it.copy(rate = rate) }
+
+    /** [name] null: the device's default voice for [language]. */
+    fun setVoice(language: String, name: String?) = voiceStore.update {
+        it.copy(voices = if (name == null) it.voices - language else it.voices + (language to name))
+    }
+
+    private suspend fun refreshVoiceAllowed() {
+        val allowed = try {
+            AskAiSpeech.CAPABILITY in capabilities()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        _state.value = _state.value.copy(voice = _state.value.voice.copy(allowed = allowed))
     }
 
     /** The screen opened: show Ready, or why Ask AI cannot be used right now. */
     fun onOpened() {
         if (_state.value.status is AskAiStatus.Thinking) return
+        viewModelScope.launch { refreshVoiceAllowed() }
         viewModelScope.launch {
             val problem = availabilityProblem()
             _state.value = _state.value.copy(
@@ -103,7 +143,8 @@ class AskAiViewModel(
 
     fun reset() {
         job?.cancel()
-        _state.value = AskAiUiState()
+        // Voice choices and the brand switch are not part of the conversation: they survive a profile change.
+        _state.value = AskAiUiState(voice = _state.value.voice, answerSeq = _state.value.answerSeq)
     }
 
     private fun run(block: suspend (AskAiScope) -> AskAiAnswer) {
@@ -133,7 +174,7 @@ class AskAiViewModel(
                 SafeLog.w(TAG, "ask ai question failed", e)
                 AskAiStatus.Failed(AskAiProblem.FAILED, retryable = true)
             }
-            _state.value = _state.value.copy(status = status)
+            _state.value = _state.value.copy(status = status, answerSeq = _state.value.answerSeq + 1)
             SafeLog.i(TAG, "ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}")
         }
     }

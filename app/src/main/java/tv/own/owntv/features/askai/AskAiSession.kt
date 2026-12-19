@@ -29,6 +29,9 @@ class AskAiSession(
         return answer(engine.interpret(text, scope.isKids, context), scope, online, text)
     }
 
+    /** The Ask AI 2.0 capabilities the brand has switched on (cached by the engine). */
+    suspend fun capabilities(): Set<String> = engine.capabilities()
+
     /** Whether an action may run, from the brand's switch, the profile and the screen; the app runs READY ones. */
     private fun action(a: AskAiAction, scope: AskAiScope, appControl: Boolean): AskAiAnswer =
         AskAiAnswer.Action(a, AskAiActionCheck.decide(a, appControl, scope.isKids, runnable = runnable))

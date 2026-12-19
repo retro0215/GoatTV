@@ -219,4 +219,8 @@ data class AskAiUiState(
     val lastSeed: AskAiCard? = null,
     /** The card last opened from Ask AI; focus returns to it when the customer comes back. */
     val openedKey: String? = null,
+    /** Spoken replies: the brand switch and this device's choices (Ask AI 2.0 Phase 2). */
+    val voice: AskAiVoiceUi = AskAiVoiceUi(),
+    /** Counts finished questions, so each reply is spoken once. */
+    val answerSeq: Long = 0,
 )

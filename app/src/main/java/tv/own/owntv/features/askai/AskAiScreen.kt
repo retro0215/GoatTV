@@ -136,7 +136,24 @@ fun AskAiScreen(
     val primaryActionFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { vm.onOpened() }
-    BackHandler { vm.cancel(); actions.onBack() }
+
+    // Ask AI 2.0 Phase 2: replies spoken by the TV's own voice when the brand allows it and the customer turned it on.
+    // Any remote key stops speech at once; Back while speaking only stops it (a second Back leaves Ask AI).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val speaker = remember { AndroidAskAiSpeaker(context) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { speaker.release() } }
+    val speaking by speaker.speaking.collectAsStateWithLifecycle()
+    var swallowBackUp by remember { mutableStateOf(false) }
+    var voicePanel by remember { mutableStateOf(false) }
+    val voiceButtonFocus = remember { FocusRequester() }
+    val appLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val spoken = spokenReply(state.status)
+    LaunchedEffect(state.answerSeq) {
+        if (state.answerSeq > 0 && spoken != null && vm.takeSpeakable(state.answerSeq)) {
+            speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.settings)
+        }
+    }
+    BackHandler { if (speaker.speaking.value) speaker.stop() else { vm.cancel(); actions.onBack() } }
 
     // Watch now on a title with several versions: the app's version picker, the standard one highlighted unless the
     // question asked for 4K / Dolby Vision. One version: plays (or opens) directly, as before.
@@ -144,6 +161,7 @@ fun AskAiScreen(
     var picker by remember { mutableStateOf<Pair<AskAiCard, tv.own.owntv.features.versions.VersionsUi>?>(null) }
     var lookingUp by remember { mutableStateOf(false) }
     val watch: (AskAiCard) -> Unit = { card ->
+        speaker.stop()
         vm.onCardOpened(card) // focus comes back to this card from playback, the series page or the picker
         if (card.type == AskAiMediaType.LIVE) {
             primaryAction(card, actions)
@@ -166,6 +184,7 @@ fun AskAiScreen(
 
     val submit: (String) -> Unit = { text ->
         if (text.isNotBlank()) {
+            speaker.stop()
             voiceMissing = false
             vm.ask(text)
             question = ""
@@ -177,6 +196,7 @@ fun AskAiScreen(
         if (!spoken.isNullOrBlank()) submit(spoken)
     }
     val startVoice: () -> Unit = {
+        speaker.stop() // the microphone must not hear the reply
         // D5: the device's own speech recognizer; no microphone permission and no paid transcription.
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -216,10 +236,25 @@ fun AskAiScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp)
             // The remote's search/voice key starts voice input while Ask AI is open.
             .onPreviewKeyEvent {
+                if (swallowBackUp && it.key == Key.Back && it.type == KeyEventType.KeyUp) {
+                    swallowBackUp = false
+                    return@onPreviewKeyEvent true
+                }
+                if (speaker.speaking.value && it.type == KeyEventType.KeyDown) {
+                    speaker.stop()
+                    if (it.key == Key.Back) { swallowBackUp = true; return@onPreviewKeyEvent true }
+                }
                 if ((it.key == Key.Search || it.key == Key.VoiceAssist) && it.type == KeyEventType.KeyUp) { startVoice(); true } else false
             },
     ) {
-        Header(simulated = simulated, onBack = { vm.cancel(); actions.onBack() })
+        Header(
+            simulated = simulated,
+            onBack = { speaker.stop(); vm.cancel(); actions.onBack() },
+            voice = state.voice,
+            speaking = speaking,
+            voiceFocus = voiceButtonFocus,
+            onVoice = { speaker.stop(); voicePanel = true },
+        )
         Spacer(Modifier.height(12.dp))
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ConversationPanel(
@@ -247,6 +282,17 @@ fun AskAiScreen(
             )
         }
     }
+    if (voicePanel) {
+        AskAiVoicePanel(
+            voice = state.voice,
+            speaker = speaker,
+            onEnabled = vm::setVoiceEnabled,
+            onRate = vm::setVoiceRate,
+            onVoice = vm::setVoice,
+            returnFocus = voiceButtonFocus,
+            onDismiss = { voicePanel = false },
+        )
+    }
     picker?.let { (card, ui) ->
         tv.own.owntv.features.versions.VersionPicker(
             options = ui.options,
@@ -265,7 +311,14 @@ fun AskAiScreen(
 // ---------------------------------------------------------------- header
 
 @Composable
-private fun Header(simulated: Boolean, onBack: () -> Unit) {
+private fun Header(
+    simulated: Boolean,
+    onBack: () -> Unit,
+    voice: AskAiVoiceUi,
+    speaking: Boolean,
+    voiceFocus: FocusRequester,
+    onVoice: () -> Unit,
+) {
     val colors = OwnTVTheme.colors
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
         FocusableSurface(
@@ -291,6 +344,31 @@ private fun Header(simulated: Boolean, onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.weight(1f))
+        if (voice.allowed) {
+            FocusableSurface(
+                onClick = onVoice,
+                modifier = Modifier.focusRequester(voiceFocus),
+                shape = ChipCorner,
+                focusedContainerColor = colors.primaryContainer,
+                unfocusedContainerColor = colors.surfaceContainer.copy(alpha = 0.7f),
+            ) { focused ->
+                val fg = if (focused) colors.onPrimaryContainer else colors.onSurface
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OwnTVIcon(icon = OwnTVIcon.AUDIO, tint = if (voice.active) colors.primary else fg, modifier = Modifier.size(16.dp))
+                    Text(
+                        stringResource(
+                            when {
+                                speaking -> R.string.ask_ai_voice_speaking
+                                voice.active -> R.string.ask_ai_voice_chip_on
+                                else -> R.string.ask_ai_voice_chip_off
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelLarge, color = fg, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+        }
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(22.dp).background(colors.outlineVariant))
         Clock()
@@ -936,6 +1014,22 @@ private fun subscriptionNote(status: SubscriptionStatus, now: Long): String? = w
 }
 
 // ---------------------------------------------------------------- text for answers
+
+/** What is said aloud for the latest reply: the sentence on screen, the first titles, a support article's steps. */
+@Composable
+private fun spokenReply(status: AskAiStatus): String? = when (status) {
+    is AskAiStatus.Answered -> {
+        val a = status.answer
+        val titles = when (a) {
+            is AskAiAnswer.Picks, is AskAiAnswer.TitleMatches, is AskAiAnswer.RecentlyAdded, is AskAiAnswer.Channels -> a.cards.map { it.title }
+            else -> emptyList()
+        }
+        AskAiSpeech.spokenText(answerSummary(a), titles, (a as? AskAiAnswer.Support)?.steps)
+    }
+    is AskAiStatus.Failed -> stringResource(problemText(status.problem))
+    is AskAiStatus.Unavailable -> stringResource(problemText(status.problem))
+    else -> null
+}
 
 @Composable
 private fun answerSummary(answer: AskAiAnswer?): String = when (answer) {

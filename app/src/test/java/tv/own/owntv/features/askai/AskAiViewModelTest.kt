@@ -94,7 +94,8 @@ class AskAiViewModelTest {
         vm.ask("help me please now"); advanceUntilIdle()
         assertTrue(vm.state.value.conversation.isNotEmpty())
         profile.value = 2L; advanceUntilIdle()
-        assertEquals(AskAiUiState(), vm.state.value)
+        // The conversation is gone; only the reply counter carries on (so the next reply is still spoken once).
+        assertEquals(AskAiUiState(answerSeq = 1), vm.state.value)
     }
 
     @Test

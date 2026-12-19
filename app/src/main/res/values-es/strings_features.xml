@@ -345,4 +345,25 @@
         <item quantity="many"><xliff:g id="count">%d</xliff:g> pantallas a la vez</item>
         <item quantity="other"><xliff:g id="count">%d</xliff:g> pantallas a la vez</item>
     </plurals>
+    <!-- Ask AI voice replies (2.0 Phase 2) -->
+    <string name="ask_ai_voice_title">Respuestas habladas</string>
+    <string name="ask_ai_voice_body">Ask AI puede leer sus respuestas en voz alta con la voz de este televisor. Pulsa cualquier botón para detenerla.</string>
+    <string name="ask_ai_voice_on">Leer las respuestas en voz alta</string>
+    <string name="ask_ai_voice_off">Solo texto</string>
+    <string name="ask_ai_voice_speed">Velocidad</string>
+    <string name="ask_ai_voice_slower">Más lenta</string>
+    <string name="ask_ai_voice_normal">Normal</string>
+    <string name="ask_ai_voice_faster">Más rápida</string>
+    <string name="ask_ai_voice_language">Idioma</string>
+    <string name="ask_ai_voice_choice">Voz</string>
+    <string name="ask_ai_voice_loading">Buscando voces en este televisor…</string>
+    <string name="ask_ai_voice_none">Este televisor no tiene voz para este idioma. Las respuestas en él se muestran como texto.</string>
+    <string name="ask_ai_voice_automatic">Automática (predeterminada del televisor)</string>
+    <string name="ask_ai_voice_option">Voz %1$d</string>
+    <string name="ask_ai_voice_option_hq">Voz %1$d · alta calidad</string>
+    <string name="ask_ai_voice_done">Listo</string>
+    <string name="ask_ai_voice_sample">¡Hola! Así sonaré cuando responda a tus preguntas.</string>
+    <string name="ask_ai_voice_speaking">Hablando · pulsa cualquier botón para parar</string>
+    <string name="ask_ai_voice_chip_on">Voz activada</string>
+    <string name="ask_ai_voice_chip_off">Voz desactivada</string>
 </resources>

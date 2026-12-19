@@ -1059,6 +1059,24 @@
 1	technical	app/src/main/java/tv/own/owntv/di/DatabaseModule.kt	sqlite
 1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
 1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	${it.key}=${it.value}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	;
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	AskAi
+2	compiler	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	DEPRECATION
+1	compiler	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	Deprecated in Java
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice engine failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice engine unavailable status=$status
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice focus failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice focus release failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice interrupted
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice no_language lang=${locale.language}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice speak lang=${locale.language} chars=${text.length} rate=${settings.rate.wire}
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask_ai_voice
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	askai-$utterance
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	askai-${++utterance}
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	enabled
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	rate
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	voices
 7	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	($NUM) ($SEC|$MIN|$HOUR)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	($it)
@@ -1267,10 +1285,37 @@
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai action=${updated.action.kind.wire} outcome=$outcome
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai question failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai voice enabled=$on
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	failed_${s.problem}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ready
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	thinking
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	unavailable_${s.problem}
+6	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	!
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	(?m)^\\s*(?:[-*•·]|\\d+[.)])\\s+
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	,
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	.
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	?
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	[*_#`>|~\\[\\]{}<>]
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	[\\p{L}']+
+2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	\\s+
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	el la los las es son tu aquí de para esta este qué y con una un en que
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	en
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	es
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	faster
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	fr
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	https?://\\S+|www\\.\\S+
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	le la les est sont vous votre voici de pour cette ce et avec une un du des qui
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	normal
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	slower
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	the is are you your here from for this what and in it with of to
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	voice
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	…
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	\0
+2	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	en
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	es
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	fr
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	✓
 1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	/v1/session
 1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	/v1/session/challenge
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	APP_NOT_GENUINE

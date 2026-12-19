@@ -604,4 +604,25 @@
     <!-- Translators: Prompt in the system voice-input window opened from Ask AI. -->
     <string name="ask_ai_voice_prompt">Ask about movies, shows or sports</string>
 
+    <!-- Ask AI voice replies (2.0 Phase 2) -->
+    <string name="ask_ai_voice_title">Voice replies</string>
+    <string name="ask_ai_voice_body">Ask AI can read its answers aloud with this TV’s own voice. Press any button to stop it.</string>
+    <string name="ask_ai_voice_on">Read answers aloud</string>
+    <string name="ask_ai_voice_off">Text only</string>
+    <string name="ask_ai_voice_speed">Speed</string>
+    <string name="ask_ai_voice_slower">Slower</string>
+    <string name="ask_ai_voice_normal">Normal</string>
+    <string name="ask_ai_voice_faster">Faster</string>
+    <string name="ask_ai_voice_language">Language</string>
+    <string name="ask_ai_voice_choice">Voice</string>
+    <string name="ask_ai_voice_loading">Looking for voices on this TV…</string>
+    <string name="ask_ai_voice_none">This TV has no voice for this language. Answers in it are shown as text.</string>
+    <string name="ask_ai_voice_automatic">Automatic (TV default)</string>
+    <string name="ask_ai_voice_option">Voice %1$d</string>
+    <string name="ask_ai_voice_option_hq">Voice %1$d · high quality</string>
+    <string name="ask_ai_voice_done">Done</string>
+    <string name="ask_ai_voice_sample">Hi! This is how I’ll sound when I answer your questions.</string>
+    <string name="ask_ai_voice_speaking">Speaking · press any button to stop</string>
+    <string name="ask_ai_voice_chip_on">Voice on</string>
+    <string name="ask_ai_voice_chip_off">Voice off</string>
 </resources>
