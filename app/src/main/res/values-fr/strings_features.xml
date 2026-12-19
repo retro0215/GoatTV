@@ -232,4 +232,117 @@
     <string name="update_not_this_app">Le fichier téléchargé n’est pas une mise à jour valide de cette application ; il n’a donc pas été installé.</string>
     <string name="update_rate_limited">Le serveur de mise à jour est occupé pour le moment. Réessayez plus tard.</string>
     <string name="update_untrusted_source">La mise à jour ne provenait pas du serveur officiel via une connexion sécurisée ; elle n’a donc pas été téléchargée.</string>
+    <!-- Ask AI -->
+    <string name="ask_ai_back_home">Accueil</string>
+    <string name="ask_ai_input_placeholder">Posez une question sur les films, séries ou sports…</string>
+    <string name="ask_ai_input_hint">Appuyez sur OK pour écrire · Sélectionnez le micro pour parler</string>
+    <string name="ask_ai_mic">Dites votre question</string>
+    <string name="ask_ai_send">Demander</string>
+    <string name="ask_ai_you">Vous</string>
+    <string name="ask_ai_welcome_title">Qu’aimeriez-vous regarder ?</string>
+    <string name="ask_ai_welcome_body">Posez votre question avec vos propres mots. Ask AI ne propose que ce qui se trouve dans votre bibliothèque <xliff:g id="app_name">%1$s</xliff:g>.</string>
+    <string name="ask_ai_example_action">Trouve-moi un film d’action avec une belle histoire</string>
+    <string name="ask_ai_example_new">Quoi de neuf cette semaine ?</string>
+    <string name="ask_ai_example_subscription">Quand mon abonnement expire-t-il ?</string>
+    <string name="ask_ai_example_funny">Quelque chose de drôle pour ce soir</string>
+    <string name="ask_ai_example_quoted">« <xliff:g id="question">%1$s</xliff:g> »</string>
+    <string name="ask_ai_card_meta"><xliff:g id="year">%1$s</xliff:g> · <xliff:g id="type">%2$s</xliff:g></string>
+    <string name="ask_ai_card_a11y"><xliff:g id="title">%1$s</xliff:g>, <xliff:g id="details">%2$s</xliff:g>, <xliff:g id="status">%3$s</xliff:g></string>
+    <string name="ask_ai_sub_note"><xliff:g id="status">%1$s</xliff:g> <xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="ask_ai_more_like_turn">Dans le même genre que <xliff:g id="title">%1$s</xliff:g></string>
+    <string name="ask_ai_thinking">Recherche dans votre bibliothèque…</string>
+    <string name="ask_ai_watch_now">Regarder</string>
+    <string name="ask_ai_open_series">Épisodes</string>
+    <string name="ask_ai_more_like_this">Dans le même genre</string>
+    <string name="ask_ai_available">Disponible</string>
+    <string name="ask_ai_card_added">Ajouté <xliff:g id="when">%1$s</xliff:g></string>
+    <string name="ask_ai_card_updated">Nouveau ou mis à jour <xliff:g id="when">%1$s</xliff:g></string>
+    <string name="ask_ai_card_channel">Chaîne en direct</string>
+    <string name="ask_ai_card_movie">Film</string>
+    <string name="ask_ai_card_series">Série</string>
+    <string name="ask_ai_title_matches">Voici ce que j’ai trouvé pour « <xliff:g id="query">%1$s</xliff:g> ».</string>
+    <string name="ask_ai_recent_today">Ajouté à votre bibliothèque aujourd’hui :</string>
+    <string name="ask_ai_recent_week">Ajouté à votre bibliothèque ces 7 derniers jours :</string>
+    <string name="ask_ai_recent_month">Ajouté à votre bibliothèque ces 30 derniers jours :</string>
+    <string name="ask_ai_recent_note">Les dates indiquent quand un titre est arrivé dans votre bibliothèque, pas sa date de sortie.</string>
+    <string name="ask_ai_nothing_found">Je n’ai rien trouvé dans votre bibliothèque. Essayez d’autres mots ou utilisez Rechercher.</string>
+    <string name="ask_ai_nothing_recent">Rien de nouveau n’a été ajouté à votre bibliothèque pendant cette période.</string>
+    <string name="ask_ai_channels">Ces chaînes sont dans votre liste :</string>
+    <string name="ask_ai_live_guide">Le Guide TV montre ce qui passe en ce moment sur vos chaînes.</string>
+    <string name="ask_ai_open_guide">Ouvrir le Guide TV</string>
+    <string name="ask_ai_sports">Les matchs en direct, les scores et les chaînes qui les diffusent se trouvent dans Sports.</string>
+    <string name="ask_ai_open_sports">Ouvrir Sports</string>
+    <string name="ask_ai_open_search">Rechercher</string>
+    <string name="ask_ai_support_soon">Je n’ai pas trouvé de solution dans nos articles d’aide. Veuillez contacter l’assistance de votre fournisseur.</string>
+    <string name="ask_ai_support_off">Je ne peux pas encore vous aider ici pour les problèmes d’application ou de lecture. Veuillez contacter l’assistance de votre fournisseur.</string>
+    <string name="ask_ai_support_off_more">Vous pouvez toujours me demander des films, des séries, des chaînes en direct, du sport ou la fin de votre abonnement.</string>
+    <string name="ask_ai_support_no_article">Je n’ai pas trouvé de solution dans nos articles d’aide.</string>
+    <string name="ask_ai_support_steps">Essayez ces étapes</string>
+    <string name="ask_ai_support_contact">Toujours un problème ? Contactez %1$s :</string>
+    <string name="ask_ai_contact_phone">Téléphone ou SMS : %1$s</string>
+    <string name="ask_ai_contact_whatsapp">WhatsApp : %1$s</string>
+    <string name="ask_ai_contact_email">E-mail : %1$s</string>
+    <string name="ask_ai_contact_telegram">Telegram : %1$s</string>
+    <string name="ask_ai_contact_website">Site web : %1$s</string>
+    <string name="ask_ai_thinking_long">Je cherche encore…</string>
+    <string name="ask_ai_unsupported_off_topic">Je peux vous aider pour les films, les séries, la TV en direct, le sport et votre abonnement.</string>
+    <string name="ask_ai_action_working">C’est parti…</string>
+    <string name="ask_ai_action_done">C’est fait.</string>
+    <string name="ask_ai_action_cancelled">D’accord, je ne le fais pas.</string>
+    <string name="ask_ai_action_not_allowed">Ce n’est pas disponible sur ce profil.</string>
+    <string name="ask_ai_action_needs_playback">Je peux le faire pendant une lecture. Lancez d’abord un film, une série ou une chaîne.</string>
+    <string name="ask_ai_action_unavailable">Je ne peux pas encore le faire d’ici. Utilisez la télécommande ou le menu.</string>
+    <string name="ask_ai_action_confirm">Voulez-vous que je le fasse ?</string>
+    <string name="ask_ai_action_confirm_multiscreen_clear">Retirer toutes les chaînes du Multi-écran ?</string>
+    <string name="ask_ai_action_yes">Oui</string>
+    <string name="ask_ai_action_no">Non</string>
+    <string name="ask_ai_unsupported_unclear">Désolé, je n’ai pas compris. Essayez un titre, un genre ou un acteur.</string>
+    <string name="ask_ai_unsupported_unsafe">Je ne peux pas vous aider pour cela.</string>
+    <string name="ask_ai_sub_title">Votre abonnement</string>
+    <string name="ask_ai_sub_expires">Votre abonnement <xliff:g id="playlist">%1$s</xliff:g> expire le <xliff:g id="date">%2$s</xliff:g> (<xliff:g id="days">%3$s</xliff:g>).</string>
+    <string name="ask_ai_sub_last_day">se termine aujourd’hui</string>
+    <string name="ask_ai_sub_no_end">Votre abonnement <xliff:g id="playlist">%1$s</xliff:g> n’a pas de date de fin.</string>
+    <string name="ask_ai_sub_verified">Vérifié auprès de votre fournisseur à l’instant.</string>
+    <string name="ask_ai_sub_last_confirmed">Actualisation impossible. Dernière confirmation : <xliff:g id="when">%1$s</xliff:g>.</string>
+    <string name="ask_ai_sub_not_refreshed">Actualisation impossible. Voici la dernière date confirmée par l’application.</string>
+    <string name="ask_ai_sub_reason_offline">L’appareil est hors ligne.</string>
+    <string name="ask_ai_sub_reason_unreachable">Votre fournisseur n’a pas répondu.</string>
+    <string name="ask_ai_sub_reason_unsupported">Ce type de liste ne peut pas être vérifié en direct.</string>
+    <string name="ask_ai_sub_no_date">Aucune date d’expiration n’a encore été confirmée pour <xliff:g id="playlist">%1$s</xliff:g>.</string>
+    <string name="ask_ai_sub_expired">Votre abonnement <xliff:g id="playlist">%1$s</xliff:g> a pris fin le <xliff:g id="date">%2$s</xliff:g>.</string>
+    <string name="ask_ai_sub_expired_no_date">Votre fournisseur indique que l’abonnement <xliff:g id="playlist">%1$s</xliff:g> a pris fin.</string>
+    <string name="ask_ai_sub_no_info"><xliff:g id="playlist">%1$s</xliff:g> n’indique pas de date d’expiration. Votre fournisseur peut vous dire quand il se termine.</string>
+    <string name="ask_ai_sub_no_playlist">Ajoutez d’abord une liste, puis reposez la question.</string>
+    <string name="ask_ai_sub_renew">Pour renouveler, contactez le fournisseur ou le revendeur qui vous a vendu l’abonnement. Ask AI ne peut ni renouveler ni facturer.</string>
+    <string name="ask_ai_unavailable_offline">Ask AI a besoin d’une connexion internet. Rechercher fonctionne toujours hors ligne.</string>
+    <string name="ask_ai_unavailable_no_playlist">Ask AI a besoin d’une liste avec des films, des séries ou des chaînes.</string>
+    <string name="ask_ai_unavailable_subscription_inactive">Ask AI a besoin d’un abonnement actif. Pour renouveler, contactez le fournisseur ou le revendeur qui vous l’a vendu.</string>
+    <string name="ask_ai_unavailable_service">Ask AI n’est pas disponible pour le moment. Rechercher et tout le reste fonctionnent normalement.</string>
+    <string name="ask_ai_error_busy">Ask AI est occupé. Réessayez dans un instant.</string>
+    <string name="ask_ai_error_limit">Vous avez atteint la limite Ask AI du jour. Elle se réinitialise demain.</string>
+    <string name="ask_ai_error_timeout">Cela a pris trop de temps. Réessayez.</string>
+    <string name="ask_ai_error_failed">Un problème est survenu. Réessayez.</string>
+    <string name="ask_ai_try_again">Réessayer</string>
+    <string name="ask_ai_voice_unavailable">La saisie vocale n’est pas disponible sur cet appareil. Appuyez sur OK dans le champ de question pour écrire.</string>
+    <string name="ask_ai_voice_prompt">Posez une question sur les films, séries ou sports</string>
+    <plurals name="ask_ai_picks">
+        <item quantity="one">Voici <xliff:g id="count">%d</xliff:g> suggestion de votre bibliothèque.</item>
+        <item quantity="many">Voici <xliff:g id="count">%d</xliff:g> suggestions de votre bibliothèque.</item>
+        <item quantity="other">Voici <xliff:g id="count">%d</xliff:g> suggestions de votre bibliothèque.</item>
+    </plurals>
+    <plurals name="ask_ai_action_confirm_sleep">
+        <item quantity="one">Arrêter la lecture dans %d minute ?</item>
+        <item quantity="many">Arrêter la lecture dans %d minutes ?</item>
+        <item quantity="other">Arrêter la lecture dans %d minutes ?</item>
+    </plurals>
+    <plurals name="ask_ai_sub_days_left">
+        <item quantity="one"><xliff:g id="count">%d</xliff:g> jour restant</item>
+        <item quantity="many"><xliff:g id="count">%d</xliff:g> jours restants</item>
+        <item quantity="other"><xliff:g id="count">%d</xliff:g> jours restants</item>
+    </plurals>
+    <plurals name="ask_ai_sub_connections">
+        <item quantity="one"><xliff:g id="count">%d</xliff:g> écran à la fois</item>
+        <item quantity="many"><xliff:g id="count">%d</xliff:g> écrans à la fois</item>
+        <item quantity="other"><xliff:g id="count">%d</xliff:g> écrans à la fois</item>
+    </plurals>
 </resources>
