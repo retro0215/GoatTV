@@ -121,12 +121,18 @@ internal object AskAiTitles {
     }
 
     /**
-     * Search order: match quality (exact, starts with, other); for "the new …" the most recent release next; then a live
-     * channel before titles (a short name like "ESPN" is usually the channel) and the shortest name.
+     * Search order: match quality (exact, starts with, other), then a live channel before titles (a short name like
+     * "ESPN" is usually the channel) and the shortest name. For "the new …" the most recent release comes first among
+     * the titles that are or start with the name ("the new Dune movie": Dune: Part Two 2024, then Dune 2021).
      */
     fun orderSearch(found: List<Pair<Int, AskAiCard>>, prefs: AskAiTitlePrefs): List<AskAiCard> {
-        var order = compareBy<Pair<Int, AskAiCard>> { it.first }
-        if (prefs.newest) order = order.thenByDescending { it.second.year ?: Int.MIN_VALUE }
+        var order = if (prefs.newest) {
+            compareBy<Pair<Int, AskAiCard>> { if (it.first <= 1) 0 else 1 }
+                .thenByDescending { it.second.year ?: Int.MIN_VALUE }
+                .thenBy { it.first }
+        } else {
+            compareBy { it.first }
+        }
         order = order.thenBy { if (it.second.type == AskAiMediaType.LIVE) -1 else it.second.type.ordinal }
             .thenBy { signature(withoutPrefix(it.second.title)).length }
         return found.sortedWith(order).map { it.second }

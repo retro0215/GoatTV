@@ -54,10 +54,18 @@ class AskAiTitlesTest {
 
     @Test
     fun theNewXListsTheMostRecentReleaseFirst() {
-        val found = listOf(0 to card("Dune", 1984), 0 to card("Dune", 2021), 1 to card("Dune: Part Two", 2024))
-        assertEquals(listOf(2021, 1984, 2024), AskAiTitles.orderSearch(found, AskAiTitlePrefs(newest = true)).map { it.year })
+        val found = listOf(
+            0 to card("Dune", 1984), 0 to card("Dune", 2021), 1 to card("Dune: Part Two", 2024), 1 to card("Dune World", 2021),
+            2 to card("Jodorowsky's Dune", 2025),
+        )
+        // Exact and starts-with matches newest first (exact first in a tie); weaker matches stay after them.
+        assertEquals(
+            listOf("Dune: Part Two", "Dune", "Dune World", "Dune", "Jodorowsky's Dune"),
+            AskAiTitles.orderSearch(found, AskAiTitlePrefs(newest = true)).map { it.title },
+        )
+        assertEquals(listOf(2024, 2021, 2021, 1984, 2025), AskAiTitles.orderSearch(found, AskAiTitlePrefs(newest = true)).map { it.year })
         // Without "new" the earlier order is kept (exact first, then the shorter name).
-        assertEquals(listOf(1984, 2021, 2024), AskAiTitles.orderSearch(found, AskAiTitlePrefs()).map { it.year })
+        assertEquals(listOf(1984, 2021, 2021, 2024, 2025), AskAiTitles.orderSearch(found, AskAiTitlePrefs()).map { it.year })
     }
 
     @Test
