@@ -165,4 +165,14 @@ class AskAiSessionTest {
             catalog.prefsSeen.filterIndexed { i, _ -> i % 2 == 1 },
         )
     }
+
+    @Test
+    fun cardsCarryTheVersionTheQuestionAskedFor() = runTest {
+        val dune = AskAiCard(key = "movie:1:d", type = AskAiMediaType.MOVIE, id = 1, title = "Dune", year = 2021)
+        val engine = FakeEngine(intent = AskAiIntent.TitleLookup("Dune", setOf(AskAiMediaType.MOVIE)))
+        val s = session(engine, FakeCatalog(library = listOf(dune)))
+        assertEquals(VersionWish.UHD, (s.ask("Dune in 4K", scope, true) as AskAiAnswer.TitleMatches).cards.single().wish)
+        assertEquals(VersionWish.DOLBY_VISION, (s.ask("Dune in Dolby Vision", scope, true) as AskAiAnswer.TitleMatches).cards.single().wish)
+        assertEquals(VersionWish.STANDARD, (s.ask("Dune", scope, true) as AskAiAnswer.TitleMatches).cards.single().wish)
+    }
 }

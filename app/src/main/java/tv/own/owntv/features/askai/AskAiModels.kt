@@ -63,7 +63,12 @@ data class AskAiCard(
     val addedIsUpdate: Boolean = false,
     /** Short reason from the ranking step, shown on the card. */
     val reason: String? = null,
+    /** Which version Watch now highlights when the title has several (the question asked for 4K / Dolby Vision). */
+    val wish: VersionWish = VersionWish.STANDARD,
 )
+
+/** The version a customer asked for: the standard 1080p one unless they said 4K or Dolby Vision. */
+enum class VersionWish { STANDARD, UHD, DOLBY_VISION }
 
 /** What the device found for an intent, before ranking. Refs are `c01`… in the order sent. */
 data class AskAiCandidates(val cards: List<AskAiCard>) {

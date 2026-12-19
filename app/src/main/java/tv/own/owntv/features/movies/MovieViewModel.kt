@@ -770,6 +770,20 @@ class MovieViewModel(
         }
     }
 
+    /**
+     * Ask AI's Watch now: the versions of [movieId] for the same version picker the details page uses (profile-scoped,
+     * only versions in this customer's playlists). Null for a film with one version or a failed or slow lookup — the
+     * card then plays as before. Shares no state with the details page.
+     */
+    suspend fun versionsFor(movieId: Long): tv.own.owntv.features.versions.VersionsUi? {
+        val movie = movieDao.getById(movieId) ?: return null
+        return kotlinx.coroutines.withTimeoutOrNull(VERSION_LOOKUP_TIMEOUT_MS) {
+            runCatching { buildVersions(movie) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "ask ai version lookup failed movieId=$movieId", it) }
+                .getOrNull()
+        }?.takeIf { it.hasChoice }
+    }
+
     private suspend fun buildVersions(movie: MovieEntity): tv.own.owntv.features.versions.VersionsUi {
         val found = versionRepository.movieVersions(movie)
         if (found.size < 2) return tv.own.owntv.features.versions.VersionsUi.single(movie.id)

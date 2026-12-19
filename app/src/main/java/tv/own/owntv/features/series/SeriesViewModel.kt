@@ -1045,7 +1045,20 @@ class SeriesViewModel(
         }
     }
 
-    private suspend fun buildSeriesVersions(show: SeriesEntity): tv.own.owntv.features.versions.VersionsUi {
+    /**
+     * Ask AI's Open series: the versions of [seriesId] for the version picker (profile-scoped). Null for one version or
+     * a failed or slow lookup. Leaves the open series page's own version state alone, and marks no version "current".
+     */
+    suspend fun versionsFor(seriesId: Long): tv.own.owntv.features.versions.VersionsUi? {
+        val show = seriesDao.getSeriesById(seriesId) ?: return null
+        return kotlinx.coroutines.withTimeoutOrNull(VERSION_LOOKUP_TIMEOUT_MS) {
+            runCatching { buildSeriesVersions(show, forAskAi = true) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; SafeLog.w(TAG, "ask ai series version lookup failed seriesId=$seriesId", it) }
+                .getOrNull()
+        }?.takeIf { it.hasChoice }
+    }
+
+    private suspend fun buildSeriesVersions(show: SeriesEntity, forAskAi: Boolean = false): tv.own.owntv.features.versions.VersionsUi {
         val found = versionRepository.seriesVersions(show)
         if (found.size < 2) return tv.own.owntv.features.versions.VersionsUi.single(show.id)
         val pid = currentProfileId()
@@ -1056,12 +1069,12 @@ class SeriesViewModel(
         val options = found.map { v ->
             tv.own.owntv.features.versions.VersionOptions.option(
                 version = v, playlistName = names[v.row.sourceId], caps = caps, startsOnExo = onExo,
-                isFavorite = v.row.id in favorites, isCurrent = v.row.id == show.id,
+                isFavorite = v.row.id in favorites, isCurrent = !forAskAi && v.row.id == show.id,
             )
         }
         val titleKey = tv.own.owntv.features.versions.VersionOptions.titleKey(found)
         val remembered = pid?.let { settings.versionChoice(it, titleKey, series = true) }
-        foundVersions = found
+        if (!forAskAi) foundVersions = found
         return tv.own.owntv.features.versions.VersionsUi(
             itemId = show.id, ready = true, titleKey = titleKey, options = options,
             initialIndex = tv.own.owntv.features.versions.VersionChoice.initialIndex(options, remembered),

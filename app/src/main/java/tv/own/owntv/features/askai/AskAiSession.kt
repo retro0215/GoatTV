@@ -36,7 +36,8 @@ class AskAiSession(
     private suspend fun fastPath(text: String): AskAiAnswer? {
         val sig = AskAiTitles.signature(text)
         if (sig.length < 3) return null
-        val exact = catalog.search(text, emptySet(), FAST_PATH_ROWS, AskAiTitlePrefs.from(text)).filter { AskAiTitles.signature(it.title) == sig }
+        val prefs = AskAiTitlePrefs.from(text)
+        val exact = catalog.search(text, emptySet(), FAST_PATH_ROWS, prefs).filter { AskAiTitles.signature(it.title) == sig }.wished(prefs)
         return if (exact.isEmpty()) null else AskAiAnswer.TitleMatches(text, exact.take(AskAiEngine.MAX_PICKS))
     }
 
@@ -45,7 +46,7 @@ class AskAiSession(
             // The question decides the copy and the order ("the new Dune movie", "Dune in 4K"); the assistant's query
             // is only the title.
             val prefs = AskAiTitlePrefs.from(question)
-            val cards = catalog.search(intent.query, intent.mediaTypes, AskAiEngine.MAX_PICKS, prefs)
+            val cards = catalog.search(intent.query, intent.mediaTypes, AskAiEngine.MAX_PICKS, prefs).wished(prefs)
             if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.TitleMatches(intent.query, cards)
         }
         is AskAiIntent.Channel -> {
@@ -95,7 +96,7 @@ class AskAiSession(
         exclude: AskAiCard?,
         prefs: AskAiTitlePrefs = AskAiTitlePrefs(),
     ): AskAiAnswer {
-        val found = catalog.findSuggested(suggested, types, AskAiEngine.MAX_CANDIDATES + 1, prefs)
+        val found = catalog.findSuggested(suggested, types, AskAiEngine.MAX_CANDIDATES + 1, prefs).wished(prefs)
             .filter { exclude == null || it.key != exclude.key }
             .take(AskAiEngine.MAX_CANDIDATES)
         if (found.isEmpty()) return AskAiAnswer.NothingFound()
@@ -109,6 +110,10 @@ class AskAiSession(
             .take(AskAiEngine.MAX_PICKS)
         return if (picks.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Picks(ranking.message?.take(MESSAGE_CHARS), picks)
     }
+
+    /** Cards carry the question's version wish to Watch now (the version picker's highlight). */
+    private fun List<AskAiCard>.wished(prefs: AskAiTitlePrefs): List<AskAiCard> =
+        if (prefs.wish == VersionWish.STANDARD) this else map { if (it.type == AskAiMediaType.LIVE) it else it.copy(wish = prefs.wish) }
 
     private companion object {
         const val FAST_PATH_ROWS = 12

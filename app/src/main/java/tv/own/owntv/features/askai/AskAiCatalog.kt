@@ -43,14 +43,28 @@ data class AskAiTitlePrefs(
     val want4k: Boolean = false,
     /** The question asks for the new / latest one: among equally good matches the most recent release comes first. */
     val newest: Boolean = false,
+    /** The question asks for Dolby Vision (a 4K picture format): the 4K copy for the card, the DV version highlighted. */
+    val wantDolbyVision: Boolean = false,
 ) {
+    /** Which version Watch now highlights in the version picker. */
+    val wish: VersionWish get() = when {
+        wantDolbyVision -> VersionWish.DOLBY_VISION
+        want4k -> VersionWish.UHD
+        else -> VersionWish.STANDARD
+    }
+
     companion object {
         private val UHD = Regex("""(?i)(?<![\p{L}\p{N}])(?:4k|uhd|ultra\s*hd|2160p?)(?![\p{L}\p{N}])""")
         private val NEWEST = Regex(
             """(?i)(?<!\p{L})(?:new|newest|newer|latest|recent|most\s+recent|nuev[oa]s?|nouveaux?|nouvelles?|derni[e\u00e8]re?s?|[u\u00fa]ltim[oa]s?|reciente|recentes?|novos?|novas?|neue[nrs]?|neueste[nrs]?)(?!\p{L})""",
         )
 
-        fun from(question: String) = AskAiTitlePrefs(want4k = UHD.containsMatchIn(question), newest = NEWEST.containsMatchIn(question))
+        private val DOLBY_VISION = Regex("""(?i)(?<![\p{L}\p{N}])(?:dolby\s*vision|vision\s*dolby|dv|dovi)(?![\p{L}\p{N}])""")
+
+        fun from(question: String): AskAiTitlePrefs {
+            val dv = DOLBY_VISION.containsMatchIn(question)
+            return AskAiTitlePrefs(want4k = dv || UHD.containsMatchIn(question), newest = NEWEST.containsMatchIn(question), wantDolbyVision = dv)
+        }
     }
 }
 

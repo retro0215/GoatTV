@@ -1062,6 +1062,7 @@
 2	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\0
 1	sql	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	$it*
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?i)(?<![\\p{L}\\p{N}])(?:4k|uhd|ultra\\s*hd|2160p?)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?i)(?<![\\p{L}\\p{N}])(?:dolby\\s*vision|vision\\s*dolby|dv|dovi)(?![\\p{L}\\p{N}])
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?i)(?<!\\p{L})(?:new|newest|newer|latest|recent|most\\s+recent|nuev[oa]s?|nouveaux?|nouvelles?|derni[e\\u00e8]re?s?|[u\\u00fa]ltim[oa]s?|reciente|recentes?|novos?|novas?|neue[nrs]?|neueste[nrs]?)(?!\\p{L})
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	AskAi
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\\s+
@@ -1324,6 +1325,7 @@
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	stream link failed: $cause
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	unknown
 2	empty	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	ask ai version lookup failed movieId=$movieId
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	default sort check failed; using playlist order
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	saveProgressNow progress save failed movieId=${ref.movie.id} profile=${ref.profileId}
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	version lookup failed movieId=${movie.id}
@@ -1371,6 +1373,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/search/SearchScreen.kt	m${m.id}
 1	technical	app/src/main/java/tv/own/owntv/features/search/SearchScreen.kt	s${ser.id}
 5	empty	app/src/main/java/tv/own/owntv/features/search/SearchViewModel.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	ask ai series version lookup failed seriesId=$seriesId
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	cached series info failed seriesId=${show.id}
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	default sort check failed; using playlist order
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	episode version lookup failed episodeId=${episode.id}

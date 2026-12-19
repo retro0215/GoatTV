@@ -804,6 +804,17 @@ fun OwnTVShell(
                       restoreTrendingSearchFocus = false
                       onSelectSection(MainSection.SEARCH)
                   },
+                  movieVersions = { id -> movieVm.versionsFor(id) },
+                  seriesVersions = { id -> seriesVm.versionsFor(id) },
+                  // As the details page: the choice is remembered for this profile and title, and the film starts
+                  // from its own progress (Settings -> Resume) through the one movie playback path.
+                  onPlayMovieVersion = { ui, option ->
+                      movieVm.chooseVersion(ui, option) { chosen, plan ->
+                          scope.launch {
+                              if (movieVm.playByIdAsync(chosen.id, plan.startPositionMs) && movieVm.opensInAppById(chosen.id)) openFullscreen(MainSection.MOVIES)
+                          }
+                      }
+                  },
               ),
               modifier = Modifier.fillMaxSize()
                   .onFocusChanged { shellHasFocus = it.hasFocus; if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }

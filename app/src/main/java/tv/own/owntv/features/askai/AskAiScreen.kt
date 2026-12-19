@@ -77,6 +77,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import tv.own.owntv.R
 import tv.own.owntv.ui.components.FocusableSurface
@@ -94,6 +95,15 @@ class AskAiActions(
     val onOpenSports: () -> Unit,
     val onOpenGuide: () -> Unit,
     val onOpenSearch: (String) -> Unit,
+    /**
+     * The title's versions for the app's version picker (only those in this customer's playlists), or null when it
+     * has one version: Watch now then plays (or opens) the card directly.
+     */
+    val movieVersions: suspend (Long) -> tv.own.owntv.features.versions.VersionsUi? = { null },
+    val seriesVersions: suspend (Long) -> tv.own.owntv.features.versions.VersionsUi? = { null },
+    /** The customer chose a film's version in the picker: play it the way the details page does. */
+    val onPlayMovieVersion: (tv.own.owntv.features.versions.VersionsUi, tv.own.owntv.features.versions.VersionOption) -> Unit =
+        { _, option -> onPlayMovie(option.itemId) },
 )
 
 private val PanelCorner = RoundedCornerShape(20.dp)
@@ -122,6 +132,32 @@ fun AskAiScreen(
 
     LaunchedEffect(Unit) { vm.onOpened() }
     BackHandler { vm.cancel(); actions.onBack() }
+
+    // Watch now on a title with several versions: the app's version picker, the standard one highlighted unless the
+    // question asked for 4K / Dolby Vision. One version: plays (or opens) directly, as before.
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var picker by remember { mutableStateOf<Pair<AskAiCard, tv.own.owntv.features.versions.VersionsUi>?>(null) }
+    var lookingUp by remember { mutableStateOf(false) }
+    val watch: (AskAiCard) -> Unit = { card ->
+        vm.onCardOpened(card) // focus comes back to this card from playback, the series page or the picker
+        if (card.type == AskAiMediaType.LIVE) {
+            primaryAction(card, actions)
+        } else if (!lookingUp) {
+            lookingUp = true
+            scope.launch {
+                try {
+                    val ui = if (card.type == AskAiMediaType.MOVIE) actions.movieVersions(card.id) else actions.seriesVersions(card.id)
+                    if (ui != null && ui.options.size > 1) {
+                        picker = card to ui.copy(initialIndex = AskAiVersions.initialIndex(ui.options, card.id, card.wish))
+                    } else {
+                        primaryAction(card, actions)
+                    }
+                } finally {
+                    lookingUp = false
+                }
+            }
+        }
+    }
 
     val submit: (String) -> Unit = { text ->
         if (text.isNotBlank()) {
@@ -164,8 +200,9 @@ fun AskAiScreen(
         if (!moved) runCatching { inputFocus.requestFocus() }
     }
 
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
             .padding(horizontal = 20.dp, vertical = 14.dp)
@@ -193,12 +230,25 @@ fun AskAiScreen(
                 onAsk = submit,
                 onRetry = vm::retry,
                 onMoreLikeThis = vm::moreLikeThis,
-                onOpened = vm::onCardOpened,
+                open = watch,
                 firstCardFocus = firstCardFocus,
                 primaryActionFocus = primaryActionFocus,
                 modifier = Modifier.weight(0.62f).fillMaxHeight(),
             )
         }
+    }
+    picker?.let { (card, ui) ->
+        tv.own.owntv.features.versions.VersionPicker(
+            options = ui.options,
+            initialIndex = ui.initialIndex,
+            returnFocusFor = { firstCardFocus },
+            onChoose = { option ->
+                picker = null
+                if (card.type == AskAiMediaType.MOVIE) actions.onPlayMovieVersion(ui, option) else actions.onOpenSeries(option.itemId)
+            },
+            onDismiss = { picker = null },
+        )
+    }
     }
 }
 
@@ -507,12 +557,11 @@ private fun ResultsPanel(
     onAsk: (String) -> Unit,
     onRetry: () -> Unit,
     onMoreLikeThis: (AskAiCard) -> Unit,
-    onOpened: (AskAiCard) -> Unit,
+    open: (AskAiCard) -> Unit,
     firstCardFocus: FocusRequester,
     primaryActionFocus: FocusRequester,
     modifier: Modifier,
 ) {
-    val open: (AskAiCard) -> Unit = { card -> onOpened(card); primaryAction(card, actions) }
     val focusKey = state.openedKey
     val colors = OwnTVTheme.colors
     Box(modifier.clip(PanelCorner).background(colors.surfaceContainerLow.copy(alpha = 0.6f)).padding(18.dp).focusGroup()) {
