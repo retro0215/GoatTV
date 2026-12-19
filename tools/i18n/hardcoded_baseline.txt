@@ -4554,7 +4554,6 @@
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_RATE_LIMITED: hit rate limit (429), set cooldown 60s: $msg
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_RATE_LIMITED: in cooldown for ${remainingSec}s
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_START: attempting anonymous sign-in
-7	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	SocialAuth
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	id
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	over_email_send_rate_limit
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	over_request_rate_limit

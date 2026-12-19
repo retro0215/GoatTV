@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import tv.own.owntv.core.diagnostics.SafeLog
 
 interface SocialAuthRepository {
@@ -27,7 +28,12 @@ interface SocialAuthRepository {
 class SupabaseSocialAuthRepository(
     private val clientProvider: () -> io.github.jan.supabase.SupabaseClient = { SupabaseClientProvider.client },
     private val signInBlock: suspend (io.github.jan.supabase.SupabaseClient) -> Unit = { it.auth.signInAnonymously() },
-    private val userProvider: (io.github.jan.supabase.SupabaseClient) -> UserInfo? = { it.auth.currentUserOrNull() }
+    private val userProvider: (io.github.jan.supabase.SupabaseClient) -> UserInfo? = { it.auth.currentUserOrNull() },
+    // The saved session is read from storage in the background after the client is created; until that
+    // finishes currentUserOrNull() is null, which would replace the saved anonymous user with a new one.
+    private val awaitSessionLoad: suspend (io.github.jan.supabase.SupabaseClient) -> Unit = {
+        withTimeoutOrNull(SESSION_LOAD_TIMEOUT_MS) { it.auth.awaitInitialization() }
+    },
 ) : SocialAuthRepository {
     private val client: io.github.jan.supabase.SupabaseClient by lazy { clientProvider() }
     private val authMutex = Mutex()
@@ -69,6 +75,7 @@ class SupabaseSocialAuthRepository(
         if (tv.own.owntv.core.isolation.IsolatedTestBuild.active) {
             return Result.failure(IllegalStateException(tv.own.owntv.core.isolation.IsolatedTestBuild.REFUSED))
         }
+        awaitStoredSession()
         val existing = userProvider(client)
         if (existing != null) {
             Log.d("SocialAuth", "ROOM_AUTH_REUSE: existing session valid") // SEC-004: no user id
@@ -116,11 +123,22 @@ class SupabaseSocialAuthRepository(
     }
 
     override suspend fun currentUserId(): String? {
+        awaitStoredSession()
         return userProvider(client)?.id
     }
 
     override suspend fun isAnonymous(): Boolean {
+        awaitStoredSession()
         return userProvider(client)?.isAnonymous == true
+    }
+
+    private suspend fun awaitStoredSession() {
+        runCatching { awaitSessionLoad(client) }
+            .onFailure { SafeLog.w("SocialAuth", "ROOM_AUTH_SESSION_LOAD: wait failed (${it.javaClass.simpleName})") }
+    }
+
+    private companion object {
+        const val SESSION_LOAD_TIMEOUT_MS = 10_000L
     }
 
     override suspend fun signOutDeviceSession(): Result<Unit> {

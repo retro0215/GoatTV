@@ -2868,6 +2868,8 @@
 1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_READY: anonymous sign-in successful
 1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_REUSE: acquired lock, session already established
 1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_REUSE: existing session valid
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_SESSION_LOAD: wait failed (${it.javaClass.simpleName})
+8	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	SocialAuth
 1	log	app/src/main/java/tv/own/owntv/rooms/SupabaseRoomRepository.kt	Room Realtime subscription timeout
 1	log	app/src/main/java/tv/own/owntv/rooms/SupabaseRoomRepository.kt	TV_SOCIAL_REALTIME: subscribed=true
 1	log	app/src/main/java/tv/own/owntv/rooms/TvPairingService.kt	PAIRING_RT filter=id

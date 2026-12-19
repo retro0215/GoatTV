@@ -98,4 +98,56 @@ class SocialAuthRepositoryTest {
             assertEquals(1, signIns.get())
         }
     }
+
+    // 4.6.7: the Supabase client is no longer created at app start (the channel uploader was removed), so
+    // Rooms / Connect Phone are often the first to create it, while the saved session is still loading.
+    @Test
+    fun `saved session that loads after the client is created is reused, not replaced`() = runBlocking {
+        val signIns = AtomicInteger(0)
+        var currentUserState: UserInfo? = null // storage not loaded yet
+
+        val repo = SupabaseSocialAuthRepository(
+            clientProvider = { mockk(relaxed = true) },
+            signInBlock = { signIns.incrementAndGet() },
+            userProvider = { currentUserState },
+            awaitSessionLoad = {
+                kotlinx.coroutines.delay(50) // storage read finishing
+                currentUserState = dummyUser
+            },
+        )
+
+        val result = repo.ensureTvAuthenticated()
+        if (IsolatedTestBuild.active) {
+            assertRefused(result)
+        } else {
+            assertTrue(result.isSuccess)
+            assertSame(dummyUser, result.getOrNull())
+        }
+        assertEquals(0, signIns.get())
+    }
+
+    @Test
+    fun `failed session-load wait still signs in exactly once`() = runBlocking {
+        val signIns = AtomicInteger(0)
+        var currentUserState: UserInfo? = null
+
+        val repo = SupabaseSocialAuthRepository(
+            clientProvider = { mockk(relaxed = true) },
+            signInBlock = {
+                signIns.incrementAndGet()
+                currentUserState = dummyUser
+            },
+            userProvider = { currentUserState },
+            awaitSessionLoad = { throw IllegalStateException("storage unavailable") },
+        )
+
+        val result = repo.ensureTvAuthenticated()
+        if (IsolatedTestBuild.active) {
+            assertRefused(result)
+            assertEquals(0, signIns.get())
+        } else {
+            assertTrue(result.isSuccess)
+            assertEquals(1, signIns.get())
+        }
+    }
 }
