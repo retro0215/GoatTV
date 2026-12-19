@@ -63,7 +63,6 @@ class ReleaseLogPrivacyTest {
         "main/java/tv/own/owntv/rooms/SupabaseRoomRepository.kt",
         "main/java/tv/own/owntv/rooms/TvPairingService.kt",
         "main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt",
-        "main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt",
         "main/java/tv/own/owntv/core/promotions/HomePromotionRepository.kt",
     )
     private val pushFiles = listOf("goat", "allaccess", "fivestar", "supreme")

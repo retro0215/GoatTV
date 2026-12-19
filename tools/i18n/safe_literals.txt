@@ -351,9 +351,6 @@
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.id AS id, x.sourceId AS sourceId, x.categoryId AS categoryId, c.name AS categoryName,
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.providerLanguage AS providerLanguage, x.qualityRank AS qualityRank,
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.titleSignature AS titleSignature, x.parsedYear AS parsedYear,
-1	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Batch ${index + 1}/${batches.size} submitted for brand=$brandId type=$typeStr size=${batch.size} status=$code
-1	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Catalog upload skipped: ${tv.own.owntv.core.isolation.IsolatedTestBuild.REFUSED}
-6	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	ChannelCatalog
 4	empty	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	(unnamed)
 1	technical	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	.$extension

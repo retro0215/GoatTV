@@ -14,27 +14,6 @@
 1	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	2.0 Audio
 1	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	5.1 Audio
 1	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	7.1 Audio
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/channel-catalog-ingest
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Authorization
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Bearer $accessToken
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Catalog ingestion error code $code: $respBody
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	M3U
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Network error submitting catalog batch ${index + 1}: ${e.message}
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Rate limited (429). Stopping remaining batches for this sync.
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	STALKER
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Skipping unsupported source type: ${source.type}
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	X-OwnTV-Client
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	XTREAM
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	apikey
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	application/json; charset=utf-8
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	categoryName
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	channelName
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	channels
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	claimedBrand
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	epgChannelId
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	logoUrl
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	remoteId
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	sourceType
 2	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	\0
 1	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	Failed to save uploaded playlist
 1	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	Saved uploaded playlist (${file.length()} bytes) → ${file.name}
@@ -2291,7 +2270,6 @@
 1	app/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	OS
 1	app/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	·
 1	app/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	…
-1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	Channel catalog ingestion failed (best-effort): ${e.message}
 1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	ImportFinalizer
 1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	Metadata eviction: cache=$cache matches=$matches
 1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	categories

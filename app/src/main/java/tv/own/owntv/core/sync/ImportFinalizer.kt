@@ -3,9 +3,6 @@ package tv.own.owntv.core.sync
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tv.own.owntv.core.database.BulkInsertHelper
 import tv.own.owntv.core.database.OwnTVDatabase
@@ -13,7 +10,6 @@ import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.MovieDao
 import tv.own.owntv.core.database.dao.SeriesDao
 import tv.own.owntv.core.database.entity.SourceEntity
-import tv.own.owntv.core.channelcatalog.ChannelCatalogRepository
 import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Per-type counts after a playlist import, for the success breakdown. */
@@ -26,7 +22,6 @@ class ImportFinalizer(
     private val db: OwnTVDatabase,
     private val bulkInsertHelper: BulkInsertHelper,
     private val metadataDao: tv.own.owntv.core.database.dao.MetadataDao,
-    private val channelCatalogRepository: ChannelCatalogRepository,
 ) {
     suspend fun finalize(source: SourceEntity, deferIndexes: Boolean = false): SyncCounts {
         val counts = contentCounts(source.id)
@@ -39,14 +34,8 @@ class ImportFinalizer(
         if (!deferIndexes) {
             ensureContentIndexes()
         }
-        // Best-effort asynchronous channel catalog ingestion
-        CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
-            runCatching {
-                channelCatalogRepository.syncSourceCatalog(source)
-            }.onFailure { e ->
-                SafeLog.w(TAG, "Channel catalog ingestion failed (best-effort): ${e.message}", e)
-            }
-        }
+        // The live-channel catalog upload (channel-catalog-ingest) was removed in 4.6.7: nothing used the
+        // uploaded lists, and re-sending them after every sync overloaded the database (Dec 2026).
         return counts
     }
 
