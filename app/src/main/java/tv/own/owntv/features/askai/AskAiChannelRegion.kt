@@ -18,41 +18,30 @@ object AskAiChannelRegion {
     const val AFRICA = "AFRICA"
 
     /** The regions the customer can choose as their preferred one (Ask AI settings), US first (the default). */
-    val CHOICES = listOf("US", "CA", "UK", "AU", "IE", "MX", "ES", "FR", "DE", "IT", "BR")
+    val CHOICES = CHOICE_CODES.split(',')
+    private const val CHOICE_CODES = "US,CA,UK,AU,IE,MX,ES,FR,DE,IT,BR"
 
-    private val CATEGORY_WORDS: Map<String, String> = mapOf(
-        "usa" to "US", "us" to "US", "united states" to "US",
-        "uk" to "UK", "gb" to "UK", "united kingdom" to "UK", "england" to "UK", "scotland" to "UK",
-        "ca" to "CA", "canada" to "CA",
-        "au" to "AU", "australia" to "AU", "nz" to "NZ", "new zealand" to "NZ",
-        "ie" to "IE", "ireland" to "IE",
-        "ar" to ARABIC, "arabic" to ARABIC,
-        "mx" to "MX", "mexico" to "MX", "méxico" to "MX",
-        "es" to "ES", "españa" to "ES", "espana" to "ES", "spain" to "ES",
-        "fr" to "FR", "france" to "FR", "de" to "DE", "germany" to "DE", "deutschland" to "DE",
-        "it" to "IT", "italy" to "IT", "italia" to "IT", "pt" to "PT", "portugal" to "PT",
-        "nl" to "NL", "netherlands" to "NL", "be" to "BE", "belgium" to "BE", "at" to "AT", "austria" to "AT",
-        "ch" to "CH", "switzerland" to "CH", "pl" to "PL", "poland" to "PL", "se" to "SE", "sweden" to "SE",
-        "no" to "NO", "norway" to "NO", "dk" to "DK", "denmark" to "DK", "fi" to "FI", "finland" to "FI",
-        "br" to "BR", "brazil" to "BR", "brasil" to "BR", "argentina" to "AR", "chile" to "CL", "colombia" to "CO",
-        "peru" to "PE", "uruguay" to "UY", "paraguay" to "PY", "bolivia" to "BO", "ecuador" to "EC",
-        "caribbean" to "CARIB", "carib" to "CARIB", "india" to "IN", "pakistan" to "PK", "philippine" to "PH",
-        "turkey" to "TR", "greece" to "GR", "israel" to "IL", "japan" to "JP", "korea" to "KR", "china" to "CN",
-        "africa" to "AFRICA", "russia" to "RU", "ukraine" to "UA",
-    )
+    /** Category heads and name tags by region: "CODE=word,word;…" (lower case, as providers write them). */
+    private const val CATEGORY_TABLE =
+        "US=usa,us,united states;UK=uk,gb,united kingdom,england,scotland;CA=ca,canada;AU=au,australia;NZ=nz,new zealand;IE=ie,ireland;XA=ar,arabic;MX=mx,mexico,méxico;ES=es,españa,espana,spain;FR=fr,france;DE=de,germany,deutschland;IT=it,italy,italia;PT=pt,portugal;NL=nl,netherlands;BE=be,belgium;AT=at,austria;CH=ch,switzerland;PL=pl,poland;SE=se,sweden;NO=no,norway;DK=dk,denmark;FI=fi,finland;BR=br,brazil,brasil;AR=argentina;CL=chile;CO=colombia;PE=peru;UY=uruguay;PY=paraguay;BO=bolivia;EC=ecuador;CARIB=caribbean,carib;IN=india;PK=pakistan;PH=philippine;TR=turkey;GR=greece;IL=israel;JP=japan;KR=korea;CN=china;AFRICA=africa;RU=russia;UA=ukraine"
+
+    private val CATEGORY_WORDS: Map<String, String> = table(CATEGORY_TABLE)
+
+    private fun table(t: String): Map<String, String> = t.split(';').flatMap { entry ->
+        val code = entry.substringBefore('=')
+        entry.substringAfter('=').split(',').map { it to code }
+    }.toMap()
 
     /** Name tags: the two-letter ones, the three-letter ones providers use, and US services that only carry US channels. */
-    private val NAME_TAGS: Map<String, String> = CATEGORY_WORDS - setOf("ar", "de", "it", "no", "at", "be", "in") + mapOf(
-        "amazon us" to "US", "tubi" to "US", "xumo" to "US", "pluto" to "US", "peacock" to "US", "sling" to "US",
-        "roku" to "US", "nfl teams" to "US",
-        "bra" to "BR", "arg" to "AR", "chl" to "CL", "col" to "CO", "mex" to "MX", "per" to "PE", "uru" to "UY",
-        "de" to "DE", "it" to "IT", "ca" to "CA", "carib" to "CARIB",
-    )
+    private const val NAME_TAG_TABLE = "US=amazon us,tubi,xumo,pluto,peacock,sling,roku,nfl teams;BR=bra;AR=arg;CL=chl;CO=col;MX=mex;PE=per;UY=uru;DE=de;IT=it;CA=ca;CARIB=carib"
+    private const val NOT_NAME_TAGS = "ar,de,it,no,at,be,in"
+
+    /** Name tags: the two-letter ones, the three-letter ones providers use, and US services that only carry US channels. */
+    private val NAME_TAGS: Map<String, String> = CATEGORY_WORDS - NOT_NAME_TAGS.split(',').toSet() + table(NAME_TAG_TABLE)
 
     // "AR | Jonesboro | NBC 8 KAIT": a US local station (state | city | network).
     private val US_LOCAL = Regex("""^\s*[A-Z]{2}\s*\|\s*[^|]+\|\s*""")
     private val SPLIT = Regex("""\s*[|:]\s*""")
-    private val SMALL_CAPS = Regex("""[ᴀ-ᶿʰ-˿⁰-₟]+""")
 
     fun of(name: String, category: String?): String? = fromCategory(category) ?: fromName(name)
 
@@ -73,7 +62,9 @@ object AskAiChannelRegion {
         return null
     }
 
-    private fun clean(s: String) = SMALL_CAPS.replace(s, " ").trim()
+    /** Small-caps and superscript decoration ("ᴴᴰ ᴮʳᵃˢᶦˡᵉᶦʳᵃᵒ") becomes spaces. */
+    private fun clean(s: String) = s.map { ch -> if (ch.code in 0x1D00..0x1DBF || ch.code in 0x02B0..0x02FF || ch.code in 0x2070..0x209F) ' ' else ch }
+        .joinToString("").trim()
 
     // ---- the customer's question ----
 
@@ -83,22 +74,16 @@ object AskAiChannelRegion {
      */
     data class Asked(val region: String?, val name: String)
 
-    private val ASKED_WORDS: List<Pair<Regex, String>> = listOf(
-        "(?:usa|u\\.s\\.a?\\.?|united states|american|estados unidos|estadounidense|am[ée]ricaine?|[ée]tats[- ]unis)" to US,
-        "(?:uk|u\\.k\\.|british|britain|united kingdom|england|reino unido|brit[áa]nic[oa]|britannique|royaume[- ]uni)" to "UK",
-        "(?:canada|canadian|canadiense|canadienne?|canad[áa])" to "CA",
-        "(?:australia|australian|aussie|australien(?:ne)?|australiano|australie)" to "AU",
-        "(?:ireland|irish|irlanda|irland[ée]s|irlande|irlandaise?)" to "IE",
-        "(?:mexico|m[ée]xico|mexican|mexicano|mexicaine?|mexique)" to "MX",
-        "(?:spain|espa[ñn]a|espagne)" to "ES",
-        "(?:france|francia)" to "FR",
-        "(?:germany|alemania|allemagne|deutschland)" to "DE",
-        "(?:italy|italia|italie)" to "IT",
-        "(?:brazil|brasil|brazilian|br[ée]sil)" to "BR",
-        "(?:argentina|argentine|argentino)" to "AR",
-        "(?:new zealand|nueva zelanda|nouvelle[- ]z[ée]lande)" to "NZ",
-    ).map { (words, code) -> Regex("""(?i)(?<![\p{L}\p{N}])(?:from |de |del |d'|du |en )?(?:the )?$words(?![\p{L}\p{N}])""") to code }
+    /** Words for a country in a question, EN/ES/FR, by region: "CODE=regex alternatives;…". */
+    private const val ASKED_TABLE =
+        """US=usa|u\.s\.a?\.?|united states|american|estados unidos|estadounidense|am[ée]ricaine?|[ée]tats[- ]unis;UK=uk|u\.k\.|british|britain|united kingdom|england|reino unido|brit[áa]nic[oa]|britannique|royaume[- ]uni;CA=canada|canadian|canadiense|canadienne?|canad[áa];AU=australia|australian|aussie|australien(?:ne)?|australiano|australie;IE=ireland|irish|irlanda|irland[ée]s|irlande|irlandaise?;MX=mexico|m[ée]xico|mexican|mexicano|mexicaine?|mexique;ES=spain|espa[ñn]a|espagne;FR=france|francia;DE=germany|alemania|allemagne|deutschland;IT=italy|italia|italie;BR=brazil|brasil|brazilian|br[ée]sil;AR=argentina|argentine|argentino;NZ=new zealand|nueva zelanda|nouvelle[- ]z[ée]lande"""
 
+    private val ASKED_WORDS: List<Pair<Regex, String>> = ASKED_TABLE.split(';').map { entry ->
+        Regex(ASKED_BEFORE + "(?:" + entry.substringAfter('=') + ")" + ASKED_AFTER) to entry.substringBefore('=')
+    }
+
+    private const val ASKED_BEFORE = """(?i)(?<![\p{L}\p{N}])(?:from |de |del |d'|du |en )?(?:the )?"""
+    private const val ASKED_AFTER = """(?![\p{L}\p{N}])"""
     private val TAG_FIRST = Regex("""^(US|UK|CA|AU|IE|MX|NZ)\s*[:|]?\s+""")
     private val TAG_LAST = Regex("""\s+(US|UK|CA|AU|IE|MX|NZ)$""")
     private val SPACES = Regex("""\s+""")

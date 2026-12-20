@@ -397,4 +397,23 @@
     <string name="ask_ai_region_arabic">Árabe</string>
     <string name="ask_ai_region_caribbean">Caribe</string>
     <string name="ask_ai_region_africa">África</string>
+    <string name="ask_ai_prefs_chip">Preferencias</string>
+    <string name="ask_ai_prefs_title">Preferencias de Ask AI</string>
+    <string name="ask_ai_prefs_body">Solo para este perfil. Se guardan en este televisor.</string>
+    <string name="ask_ai_prefs_personal">Recomendaciones personales</string>
+    <string name="ask_ai_prefs_personal_body">Las recomendaciones usan lo que vio este perfil, sus favoritos y lo que le dijiste a Ask AI. Lo que ves se queda en este televisor.</string>
+    <string name="ask_ai_prefs_on">Activadas</string>
+    <string name="ask_ai_prefs_off">Desactivadas</string>
+    <string name="ask_ai_prefs_reset">Olvidar lo que aprendió Ask AI</string>
+    <string name="ask_ai_prefs_reset_done">Olvidado. Ask AI empieza de cero para este perfil.</string>
+    <string name="ask_ai_prefs_region">Canales de</string>
+    <string name="ask_ai_prefs_region_body">Cuando pides un canal, primero aparecen los de este país. Di otro país para ver sus canales, por ejemplo “ESPN de México”.</string>
+    <string name="ask_ai_prefs_region_any">Sin preferencia</string>
+    <string name="ask_ai_pick_seen">Ya lo vi</string>
+    <string name="ask_ai_pick_not_for_me">No es para mí</string>
+    <string name="ask_ai_why_your_genre">Como lo que sueles ver</string>
+    <string name="ask_ai_why_new_to_app">Nuevo en la app</string>
+    <string name="ask_ai_why_new_release">Estreno reciente</string>
+    <string name="ask_ai_why_well_known">Una opción popular</string>
+    <string name="ask_ai_why_matches">Coincide con lo que pediste</string>
 </resources>

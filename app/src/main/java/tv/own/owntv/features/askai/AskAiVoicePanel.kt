@@ -173,12 +173,12 @@ internal fun AskAiVoicePanel(
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = OwnTVTheme.colors.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable
-private fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = OwnTVTheme.colors
     FocusableSurface(
         onClick = onClick,

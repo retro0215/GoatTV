@@ -106,6 +106,7 @@ class AskAiViewModel(
     fun onOpened() {
         if (_state.value.status is AskAiStatus.Thinking) return
         viewModelScope.launch { refreshVoiceAllowed() }
+        viewModelScope.launch { refreshPrefs() }
         viewModelScope.launch {
             val problem = availabilityProblem()
             _state.value = _state.value.copy(
@@ -186,6 +187,8 @@ class AskAiViewModel(
 
     fun reset() {
         job?.cancel()
+        session.forgetConversation()
+        viewModelScope.launch { refreshPrefs() }
         // Voice choices and the brand switch are not part of the conversation: they survive a profile change.
         _state.value = AskAiUiState(voice = _state.value.voice, answerSeq = _state.value.answerSeq)
     }
@@ -219,6 +222,10 @@ class AskAiViewModel(
             }
             _state.value = _state.value.copy(status = status, answerSeq = _state.value.answerSeq + 1)
             SafeLog.i(TAG, "ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}")
+            // On-device picks (no second assistant call): how many and why, never which titles.
+            ((status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Picks)?.cards?.takeIf { c -> c.any { it.why != null } }?.let { c ->
+                SafeLog.i(TAG, "ask ai picks local n=${c.size} why=${c.mapNotNull { it.why?.name?.lowercase(java.util.Locale.ROOT) }.joinToString(",")}")
+            }
         }
     }
 
@@ -226,6 +233,44 @@ class AskAiViewModel(
         if (!isOnline()) return AskAiProblem.OFFLINE
         val scope = catalog.scope()
         return if (scope == null || !scope.hasAny) AskAiProblem.NO_PLAYLIST else null
+    }
+
+    private suspend fun refreshPrefs() {
+        val p = try { catalog.preferences() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        _state.value = _state.value.copy(prefs = p)
+    }
+
+    /** Ask AI settings of the active profile (Preferences panel). */
+    fun setChannelRegion(region: String?) = changePrefs { it.copy(region = region) }
+
+    fun setPersonalized(on: Boolean) = changePrefs { it.copy(personalized = on) }
+
+    fun resetLearned() {
+        viewModelScope.launch {
+            catalog.resetLearned()
+            SafeLog.i(TAG, "ask ai picks memory reset")
+        }
+    }
+
+    private fun changePrefs(change: (AskAiProfileSettings) -> AskAiProfileSettings) {
+        viewModelScope.launch {
+            catalog.updatePreferences(change)
+            refreshPrefs()
+            SafeLog.i(TAG, "ask ai prefs region=${_state.value.prefs?.region ?: "any"} personal=${_state.value.prefs?.personalized}")
+        }
+    }
+
+    /**
+     * "Seen it" / "Not for me" on a pick: remembered for this profile (when personal picks are on), and the card
+     * leaves the answer at once.
+     */
+    fun feedback(card: AskAiCard, kind: AskAiFeedback) {
+        viewModelScope.launch { catalog.feedback(card, kind) }
+        val answer = (_state.value.status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Picks ?: return
+        val updated = answer.copy(cards = answer.cards.filter { it.key != card.key })
+        val turns = _state.value.conversation.map { if (it.answer === answer) it.copy(answer = updated) else it }
+        _state.value = _state.value.copy(conversation = turns, cards = updated.cards, status = AskAiStatus.Answered(updated))
+        SafeLog.i(TAG, "ask ai pick feedback=${kind.name.lowercase(java.util.Locale.ROOT)} left=${updated.cards.size}")
     }
 
     private fun lastAnswerStatus(): AskAiStatus =

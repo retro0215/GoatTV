@@ -241,7 +241,7 @@ internal object AskAiWire {
             o.getString("query"), mediaTypes(o),
             year = o.optInt("year", 0).takeIf { it in AskAiTitlePrefs.YEARS },
         )
-        "discover" -> AskAiIntent.Discover(suggested(o), mediaTypes(o), strings(o, "genres"))
+        "discover" -> AskAiIntent.Discover(suggested(o), mediaTypes(o), strings(o, "genres"), year(o, "yearFrom"), year(o, "yearTo"))
         // "More like this" with a seed is started on the device; a question phrased that way searches by suggestions.
         "more_like_this" -> AskAiIntent.Discover(suggested(o), emptySet(), strings(o, "genres"))
         "recently_added" -> AskAiIntent.RecentlyAdded(enumOf(o.getString("window"), RecentWindow.WEEK), mediaTypes(o))
@@ -284,8 +284,8 @@ internal object AskAiWire {
             .put("genres", JSONArray(intent.genres))
             .put("people", JSONArray())
             .put("mood", JSONObject.NULL)
-            .put("yearFrom", JSONObject.NULL)
-            .put("yearTo", JSONObject.NULL)
+            .put("yearFrom", intent.yearFrom ?: JSONObject.NULL)
+            .put("yearTo", intent.yearTo ?: JSONObject.NULL)
             .put("suggestedTitles", suggestedJson(intent.suggestedTitles))
         is AskAiIntent.MoreLikeThis -> JSONObject()
             .put("kind", "more_like_this")
@@ -313,6 +313,10 @@ internal object AskAiWire {
 
     private fun mediaTypes(o: JSONObject): Set<AskAiMediaType> =
         strings(o, "mediaTypes").mapNotNull { m -> AskAiMediaType.entries.firstOrNull { it.name.equals(m, ignoreCase = true) } }.toSet()
+
+    /** A plausible release year, or null (absent, null or nonsense). */
+    private fun year(o: JSONObject, key: String): Int? =
+        if (o.isNull(key)) null else o.optInt(key, 0).takeIf { it in 1900..2100 }
 
     private fun suggested(o: JSONObject): List<SuggestedTitle> {
         val a = o.optJSONArray("suggestedTitles") ?: return emptyList()

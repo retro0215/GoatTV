@@ -96,6 +96,7 @@ val databaseModule = module {
     single { get<OwnTVDatabase>().categoryDao() }
     single { get<OwnTVDatabase>().channelDao() }
     single { get<OwnTVDatabase>().movieDao() }
+    single { get<OwnTVDatabase>().askAiRecommendDao() }
     single { get<OwnTVDatabase>().seriesDao() }
     single { tv.own.owntv.core.database.CatalogSearchPaging(get()) } // PERF-012
     single { get<OwnTVDatabase>().favoriteDao() }

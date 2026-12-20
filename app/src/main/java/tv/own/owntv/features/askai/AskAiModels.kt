@@ -32,6 +32,9 @@ sealed interface AskAiIntent {
         val suggestedTitles: List<SuggestedTitle>,
         val mediaTypes: Set<AskAiMediaType> = emptySet(),
         val genres: List<String> = emptyList(),
+        /** Release years the customer asked for ("movies from the 90s", "2026 movies"). */
+        val yearFrom: Int? = null,
+        val yearTo: Int? = null,
     ) : AskAiIntent
     data class MoreLikeThis(val seed: AskAiCard, val suggestedTitles: List<SuggestedTitle>) : AskAiIntent
     data class RecentlyAdded(val window: RecentWindow, val mediaTypes: Set<AskAiMediaType> = emptySet()) : AskAiIntent
@@ -74,7 +77,15 @@ data class AskAiCard(
     val region: String? = null,
     /** Live channels: the quality the provider advertises (4K, FHD, HD, SD), when it says. */
     val quality: String? = null,
-)
+    /** Movies and series picked on the device: why, said on the card instead of an assistant-written reason. */
+    val why: AskAiWhy? = null,
+) {
+    /** The title as picks are remembered (letters and digits, no provider tag): the same for every copy. */
+    val pickSignature: String get() = AskAiTitles.signature(AskAiTitles.withoutPrefix(title))
+}
+
+/** The customer's verdict on a pick, from its card. */
+enum class AskAiFeedback { SEEN, NOT_FOR_ME }
 
 /** The version a customer asked for: the standard 1080p one unless they said 4K or Dolby Vision. */
 enum class VersionWish { STANDARD, UHD, DOLBY_VISION }
@@ -229,4 +240,6 @@ data class AskAiUiState(
     val voice: AskAiVoiceUi = AskAiVoiceUi(),
     /** Counts finished questions, so each reply is spoken once. */
     val answerSeq: Long = 0,
+    /** The active profile's Ask AI settings (channel region, personal picks); null until read. */
+    val prefs: AskAiProfileSettings? = null,
 )

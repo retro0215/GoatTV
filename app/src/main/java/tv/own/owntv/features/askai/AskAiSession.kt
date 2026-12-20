@@ -27,6 +27,8 @@ class AskAiSession(
         val text = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
         // Over the player a plain command comes first: "pause" or "channel 205" must never open a title called that.
         if (place.playing) AskAiCommandRouter.parse(text)?.let { return action(it, scope, APP_CONTROL in engine.capabilities(), place) }
+        // "Something newer", "I've already seen that": answered on the device from the last picks, no assistant call.
+        followUp(text, scope)?.let { return it }
         fastPath(text)?.let { return it }
         AskAiLocalRouter.subscriptionTopic(text)?.let { return AskAiAnswer.Subscription(it, subscription.read(online)) }
         // Plain commands ("pause", "subtitles off", "abre deportes") never reach the assistant (roadmap: local first).
@@ -53,6 +55,7 @@ class AskAiSession(
 
     /** "More like this" on a card: the assistant proposes similar titles, the device keeps those it has. */
     suspend fun moreLikeThis(seed: AskAiCard, scope: AskAiScope): AskAiAnswer {
+        catalog.liked(seed)
         val proposal = engine.interpret("more like ${seed.title}", scope.isKids)
         val suggested = (proposal as? AskAiIntent.Discover)?.suggestedTitles.orEmpty()
         val intent = AskAiIntent.MoreLikeThis(seed, suggested)
@@ -137,6 +140,17 @@ class AskAiSession(
         val found = catalog.findSuggested(suggested, types, AskAiEngine.MAX_CANDIDATES + 1, prefs).wished(prefs)
             .filter { exclude == null || it.key != exclude.key }
             .take(AskAiEngine.MAX_CANDIDATES)
+        // On the device when the catalog can: the profile's taste and what it already saw, no second assistant call.
+        val asked = intent as? AskAiIntent.Discover
+        val wish = AskAiWish(
+            genres = AskAiGenres.canonical(asked?.genres.orEmpty()),
+            types = types,
+            yearFrom = asked?.yearFrom,
+            yearTo = asked?.yearTo,
+            like = exclude,
+        )
+        localPicks(wish, found, scope, setOfNotNull(exclude?.pickSignature))
+            ?.let { return it }
         if (found.isEmpty()) return AskAiAnswer.NothingFound()
         val candidates = AskAiCandidates(found)
         val ranking = engine.rank(intent, candidates, scope.isKids)
@@ -147,6 +161,65 @@ class AskAiSession(
             .mapNotNull { p -> byRef[p.ref]?.copy(reason = p.reason.take(REASON_CHARS).ifBlank { null }) }
             .take(AskAiEngine.MAX_PICKS)
         return if (picks.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Picks(ranking.message?.take(MESSAGE_CHARS), picks)
+    }
+
+    /** The last on-device picks of this conversation, for follow-ups ("something newer", "more"). */
+    private data class LastPicks(
+        val profileId: Long,
+        val wish: AskAiWish,
+        val suggested: List<AskAiCard>,
+        val picks: List<AskAiRecommender.Scored>,
+        /** Every title shown in this conversation: a follow-up never repeats one. */
+        val shown: Set<String>,
+    )
+
+    private var last: LastPicks? = null
+    private var asked = 0L
+
+    /** A new conversation (profile change, the screen reset): follow-ups start over. */
+    fun forgetConversation() {
+        last = null
+    }
+
+    private suspend fun localPicks(wish: AskAiWish, suggested: List<AskAiCard>, scope: AskAiScope, exclude: Set<String>): AskAiAnswer? {
+        val nowMs = now()
+        val seed = nowMs / 60_000 + (++asked) * 7_919
+        val pool = catalog.recommendationPool(wish, suggested, nowMs, seed) ?: return null
+        val before = last?.takeIf { it.profileId == scope.profileId }
+        val shown = before?.shown.orEmpty() + exclude
+        val nowYear = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneOffset.UTC).year
+        val picked = AskAiRecommender.rank(pool, wish, nowMs, nowYear, seed, AskAiEngine.MAX_PICKS, shown)
+        if (picked.isEmpty()) return AskAiAnswer.NothingFound()
+        val cards = AskAiRecommender.cards(picked)
+        catalog.rememberShown(cards, nowMs)
+        last = LastPicks(scope.profileId, wish, suggested, picked, shown + cards.map { it.pickSignature })
+        return AskAiAnswer.Picks(null, cards)
+    }
+
+    private suspend fun followUp(text: String, scope: AskAiScope): AskAiAnswer? {
+        val prev = last?.takeIf { it.profileId == scope.profileId } ?: return null
+        val kind = AskAiFollowUp.parse(text) ?: return null
+        val nowYear = java.time.Instant.ofEpochMilli(now()).atZone(java.time.ZoneOffset.UTC).year
+        val years = prev.picks.mapNotNull { it.candidate.card.year }.sorted()
+        val middle = years.getOrNull(years.size / 2)
+        val pickGenres = prev.picks.mapNotNull { it.candidate.genres.firstOrNull() }.toSet()
+        val wish = when (kind) {
+            AskAiFollowUp.NEWER -> prev.wish.copy(
+                yearFrom = maxOf(prev.wish.yearFrom ?: 0, (middle ?: (nowYear - 10)) + 1).coerceAtMost(nowYear - 1),
+                yearTo = null,
+            )
+            AskAiFollowUp.OLDER -> prev.wish.copy(yearTo = (middle ?: nowYear) - 1, yearFrom = null)
+            AskAiFollowUp.DIFFERENT -> AskAiWish(types = prev.wish.types, avoidGenres = prev.wish.genres.ifEmpty { pickGenres })
+            AskAiFollowUp.MORE, AskAiFollowUp.SEEN_FIRST, AskAiFollowUp.SEEN_ALL -> prev.wish
+        }
+        when (kind) {
+            AskAiFollowUp.SEEN_FIRST -> prev.picks.firstOrNull()?.let { catalog.feedback(it.candidate.card, AskAiFeedback.SEEN) }
+            AskAiFollowUp.SEEN_ALL -> prev.picks.forEach { catalog.feedback(it.candidate.card, AskAiFeedback.SEEN) }
+            else -> Unit
+        }
+        // A different kind of title is not one of the assistant's suggestions for the last question.
+        val suggested = if (kind == AskAiFollowUp.DIFFERENT) emptyList() else prev.suggested
+        return localPicks(wish, suggested, scope, emptySet())
     }
 
     /** Cards carry the question's version wish to Watch now (the version picker's highlight). */

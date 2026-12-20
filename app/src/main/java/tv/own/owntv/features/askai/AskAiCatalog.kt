@@ -2,9 +2,11 @@ package tv.own.owntv.features.askai
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlin.math.max
 import tv.own.owntv.core.catalog.ProviderCatalogMetadataParser
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
+import tv.own.owntv.core.database.dao.AskAiRecommendDao
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.MovieDao
@@ -105,6 +107,27 @@ interface AskAiCatalog {
     suspend fun searchChannels(query: String, limit: Int): List<AskAiCard> =
         search(query, setOf(AskAiMediaType.LIVE), limit)
 
+    /**
+     * Candidates for picks on the device (see [AskAiRecommender]): the assistant's suggestions this profile has, plus
+     * titles from the categories of the asked genres (newest additions and a [seed]ed sample), with this profile's
+     * taste from its own viewing. Null when the catalog cannot personalize (the assistant then ranks, as before).
+     */
+    suspend fun recommendationPool(wish: AskAiWish, suggested: List<AskAiCard>, nowMs: Long, seed: Long): AskAiPool? = null
+
+    /** Picks shown to the active profile, so they are not offered again and again (nothing is kept when it is off). */
+    suspend fun rememberShown(cards: List<AskAiCard>, nowMs: Long) = Unit
+
+    /** "Seen it" / "Not for me" on a pick, and "More like this" (a like). */
+    suspend fun feedback(card: AskAiCard, kind: AskAiFeedback) = Unit
+    suspend fun liked(card: AskAiCard) = Unit
+
+    /** The active profile's Ask AI settings, or null without a profile. */
+    suspend fun preferences(): AskAiProfileSettings? = null
+    suspend fun updatePreferences(change: (AskAiProfileSettings) -> AskAiProfileSettings) = Unit
+
+    /** Forget the active profile's shown picks, likes and dislikes (viewing history is the app's, and stays). */
+    suspend fun resetLearned() = Unit
+
     /** Titles added to the catalog within [window] (catalog-addition date, not release date). */
     suspend fun recentlyAdded(window: RecentWindow, types: Set<AskAiMediaType>, nowMs: Long, limit: Int): List<AskAiCard>
 }
@@ -204,6 +227,9 @@ class RoomAskAiCatalog(
     private val channelDao: ChannelDao,
     private val customize: CustomizationStore,
     private val profiles: AskAiProfileStore = InMemoryAskAiProfileStore(),
+    /** Null: no on-device picks (the assistant ranks). */
+    private val recommendDao: AskAiRecommendDao? = null,
+    private val uiLanguage: () -> String = { java.util.Locale.getDefault().language },
 ) : AskAiCatalog {
 
     private val rulesReader = HomeContentRulesReader(customize, profileDao, categoryDao, sourceDao)
@@ -423,6 +449,178 @@ class RoomAskAiCatalog(
     }
 
     /** One card per title among recent additions (newest first): its standard copy, as for any other answer. */
+    // ---------------------------------------------------------------- on-device picks
+
+    private data class Cat(val id: Long, val info: AskAiGenres.CategoryInfo)
+
+    private suspend fun cats(c: Ctx, type: MediaType): List<Cat> {
+        val ids = if (type == MediaType.MOVIE) c.movieIds else c.seriesIds
+        if (ids.isEmpty()) return emptyList()
+        return categoryDao.observe(ids, type).first().map { Cat(it.id, AskAiGenres.ofCategory(it.name)) }.filterNot { it.info.adult }
+    }
+
+    override suspend fun recommendationPool(wish: AskAiWish, suggested: List<AskAiCard>, nowMs: Long, seed: Long): AskAiPool? {
+        val dao = recommendDao ?: return null
+        val c = ctx() ?: return null
+        return try {
+            val movieCats = cats(c, MediaType.MOVIE)
+            val seriesCats = cats(c, MediaType.SERIES)
+            val genreOf = (movieCats + seriesCats).associate { it.id to it.info }
+            val personalized = c.settings.personalized
+            val taste = if (personalized) taste(c, dao, genreOf) else AskAiTaste()
+            val languages = taste.languages + uiLanguage()
+            val nowYear = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneOffset.UTC).year
+            // The asked genres; an open question uses the profile's favourite genres, or a starter mix for a new profile.
+            val likeGenres = wish.like?.let { genresOf(it, dao) }.orEmpty()
+            val genres = wish.genres.ifEmpty { likeGenres }.ifEmpty {
+                taste.genres.entries.sortedByDescending { it.value }.map { it.key }.filter { it !in wish.avoidGenres }.take(3)
+                    .ifEmpty { AskAiGenres.STARTER.filter { it !in wish.avoidGenres } }.toSet()
+            }
+            val fromYear = wish.yearFrom ?: 1970
+            val toYear = wish.yearTo ?: (nowYear + 1)
+            val out = ArrayList<AskAiCandidate>()
+            fun candidate(card: AskAiCard, categoryId: Long?, providerLanguage: String?, source: AskAiPickSource, rank: Int? = null) {
+                val info = categoryId?.let { genreOf[it] }
+                val lang = (providerLanguage?.lowercase(java.util.Locale.ROOT) ?: info?.language)?.takeIf { it != "en" }
+                out += AskAiCandidate(card, card.pickSignature, info?.genres.orEmpty(), lang, source, rank)
+            }
+            suggested.forEachIndexed { i, card ->
+                val m = if (card.type == AskAiMediaType.MOVIE) dao.movies(listOf(card.id)).firstOrNull() else null
+                val sr = if (card.type == AskAiMediaType.SERIES) dao.series(listOf(card.id)).firstOrNull() else null
+                candidate(card, m?.categoryId ?: sr?.categoryId, m?.providerLanguage ?: sr?.providerLanguage, AskAiPickSource.SUGGESTED, i)
+            }
+            val wantMovies = wish.types.isEmpty() || AskAiMediaType.MOVIE in wish.types
+            val wantSeries = wish.types.isEmpty() || AskAiMediaType.SERIES in wish.types
+            fun inGenres(cs: List<Cat>) = cs.filter { cat -> cat.info.genres.any { it in genres } && cat.info.language.let { it == null || it in languages } }.map { it.id }
+            val movieGenreCats = inGenres(movieCats)
+            val seriesGenreCats = inGenres(seriesCats)
+            if (wantMovies && movieGenreCats.isNotEmpty()) {
+                dao.newestMovies(movieGenreCats, max(fromYear, nowYear - 3), toYear, POOL_NEWEST).keepMovies(c).forEach {
+                    candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_IN_GENRE)
+                }
+                dao.sampleMovies(movieGenreCats, max(fromYear, 1985), toYear, 6.0, 9.4, seedFor(seed), POOL_SAMPLE).keepMovies(c).forEach {
+                    candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.GENRE_SAMPLE)
+                }
+            }
+            if (wantSeries && seriesGenreCats.isNotEmpty()) {
+                dao.newestSeries(seriesGenreCats, max(fromYear, nowYear - 3), toYear, POOL_NEWEST / 2).keepSeries(c).forEach {
+                    candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_IN_GENRE)
+                }
+                dao.sampleSeries(seriesGenreCats, max(fromYear, 1985), toYear, 6.0, 9.4, seedFor(seed + 1), POOL_SAMPLE / 2).keepSeries(c).forEach {
+                    candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.GENRE_SAMPLE)
+                }
+            }
+            // "2026 Releases": new films the provider has not filed under a genre (offered when no genre was asked).
+            if (wantMovies && wish.genres.isEmpty()) {
+                val releases = movieCats.filter { it.info.releaseYear != null && it.info.releaseYear >= nowYear - 1 }.map { it.id }
+                if (releases.isNotEmpty()) dao.newestMovies(releases, fromYear, toYear, POOL_NEWEST / 2).keepMovies(c).forEach {
+                    candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_RELEASE)
+                }
+            }
+            AskAiPool(out, taste.copy(languages = languages), profiles.learned(c.profile), personalized)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SafeLog.w(TAG, "ask ai picks pool unavailable", e)
+            null
+        }
+    }
+
+    private fun List<MovieEntity>.keepMovies(c: Ctx) =
+        filter { c.rules.allowsMovieInDiscovery(it) }.let { rows -> AskAiTitles.preferredCopies(rows, { m -> m.titleSignature.ifBlank { AskAiTitles.signature(m.name) } }, { it.parsedYear ?: it.year }, { it.qualityRank }, false) }
+
+    private fun List<SeriesEntity>.keepSeries(c: Ctx) =
+        filter { c.rules.allowsSeriesInDiscovery(it) }.let { rows -> AskAiTitles.preferredCopies(rows, { s -> s.titleSignature.ifBlank { AskAiTitles.signature(s.name) } }, { it.parsedYear ?: it.year }, { it.qualityRank }, false) }
+
+    /** A multiplier for the seeded sample order: odd and away from zero, so every seed gives a different order. */
+    private fun seedFor(seed: Long): Long = (Math.floorMod(seed, 99_991L) * 2 + 1001)
+
+    /**
+     * The profile's taste from its own viewing on this device: genres of what it watched (recent first) and favourited,
+     * the languages it watches in, and what it already watched (not offered again as new).
+     */
+    private suspend fun taste(c: Ctx, dao: AskAiRecommendDao, genreOf: Map<Long, AskAiGenres.CategoryInfo>): AskAiTaste {
+        val rows = dao.watched(c.profileId, HISTORY_ROWS)
+        val movieIds = rows.filter { it.mediaType == MediaType.MOVIE.name }.map { it.itemId }
+        val seriesIds = rows.filter { it.mediaType != MediaType.MOVIE.name }.map { it.itemId }.distinct()
+        val favMovies = dao.favoriteIds(c.profileId, MediaType.MOVIE.name, FAVORITE_ROWS)
+        val favSeries = dao.favoriteIds(c.profileId, MediaType.SERIES.name, FAVORITE_ROWS)
+        val movies = dao.movies((movieIds + favMovies).distinct().take(MAX_IDS)).associateBy { it.id }
+        val series = dao.series((seriesIds + favSeries).distinct().take(MAX_IDS)).associateBy { it.id }
+        val weights = HashMap<String, Double>()
+        val languages = HashSet<String>()
+        val watched = HashSet<String>()
+        fun learn(categoryId: Long?, providerLanguage: String?, weight: Double) {
+            val info = categoryId?.let { genreOf[it] }
+            info?.genres?.forEach { g -> weights[g] = (weights[g] ?: 0.0) + weight }
+            (providerLanguage?.lowercase(java.util.Locale.ROOT) ?: info?.language)?.let { languages += it }
+        }
+        rows.forEachIndexed { i, r ->
+            val recency = 1.0 / (1.0 + i / 10.0)
+            if (r.mediaType == MediaType.MOVIE.name) movies[r.itemId]?.let { m ->
+                watched += c.card(m).pickSignature
+                learn(m.categoryId, m.providerLanguage, recency)
+            } else series[r.itemId]?.let { s ->
+                watched += c.card(s).pickSignature
+                learn(s.categoryId, s.providerLanguage, recency)
+            }
+        }
+        favMovies.mapNotNull { movies[it] }.forEach { learn(it.categoryId, it.providerLanguage, 2.0) }
+        favSeries.mapNotNull { series[it] }.forEach { learn(it.categoryId, it.providerLanguage, 2.0) }
+        val top = weights.values.maxOrNull() ?: 0.0
+        return AskAiTaste(
+            genres = if (top > 0) weights.mapValues { it.value / top } else emptyMap(),
+            languages = languages,
+            watched = watched,
+            favorites = (favMovies.mapNotNull { movies[it] }.map { c.card(it).pickSignature } + favSeries.mapNotNull { series[it] }.map { c.card(it).pickSignature }).toSet(),
+            historySize = rows.size,
+        )
+    }
+
+    override suspend fun rememberShown(cards: List<AskAiCard>, nowMs: Long) {
+        val c = ctx() ?: return
+        profiles.updateLearned(c.profile) { l -> l.copy(shown = cards.map { AskAiShownPick(it.pickSignature, nowMs) } + l.shown) }
+    }
+
+    override suspend fun feedback(card: AskAiCard, kind: AskAiFeedback) {
+        val c = ctx() ?: return
+        if (!c.settings.personalized) return
+        profiles.updateLearned(c.profile) { l ->
+            when (kind) {
+                AskAiFeedback.SEEN -> l.copy(seen = l.seen + card.pickSignature)
+                AskAiFeedback.NOT_FOR_ME -> l.copy(disliked = l.disliked + card.pickSignature)
+            }
+        }
+    }
+
+    private suspend fun genresOf(card: AskAiCard, dao: AskAiRecommendDao): Set<String> {
+        val categoryId = when (card.type) {
+            AskAiMediaType.MOVIE -> dao.movies(listOf(card.id)).firstOrNull()?.categoryId
+            AskAiMediaType.SERIES -> dao.series(listOf(card.id)).firstOrNull()?.categoryId
+            AskAiMediaType.LIVE -> null
+        }
+        return categoryId?.let { categoryDao.getById(it) }?.let { AskAiGenres.ofCategory(it.name).genres }.orEmpty()
+    }
+
+    override suspend fun liked(card: AskAiCard) {
+        val c = ctx() ?: return
+        if (!c.settings.personalized || card.type == AskAiMediaType.LIVE) return
+        val genres = recommendDao?.let { genresOf(card, it) }.orEmpty()
+        profiles.updateLearned(c.profile) { l -> l.copy(liked = l.liked + card.pickSignature, likedGenres = l.likedGenres + genres) }
+    }
+
+    override suspend fun preferences(): AskAiProfileSettings? = ctx()?.settings
+
+    override suspend fun updatePreferences(change: (AskAiProfileSettings) -> AskAiProfileSettings) {
+        val c = ctx() ?: return
+        profiles.updateSettings(c.profile, change)
+    }
+
+    override suspend fun resetLearned() {
+        val c = ctx() ?: return
+        profiles.resetLearned(c.profile)
+    }
+
     private fun <T> standardCopies(rows: List<T>, signature: (T) -> String, rank: (T) -> Int): List<T> =
         rows.groupBy(signature).values.map { g -> g.minWith(compareBy<T> { AskAiTitles.versionOrder(rank(it), want4k = false) }) }
 
@@ -457,6 +655,11 @@ class RoomAskAiCatalog(
         // Channel names repeat across countries and event slots ("ESPN+ 1" … "ESPN+ 400"): read enough to reach the
         // preferred region's copy, which the name order alone may put far down.
         const val LIVE_SEARCH_ROWS = 600
+        const val POOL_NEWEST = 60
+        const val POOL_SAMPLE = 80
+        const val HISTORY_ROWS = 200
+        const val FAVORITE_ROWS = 100
+        const val MAX_IDS = 400
         const val PAGE = 100
         const val MAX_SCAN = 2_000
         const val DAY_MS = 86_400_000L

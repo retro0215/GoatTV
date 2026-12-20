@@ -147,6 +147,8 @@ fun AskAiScreen(
     var swallowBackUp by remember { mutableStateOf(false) }
     var voicePanel by remember { mutableStateOf(false) }
     val voiceButtonFocus = remember { FocusRequester() }
+    var prefsPanel by remember { mutableStateOf(false) }
+    val prefsButtonFocus = remember { FocusRequester() }
     val appLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val spoken = spokenReply(state.status)
     LaunchedEffect(state.answerSeq) {
@@ -259,6 +261,9 @@ fun AskAiScreen(
             speaking = speaking,
             voiceFocus = voiceButtonFocus,
             onVoice = { speaker.stop(); voicePanel = true },
+            prefsAvailable = state.prefs != null,
+            prefsFocus = prefsButtonFocus,
+            onPrefs = { speaker.stop(); prefsPanel = true },
         )
         Spacer(Modifier.height(12.dp))
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -278,6 +283,7 @@ fun AskAiScreen(
                 onAsk = submit,
                 onRetry = vm::retry,
                 onMoreLikeThis = vm::moreLikeThis,
+                onFeedback = vm::feedback,
                 onConfirmAction = vm::confirmAction,
                 onActionRan = vm::actionRan,
                 open = watch,
@@ -286,6 +292,17 @@ fun AskAiScreen(
                 modifier = Modifier.weight(0.62f).fillMaxHeight(),
             )
         }
+    }
+    val prefs = state.prefs
+    if (prefsPanel && prefs != null) {
+        AskAiPrefsPanel(
+            prefs = prefs,
+            onRegion = vm::setChannelRegion,
+            onPersonalized = vm::setPersonalized,
+            onReset = vm::resetLearned,
+            returnFocus = prefsButtonFocus,
+            onDismiss = { prefsPanel = false },
+        )
     }
     if (voicePanel) {
         AskAiVoicePanel(
@@ -326,6 +343,9 @@ private fun Header(
     speaking: Boolean,
     voiceFocus: FocusRequester,
     onVoice: () -> Unit,
+    prefsAvailable: Boolean,
+    prefsFocus: FocusRequester,
+    onPrefs: () -> Unit,
 ) {
     val colors = OwnTVTheme.colors
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -352,6 +372,22 @@ private fun Header(
             }
         }
         Spacer(Modifier.weight(1f))
+        if (prefsAvailable) {
+            FocusableSurface(
+                onClick = onPrefs,
+                modifier = Modifier.focusRequester(prefsFocus),
+                shape = ChipCorner,
+                focusedContainerColor = colors.primaryContainer,
+                unfocusedContainerColor = colors.surfaceContainer.copy(alpha = 0.7f),
+            ) { focused ->
+                val fg = if (focused) colors.onPrimaryContainer else colors.onSurface
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OwnTVIcon(icon = OwnTVIcon.SETTINGS, tint = fg, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.ask_ai_prefs_chip), style = MaterialTheme.typography.labelLarge, color = fg, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+        }
         if (voice.allowed) {
             FocusableSurface(
                 onClick = onVoice,
@@ -658,6 +694,7 @@ private fun ResultsPanel(
     onAsk: (String) -> Unit,
     onRetry: () -> Unit,
     onMoreLikeThis: (AskAiCard) -> Unit,
+    onFeedback: (AskAiCard, AskAiFeedback) -> Unit,
     onConfirmAction: (Boolean) -> Unit,
     onActionRan: (Boolean) -> Unit,
     open: (AskAiCard) -> Unit,
@@ -701,7 +738,9 @@ private fun ResultsPanel(
                         Text(stringResource(R.string.ask_ai_recent_note), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                     }
-                    CardsAndActions(state.cards, open, onMoreLikeThis, firstCardFocus, focusKey, dimmed = false)
+                    // Picks made on the device take "Seen it" / "Not for me" (remembered for this profile).
+                    val feedback = if (a is AskAiAnswer.Picks && a.cards.any { it.why != null }) onFeedback else null
+                    CardsAndActions(state.cards, open, onMoreLikeThis, firstCardFocus, focusKey, dimmed = false, onFeedback = feedback)
                 }
             }
         }
@@ -820,6 +859,7 @@ private fun CardsAndActions(
     firstCardFocus: FocusRequester,
     focusKey: String?,
     dimmed: Boolean,
+    onFeedback: ((AskAiCard, AskAiFeedback) -> Unit)? = null,
 ) {
     // Back from playback or episodes: focus returns to the card that was opened.
     val start = cards.indexOfFirst { it.key == focusKey }.coerceAtLeast(0)
@@ -854,6 +894,10 @@ private fun CardsAndActions(
             )
             if (card.type != AskAiMediaType.LIVE) {
                 ActionButton(stringResource(R.string.ask_ai_more_like_this), primary = false, onClick = { onMoreLikeThis(card) }, modifier = upToCard)
+            }
+            if (onFeedback != null && card.type != AskAiMediaType.LIVE) {
+                ActionButton(stringResource(R.string.ask_ai_pick_seen), primary = false, onClick = { onFeedback(card, AskAiFeedback.SEEN) }, modifier = upToCard)
+                ActionButton(stringResource(R.string.ask_ai_pick_not_for_me), primary = false, onClick = { onFeedback(card, AskAiFeedback.NOT_FOR_ME) }, modifier = upToCard)
             }
         }
     }
@@ -953,6 +997,17 @@ internal fun cardMeta(card: AskAiCard): String {
 
 @Composable
 private fun cardStatus(card: AskAiCard): String {
+    card.why?.let { why ->
+        return stringResource(
+            when (why) {
+                AskAiWhy.YOUR_GENRE -> R.string.ask_ai_why_your_genre
+                AskAiWhy.NEW_TO_APP -> R.string.ask_ai_why_new_to_app
+                AskAiWhy.NEW_RELEASE -> R.string.ask_ai_why_new_release
+                AskAiWhy.WELL_KNOWN -> R.string.ask_ai_why_well_known
+                AskAiWhy.MATCHES -> R.string.ask_ai_why_matches
+            },
+        )
+    }
     val added = card.addedAt ?: return stringResource(R.string.ask_ai_available)
     val ageMs = System.currentTimeMillis() - added
     if (ageMs < 0 || ageMs > 31L * 86_400_000L) return stringResource(R.string.ask_ai_available)

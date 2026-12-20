@@ -109,6 +109,7 @@ val appModule = module {
             settings = get(), profileDao = get(), sourceDao = get(), categoryDao = get(), movieDao = get(),
             seriesDao = get(), channelDao = get(), customize = get(),
             profiles = get(),
+            recommendDao = get(),
         )
         val xtream = get<tv.own.owntv.core.parser.XtreamClient>()
         val subscription = tv.own.owntv.features.askai.RoomAskAiSubscriptionReader(

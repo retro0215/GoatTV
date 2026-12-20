@@ -403,6 +403,20 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	android.database.sqlite.SQLiteFullException
 1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	database log is not being reused: wal=${inUse / MB} MB, copied back ${cp.checkpointedFrames} of ${cp.logFrames} frames
 1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	storage low: ${free / MB} MB free
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	AND rating >= :minRating AND rating <= :maxRating ORDER BY (id * :seed) % 100003 LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	CASE WHEN h.mediaType = 'EPISODE' THEN (SELECT e.seriesId FROM episodes e WHERE e.id = h.itemId) ELSE h.itemId END AS itemId,
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	FROM watch_history h LEFT JOIN playback_progress p
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ON p.profileId = h.profileId AND p.mediaType = h.mediaType AND p.itemId = h.itemId
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ORDER BY addedAt DESC LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ORDER BY h.watchedAt DESC LIMIT :limit
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM movies WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM movies WHERE id IN (:ids)
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM series WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM series WHERE id IN (:ids)
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT h.mediaType AS mediaType,
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT itemId FROM favorites WHERE profileId = :profileId AND mediaType = :type ORDER BY addedAt DESC LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	WHERE h.profileId = :profileId AND h.mediaType IN ('MOVIE', 'SERIES', 'EPISODE')
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	h.watchedAt AS watchedAt, p.positionMs AS positionMs, p.durationMs AS durationMs
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	) LIMIT :limit OFFSET :offset
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	ORDER BY addedAt DESC, sortOrder DESC, id DESC
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	ORDER BY name ASC
@@ -1268,6 +1282,8 @@
 2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\\s+
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	^\\s*[\\p{Lu}0-9/+]{1,6}\\s*[:|]\\s*
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai catalog scope unavailable; failing closed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai picks pool unavailable
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	en
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${c.id}
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${m.id}
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${s.id}
@@ -1277,44 +1293,87 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:$sig
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:${s.sourceId}:${s.remoteId ?: "id${s.id}"}
 6	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\0
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:argentina|argentine|argentino)
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:australia|australian|aussie|australien(?:ne)?|australiano|australie)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:brazil|brasil|brazilian|br[ée]sil)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:canada|canadian|canadiense|canadienne?|canad[áa])
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:france|francia)
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:germany|alemania|allemagne|deutschland)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:ireland|irish|irlanda|irland[ée]s|irlande|irlandaise?)
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:italy|italia|italie)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:mexico|m[ée]xico|mexican|mexicano|mexicaine?|mexique)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:new zealand|nueva zelanda|nouvelle[- ]z[ée]lande)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:spain|espa[ñn]a|espagne)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:uk|u\\.k\\.|british|britain|united kingdom|england|reino unido|brit[áa]nic[oa]|britannique|royaume[- ]uni)
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:usa|u\\.s\\.a?\\.?|united states|american|estados unidos|estadounidense|am[ée]ricaine?|[ée]tats[- ]unis)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?![\\p{L}\\p{N}])
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:8K|4K|UHD|2160P)(?![\\p{L}\\p{N}])
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:8K|4K|UHD|2160P|FHD|1080P|HEVC|HD|720P|SD|HDR|ᴴᴰ|[0-9]\\.[0-9])(?![\\p{L}\\p{N}])
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:FHD|1080P|HEVC)(?![\\p{L}\\p{N}])
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:HD|720P|ᴴᴰ)(?![\\p{L}\\p{N}])
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:SD|LOW BANDWIDTH)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:from |de |del |d'|du |en )?(?:the )?
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	)
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	-
 2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	4K
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	: OFF AIR
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	@
-2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AFRICA
-3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AR
-2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AT
-4	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AU
-2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	BE
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	BO
-6	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	BR
-5	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CA
-4	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CARIB
-2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CH
-2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CL
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CN
-2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CO
-6	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	DE
-2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	DK
-1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	EC
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AFRICA
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CARIB
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	FHD
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	HD
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	NO EVENT
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	NO EVENTS
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	SD
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US,CA,UK,AU,IE,MX,ES,FR,DE,IT,BR
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US=amazon us,tubi,xumo,pluto,peacock,sling,roku,nfl teams;BR=bra;AR=arg;CL=chl;CO=col;MX=mex;PE=per;UY=uru;DE=de;IT=it;CA=ca;CARIB=carib
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US=usa,us,united states;UK=uk,gb,united kingdom,england,scotland;CA=ca,canada;AU=au,australia;NZ=nz,new zealand;IE=ie,ireland;XA=ar,arabic;MX=mx,mexico,méxico;ES=es,españa,espana,spain;FR=fr,france;DE=de,germany,deutschland;IT=it,italy,italia;PT=pt,portugal;NL=nl,netherlands;BE=be,belgium;AT=at,austria;CH=ch,switzerland;PL=pl,poland;SE=se,sweden;NO=no,norway;DK=dk,denmark;FI=fi,finland;BR=br,brazil,brasil;AR=argentina;CL=chile;CO=colombia;PE=peru;UY=uruguay;PY=paraguay;BO=bolivia;EC=ecuador;CARIB=caribbean,carib;IN=india;PK=pakistan;PH=philippine;TR=turkey;GR=greece;IL=israel;JP=japan;KR=korea;CN=china;AFRICA=africa;RU=russia;UA=ukraine
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US=usa|u\\.s\\.a?\\.?|united states|american|estados unidos|estadounidense|am[ée]ricaine?|[ée]tats[- ]unis;UK=uk|u\\.k\\.|british|britain|united kingdom|england|reino unido|brit[áa]nic[oa]|britannique|royaume[- ]uni;CA=canada|canadian|canadiense|canadienne?|canad[áa];AU=australia|australian|aussie|australien(?:ne)?|australiano|australie;IE=ireland|irish|irlanda|irland[ée]s|irlande|irlandaise?;MX=mexico|m[ée]xico|mexican|mexicano|mexicaine?|mexique;ES=spain|espa[ñn]a|espagne;FR=france|francia;DE=germany|alemania|allemagne|deutschland;IT=italy|italia|italie;BR=brazil|brasil|brazilian|br[ée]sil;AR=argentina|argentine|argentino;NZ=new zealand|nueva zelanda|nouvelle[- ]z[ée]lande
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	VS
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	XA
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\+\\s*\\d{1,3}\\s*:
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\s*[|:]\\s*
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\s+(US|UK|CA|AU|IE|MX|NZ)$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	^(US|UK|CA|AU|IE|MX|NZ)\\s*[:|]?\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	^\\s*[A-Z]{2}\\s*\\|\\s*[^|]+\\|\\s*
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	ar,de,it,no,at,be,in
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	|
+3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?!
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?i)(?<!
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?i)^(?:ok(?:ay)?|no|nah|hmm|actually|well|please|maybe|vale|bueno|pues|d'accord|bon|non)[\\s,]+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?i)^\\s*((?:19|20)\\d\\d)\\s+(?:releases?|movies|films|estrenos|sorties)\\b
+2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	)
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	18+,xxx,adult,adults only,porn
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	DIFFERENT=something different,something else,different,anything else,algo diferente,otra cosa,algo distinto,diferente,autre chose,quelque chose de différent,quelque chose d'autre,différent;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	MORE=more,show me more,more please,other options,other ones,more options,give me more,más,mas,más opciones,mas opciones,otras,otros,muéstrame más,encore,d'autres,plus d'options,autres;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	NEWER=something newer,newer,more recent,newer ones,anything newer,algo más nuevo,algo mas nuevo,más nuevo,mas nuevo,más reciente,mas reciente,más recientes,plus récent,plus recent,plus récents,quelque chose de plus récent;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	OLDER=something older,older,older ones,classics,algo más antiguo,más antiguo,mas antiguo,clásicos,plus ancien,plus anciens,des classiques;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	SEEN_ALL=i've seen those,i have seen those,seen those,seen them all,i've seen them,i have seen them,i've already seen those,i've already seen them,i already saw those,ya las vi,ya los vi,ya las he visto,ya los he visto,je les ai déjà vus,je les ai déjà vues,déjà vus tous;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	SEEN_FIRST=i've seen that,i have seen that,i've already seen that,i have already seen that,already seen that,already seen it,i've seen it,i already saw that,i already saw it,seen it,ya la vi,ya lo vi,ya la he visto,ya lo he visto,je l'ai déjà vu,je l'ai déjà vue,déjà vu celui-là
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	[\\p{L}\\p{N}+]
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	^[\\s,.!?¡¿]+|[\\s,.!?¡¿]+$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	^\\s*([A-Za-z]{2})\\s*[|:]
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	action
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	action=action,acción,accion;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	adventure=adventure,adventures,aventura,aventuras,aventure,aventures;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	animation=animation,animated,animación,animacion,anime,cartoons;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	comedy
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	comedy=comedy,comedies,comedia,comedias,comédie,comédies,comedie,funny,funnier,laugh,divertido,divertida,drôle,drole,humor,humour,sitcom;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	crime=crime,crimes,crimen,policial,policier;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	documentary=documentary,documentaries,docs,docuseries,documental,documentales,documentaire,documentaires;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	drama
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	drama=drama,dramas,drame,dramatique;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	family=family,familia,familiar,famille,familial;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	fantasy=fantasy,fantasía,fantasia,fantastique,fantasie;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	fr,es,it,pt,de,dk,nl,zh,ar,tr,pl,se,no,fi,ru,ja,ko,hi
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	hi=bollywood,hindi;ko=korean;ja=anime sub,anime dub,japanese;zh=chinese;es=spanish,latino;fr=french
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	history=history,historical,historia,histórica,histoire,historique;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	horror=horror,scary,scarier,terror,miedo,horreur,peur,frightening;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	kids=kids,children,child,cartoons,cartoon,infantil,niños,ninos,enfants,dibujos;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	music=music,musical,musicals,música,musique;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	mystery=mystery,mysteries,misterio,mystère,mystere;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	news=news,noticias,informations;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	reality=reality;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	romance=romance,romantic,romántica,romantica,romantique,love story;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	sci-fi=sci-fi,scifi,science fiction,ciencia ficción,ciencia ficcion,science-fiction;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	soap=soap,novela,telenovela;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	sports=sports,sport,deportes,wrestling,ufc,wwe
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	talk=talk,talk show;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	thriller
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	thriller=thriller,thrillers,suspense,suspenso;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	war=war,guerra,guerre;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	western=western,westerns,oeste;
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many (screens|devices|connections)|max(imum)? (screens|connections)|connections? (do|does|can) i)\\b
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many days|days (are |do i have |have i got )?left|days remaining)\\b
@@ -1327,6 +1386,9 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	c
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	unknown
 2	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiPlayerOverlay.kt	\0
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiPrefsPanel.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrefsPanel.kt	GB
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrefsPanel.kt	UK
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	AskAi
 2	compiler	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice audible mode=premium ms=${SystemClock.elapsedRealtime() - asked} cached=$cached
@@ -1336,6 +1398,27 @@
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice premium fallback reason=${why.name.lowercase(Locale.ROOT)}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice premium play failed
 1	file-path	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	askai-voice.wav
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$id-$createdAt
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$DISLIKED
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$DISLIKED_GENRES
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$LIKED
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$LIKED_GENRES
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$PERSONAL
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$REGION
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$SEEN
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$SHOWN
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	${clean(it.signature)}@${it.atMs}
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	,
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	any
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	ask_ai_profiles
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	disliked
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	disliked_genres
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	liked
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	liked_genres
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	personalized
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	region
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	seen
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	shown
 3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiScreen.kt	\0
 2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	\0
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	appControl
@@ -1482,10 +1565,16 @@
 2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	zh
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	zho
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	zxx
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	,
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	AskAi
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	answer
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	any
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai action=${updated.action.kind.wire} outcome=$outcome
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai pick feedback=${kind.name.lowercase(java.util.Locale.ROOT)} left=${updated.cards.size}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai picks local n=${c.size} why=${c.mapNotNull { it.why?.name?.lowercase(java.util.Locale.ROOT) }.joinToString(",")}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai picks memory reset
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai prefs region=${_state.value.prefs?.region ?: "any"} personal=${_state.value.prefs?.personalized}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai question failed
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai shortcut hold_ok=$on
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai voice mode=${mode.wire}
@@ -1697,8 +1786,8 @@
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	whatsapp
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	window
 5	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	year
-1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearFrom
-1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearTo
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearFrom
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearTo
 4	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	parent
 1	performance	app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt	Guide.scrollIntoView
