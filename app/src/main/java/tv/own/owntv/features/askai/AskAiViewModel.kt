@@ -93,6 +93,16 @@ class AskAiViewModel(
         }
     }
 
+    /**
+     * Ask AI opened over the player: every opening starts at Ready (an earlier "Done" must not close it again or
+     * run anything), while the conversation stays so a follow-up question still knows what came before.
+     */
+    fun onOverlayOpened() {
+        job?.cancel()
+        _state.value = _state.value.copy(status = AskAiStatus.Ready)
+        onOpened()
+    }
+
     /** Over the player (Phase 3) the in-player instance sets [AskAiPlace.PLAYER]; the Ask AI screen keeps SCREEN. */
     var place: AskAiPlace = AskAiPlace.SCREEN
 

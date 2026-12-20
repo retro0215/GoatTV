@@ -99,6 +99,19 @@ class AskAiViewModelTest {
     }
 
     @Test
+    fun reopeningOverThePlayerStartsAtReady_butKeepsTheConversation() = runTest(dispatcher) {
+        val vm = vm(FakeEngine(intent = AskAiIntent.Support(SupportArea.OTHER)))
+        advanceUntilIdle()
+        vm.ask("help me please now"); advanceUntilIdle()
+        assertTrue(vm.state.value.status is AskAiStatus.Answered)
+        val turns = vm.state.value.conversation
+        vm.onOverlayOpened(); advanceUntilIdle()
+        // An earlier answer (e.g. an action already Done) must not act again or close the new opening.
+        assertEquals(AskAiStatus.Ready, vm.state.value.status)
+        assertEquals(turns, vm.state.value.conversation)
+    }
+
+    @Test
     fun theConversationIsBounded() = runTest(dispatcher) {
         val vm = vm(FakeEngine(intent = AskAiIntent.Support(SupportArea.OTHER)))
         repeat(20) { vm.ask("question number $it here"); advanceUntilIdle() }

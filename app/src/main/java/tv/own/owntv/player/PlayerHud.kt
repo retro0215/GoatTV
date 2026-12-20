@@ -452,6 +452,8 @@ fun PlayerHud(
             // ---- Existing key handling (unchanged, but skip for digit KeyUp already consumed above) ----
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
+                // Ask AI over the video (Phase 3): the remote's search / voice key, when the TV hands it to apps.
+                onAskAi != null && (e.key == Key.Search || e.key == Key.VoiceAssist) -> { onAskAi(); true }
                 // Channel surfing: dedicated CH+/CH- and media prev/next keys always zap. D-pad Up/Down
                 // zap ONLY while the HUD is hidden (when it's visible, Up/Down navigate the controls) —
                 // this is the only way to change channels on remotes without CH keys (e.g. Fire TV).
@@ -461,8 +463,6 @@ fun PlayerHud(
                 // de facto TV convention (Live Channels, YouTube TV, Pluto TV). All of these keys move
                 // the same way; there is deliberately no split between CH+ and D-pad Up. Wrapping is
                 // intended: CH-/Down from the first channel lands on the last, and vice versa.
-                // Ask AI over the video (Phase 3): the remote's search / voice key, when the TV hands it to apps.
-                onAskAi != null && (e.key == Key.Search || e.key == Key.VoiceAssist) -> { onAskAi(); true }
                 canZap && (e.key == Key.ChannelUp || e.key == Key.MediaNext) -> { zap(1); true }
                 canZap && (e.key == Key.ChannelDown || e.key == Key.MediaPrevious) -> { zap(-1); true }
                 canZap && !controlsVisible && e.key == Key.DirectionUp -> { zap(1); true }

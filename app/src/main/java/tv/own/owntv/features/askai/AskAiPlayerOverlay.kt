@@ -133,7 +133,7 @@ fun AskAiPlayerOverlay(
     }
 
     LaunchedEffect(Unit) {
-        vm.onOpened()
+        vm.onOverlayOpened()
         delay(80)
         runCatching { panelFocus.requestFocus() }
         // Opening Ask AI is the customer's request to talk; the permission is asked once, from here, if needed.
