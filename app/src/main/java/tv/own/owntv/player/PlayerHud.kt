@@ -462,23 +462,29 @@ fun PlayerHud(
             // ---- Ask AI hold-OK shortcut (off unless the customer turned it on) ----
             val isCenter = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
             if (isCenter && askAiHoldOk && onAskAi != null) {
-                // Timed rather than counted: remotes and Android builds differ in how many repeats a held key sends.
+                // Android's own long press (the first repeat, flagged FLAG_LONG_PRESS after the system's long-press
+                // timeout), or a timer for remotes that send no repeats. Whichever comes first opens Ask AI once.
                 val repeat = e.nativeKeyEvent.repeatCount
+                val openAskAi = {
+                    holdTimer[0]?.cancel()
+                    holdTimer[0] = null
+                    if (!swallowCenterUp) {
+                        controlsVisible = false
+                        swallowCenterUp = true
+                        tv.own.owntv.features.versions.HeldConfirmKeyGuard.armNow()
+                        onAskAi()
+                    }
+                }
                 if (e.type == KeyEventType.KeyDown && repeat == 0) {
                     swallowCenterUp = false // a release the shell's guard swallowed never reached us
                     holdFromHidden = !controlsVisible
                     holdTimer[0]?.cancel()
-                    if (holdFromHidden) {
-                        holdTimer[0] = hudScope.launch {
-                            delay(HOLD_OK_MS)
-                            controlsVisible = false
-                            swallowCenterUp = true
-                            tv.own.owntv.features.versions.HeldConfirmKeyGuard.armNow()
-                            onAskAi()
-                        }
-                    }
+                    if (holdFromHidden) holdTimer[0] = hudScope.launch { delay(HOLD_OK_MS); openAskAi() }
                 }
-                if (e.type == KeyEventType.KeyDown && repeat > 0 && holdFromHidden) return@onPreviewKeyEvent true
+                if (e.type == KeyEventType.KeyDown && repeat > 0 && holdFromHidden) {
+                    if (e.nativeKeyEvent.isLongPress) openAskAi()
+                    return@onPreviewKeyEvent true
+                }
                 if (e.type == KeyEventType.KeyUp) {
                     holdTimer[0]?.cancel()
                     holdTimer[0] = null
@@ -818,5 +824,5 @@ fun PlayerHud(
     }
 }
 
-/** How long OK must stay held (controls hidden) before it opens Ask AI; a normal press is far shorter. */
+/** Fallback hold time for remotes that send no key repeats; most fire earlier on Android's long press (≈400–500 ms). */
 private const val HOLD_OK_MS = 700L
