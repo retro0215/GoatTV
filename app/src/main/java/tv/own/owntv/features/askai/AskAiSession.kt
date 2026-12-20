@@ -20,21 +20,33 @@ class AskAiSession(
     /** The app actions this screen can run (Ask AI 2.0 Phase 1: navigation only). */
     private val runnable: Set<AskAiActionKind> = AskAiActionCheck.SCREEN_ACTIONS,
 ) {
-    suspend fun ask(question: String, scope: AskAiScope, online: Boolean, context: List<AskAiContextTurn> = emptyList()): AskAiAnswer {
+    suspend fun ask(
+        question: String, scope: AskAiScope, online: Boolean, context: List<AskAiContextTurn> = emptyList(),
+        place: AskAiPlace = AskAiPlace.SCREEN,
+    ): AskAiAnswer {
         val text = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
+        // Over the player a plain command comes first: "pause" or "channel 205" must never open a title called that.
+        if (place.playing) AskAiCommandRouter.parse(text)?.let { return action(it, scope, APP_CONTROL in engine.capabilities(), place) }
         fastPath(text)?.let { return it }
         AskAiLocalRouter.subscriptionTopic(text)?.let { return AskAiAnswer.Subscription(it, subscription.read(online)) }
         // Plain commands ("pause", "subtitles off", "abre deportes") never reach the assistant (roadmap: local first).
-        AskAiCommandRouter.parse(text)?.let { return action(it, scope, APP_CONTROL in engine.capabilities()) }
-        return answer(engine.interpret(text, scope.isKids, context), scope, online, text)
+        AskAiCommandRouter.parse(text)?.let { return action(it, scope, APP_CONTROL in engine.capabilities(), place) }
+        return answer(engine.interpret(text, scope.isKids, context), scope, online, text, place)
     }
 
     /** The Ask AI 2.0 capabilities the brand has switched on (cached by the engine). */
     suspend fun capabilities(): Set<String> = engine.capabilities()
 
     /** Whether an action may run, from the brand's switch, the profile and the screen; the app runs READY ones. */
-    private fun action(a: AskAiAction, scope: AskAiScope, appControl: Boolean): AskAiAnswer =
-        AskAiAnswer.Action(a, AskAiActionCheck.decide(a, appControl, scope.isKids, runnable = runnable))
+    private suspend fun action(a: AskAiAction, scope: AskAiScope, appControl: Boolean, place: AskAiPlace = AskAiPlace.SCREEN): AskAiAnswer {
+        // A channel asked for by name is never tuned blind: the customer picks it from cards (no unexpected changes).
+        if (a.kind == AskAiActionKind.TUNE_CHANNEL && a.number == null && !a.target.isNullOrBlank()) {
+            val cards = catalog.search(a.target, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)
+            return if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Channels(cards)
+        }
+        val run = if (place.playing) place.runnable else runnable
+        return AskAiAnswer.Action(a, AskAiActionCheck.decide(a, appControl, scope.isKids, playing = place.playing, runnable = run))
+    }
 
     /** "More like this" on a card: the assistant proposes similar titles, the device keeps those it has. */
     suspend fun moreLikeThis(seed: AskAiCard, scope: AskAiScope): AskAiAnswer {
@@ -52,7 +64,9 @@ class AskAiSession(
         return if (exact.isEmpty()) null else AskAiAnswer.TitleMatches(text, exact.take(AskAiEngine.MAX_PICKS))
     }
 
-    internal suspend fun answer(intent: AskAiIntent, scope: AskAiScope, online: Boolean, question: String = ""): AskAiAnswer = when (intent) {
+    internal suspend fun answer(
+        intent: AskAiIntent, scope: AskAiScope, online: Boolean, question: String = "", place: AskAiPlace = AskAiPlace.SCREEN,
+    ): AskAiAnswer = when (intent) {
         is AskAiIntent.TitleLookup -> {
             // The question decides the copy and the order ("the new Dune movie", "Dune in 4K"); the assistant's query
             // is only the title.
@@ -85,7 +99,7 @@ class AskAiSession(
         is AskAiIntent.LiveNow -> liveNow(intent)
         is AskAiIntent.Support -> support(question, intent.area)
         is AskAiIntent.Unsupported -> AskAiAnswer.Unsupported(intent.reason)
-        is AskAiIntent.Action -> action(intent.action, scope, intent.available)
+        is AskAiIntent.Action -> action(intent.action, scope, intent.available, place)
     }
 
     /**
@@ -143,5 +157,13 @@ class AskAiSession(
         const val REASON_CHARS = 120
         const val MESSAGE_CHARS = 160
         const val SUPPORT_CHARS = 900
+    }
+}
+
+/** Where a question is asked: the Ask AI screen (nothing playing) or over the player (Phase 3), with what may run there. */
+data class AskAiPlace(val playing: Boolean, val runnable: Set<AskAiActionKind>) {
+    companion object {
+        val SCREEN = AskAiPlace(playing = false, runnable = AskAiActionCheck.SCREEN_ACTIONS)
+        val PLAYER = AskAiPlace(playing = true, runnable = AskAiActionCheck.PLAYER_ACTIONS)
     }
 }

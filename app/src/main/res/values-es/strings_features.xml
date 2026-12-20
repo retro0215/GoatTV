@@ -366,4 +366,18 @@
     <string name="ask_ai_voice_speaking">Hablando · pulsa cualquier botón para parar</string>
     <string name="ask_ai_voice_chip_on">Voz activada</string>
     <string name="ask_ai_voice_chip_off">Voz desactivada</string>
+    <string name="ask_ai_player_title">Ask AI</string>
+    <string name="ask_ai_player_ready">Listo</string>
+    <string name="ask_ai_player_listening">Escuchando…</string>
+    <string name="ask_ai_player_processing">Pensando…</string>
+    <string name="ask_ai_player_responding">Respuesta</string>
+    <string name="ask_ai_player_say">Adelante, te escucho.</string>
+    <string name="ask_ai_player_hint">Di o escribe algo como “pausa”, “canal 205” o “subtítulos en español”.</string>
+    <string name="ask_ai_player_back_hint">Atrás cancela. El video sigue reproduciéndose.</string>
+    <string name="ask_ai_player_no_recognizer">La voz no está disponible en este televisor. Escribe tu pregunta.</string>
+    <string name="ask_ai_player_no_permission">El micrófono está desactivado para esta app. Escribe tu pregunta o permite el micrófono en los ajustes del televisor.</string>
+    <string name="ask_ai_player_nothing_heard">No te entendí. Pulsa el micrófono para intentarlo de nuevo o escribe tu pregunta.</string>
+    <string name="ask_ai_player_no_microphone">No se encontró ningún micrófono. Usa un control remoto con voz o escribe tu pregunta.</string>
+    <string name="ask_ai_player_busy">El micrófono está ocupado. Inténtalo de nuevo en un momento.</string>
+    <string name="ask_ai_player_network">La voz necesita internet. Revisa tu conexión o escribe tu pregunta.</string>
 </resources>

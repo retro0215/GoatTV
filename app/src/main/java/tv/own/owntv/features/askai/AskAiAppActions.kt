@@ -40,6 +40,11 @@ enum class AskAiActionKind(
     MULTISCREEN_CLEAR("multiscreen_clear", confirm = true),
     SLEEP_TIMER("sleep_timer", confirm = true),
     RUN_DIAGNOSTICS("run_diagnostics", kids = false),
+    /** Same as the remote's CH+ (the next channel in the current list), Live TV only. */
+    CHANNEL_UP("channel_up", needsPlayback = true),
+    CHANNEL_DOWN("channel_down", needsPlayback = true),
+    /** By number (as the remote's digits); a channel named instead is shown as cards to pick from, never tuned blind. */
+    TUNE_CHANNEL("tune_channel", needsPlayback = true),
     ;
 
     companion object {
@@ -80,6 +85,8 @@ data class AskAiAction(
     /** Multiscreen channel or continue-watching title. */
     val target: String? = null,
     val tile: Int? = null,
+    /** Channel number for [AskAiActionKind.TUNE_CHANNEL]. */
+    val number: Int? = null,
 ) {
     /** Confirmation applies to setting a sleep timer, not to cancelling one. */
     val needsConfirmation: Boolean get() = kind.confirm && !(kind == AskAiActionKind.SLEEP_TIMER && minutes == 0)
@@ -117,6 +124,7 @@ object AskAiActionCheck {
         AskAiActionKind.MULTISCREEN_ADD -> !a.target.isNullOrBlank()
         AskAiActionKind.MULTISCREEN_REMOVE -> a.tile != null && a.tile in 1..MAX_TILES
         AskAiActionKind.SLEEP_TIMER -> a.minutes != null && a.minutes in 0..MAX_SLEEP
+        AskAiActionKind.TUNE_CHANNEL -> (a.number != null && a.number in 1..MAX_CHANNEL) || !a.target.isNullOrBlank()
         else -> true
     }
 
@@ -149,6 +157,18 @@ object AskAiActionCheck {
         AskAiActionKind.MULTISCREEN_OPEN, AskAiActionKind.RUN_DIAGNOSTICS,
     )
 
+    /**
+     * What the in-player Ask AI can run (Phase 3): transport, tracks, volume and channels on what is playing, plus the
+     * diagnostics. Engine switches, versions, Multiscreen and the sleep timer stay on their own screens for now.
+     */
+    val PLAYER_ACTIONS: Set<AskAiActionKind> = setOf(
+        AskAiActionKind.PLAY, AskAiActionKind.PAUSE, AskAiActionKind.SEEK_RELATIVE, AskAiActionKind.SEEK_TO,
+        AskAiActionKind.RESTART, AskAiActionKind.NEXT_EPISODE, AskAiActionKind.PREVIOUS_EPISODE,
+        AskAiActionKind.SET_AUDIO_LANGUAGE, AskAiActionKind.SET_SUBTITLES, AskAiActionKind.VOLUME,
+        AskAiActionKind.CHANNEL_UP, AskAiActionKind.CHANNEL_DOWN, AskAiActionKind.TUNE_CHANNEL,
+    )
+
+    const val MAX_CHANNEL = 99_999
     const val OFF = "off"
     const val TARGET_CHARS = 80
     const val MAX_SEEK = 7_200
@@ -237,6 +257,9 @@ object AskAiCommandRouter {
     private val SLEEP_CANCEL = r("(cancel|turn off|stop|remove) (the )?sleep timer|(cancela|quita|desactiva) el temporizador|(annule|desactive) (le |la )?(minuteur|minuterie)( de mise en veille)?")
     private val CONTINUE = r("continue watching|resume watching|keep watching|keep watching what i was watching|pick up where i left off|sigue viendo|seguir viendo|continua viendo|continuar viendo|continuer a regarder|reprendre ma lecture|reprends ou j en etais")
     private val DIAGNOSTICS = r("run (a )?(speed test|diagnostics?|connection test)|test my (internet|connection)|speed test|prueba de velocidad|haz una prueba de velocidad|prueba mi conexion|test de vitesse|fais un test de vitesse|teste ma connexion")
+    private val CHANNEL_UP = r("channel up|next channel|(go )?up (a|one) channel|canal siguiente|siguiente canal|el siguiente canal|sube (de |el )?canal|chaine suivante|la chaine suivante|chaine plus")
+    private val CHANNEL_DOWN = r("channel down|previous channel|(go )?down (a|one) channel|canal anterior|el canal anterior|baja (de |el )?canal|chaine precedente|la chaine precedente|chaine moins")
+    private val TUNE = r("(go to |switch to |change to |tune to |put on |turn to |watch |pon |ponme |cambia a |cambiar a |ve al |mets |passe sur |va sur )?(the |el |la )?(channel|canal|chaine) (.+)")
     private val GO_BACK = r("go back|back|regresa|volver|atras|retour|reviens")
 
     /** Lowercase, no accents or punctuation, single spaces, polite words removed. */
@@ -273,6 +296,15 @@ object AskAiCommandRouter {
         }
         CONTINUE.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.CONTINUE_WATCHING) }
         DIAGNOSTICS.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.RUN_DIAGNOSTICS) }
+        CHANNEL_UP.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.CHANNEL_UP) }
+        CHANNEL_DOWN.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.CHANNEL_DOWN) }
+        TUNE.matchEntire(s)?.let { m ->
+            val what = m.groupValues.last().trim()
+            val n = what.replace(" ", "").toIntOrNull()
+            return if (n != null) AskAiAction(AskAiActionKind.TUNE_CHANNEL, number = n.takeIf { it in 1..AskAiActionCheck.MAX_CHANNEL })
+                .takeIf { it.number != null }
+            else AskAiAction(AskAiActionKind.TUNE_CHANNEL, target = what.take(AskAiActionCheck.TARGET_CHARS))
+        }
         OPEN.matchEntire(s)?.let { m -> section(m)?.let { return AskAiAction(AskAiActionKind.OPEN_SECTION, section = it) } }
         GO_BACK.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.GO_BACK) }
         return null

@@ -534,7 +534,7 @@ private fun SupportPanel(a: AskAiAnswer.Support) {
  * keyboard's Send/Done asks. A microphone button sits at its start, as in the design.
  */
 @Composable
-private fun QuestionField(
+internal fun QuestionField(
     value: String,
     onValueChange: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -627,7 +627,7 @@ private fun QuestionField(
 }
 
 @Composable
-private fun MicIcon(color: Color, modifier: Modifier) {
+internal fun MicIcon(color: Color, modifier: Modifier) {
     Canvas(modifier) {
         val s = size.minDimension / 24f
         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * s, cap = androidx.compose.ui.graphics.StrokeCap.Round)
@@ -731,7 +731,7 @@ private fun ActionPanel(
 }
 
 @Composable
-private fun actionSentence(a: AskAiAnswer.Action): String = when (a.outcome) {
+internal fun actionSentence(a: AskAiAnswer.Action): String = when (a.outcome) {
     AskAiActionOutcome.CONFIRM -> when (a.action.kind) {
         AskAiActionKind.MULTISCREEN_CLEAR -> stringResource(R.string.ask_ai_action_confirm_multiscreen_clear)
         AskAiActionKind.SLEEP_TIMER -> pluralStringResource(R.plurals.ask_ai_action_confirm_sleep, a.action.minutes ?: 0, a.action.minutes ?: 0)
@@ -848,14 +848,14 @@ private fun CardsAndActions(
     }
 }
 
-private fun primaryAction(card: AskAiCard, actions: AskAiActions) = when (card.type) {
+internal fun primaryAction(card: AskAiCard, actions: AskAiActions) = when (card.type) {
     AskAiMediaType.MOVIE -> actions.onPlayMovie(card.id)
     AskAiMediaType.SERIES -> actions.onOpenSeries(card.id)
     AskAiMediaType.LIVE -> actions.onPlayChannel(card.id)
 }
 
 @Composable
-private fun ActionButton(text: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: OwnTVIcon? = null) {
+internal fun ActionButton(text: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: OwnTVIcon? = null) {
     val colors = OwnTVTheme.colors
     FocusableSurface(
         onClick = onClick,
@@ -916,7 +916,7 @@ private fun AskAiCardView(card: AskAiCard, onClick: () -> Unit, onFocused: () ->
 }
 
 @Composable
-private fun cardMeta(card: AskAiCard): String {
+internal fun cardMeta(card: AskAiCard): String {
     val type = stringResource(
         when (card.type) {
             AskAiMediaType.MOVIE -> R.string.ask_ai_card_movie
@@ -1017,7 +1017,7 @@ private fun subscriptionNote(status: SubscriptionStatus, now: Long): String? = w
 
 /** What is said aloud for the latest reply: the sentence on screen, the first titles, a support article's steps. */
 @Composable
-private fun spokenReply(status: AskAiStatus): String? = when (status) {
+internal fun spokenReply(status: AskAiStatus): String? = when (status) {
     is AskAiStatus.Answered -> {
         val a = status.answer
         val titles = when (a) {
@@ -1032,7 +1032,7 @@ private fun spokenReply(status: AskAiStatus): String? = when (status) {
 }
 
 @Composable
-private fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
+internal fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
     null -> ""
     is AskAiAnswer.Picks -> answer.message ?: pluralStringResource(R.plurals.ask_ai_picks, answer.cards.size, answer.cards.size)
     is AskAiAnswer.TitleMatches -> stringResource(R.string.ask_ai_title_matches, answer.query)

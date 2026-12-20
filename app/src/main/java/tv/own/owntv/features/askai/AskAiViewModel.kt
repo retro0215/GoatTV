@@ -93,13 +93,17 @@ class AskAiViewModel(
         }
     }
 
+    /** Over the player (Phase 3) the in-player instance sets [AskAiPlace.PLAYER]; the Ask AI screen keeps SCREEN. */
+    var place: AskAiPlace = AskAiPlace.SCREEN
+
     fun ask(question: String) {
         val q = question.trim().take(AskAiEngine.MAX_QUESTION_CHARS)
         if (q.isEmpty()) return
         val turns = (_state.value.conversation + AskAiTurn(AskAiRole.USER, text = q)).takeLast(MAX_TURNS)
         val context = AskAiContext.of(_state.value.conversation)
         _state.value = _state.value.copy(conversation = turns, lastQuestion = q, lastSeed = null)
-        run { scope -> session.ask(q, scope, isOnline(), context) }
+        val where = place
+        run { scope -> session.ask(q, scope, isOnline(), context, where) }
     }
 
     /** The customer answered "Do it?" for an action that asks first. */
@@ -121,7 +125,8 @@ class AskAiViewModel(
         _state.value.lastSeed?.let { seed -> run { scope -> session.moreLikeThis(seed, scope) }; return }
         val q = _state.value.lastQuestion ?: return
         val context = AskAiContext.of(_state.value.conversation.dropLast(1))
-        run { scope -> session.ask(q, scope, isOnline(), context) }
+        val where = place
+        run { scope -> session.ask(q, scope, isOnline(), context, where) }
     }
 
     fun moreLikeThis(card: AskAiCard) {

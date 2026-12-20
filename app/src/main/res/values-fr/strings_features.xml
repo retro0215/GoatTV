@@ -366,4 +366,18 @@
     <string name="ask_ai_voice_speaking">Lecture · appuyez sur un bouton pour arrêter</string>
     <string name="ask_ai_voice_chip_on">Voix activée</string>
     <string name="ask_ai_voice_chip_off">Voix désactivée</string>
+    <string name="ask_ai_player_title">Ask AI</string>
+    <string name="ask_ai_player_ready">Prêt</string>
+    <string name="ask_ai_player_listening">J\'écoute…</string>
+    <string name="ask_ai_player_processing">Réflexion…</string>
+    <string name="ask_ai_player_responding">Réponse</string>
+    <string name="ask_ai_player_say">Allez-y, je vous écoute.</string>
+    <string name="ask_ai_player_hint">Dites ou tapez par exemple « pause », « chaîne 205 » ou « sous-titres en espagnol ».</string>
+    <string name="ask_ai_player_back_hint">Retour annule. La vidéo continue.</string>
+    <string name="ask_ai_player_no_recognizer">La voix n\'est pas disponible sur ce téléviseur. Tapez votre question.</string>
+    <string name="ask_ai_player_no_permission">Le micro est désactivé pour cette application. Tapez votre question ou autorisez le micro dans les paramètres du téléviseur.</string>
+    <string name="ask_ai_player_nothing_heard">Je n\'ai pas compris. Appuyez sur le micro pour réessayer ou tapez votre question.</string>
+    <string name="ask_ai_player_no_microphone">Aucun micro trouvé. Utilisez une télécommande vocale ou tapez votre question.</string>
+    <string name="ask_ai_player_busy">Le micro est occupé. Réessayez dans un instant.</string>
+    <string name="ask_ai_player_network">La voix a besoin d\'Internet. Vérifiez votre connexion ou tapez votre question.</string>
 </resources>

@@ -179,6 +179,8 @@ fun PlayerHud(
     onOpenGuide: (() -> Unit)? = null,
     // Open the full TV Guide with this channel kept playing in its preview (Phase 4).
     onOpenFullGuide: (() -> Unit)? = null,
+    /** Ask AI over the player (Phase 3): a HUD button and the remote's search/voice key, when the build has Ask AI. */
+    onAskAi: (() -> Unit)? = null,
     // Set after Back closed that overlay: open with the controls up and focus on the Guide button, then
     // [onGuideFocused] (so a later HUD rebuild starts on plain video again).
     focusGuideOnShow: Boolean = false,
@@ -459,6 +461,8 @@ fun PlayerHud(
                 // de facto TV convention (Live Channels, YouTube TV, Pluto TV). All of these keys move
                 // the same way; there is deliberately no split between CH+ and D-pad Up. Wrapping is
                 // intended: CH-/Down from the first channel lands on the last, and vice versa.
+                // Ask AI over the video (Phase 3): the remote's search / voice key, when the TV hands it to apps.
+                onAskAi != null && (e.key == Key.Search || e.key == Key.VoiceAssist) -> { onAskAi(); true }
                 canZap && (e.key == Key.ChannelUp || e.key == Key.MediaNext) -> { zap(1); true }
                 canZap && (e.key == Key.ChannelDown || e.key == Key.MediaPrevious) -> { zap(-1); true }
                 canZap && !controlsVisible && e.key == Key.DirectionUp -> { zap(1); true }
@@ -592,6 +596,7 @@ fun PlayerHud(
                     },
                     favorite = favorite, onToggleFavorite = onToggleFavorite,
                     onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode, onOpenGuide = onOpenGuide, guideFocus = guideFocus, onBack = onBack, onOpenFullGuide = onOpenFullGuide,
+                    onAskAi = onAskAi,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }

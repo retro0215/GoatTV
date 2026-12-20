@@ -625,4 +625,18 @@
     <string name="ask_ai_voice_speaking">Speaking · press any button to stop</string>
     <string name="ask_ai_voice_chip_on">Voice on</string>
     <string name="ask_ai_voice_chip_off">Voice off</string>
+    <string name="ask_ai_player_title">Ask AI</string>
+    <string name="ask_ai_player_ready">Ready</string>
+    <string name="ask_ai_player_listening">Listening…</string>
+    <string name="ask_ai_player_processing">Thinking…</string>
+    <string name="ask_ai_player_responding">Answer</string>
+    <string name="ask_ai_player_say">Go ahead, I\'m listening.</string>
+    <string name="ask_ai_player_hint">Say or type something like “pause”, “channel 205” or “Spanish subtitles”.</string>
+    <string name="ask_ai_player_back_hint">Back cancels. The video keeps playing.</string>
+    <string name="ask_ai_player_no_recognizer">Voice isn\'t available on this TV. Type your question instead.</string>
+    <string name="ask_ai_player_no_permission">The microphone is off for this app. Type your question, or allow the microphone in the TV\'s settings.</string>
+    <string name="ask_ai_player_nothing_heard">I didn\'t catch that. Press the microphone to try again, or type your question.</string>
+    <string name="ask_ai_player_no_microphone">No microphone found. Use a voice remote, or type your question.</string>
+    <string name="ask_ai_player_busy">The microphone is busy. Try again in a moment.</string>
+    <string name="ask_ai_player_network">Voice needs the internet. Check your connection, or type your question.</string>
 </resources>

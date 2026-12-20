@@ -235,6 +235,9 @@ fun OwnTVShell(
     val searchVm = org.koin.androidx.compose.koinViewModel<SearchViewModel>()
     // Ask AI (flag ASK_AI, GoatTV Test only for now): resolved only in builds that have it.
     val askAiVm = if (MainSection.askAiEnabled) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>() else null
+    // Phase 3: Ask AI over the player has its own conversation (and runs player actions); same build flag.
+    val askAiPlayerVm = if (MainSection.askAiEnabled) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>(key = "askai-player") else null
+    var askAiOverlay by remember { mutableStateOf<tv.own.owntv.features.askai.AskAiOverlayStart?>(null) }
     val favoritesVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.favorites.FavoritesViewModel>()
     val liveVm = org.koin.androidx.compose.koinViewModel<LiveViewModel>()
     val epgVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.epg.EpgViewModel>()
@@ -1211,7 +1214,7 @@ fun OwnTVShell(
                 }
                     PlayerHud(
                         player = if (liveOnExo) liveVm.previewEngine else mpvEngine, onBack = exitPlayer, onPip = dockPlayer, onAudioMode = toAudioMode,
-                        inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || activeReminderBanner != null,
+                        inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || activeReminderBanner != null || askAiOverlay != null,
                         onChannelUp = zap?.let { z -> { z(-1) } }, onChannelDown = zap?.let { z -> { z(1) } },
                         onOpenChannelList = if (isTunedLive && liveCanZap) { { showChannelList = true } } else null,
                         onOpenHistoryList = if (isTunedLive) { { showHistoryList = true } } else null,
@@ -1248,8 +1251,39 @@ fun OwnTVShell(
                         // PERF-007 / BUG-010: connecting words and Stalker link failures for a tuned live channel.
                         tuneStatus = if (isTunedLive) liveTuneStatus else null,
                         onRetryTune = if (isTunedLive) liveVm::retryTune else null,
+                        onAskAi = if (askAiPlayerVm != null) { { askAiOverlay = tv.own.owntv.features.askai.AskAiOverlayStart.LISTEN } } else null,
                         modifier = Modifier.fillMaxSize(),
                     )
+
+                // Ask AI over the video (Phase 3): the stream keeps playing; actions use the remote's own paths.
+                val overlayStart = askAiOverlay
+                if (overlayStart != null && askAiPlayerVm != null) {
+                    val tuneHook: (suspend (Int) -> Boolean)? =
+                        if (directTuneEnabled && isTunedLive && isLiveStream && timeshiftOffset == null && previewChannel != null) {
+                            { n -> liveVm.tuneByNumber(n) is tv.own.owntv.player.DirectTuneResult.Found }
+                        } else null
+                    val control = tv.own.owntv.features.askai.AskAiPlayerControl(
+                        engine = { if (liveOnExo) liveVm.previewEngine else mpvEngine },
+                        channels = { tv.own.owntv.features.askai.AskAiChannelHooks(zap = zap, tuneByNumber = tuneHook) },
+                    )
+                    tv.own.owntv.features.askai.AskAiPlayerOverlay(
+                        vm = askAiPlayerVm,
+                        control = control,
+                        actions = tv.own.owntv.features.askai.AskAiActions(
+                            onBack = {},
+                            onPlayMovie = { id -> scope.launch { if (movieVm.playByIdAsync(id) && movieVm.opensInAppById(id)) openFullscreen(MainSection.MOVIES) } },
+                            onOpenSeries = { id -> exitPlayer(); seriesVm.openSeriesById(id); onSelectSection(MainSection.SERIES) },
+                            onPlayChannel = { id -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
+                            onOpenSports = {},
+                            onOpenGuide = {},
+                            onOpenSearch = {},
+                        ),
+                        start = overlayStart,
+                        duck = { on -> playbackSession.setAssistantDuck(on) },
+                        onClose = { askAiOverlay = null },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
                 if (showSubtitleSearch) tv.own.owntv.features.subtitles.SubtitleSearchScreen(onDismiss = { showSubtitleSearch = false }, modifier = Modifier.fillMaxSize())
                 if (showLocalSubPicker) tv.own.owntv.ui.components.StorageBrowser(title = stringResource(R.string.content_subtitle_select_file), mode = tv.own.owntv.ui.components.BrowseMode.FILE, fileExtensions = setOf("srt", "ass", "ssa", "vtt", "webvtt"), onPick = { file -> showLocalSubPicker = false; scope.launch { runCatching { subtitleController.applyLocal(file) }.onFailure { e -> localSubToast.show(e.message ?: subtitleLoadFailed) } } }, onDismiss = { showLocalSubPicker = false })

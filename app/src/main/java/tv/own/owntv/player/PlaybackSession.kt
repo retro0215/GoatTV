@@ -61,6 +61,21 @@ class PlaybackSession(private val context: Context) {
     private var hasFocus = false
     /** The duck this session applied, if any — see [DuckState]. */
     private val duckState = DuckState(DUCK_PERCENT)
+    /** Why a duck is in force: another app's transient focus, and/or Ask AI listening or speaking over the player. */
+    private var focusDucked = false
+    private var assistantDucked = false
+
+    /**
+     * Ask AI over the player (Phase 3): quieter while the microphone is open and while the reply is spoken, then the
+     * level from before (unless the customer changed it meanwhile). Android never ducks an app's own player for that
+     * app's own focus request, so this is done here, with the same duck as a transient focus loss. Nothing else about
+     * the session changes: no pause, no focus change, no engine change.
+     */
+    fun setAssistantDuck(on: Boolean) {
+        if (assistantDucked == on) return
+        assistantDucked = on
+        if (on) duck() else if (!focusDucked) unduck()
+    }
 
     /**
      * Make [engine] the one this session represents, or `null` when nothing is playing any more (the
@@ -94,6 +109,8 @@ class PlaybackSession(private val context: Context) {
         this.engine = engine
         isPlayerOpen = engine != null
         if (engine == null) {
+            focusDucked = false
+            assistantDucked = false
             unduck()
             abandonFocus()
             session?.apply { isActive = false; release() }
@@ -186,12 +203,14 @@ class PlaybackSession(private val context: Context) {
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
-            AudioManager.AUDIOFOCUS_GAIN -> unduck()
+            AudioManager.AUDIOFOCUS_GAIN -> { focusDucked = false; if (!assistantDucked) unduck() }
             // Transient without ducking allowed by the *requester* — we still duck rather than pause
             // (see the class doc): losing a few seconds of a live stream costs more than a quiet moment.
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> duck()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { focusDucked = true; duck() }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 hasFocus = false
+                focusDucked = false
+                assistantDucked = false
                 unduck()
                 withEngine { if (it.isPlaying.value) it.togglePlayPause() }
             }
@@ -241,7 +260,7 @@ class PlaybackSession(private val context: Context) {
         // Focus is ours again. If we were ducked when focus was let go (the customer paused during a
         // transient loss), no AUDIOFOCUS_GAIN will ever arrive for that old duck — undo it now, or the item
         // plays on at 25 %. Only on a GRANT: while another app still holds focus the duck stays.
-        if (granted) unduck()
+        if (granted) { focusDucked = false; if (!assistantDucked) unduck() }
     }
 
     private fun abandonFocus() {

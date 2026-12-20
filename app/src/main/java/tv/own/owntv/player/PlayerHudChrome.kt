@@ -337,6 +337,7 @@ internal fun BottomBar(
     favorite: Boolean = false, onToggleFavorite: (() -> Unit)? = null,
     onOpenDialog: (HudDialog) -> Unit, onPip: (() -> Unit)?, onAudioMode: (() -> Unit)?, onOpenGuide: (() -> Unit)? = null, guideFocus: FocusRequester? = null, onBack: () -> Unit, modifier: Modifier = Modifier,
     onOpenFullGuide: (() -> Unit)? = null,
+    onAskAi: (() -> Unit)? = null,
 ) {
     val seekStep by player.seekStepMs.collectAsStateWithLifecycle() // Settings -> Seek step
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
@@ -359,6 +360,7 @@ internal fun BottomBar(
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().focusGroup()) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onAskAi != null) CtrlButton(OwnTVIcon.SPARKLE) { onAskAi() }
                 CtrlButton(volumeIcon(volume)) { onOpenDialog(HudDialog.VOLUME) }
                 SpeedButton(label = speedLabel, active = speedLabel != stringResource(R.string.player_speed_normal_short)) { onOpenDialog(HudDialog.SPEED) }
                 CtrlButton(OwnTVIcon.SUBTITLE, badge = subCount.takeIf { it > 0 }) { onOpenDialog(HudDialog.SUBS) }
