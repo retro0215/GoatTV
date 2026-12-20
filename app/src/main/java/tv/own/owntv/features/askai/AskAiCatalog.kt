@@ -499,7 +499,7 @@ class RoomAskAiCatalog(
             val movieGenreCats = inGenres(movieCats)
             val seriesGenreCats = inGenres(seriesCats)
             if (wantMovies && movieGenreCats.isNotEmpty()) {
-                dao.newestMovies(movieGenreCats, max(fromYear, nowYear - 3), toYear, POOL_NEWEST).keepMovies(c).forEach {
+                newestMovies(dao, movieGenreCats, max(fromYear, nowYear - 3)..toYear, POOL_NEWEST).keepMovies(c).forEach {
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_IN_GENRE)
                 }
                 val sampleYears = max(fromYear, 1985)..toYear
@@ -509,7 +509,9 @@ class RoomAskAiCatalog(
                 }
             }
             if (wantSeries && seriesGenreCats.isNotEmpty()) {
-                dao.newestSeries(seriesGenreCats, max(fromYear, nowYear - 3), toYear, POOL_NEWEST / 2).keepSeries(c).forEach {
+                dao.series(dao.newestSeriesIds(seriesGenreCats, POOL_NEWEST / 2 * SAMPLE_READ))
+                    .filter { (it.parsedYear ?: it.year ?: 0) in max(fromYear, nowYear - 3)..toYear }
+                    .sortedByDescending { it.addedAt ?: 0L }.take(POOL_NEWEST / 2).keepSeries(c).forEach {
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_IN_GENRE)
                 }
                 val sampleYears = max(fromYear, 1985)..toYear
@@ -521,7 +523,7 @@ class RoomAskAiCatalog(
             // "2026 Releases": new films the provider has not filed under a genre (offered when no genre was asked).
             if (wantMovies && wish.genres.isEmpty()) {
                 val releases = movieCats.filter { it.info.releaseYear != null && it.info.releaseYear >= nowYear - 1 }.map { it.id }
-                if (releases.isNotEmpty()) dao.newestMovies(releases, fromYear, toYear, POOL_NEWEST / 2).keepMovies(c).forEach {
+                if (releases.isNotEmpty()) newestMovies(dao, releases, fromYear..toYear, POOL_NEWEST / 2).keepMovies(c).forEach {
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_RELEASE)
                 }
             }
@@ -548,6 +550,13 @@ class RoomAskAiCatalog(
         val r = ranks(rows.map { it.categoryId })
         return standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { r.of(it.qualityRank, it.categoryId) })
     }
+
+    /** The newest additions of [categoryIds] released within [years]: ids from the index, then only those rows. */
+    private suspend fun newestMovies(dao: AskAiRecommendDao, categoryIds: List<Long>, years: IntRange, limit: Int): List<MovieEntity> =
+        dao.movies(dao.newestMovieIds(categoryIds, limit * SAMPLE_READ))
+            .filter { (it.parsedYear ?: it.year ?: 0) in years }
+            .sortedByDescending { it.addedAt ?: 0L }
+            .take(limit)
 
     /** A multiplier for the seeded sample order: odd and away from zero, so every seed gives a different order. */
     private fun seedFor(seed: Long): Long = (Math.floorMod(seed, 99_991L) * 2 + 1001)

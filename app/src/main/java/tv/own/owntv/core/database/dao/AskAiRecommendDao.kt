@@ -21,11 +21,9 @@ data class AskAiWatchedRow(
  */
 @Dao
 interface AskAiRecommendDao {
-    @Query(
-        "SELECT * FROM movies WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear " +
-            "ORDER BY addedAt DESC LIMIT :limit",
-    )
-    suspend fun newestMovies(categoryIds: List<Long>, fromYear: Int, toYear: Int, limit: Int): List<MovieEntity>
+    /** The newest additions' ids, from the (categoryId, addedAt) index alone; the caller loads and year-filters the rows. */
+    @Query("SELECT id FROM movies WHERE categoryId IN (:categoryIds) ORDER BY addedAt DESC LIMIT :limit")
+    suspend fun newestMovieIds(categoryIds: List<Long>, limit: Int): List<Long>
 
     /**
      * A seeded sample of ids only: read from the (categoryId, rating) index without touching the rows, so a 20,000-title
@@ -37,11 +35,9 @@ interface AskAiRecommendDao {
     )
     suspend fun sampleMovieIds(categoryIds: List<Long>, minRating: Double, maxRating: Double, seed: Long, limit: Int): List<Long>
 
-    @Query(
-        "SELECT * FROM series WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear " +
-            "ORDER BY addedAt DESC LIMIT :limit",
-    )
-    suspend fun newestSeries(categoryIds: List<Long>, fromYear: Int, toYear: Int, limit: Int): List<SeriesEntity>
+    /** The newest additions' ids, from the (categoryId, addedAt) index alone; the caller loads and year-filters the rows. */
+    @Query("SELECT id FROM series WHERE categoryId IN (:categoryIds) ORDER BY addedAt DESC LIMIT :limit")
+    suspend fun newestSeriesIds(categoryIds: List<Long>, limit: Int): List<Long>
 
     @Query(
         "SELECT id FROM series WHERE categoryId IN (:categoryIds) AND rating >= :minRating AND rating <= :maxRating " +
