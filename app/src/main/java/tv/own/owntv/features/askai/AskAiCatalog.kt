@@ -448,7 +448,6 @@ class RoomAskAiCatalog(
         return (movies + series).sortedByDescending { it.addedAt ?: 0L }.take(limit)
     }
 
-    /** One card per title among recent additions (newest first): its standard copy, as for any other answer. */
     // ---------------------------------------------------------------- on-device picks
 
     private data class Cat(val id: Long, val info: AskAiGenres.CategoryInfo)
@@ -526,11 +525,18 @@ class RoomAskAiCatalog(
         }
     }
 
-    private fun List<MovieEntity>.keepMovies(c: Ctx) =
-        filter { c.rules.allowsMovieInDiscovery(it) }.let { rows -> AskAiTitles.preferredCopies(rows, { m -> m.titleSignature.ifBlank { AskAiTitles.signature(m.name) } }, { it.parsedYear ?: it.year }, { it.qualityRank }, false) }
+    /** Rows the profile may see in discovery, one standard copy per title (as for every other answer). */
+    private suspend fun List<MovieEntity>.keepMovies(c: Ctx): List<MovieEntity> {
+        val rows = filter { c.rules.allowsMovieInDiscovery(it) }
+        val r = ranks(rows.map { it.categoryId })
+        return standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { r.of(it.qualityRank, it.categoryId) })
+    }
 
-    private fun List<SeriesEntity>.keepSeries(c: Ctx) =
-        filter { c.rules.allowsSeriesInDiscovery(it) }.let { rows -> AskAiTitles.preferredCopies(rows, { s -> s.titleSignature.ifBlank { AskAiTitles.signature(s.name) } }, { it.parsedYear ?: it.year }, { it.qualityRank }, false) }
+    private suspend fun List<SeriesEntity>.keepSeries(c: Ctx): List<SeriesEntity> {
+        val rows = filter { c.rules.allowsSeriesInDiscovery(it) }
+        val r = ranks(rows.map { it.categoryId })
+        return standardCopies(rows, { it.titleSignature.ifBlank { AskAiTitles.signature(it.name) } }, { r.of(it.qualityRank, it.categoryId) })
+    }
 
     /** A multiplier for the seeded sample order: odd and away from zero, so every seed gives a different order. */
     private fun seedFor(seed: Long): Long = (Math.floorMod(seed, 99_991L) * 2 + 1001)
@@ -621,6 +627,7 @@ class RoomAskAiCatalog(
         profiles.resetLearned(c.profile)
     }
 
+    /** One card per title among recent additions (newest first): its standard copy, as for any other answer. */
     private fun <T> standardCopies(rows: List<T>, signature: (T) -> String, rank: (T) -> Int): List<T> =
         rows.groupBy(signature).values.map { g -> g.minWith(compareBy<T> { AskAiTitles.versionOrder(rank(it), want4k = false) }) }
 
