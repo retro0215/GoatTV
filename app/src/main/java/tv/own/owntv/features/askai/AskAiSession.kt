@@ -36,6 +36,9 @@ class AskAiSession(
         return answer(engine.interpret(text, scope.isKids, context), scope, online, text, place)
     }
 
+    /** Try again: the next question repeats the failed request (see [AskAiEngine.repeatLastFailed]). */
+    fun repeatLastFailed() = engine.repeatLastFailed()
+
     /** The Ask AI 2.0 capabilities the brand has switched on (cached by the engine). */
     suspend fun capabilities(): Set<String> = engine.capabilities()
 

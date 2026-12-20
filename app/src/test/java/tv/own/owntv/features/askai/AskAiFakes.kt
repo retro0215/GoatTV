@@ -48,6 +48,13 @@ internal class FakeEngine(
 ) : AskAiEngine {
     val interpreted = mutableListOf<String>()
     val contexts = mutableListOf<List<AskAiContextTurn>>()
+    /** What each interpret was: a Try again repeat (true) or a new question (false). */
+    val repeats = mutableListOf<Boolean>()
+    private var repeatArmed = false
+
+    override fun repeatLastFailed() {
+        repeatArmed = true
+    }
 
     override suspend fun capabilities(): Set<String> = caps
 
@@ -66,6 +73,8 @@ internal class FakeEngine(
 
     override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent {
         interpreted += question
+        repeats += repeatArmed
+        repeatArmed = false
         failure?.let { throw it }
         return intent
     }

@@ -9,6 +9,13 @@ interface AskAiEngine {
     /** Call 1: a customer's question (≤ [MAX_QUESTION_CHARS]) to an intent. */
     suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent
 
+    /**
+     * The customer pressed Try again: the next question, if it is the one that just failed (same words, same context),
+     * repeats that request (same requestId) instead of asking anew, so the service answers it once and counts and
+     * charges it once. Asking again any other way is a new question. Engines without a service ignore it.
+     */
+    fun repeatLastFailed() = Unit
+
     /** Call 1 with the last turns of the conversation, so follow-ups ("the second one", "in Spanish") are understood. */
     suspend fun interpret(question: String, kidsProfile: Boolean, context: List<AskAiContextTurn>): AskAiIntent =
         interpret(question, kidsProfile)

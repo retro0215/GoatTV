@@ -70,6 +70,10 @@ class AskAiViewModelTest {
         vm.retry(); advanceUntilIdle()
         assertEquals(AskAiStatus.Answered(AskAiAnswer.Support(SupportArea.OTHER)), vm.state.value.status)
         assertEquals(1, vm.state.value.conversation.count { it.role == AskAiRole.USER })
+        assertEquals("only Try again repeats the failed request", listOf(false, true), engine.repeats)
+        // Asking the same words again is a new question.
+        vm.ask("what should i watch tonight"); advanceUntilIdle()
+        assertEquals(listOf(false, true, false), engine.repeats)
     }
 
     @Test

@@ -47,18 +47,42 @@ class RemoteAskAiEngine(
     private var lastInterpret: Pair<AskAiIntent, String>? = null
     private var supportOff = false
 
+    /** The last question sent (its content and requestId) and whether any call of it failed: what Try again repeats. */
+    private class Asked(val content: String, val requestId: String, val firstAtMs: Long)
+    @Volatile private var lastAsked: Asked? = null
+    @Volatile private var lastFailed = false
+    @Volatile private var repeatArmed = false
+
+    override fun repeatLastFailed() {
+        repeatArmed = true
+    }
+
+    /**
+     * The requestId for a question: the failed one's when Try again repeats it (same content, within the service's
+     * one-question window), otherwise a new one. Asking the same words again without Try again is a new question.
+     */
+    private fun requestIdFor(content: String): String {
+        val now = clock()
+        val repeat = lastAsked?.takeIf { repeatArmed && lastFailed && it.content == content && now - it.firstAtMs <= RETRY_WINDOW_MS }
+        repeatArmed = false
+        lastFailed = false
+        val asked = repeat ?: Asked(content, UUID.randomUUID().toString(), now)
+        lastAsked = asked
+        return asked.requestId
+    }
+
     override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent = interpret(question, kidsProfile, emptyList())
 
     override suspend fun interpret(question: String, kidsProfile: Boolean, context: List<AskAiContextTurn>): AskAiIntent {
-        val requestId = UUID.randomUUID().toString()
         val body = JSONObject()
-            .put("requestId", requestId)
             .put("text", question)
             .put("locale", locale())
             .put("profile", JSONObject().put("kids", kidsProfile))
         if (context.isNotEmpty()) {
             body.put("conversation", JSONArray(context.map { JSONObject().put("role", if (it.user) "user" else "assistant").put("text", it.text) }))
         }
+        val requestId = requestIdFor(body.toString())
+        body.put("requestId", requestId)
         val o = call(PATH_INTERPRET, body)
         val available = o.optBoolean("available", true)
         val intent = if (available) parse { AskAiWire.intentOf(o.getJSONObject("intent")) }
@@ -204,7 +228,15 @@ class RemoteAskAiEngine(
         }
     }
 
-    private suspend fun call(path: String, body: JSONObject): JSONObject {
+    /** A question call; any failure marks the question as one Try again may repeat. */
+    private suspend fun call(path: String, body: JSONObject): JSONObject = try {
+        send(path, body)
+    } catch (e: Exception) {
+        lastFailed = true
+        throw e
+    }
+
+    private suspend fun send(path: String, body: JSONObject): JSONObject {
         val r = try {
             auth.send("POST", path, body.toString().toByteArray(Charsets.UTF_8))
         } catch (e: IOException) {
@@ -231,6 +263,8 @@ class RemoteAskAiEngine(
         private val SPEECH_LANGUAGES = setOf("en", "es", "fr")
         const val CAPABILITY_TTL_MS = 5 * 60_000L
         const val CAPABILITY_STALE_MS = 24 * 60 * 60_000L
+        /** Try again repeats the failed request only inside the service's 60 s one-question window (with margin). */
+        const val RETRY_WINDOW_MS = 55_000L
     }
 }
 

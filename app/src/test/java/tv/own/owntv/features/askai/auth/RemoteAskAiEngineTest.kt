@@ -136,6 +136,100 @@ class RemoteAskAiEngineTest {
         assertFalse(bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET)[1].getString("requestId") == i.getString("requestId"))
     }
 
+    private val discoverReply: (JSONObject) -> AskAiHttpResponse = {
+        ok(JSONObject().put("requestId", it.getString("requestId")).put("available", true).put("intent", JSONObject(
+            """{"kind":"discover","mediaTypes":["movie"],"genres":["Action"],"people":[],"mood":null,"yearFrom":null,"yearTo":null,"suggestedTitles":[]}""",
+        )))
+    }
+
+    private fun interpretIds() = bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET).map { it.getString("requestId") }
+
+    private suspend fun failingInterpret(question: String = "a tense heist movie", kids: Boolean = false) {
+        try {
+            engine.interpret(question, kidsProfile = kids)
+            fail("expected a failure")
+        } catch (e: AskAiEngineException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun tryAgainAfterATimeoutRepeatsTheSameRequest_soTheServiceAnswersAndCountsItOnce() = runTest {
+        // Seen on staging (window D): the answer arrived after the device gave up, and Try again was charged again.
+        interpretReply = { throw java.io.IOException("timeout") }
+        failingInterpret()
+        interpretReply = discoverReply
+        engine.repeatLastFailed()
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        val ids = interpretIds()
+        assertEquals(2, ids.size)
+        assertEquals("Try again sends the same requestId", ids[0], ids[1])
+        // The rank continues that same question.
+        rankReply = { ok(JSONObject("""{"message":"Picks.","picks":[]}""")) }
+        engine.rank(AskAiIntent.Discover(emptyList(), setOf(AskAiMediaType.MOVIE), listOf("Action")),
+            AskAiCandidates(listOf(AskAiCard("movie:1:10", AskAiMediaType.MOVIE, 5, "Heat", 1995))), kidsProfile = false)
+        assertEquals(ids[0], bodies.getValue(RemoteAskAiEngine.PATH_RANK).single().getString("requestId"))
+    }
+
+    @Test
+    fun aServerErrorAndAFailedRankAreRepeatedToo() = runTest {
+        interpretReply = { AskAiHttpResponse(503, """{"error":{"code":"MODEL_UNAVAILABLE"}}""") }
+        failingInterpret()
+        interpretReply = discoverReply
+        engine.repeatLastFailed()
+        val intent = engine.interpret("a tense heist movie", kidsProfile = false)
+        assertEquals(interpretIds()[0], interpretIds()[1])
+        // The interpret answered, the rank failed: Try again repeats the whole question under the same requestId.
+        rankReply = { throw java.io.IOException("reset") }
+        val cards = AskAiCandidates(listOf(AskAiCard("movie:1:10", AskAiMediaType.MOVIE, 5, "Heat", 1995)))
+        try { engine.rank(intent, cards, kidsProfile = false); fail() } catch (e: AskAiEngineException) { /* expected */ }
+        engine.repeatLastFailed()
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        assertEquals(1, interpretIds().toSet().size)
+    }
+
+    @Test
+    fun askingAgainWithoutTryAgain_aDifferentQuestion_orTooLateIsANewQuestion() = runTest {
+        interpretReply = { throw java.io.IOException("timeout") }
+        failingInterpret()
+        interpretReply = discoverReply
+        // The same words asked again on purpose (typed or spoken), not Try again: a new question.
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        // Try again after a success does not repeat it either.
+        engine.repeatLastFailed()
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        // Try again armed, but the content differs (another profile): a new question.
+        interpretReply = { throw java.io.IOException("timeout") }
+        failingInterpret()
+        interpretReply = discoverReply
+        engine.repeatLastFailed()
+        engine.interpret("a tense heist movie", kidsProfile = true)
+        // Try again after the service's window: a new question (the service would refuse the old id as reused).
+        interpretReply = { throw java.io.IOException("timeout") }
+        failingInterpret()
+        now += RemoteAskAiEngine.RETRY_WINDOW_MS + 1
+        interpretReply = discoverReply
+        engine.repeatLastFailed()
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        val ids = interpretIds()
+        assertEquals("every one of the 7 requests has its own id", 7, ids.toSet().size)
+    }
+
+    @Test
+    fun tryAgainIsUsedOnce_aSecondFailureCanBeRepeatedAgain() = runTest {
+        interpretReply = { throw java.io.IOException("timeout") }
+        failingInterpret()
+        engine.repeatLastFailed()
+        failingInterpret()
+        engine.repeatLastFailed()
+        interpretReply = discoverReply
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        assertEquals("three attempts, one question", 1, interpretIds().toSet().size)
+        // The arm was used: the next identical question is new.
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        assertEquals(2, interpretIds().toSet().size)
+    }
+
     @Test
     fun everyIntentKindMaps() {
         fun of(json: String) = AskAiWire.intentOf(JSONObject(json))

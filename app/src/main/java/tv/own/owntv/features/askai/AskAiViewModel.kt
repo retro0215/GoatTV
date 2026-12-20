@@ -161,6 +161,7 @@ class AskAiViewModel(
 
     /** Try the last question again, without repeating it in the conversation. */
     fun retry() {
+        session.repeatLastFailed()
         _state.value.lastSeed?.let { seed -> run { scope -> session.moreLikeThis(seed, scope) }; return }
         val q = _state.value.lastQuestion ?: return
         val context = AskAiContext.of(_state.value.conversation.dropLast(1))
