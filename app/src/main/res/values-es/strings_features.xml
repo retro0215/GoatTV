@@ -348,7 +348,7 @@
     </plurals>
     <!-- Ask AI voice replies (2.0 Phase 2) -->
     <string name="ask_ai_voice_title">Respuestas habladas</string>
-    <string name="ask_ai_voice_body">Ask AI puede leer sus respuestas en voz alta con la voz de este televisor. Pulsa cualquier botón para detenerla.</string>
+    <string name="ask_ai_voice_body">Ask AI puede leer sus respuestas en voz alta. Pulsa cualquier botón para detener la lectura.</string>
     <string name="ask_ai_voice_on">Leer las respuestas en voz alta</string>
     <string name="ask_ai_voice_off">Solo texto</string>
     <string name="ask_ai_voice_speed">Velocidad</string>

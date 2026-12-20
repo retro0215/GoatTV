@@ -64,6 +64,16 @@ class RemoteAskAiEngineTest {
     private fun ok(o: JSONObject) = AskAiHttpResponse(200, o.toString())
 
     @Test
+    fun aFullLengthSpokenReplyFitsWhatTheTransportReads_textRepliesStaySmall() {
+        // Seen on the onn: the 64 KB cap cut every premium reply off, so all fell back to the standard voice.
+        val twelveSecondsWav = 44 + 12 * 24_000 * 2
+        val base64 = (twelveSecondsWav + 2) / 3 * 4
+        assertTrue(OkHttpAskAiTransport.maxBodyBytes(RemoteAskAiEngine.PATH_SPEAK) > base64 + 1_000)
+        assertEquals(64L * 1024, OkHttpAskAiTransport.maxBodyBytes(RemoteAskAiEngine.PATH_INTERPRET))
+        assertEquals(64L * 1024, OkHttpAskAiTransport.maxBodyBytes(RemoteAskAiEngine.PATH_GRANT + "?x=1"))
+    }
+
+    @Test
     fun localCommandsKeepTheLastGrantWhenARefreshFailsForAPassingReason_butAnExplicitOffWins() = runTest {
         val granted = """{"enabled":true,"features":{"appControl":true,"voice":true,"support":false}}"""
         grantReply = { AskAiHttpResponse(200, granted) }

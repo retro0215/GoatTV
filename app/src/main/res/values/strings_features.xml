@@ -607,7 +607,7 @@
 
     <!-- Ask AI voice replies (2.0 Phase 2) -->
     <string name="ask_ai_voice_title">Voice replies</string>
-    <string name="ask_ai_voice_body">Ask AI can read its answers aloud with this TV’s own voice. Press any button to stop it.</string>
+    <string name="ask_ai_voice_body">Ask AI can read its answers aloud. Press any button to stop it.</string>
     <string name="ask_ai_voice_on">Read answers aloud</string>
     <string name="ask_ai_voice_off">Text only</string>
     <string name="ask_ai_voice_speed">Speed</string>

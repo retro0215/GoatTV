@@ -45,19 +45,30 @@ class OkHttpAskAiTransport(
                 .method(method, body?.toRequestBody(JSON_TYPE))
                 .apply { headers.forEach { (k, v) -> header(k, v) } }
                 .build()
+            val max = maxBodyBytes(pathWithQuery)
             http.newCall(request).execute().use { r ->
                 val text = r.body?.source()?.let { src ->
-                    src.request(MAX_BODY_BYTES)
-                    src.buffer.readUtf8(minOf(src.buffer.size, MAX_BODY_BYTES))
+                    src.request(max)
+                    src.buffer.readUtf8(minOf(src.buffer.size, max))
                 }.orEmpty()
                 AskAiHttpResponse(r.code, text)
             }
         }
 
-    private companion object {
-        val JSON_TYPE = "application/json".toMediaType()
-        val LOOPBACK = Regex("""^http://(127\.0\.0\.1|localhost):[0-9]{2,5}/?$""")
-        const val MAX_BODY_BYTES = 64L * 1024
+    companion object {
+        private val JSON_TYPE = "application/json".toMediaType()
+        private val LOOPBACK = Regex("""^http://(127\.0\.0\.1|localhost):[0-9]{2,5}/?$""")
+        private const val MAX_BODY_BYTES = 64L * 1024
+
+        /**
+         * Premium AI Voice returns the spoken reply as base64 WAV: about 0.8 MB at the 160-character limit
+         * (~12 s, 24 kHz mono). The 64 KB cap cut it off on the onn, so every reply fell back to the standard voice.
+         */
+        private const val MAX_SPEECH_BODY_BYTES = 3L * 1024 * 1024
+
+        /** How much of a reply is read: text replies stay small; only speech is large. */
+        fun maxBodyBytes(pathWithQuery: String): Long =
+            if (pathWithQuery.substringBefore('?') == RemoteAskAiEngine.PATH_SPEAK) MAX_SPEECH_BODY_BYTES else MAX_BODY_BYTES
     }
 }
 
