@@ -884,6 +884,8 @@ private fun CardsAndActions(
         Spacer(Modifier.height(14.dp))
         // Up from an action goes back to the card it acts on, not to whichever card is nearest.
         val upToCard = Modifier.focusProperties { up = cardFocus.getOrNull(selected) ?: FocusRequester.Default }
+        // Four buttons with "Seen it" / "Not for me": each as wide as its words, so all four fit beside the cards.
+        val compact = onFeedback != null && card.type != AskAiMediaType.LIVE
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
             ActionButton(
                 text = stringResource(if (card.type == AskAiMediaType.SERIES) R.string.ask_ai_open_series else R.string.ask_ai_watch_now),
@@ -891,13 +893,14 @@ private fun CardsAndActions(
                 icon = OwnTVIcon.PLAY,
                 onClick = { open(card) },
                 modifier = upToCard,
+                compact = compact,
             )
             if (card.type != AskAiMediaType.LIVE) {
-                ActionButton(stringResource(R.string.ask_ai_more_like_this), primary = false, onClick = { onMoreLikeThis(card) }, modifier = upToCard)
+                ActionButton(stringResource(R.string.ask_ai_more_like_this), primary = false, onClick = { onMoreLikeThis(card) }, modifier = upToCard, compact = compact)
             }
             if (onFeedback != null && card.type != AskAiMediaType.LIVE) {
-                ActionButton(stringResource(R.string.ask_ai_pick_seen), primary = false, onClick = { onFeedback(card, AskAiFeedback.SEEN) }, modifier = upToCard)
-                ActionButton(stringResource(R.string.ask_ai_pick_not_for_me), primary = false, onClick = { onFeedback(card, AskAiFeedback.NOT_FOR_ME) }, modifier = upToCard)
+                ActionButton(stringResource(R.string.ask_ai_pick_seen), primary = false, onClick = { onFeedback(card, AskAiFeedback.SEEN) }, modifier = upToCard, compact = true)
+                ActionButton(stringResource(R.string.ask_ai_pick_not_for_me), primary = false, onClick = { onFeedback(card, AskAiFeedback.NOT_FOR_ME) }, modifier = upToCard, compact = true)
             }
         }
     }
@@ -910,17 +913,25 @@ internal fun primaryAction(card: AskAiCard, actions: AskAiActions) = when (card.
 }
 
 @Composable
-internal fun ActionButton(text: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: OwnTVIcon? = null) {
+internal fun ActionButton(
+    text: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: OwnTVIcon? = null,
+    /** As wide as its words (a row of four); otherwise at least 200 dp. */
+    compact: Boolean = false,
+) {
     val colors = OwnTVTheme.colors
     FocusableSurface(
         onClick = onClick,
-        modifier = modifier.height(52.dp).widthIn(min = 200.dp),
+        modifier = modifier.height(52.dp).widthIn(min = if (compact) 0.dp else 200.dp),
         shape = ChipCorner,
         focusedContainerColor = colors.primary,
         unfocusedContainerColor = if (primary) colors.primary.copy(alpha = 0.75f) else colors.surfaceContainerHigh,
     ) { focused ->
         val fg = if (focused || primary) colors.onPrimary else colors.onSurface
-        Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(horizontal = if (compact) 18.dp else 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (icon != null) OwnTVIcon(icon = icon, tint = fg, modifier = Modifier.size(18.dp), filled = true)
             Text(text, style = MaterialTheme.typography.titleMedium, color = fg, fontWeight = FontWeight.Bold)
         }

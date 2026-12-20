@@ -128,7 +128,8 @@ object AskAiRecommender {
             }
             s += 0.6 * jitter(sig, seed)
             val why = when {
-                pool.personalized && affinity >= 0.5 && !taste.isNew -> AskAiWhy.YOUR_GENRE
+                // "Like what you watch" says something only when the customer did not name the genre themselves.
+                pool.personalized && affinity >= 0.5 && !taste.isNew && wish.genres.isEmpty() -> AskAiWhy.YOUR_GENRE
                 newToApp -> AskAiWhy.NEW_TO_APP
                 newRelease -> AskAiWhy.NEW_RELEASE
                 c.source == AskAiPickSource.SUGGESTED -> AskAiWhy.WELL_KNOWN

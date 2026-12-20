@@ -1282,6 +1282,7 @@
 2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\\s+
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	^\\s*[\\p{Lu}0-9/+]{1,6}\\s*[:|]\\s*
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai catalog scope unavailable; failing closed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai picks pool n=${out.size} cats=$tCats taste=${tTaste - tCats} suggested=${tSuggested - tTaste} genre=${ms() - tSuggested} ms
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai picks pool unavailable
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	en
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${c.id}

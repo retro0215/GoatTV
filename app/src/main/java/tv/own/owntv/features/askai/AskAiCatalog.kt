@@ -462,11 +462,15 @@ class RoomAskAiCatalog(
         val dao = recommendDao ?: return null
         val c = ctx() ?: return null
         return try {
+            val t0 = System.nanoTime()
+            fun ms() = (System.nanoTime() - t0) / 1_000_000
             val movieCats = cats(c, MediaType.MOVIE)
             val seriesCats = cats(c, MediaType.SERIES)
             val genreOf = (movieCats + seriesCats).associate { it.id to it.info }
             val personalized = c.settings.personalized
+            val tCats = ms()
             val taste = if (personalized) taste(c, dao, genreOf) else AskAiTaste()
+            val tTaste = ms()
             val languages = taste.languages + uiLanguage()
             val nowYear = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneOffset.UTC).year
             // The asked genres; an open question uses the profile's favourite genres, or a starter mix for a new profile.
@@ -488,6 +492,7 @@ class RoomAskAiCatalog(
                 val sr = if (card.type == AskAiMediaType.SERIES) dao.series(listOf(card.id)).firstOrNull() else null
                 candidate(card, m?.categoryId ?: sr?.categoryId, m?.providerLanguage ?: sr?.providerLanguage, AskAiPickSource.SUGGESTED, i)
             }
+            val tSuggested = ms()
             val wantMovies = wish.types.isEmpty() || AskAiMediaType.MOVIE in wish.types
             val wantSeries = wish.types.isEmpty() || AskAiMediaType.SERIES in wish.types
             fun inGenres(cs: List<Cat>) = cs.filter { cat -> cat.info.genres.any { it in genres } && cat.info.language.let { it == null || it in languages } }.map { it.id }
@@ -516,6 +521,8 @@ class RoomAskAiCatalog(
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_RELEASE)
                 }
             }
+            // Timing and counts only (never titles or the profile's genres).
+            SafeLog.i(TAG, "ask ai picks pool n=${out.size} cats=$tCats taste=${tTaste - tCats} suggested=${tSuggested - tTaste} genre=${ms() - tSuggested} ms")
             AskAiPool(out, taste.copy(languages = languages), profiles.learned(c.profile), personalized)
         } catch (e: CancellationException) {
             throw e
