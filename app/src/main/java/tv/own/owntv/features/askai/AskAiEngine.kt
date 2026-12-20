@@ -12,7 +12,7 @@ interface AskAiEngine {
     /**
      * The customer pressed Try again: the next question, if it is the one that just failed (same words, same context),
      * repeats that request (same requestId) instead of asking anew, so the service answers it once and counts and
-     * charges it once. Asking again any other way is a new question. Engines without a service ignore it.
+     * charges it once (within 9 minutes). Asking again any other way is a new question. Engines without a service ignore it.
      */
     fun repeatLastFailed() = Unit
 

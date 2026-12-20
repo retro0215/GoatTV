@@ -172,6 +172,19 @@ class RemoteAskAiEngineTest {
     }
 
     @Test
+    fun tryAgainMinutesLaterStillRepeatsTheSameRequest() = runTest {
+        // The service keeps the answer and the one-question window for 10 minutes: a late Try again must not cost more.
+        interpretReply = { throw java.io.IOException("timeout") }
+        failingInterpret()
+        now += 5 * 60_000L
+        interpretReply = discoverReply
+        engine.repeatLastFailed()
+        engine.interpret("a tense heist movie", kidsProfile = false)
+        assertEquals(interpretIds()[0], interpretIds()[1])
+        assertTrue(RemoteAskAiEngine.RETRY_WINDOW_MS < 10 * 60_000L)
+    }
+
+    @Test
     fun aServerErrorAndAFailedRankAreRepeatedToo() = runTest {
         interpretReply = { AskAiHttpResponse(503, """{"error":{"code":"MODEL_UNAVAILABLE"}}""") }
         failingInterpret()

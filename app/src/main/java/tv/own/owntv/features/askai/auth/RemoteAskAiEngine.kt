@@ -263,8 +263,12 @@ class RemoteAskAiEngine(
         private val SPEECH_LANGUAGES = setOf("en", "es", "fr")
         const val CAPABILITY_TTL_MS = 5 * 60_000L
         const val CAPABILITY_STALE_MS = 24 * 60 * 60_000L
-        /** Try again repeats the failed request only inside the service's 60 s one-question window (with margin). */
-        const val RETRY_WINDOW_MS = 55_000L
+        /**
+         * Try again repeats the failed request for up to 9 minutes: inside the service's 10-minute one-question window
+         * and its 10-minute stored-answer retention (counted from later events than this), so a late Try again never
+         * uses a second question.
+         */
+        const val RETRY_WINDOW_MS = 9 * 60_000L
     }
 }
 
