@@ -62,7 +62,7 @@ object HeldConfirmKeyGuard {
     private var armedAt: Long = Long.MIN_VALUE
 
     /**
-     * True between an OK press and its release, as seen at the shell's root (which sees every key, wherever focus
+     * True between an OK press and its release, as the activity sees them (every key passes there, wherever focus
      * is). The player's controls move focus on the press, so their own handler can miss a quick release.
      */
     @Volatile
@@ -71,7 +71,7 @@ object HeldConfirmKeyGuard {
 
     fun armNow() { armedAt = android.os.SystemClock.uptimeMillis() }
 
-    /** Records where the OK key is; call for every key event at the root, before [swallows]. */
+    /** Records where the OK key is; MainActivity calls it for every key event. */
     fun track(isConfirmKey: Boolean, isPress: Boolean, isRelease: Boolean) {
         if (!isConfirmKey) return
         if (isPress) isHeld = true
@@ -89,11 +89,6 @@ object HeldConfirmKeyGuard {
 
 /** Applies [HeldConfirmKeyGuard] to every key event that reaches this subtree. */
 fun Modifier.swallowHeldConfirmKey(): Modifier = onPreviewKeyEvent { event ->
-    HeldConfirmKeyGuard.track(
-        ConfirmKeyGuard.isConfirm(event.key),
-        isPress = event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown,
-        isRelease = event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp,
-    )
     HeldConfirmKeyGuard.swallows(
         ConfirmKeyGuard.isConfirm(event.key),
         event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp,
