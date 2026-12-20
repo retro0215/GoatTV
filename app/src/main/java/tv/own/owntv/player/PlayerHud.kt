@@ -479,10 +479,16 @@ fun PlayerHud(
                     swallowCenterUp = false // a release the shell's guard swallowed never reached us
                     holdFromHidden = !controlsVisible
                     holdTimer[0]?.cancel()
-                    if (holdFromHidden) holdTimer[0] = hudScope.launch { delay(HOLD_OK_MS); openAskAi() }
+                    if (holdFromHidden) {
+                        holdTimer[0] = hudScope.launch {
+                            delay(HOLD_OK_MS)
+                            // A quick press's release can land outside the controls while they take focus.
+                            if (tv.own.owntv.features.versions.HeldConfirmKeyGuard.isHeld) openAskAi()
+                        }
+                    }
                 }
                 if (e.type == KeyEventType.KeyDown && repeat > 0 && holdFromHidden) {
-                    if (e.nativeKeyEvent.isLongPress) openAskAi()
+                    if (e.nativeKeyEvent.isLongPress && tv.own.owntv.features.versions.HeldConfirmKeyGuard.isHeld) openAskAi()
                     return@onPreviewKeyEvent true
                 }
                 if (e.type == KeyEventType.KeyUp) {

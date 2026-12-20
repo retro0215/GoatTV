@@ -24,4 +24,15 @@ class HeldConfirmKeyGuardTest {
         assertFalse(HeldConfirmKeyGuard.swallows(isConfirmKey = true, isRelease = false, eventUptimeMs = t + 10_001))
         assertFalse(HeldConfirmKeyGuard.swallows(isConfirmKey = true, isRelease = false, eventUptimeMs = t + 10_002))
     }
+
+    @Test
+    fun aQuickPressIsNotAHold() {
+        // On the onn a quick OK tap opened Ask AI: its release landed outside the player's controls.
+        HeldConfirmKeyGuard.track(isConfirmKey = true, isPress = true, isRelease = false)
+        assertTrue(HeldConfirmKeyGuard.isHeld)
+        HeldConfirmKeyGuard.track(isConfirmKey = false, isPress = false, isRelease = true) // another key's release
+        assertTrue(HeldConfirmKeyGuard.isHeld)
+        HeldConfirmKeyGuard.track(isConfirmKey = true, isPress = false, isRelease = true)
+        assertFalse(HeldConfirmKeyGuard.isHeld)
+    }
 }
