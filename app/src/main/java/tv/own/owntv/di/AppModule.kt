@@ -98,6 +98,8 @@ val appModule = module {
     viewModelOf(::SearchViewModel)
     // Ask AI (flag ASK_AI; GoatTV Test only). The assistant is the tutorialTest-only simulation until the Ask AI
     // service is approved (no network, no key, no cost). Cards come only from this device's catalog (RoomAskAiCatalog).
+    // One voice setting for the Ask AI screen and Ask AI over the player: a change in one is seen by the other.
+    single<tv.own.owntv.features.askai.AskAiVoiceStore> { tv.own.owntv.features.askai.PrefsAskAiVoiceStore(androidContext()) }
     viewModel {
         val catalog = tv.own.owntv.features.askai.RoomAskAiCatalog(
             settings = get(), profileDao = get(), sourceDao = get(), categoryDao = get(), movieDao = get(),
@@ -128,7 +130,7 @@ val appModule = module {
             catalog = catalog,
             isOnline = connectivity::isOnlineNow,
             activeProfileId = get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId,
-            voiceStore = tv.own.owntv.features.askai.PrefsAskAiVoiceStore(androidContext()),
+            voiceStore = get<tv.own.owntv.features.askai.AskAiVoiceStore>(),
             capabilities = session::capabilities,
         )
     }

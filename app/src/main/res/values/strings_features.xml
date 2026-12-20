@@ -528,6 +528,7 @@
     <string name="ask_ai_action_not_allowed">That isn’t available on this profile.</string>
     <string name="ask_ai_action_needs_playback">I can do that while something is playing. Start a movie, show or channel first.</string>
     <string name="ask_ai_action_unavailable">I can’t do that from here yet. Please use your remote or the menu.</string>
+    <string name="ask_ai_action_not_offered">This video doesn’t offer that language. Press Back and try another.</string>
     <!-- Translators: Asked before an app action that cannot be undone easily; answered with Yes or No. -->
     <string name="ask_ai_action_confirm">Do you want me to do that?</string>
     <string name="ask_ai_action_confirm_multiscreen_clear">Remove every channel from Multiscreen?</string>

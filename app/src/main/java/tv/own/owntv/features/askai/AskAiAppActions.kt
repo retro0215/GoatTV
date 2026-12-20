@@ -106,6 +106,8 @@ enum class AskAiActionOutcome {
     NEEDS_PLAYBACK,
     /** The brand has app control switched off, or this app version cannot do it yet. */
     UNAVAILABLE,
+    /** The video playing does not offer it (no track in that language). */
+    NOT_OFFERED,
 }
 
 object AskAiActionCheck {
@@ -237,7 +239,7 @@ object AskAiCommandRouter {
     private fun r(p: String) = Regex("^(?:$p)$")
 
     private val PAUSE = r("pause|pause it|pause (the )?(movie|show|video|this)|pausa|pausar|pausalo|pon(lo)? (en )?pausa|mets en pause|mettre en pause|fais pause")
-    private val PLAY = r("resume|unpause|keep playing|resume (the )?(movie|show|video|playback)|reanudar|reanuda|dale play|continua la reproduccion|reprends|reprendre|reprends la lecture|relance")
+    private val PLAY = r("play|play it|hit play|press play|resume|unpause|keep playing|resume (the )?(movie|show|video|playback)|reanudar|reanuda|dale play|reproduce|reproducir|continua la reproduccion|reprends|reprendre|reprends la lecture|relance|lecture|lance la lecture")
     private val STOP = r("stop|stop (playing|playback|the (movie|show|video))|detener|detenlo|para la reproduccion|arrete|arrete la lecture")
     private val RESTART = r("restart|start over|start (it )?(again|over|from the beginning)|desde el principio|empieza de nuevo|reinicia|recommence|depuis le debut")
     private val NEXT = r("next episode|play (the )?next episode|skip to (the )?next episode|siguiente episodio|el siguiente episodio|proximo episodio|episode suivant|l episode suivant|prochain episode")

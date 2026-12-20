@@ -292,6 +292,7 @@
     <string name="ask_ai_action_not_allowed">Eso no está disponible en este perfil.</string>
     <string name="ask_ai_action_needs_playback">Puedo hacerlo mientras se reproduce algo. Primero pon una película, una serie o un canal.</string>
     <string name="ask_ai_action_unavailable">Todavía no puedo hacer eso desde aquí. Usa el mando o el menú.</string>
+    <string name="ask_ai_action_not_offered">Este video no tiene ese idioma. Pulsa Atrás y prueba otro.</string>
     <string name="ask_ai_action_confirm">¿Quieres que lo haga?</string>
     <string name="ask_ai_action_confirm_multiscreen_clear">¿Quitar todos los canales de Multipantalla?</string>
     <string name="ask_ai_action_yes">Sí</string>

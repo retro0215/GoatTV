@@ -122,6 +122,9 @@ class AskAiViewModel(
     /** The screen handed a READY action to the app: [ran] false when the app cannot do it from here yet. */
     fun actionRan(ran: Boolean) = setActionOutcome(if (ran) AskAiActionOutcome.DONE else AskAiActionOutcome.UNAVAILABLE)
 
+    /** The playing video has no track in the language asked for (said as such, not "I can't do that"). */
+    fun actionNotOffered() = setActionOutcome(AskAiActionOutcome.NOT_OFFERED)
+
     private fun setActionOutcome(outcome: AskAiActionOutcome) {
         val current = (_state.value.status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Action ?: return
         val updated = current.copy(outcome = outcome)

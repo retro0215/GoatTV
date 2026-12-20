@@ -743,6 +743,7 @@ internal fun actionSentence(a: AskAiAnswer.Action): String = when (a.outcome) {
     AskAiActionOutcome.NOT_ALLOWED -> stringResource(R.string.ask_ai_action_not_allowed)
     AskAiActionOutcome.NEEDS_PLAYBACK -> stringResource(R.string.ask_ai_action_needs_playback)
     AskAiActionOutcome.UNAVAILABLE -> stringResource(R.string.ask_ai_action_unavailable)
+    AskAiActionOutcome.NOT_OFFERED -> stringResource(R.string.ask_ai_action_not_offered)
 }
 
 @Composable

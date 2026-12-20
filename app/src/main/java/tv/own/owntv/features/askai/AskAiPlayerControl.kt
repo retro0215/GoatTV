@@ -26,6 +26,9 @@ class AskAiPlayerControl(
     private val engine: () -> PlaybackEngine?,
     private val channels: () -> AskAiChannelHooks,
 ) {
+    /** Whether a player is there to ask (false: nothing playing yet). */
+    fun hasPlayer(): Boolean = engine() != null
+
     suspend fun run(a: AskAiAction): Boolean {
         val e = engine() ?: return false
         return when (a.kind) {

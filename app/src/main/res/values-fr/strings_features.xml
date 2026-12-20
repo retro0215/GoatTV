@@ -292,6 +292,7 @@
     <string name="ask_ai_action_not_allowed">Ce n’est pas disponible sur ce profil.</string>
     <string name="ask_ai_action_needs_playback">Je peux le faire pendant une lecture. Lancez d’abord un film, une série ou une chaîne.</string>
     <string name="ask_ai_action_unavailable">Je ne peux pas encore le faire d’ici. Utilisez la télécommande ou le menu.</string>
+    <string name="ask_ai_action_not_offered">Cette vidéo ne propose pas cette langue. Appuyez sur Retour et essayez-en une autre.</string>
     <string name="ask_ai_action_confirm">Voulez-vous que je le fasse ?</string>
     <string name="ask_ai_action_confirm_multiscreen_clear">Retirer toutes les chaînes du Multi-écran ?</string>
     <string name="ask_ai_action_yes">Oui</string>

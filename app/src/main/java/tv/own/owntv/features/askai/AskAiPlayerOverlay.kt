@@ -22,6 +22,7 @@ import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tv.own.owntv.R
 import tv.own.owntv.ui.components.FocusableSurface
 import tv.own.owntv.ui.theme.OwnTVTheme
@@ -162,7 +164,10 @@ fun AskAiPlayerOverlay(
     val action = ((status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Action)
     LaunchedEffect(action) {
         when (action?.outcome) {
-            AskAiActionOutcome.READY -> vm.actionRan(control.run(action.action))
+            AskAiActionOutcome.READY -> {
+                val ran = control.run(action.action)
+                if (!ran && action.action.kind in TRACK_KINDS && control.hasPlayer()) vm.actionNotOffered() else vm.actionRan(ran)
+            }
             AskAiActionOutcome.DONE -> {
                 delay(CLOSE_AFTER_DONE_MS)
                 while (speaker.speaking.value) delay(200)
@@ -178,6 +183,32 @@ fun AskAiPlayerOverlay(
 
     val phase = askAiOverlayPhase(hearing, status, speaking)
     val close: () -> Unit = { mic.cancel(); speaker.stop(); vm.cancel(); onClose() }
+
+    // A film or series with several versions: the app's version picker, as on the Ask AI screen (standard highlighted
+    // unless 4K / Dolby Vision was asked for). One version, or a channel: plays directly.
+    val scope = rememberCoroutineScope()
+    var picker by remember { mutableStateOf<Pair<AskAiCard, tv.own.owntv.features.versions.VersionsUi>?>(null) }
+    var lookingUp by remember { mutableStateOf(false) }
+    val watch: (AskAiCard) -> Unit = { card ->
+        speaker.stop()
+        if (card.type == AskAiMediaType.LIVE) {
+            close(); primaryAction(card, actions)
+        } else if (!lookingUp) {
+            lookingUp = true
+            scope.launch {
+                try {
+                    val ui = if (card.type == AskAiMediaType.MOVIE) actions.movieVersions(card.id) else actions.seriesVersions(card.id)
+                    if (ui != null && ui.options.size > 1) {
+                        picker = card to ui.copy(initialIndex = AskAiVersions.initialIndex(ui.options, card.id, card.wish))
+                    } else {
+                        close(); primaryAction(card, actions)
+                    }
+                } finally {
+                    lookingUp = false
+                }
+            }
+        }
+    }
 
     Box(
         modifier
@@ -236,7 +267,7 @@ fun AskAiPlayerOverlay(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     status.answer.cards.take(MAX_CARDS).forEachIndexed { i, card ->
                         FocusableSurface(
-                            onClick = { close(); primaryAction(card, actions) },
+                            onClick = { watch(card) },
                             modifier = Modifier.width(210.dp).then(if (i == 0) Modifier.focusRequester(actionFocus) else Modifier),
                             shape = RoundedCornerShape(14.dp),
                             focusedContainerColor = colors.primaryContainer,
@@ -255,6 +286,19 @@ fun AskAiPlayerOverlay(
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.ask_ai_player_back_hint), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         }
+    }
+    picker?.let { (card, ui) ->
+        tv.own.owntv.features.versions.VersionPicker(
+            options = ui.options,
+            initialIndex = ui.initialIndex,
+            returnFocusFor = { actionFocus },
+            onChoose = { option ->
+                picker = null
+                close()
+                if (card.type == AskAiMediaType.MOVIE) actions.onPlayMovieVersion(ui, option) else actions.onOpenSeries(option.itemId)
+            },
+            onDismiss = { picker = null },
+        )
     }
 }
 
@@ -296,3 +340,4 @@ private fun hearingProblemText(p: AskAiHearingProblem): Int = when (p) {
 
 private const val MAX_CARDS = 4
 private const val CLOSE_AFTER_DONE_MS = 1_800L
+private val TRACK_KINDS = setOf(AskAiActionKind.SET_AUDIO_LANGUAGE, AskAiActionKind.SET_SUBTITLES)

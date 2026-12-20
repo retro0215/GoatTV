@@ -32,6 +32,16 @@ class AskAiPlayerOverlayTest {
     }
 
     @Test
+    fun aBarePlayIsAPlayerCommand_inThreeLanguages() {
+        // Found on the onn: a bare "play" went to the cloud (3.5 s) while "pause" answered on the TV in 0.1 s.
+        listOf("play", "play it", "press play", "reproducir", "reproduce", "lecture", "lance la lecture").forEach {
+            assertEquals(it, AskAiActionKind.PLAY, cmd(it)?.kind)
+        }
+        // A title after "play" is still a title, never the bare command.
+        assertEquals(null, cmd("play groundhog day")?.takeIf { it.kind == AskAiActionKind.PLAY })
+    }
+
+    @Test
     fun tuneByNumberOrName() {
         assertEquals(AskAiAction(AskAiActionKind.TUNE_CHANNEL, number = 205), cmd("channel 205"))
         assertEquals(AskAiAction(AskAiActionKind.TUNE_CHANNEL, number = 205), cmd("go to channel 205"))

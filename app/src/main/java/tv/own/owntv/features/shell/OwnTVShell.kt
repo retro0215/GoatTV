@@ -1277,6 +1277,15 @@ fun OwnTVShell(
                             onOpenSports = {},
                             onOpenGuide = {},
                             onOpenSearch = {},
+                            movieVersions = { id -> movieVm.versionsFor(id) },
+                            seriesVersions = { id -> seriesVm.versionsFor(id) },
+                            onPlayMovieVersion = { ui, option ->
+                                movieVm.chooseVersion(ui, option) { chosen, plan ->
+                                    scope.launch {
+                                        if (movieVm.playByIdAsync(chosen.id, plan.startPositionMs) && movieVm.opensInAppById(chosen.id)) openFullscreen(MainSection.MOVIES)
+                                    }
+                                }
+                            },
                         ),
                         start = overlayStart,
                         duck = { on -> playbackSession.setAssistantDuck(on) },
