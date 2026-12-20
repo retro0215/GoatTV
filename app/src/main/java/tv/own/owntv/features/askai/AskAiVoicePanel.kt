@@ -177,8 +177,9 @@ private fun languageName(tag: String): String = Locale(tag).let { it.getDisplayL
 @Composable
 private fun sampleText(language: String): String {
     val context = LocalContext.current
-    return remember(language) {
-        val config = Configuration(context.resources.configuration).apply { setLocale(Locale(language)) }
+    val current = LocalConfiguration.current
+    return remember(language, current) {
+        val config = Configuration(current).apply { setLocale(Locale(language)) }
         context.createConfigurationContext(config).getString(R.string.ask_ai_voice_sample)
     }
 }
