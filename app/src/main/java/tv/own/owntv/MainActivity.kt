@@ -231,22 +231,6 @@ class MainActivity : ComponentActivity() {
         SafeLog.d(TAG, "notification permission granted=$granted")
     }
 
-    /**
-     * Records whether the remote's OK is held, for Ask AI's hold-OK shortcut. Done here because every key passes
-     * through the activity, while a quick press's release can reach no Compose node at all when the player's
-     * controls are moving focus.
-     */
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        tv.own.owntv.features.versions.HeldConfirmKeyGuard.track(
-            isConfirmKey = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                event.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
-                event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
-            isPress = event.action == android.view.KeyEvent.ACTION_DOWN,
-            isRelease = event.action == android.view.KeyEvent.ACTION_UP,
-        )
-        return super.dispatchKeyEvent(event)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         // PERF-STARTUP-WORKER: a WorkManager job starting now waits for this screen's warm-up ([StartupGate]).
         tv.own.owntv.core.startup.StartupGate.uiStarting()
@@ -360,6 +344,7 @@ class MainActivity : ComponentActivity() {
             if (r.failed.isNotEmpty()) SafeLog.w(TAG, "startup warm-up could not resolve ${r.failed}; the first screen builds them")
         }
         stampFirstFrame()
+        trackHeldConfirmKey()
         stampFirstKey()
         setContent {
             // First composition pass — splits "process start → Compose is running" from
@@ -686,6 +671,32 @@ class MainActivity : ComponentActivity() {
      * Activity) is wrapped only until that key and then put back; every call is passed through unchanged. (Overriding
      * the Activity's dispatchKeyEvent is a restricted AndroidX API.)
      */
+    /**
+     * Records whether the remote's OK is held, for Ask AI's hold-OK shortcut. Every key passes the window's callback,
+     * while a quick press's release can reach no Compose node at all when the player's controls are moving focus.
+     * A wrapper of the window callback, like [stampFirstKey]'s (installed first, so that one hands back to this),
+     * because overriding the Activity's dispatchKeyEvent is restricted AndroidX API.
+     */
+    private fun trackHeldConfirmKey() {
+        val original = window.callback ?: return
+        window.callback = object : android.view.Window.Callback by original {
+            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+                tv.own.owntv.features.versions.HeldConfirmKeyGuard.track(
+                    isConfirmKey = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                        event.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                        event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+                    isPress = event.action == android.view.KeyEvent.ACTION_DOWN,
+                    isRelease = event.action == android.view.KeyEvent.ACTION_UP,
+                )
+                return original.dispatchKeyEvent(event)
+            }
+            override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>?, menu: android.view.Menu?, deviceId: Int) =
+                original.onProvideKeyboardShortcuts(data, menu, deviceId)
+            @androidx.annotation.RequiresApi(26) // the system calls it only from API 26
+            override fun onPointerCaptureChanged(hasCapture: Boolean) = original.onPointerCaptureChanged(hasCapture)
+        }
+    }
+
     private fun stampFirstKey() {
         val original = window.callback ?: return
         window.callback = object : android.view.Window.Callback by original {
