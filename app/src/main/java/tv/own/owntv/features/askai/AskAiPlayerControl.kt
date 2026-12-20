@@ -1,7 +1,6 @@
 package tv.own.owntv.features.askai
 
 import tv.own.owntv.player.PlaybackEngine
-import tv.own.owntv.player.subtitleLanguageMatches
 
 /**
  * The live TV hooks the in-player Ask AI may use, exactly those the remote has at that moment (the shell passes null
@@ -77,10 +76,33 @@ class AskAiPlayerControl(
         return true
     }
 
-    private fun trackFor(tracks: List<tv.own.owntv.player.TrackOption>, language: String?): tv.own.owntv.player.TrackOption? {
-        if (language.isNullOrBlank()) return null
-        return tracks.firstOrNull { it.selected && subtitleLanguageMatches(language, it.lang) }
-            ?: tracks.firstOrNull { subtitleLanguageMatches(language, it.lang) }
+    // Language codes in either ISO spelling ("fre" or "fra"), or a code or name in the label ("AC3-GER", "Español").
+    private fun trackFor(tracks: List<tv.own.owntv.player.TrackOption>, language: String?): tv.own.owntv.player.TrackOption? =
+        AskAiTrackLanguage.find(tracks, language)
+
+    /**
+     * The tracks to let the customer choose from when [a] asked for a language the stream does not name on some tracks
+     * ("Subtitle 2", "FORCED"): every track of that kind, never a guess. Empty when a picker would not help.
+     */
+    fun tracksToPick(a: AskAiAction): List<tv.own.owntv.player.TrackOption> {
+        val e = engine() ?: return emptyList()
+        return when (a.kind) {
+            AskAiActionKind.SET_AUDIO_LANGUAGE -> AskAiTrackLanguage.toPick(e.audioTracks(), a.language)
+            AskAiActionKind.SET_SUBTITLES -> if (a.language == AskAiActionCheck.OFF) emptyList() else AskAiTrackLanguage.toPick(e.textTracks(), a.language)
+            else -> emptyList()
+        }
+    }
+
+    /** Plays the track the customer picked from [tracksToPick]. */
+    fun selectTrack(kind: AskAiActionKind, track: tv.own.owntv.player.TrackOption): Boolean {
+        val e = engine() ?: return false
+        if (track.selected) return true
+        when (kind) {
+            AskAiActionKind.SET_AUDIO_LANGUAGE -> e.selectAudio(track.mpvId)
+            AskAiActionKind.SET_SUBTITLES -> e.selectSubtitle(track.mpvId)
+            else -> return false
+        }
+        return true
     }
 
     companion object {

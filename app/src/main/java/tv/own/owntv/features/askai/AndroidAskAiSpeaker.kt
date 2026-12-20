@@ -35,6 +35,9 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
     private var pending: (() -> Unit)? = null
     private var focus: AudioFocusRequest? = null
     private var utterance = 0
+    private var warmPending: (() -> Unit)? = null
+    @Volatile private var warmed = false
+    @Volatile private var spokeAt = 0L
 
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -48,13 +51,20 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
             if (!ok) SafeLog.w(TAG, "ask ai voice engine unavailable status=$status")
             started = ok
             ready.complete(ok)
-            if (ok) pending?.invoke()
+            if (ok) (pending ?: warmPending)?.invoke()
             pending = null
+            warmPending = null
         }
         created.setAudioAttributes(attributes)
         created.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { _speaking.value = true }
-            override fun onDone(utteranceId: String?) { finished(utteranceId) }
+            override fun onStart(utteranceId: String?) {
+                if (utteranceId == WARM_ID) return
+                _speaking.value = true
+                if (utteranceId == "askai-$utterance") {
+                    SafeLog.i(TAG, "ask ai voice audible mode=standard ms=${android.os.SystemClock.elapsedRealtime() - spokeAt}")
+                }
+            }
+            override fun onDone(utteranceId: String?) { if (utteranceId != WARM_ID) finished(utteranceId) }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) { finished(utteranceId) }
             override fun onError(utteranceId: String?, errorCode: Int) { finished(utteranceId) }
@@ -63,6 +73,30 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
         tts = created
         return created
     }
+
+    /**
+     * Starts the engine now and loads a voice by speaking one silent word (volume 0, no audio focus, so playback is not
+     * lowered). Called when Ask AI opens with spoken replies on — never at app start. The first real reply then starts
+     * in well under a second instead of waiting several seconds for the engine and its voice data (measured on the onn).
+     */
+    override fun warmUp() {
+        if (warmed) return
+        val engine = try { engine() } catch (e: RuntimeException) { return }
+        val go = {
+            warmed = true
+            val params = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0f) }
+            try { engine.speak(WARM_TEXT, TextToSpeech.QUEUE_ADD, params, WARM_ID) } catch (e: RuntimeException) { Unit }
+            SafeLog.i(TAG, "ask ai voice warm")
+        }
+        when (started) {
+            true -> go()
+            false -> Unit
+            null -> warmPending = { go() }
+        }
+    }
+
+    /** The TV is muted or at volume 0: nothing is spoken. */
+    fun isMuted(): Boolean = muted()
 
     override fun speak(text: String, locale: Locale, settings: AskAiVoiceSettings): Boolean {
         if (text.isBlank() || muted()) return false
@@ -90,6 +124,7 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
         engine.setSpeechRate(settings.rate.factor)
         requestFocus()
         val id = "askai-${++utterance}"
+        spokeAt = android.os.SystemClock.elapsedRealtime()
         val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
         if (result != TextToSpeech.SUCCESS) { abandonFocus(); return false }
         SafeLog.i(TAG, "ask ai voice speak lang=${locale.language} chars=${text.length} rate=${settings.rate.wire}")
@@ -126,6 +161,7 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
         tts = null
         ready = CompletableDeferred()
         started = null
+        warmed = false
     }
 
     private fun finished(id: String?) {
@@ -175,6 +211,8 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
     private companion object {
         const val TAG = "AskAi"
         const val INIT_WAIT_MS = 4_000L
+        const val WARM_ID = "askai-warm"
+        const val WARM_TEXT = "ok"
     }
 }
 
@@ -187,15 +225,22 @@ class PrefsAskAiVoiceStore(context: Context) : AskAiVoiceStore {
     override fun update(change: (AskAiVoiceSettings) -> AskAiVoiceSettings) {
         val next = change(state.value)
         prefs.edit()
-            .putBoolean(KEY_ENABLED, next.enabled)
+            .putString(KEY_MODE, next.mode.wire)
+            .putBoolean(KEY_ENABLED, next.enabled) // read by builds before the three voice modes
             .putString(KEY_RATE, next.rate.wire)
+            .putString(KEY_PREMIUM_VOICE, next.premiumVoice.wire)
+            .putBoolean(KEY_HOLD_OK, next.holdOkShortcut)
             .putString(KEY_VOICES, next.voices.entries.joinToString(SEPARATOR) { "${it.key}=${it.value}" })
             .apply()
         state.value = next
     }
 
     private fun read() = AskAiVoiceSettings(
-        enabled = prefs.getBoolean(KEY_ENABLED, false),
+        // Spoken replies turned on before the three modes existed are Standard Voice (the default when turned on).
+        mode = AskAiVoiceMode.of(prefs.getString(KEY_MODE, null))
+            ?: if (prefs.getBoolean(KEY_ENABLED, false)) AskAiVoiceMode.STANDARD else AskAiVoiceMode.TEXT,
+        premiumVoice = AskAiPremiumVoice.of(prefs.getString(KEY_PREMIUM_VOICE, null)),
+        holdOkShortcut = prefs.getBoolean(KEY_HOLD_OK, false),
         rate = AskAiVoiceRate.of(prefs.getString(KEY_RATE, null)),
         voices = prefs.getString(KEY_VOICES, null).orEmpty().split(SEPARATOR)
             .mapNotNull { it.split('=', limit = 2).takeIf { p -> p.size == 2 && p[0].isNotBlank() && p[1].isNotBlank() } }
@@ -205,6 +250,9 @@ class PrefsAskAiVoiceStore(context: Context) : AskAiVoiceStore {
     private companion object {
         const val FILE = "ask_ai_voice"
         const val KEY_ENABLED = "enabled"
+        const val KEY_MODE = "mode"
+        const val KEY_PREMIUM_VOICE = "premium_voice"
+        const val KEY_HOLD_OK = "hold_ok_shortcut"
         const val KEY_RATE = "rate"
         const val KEY_VOICES = "voices"
         const val SEPARATOR = ";"

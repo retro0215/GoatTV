@@ -95,7 +95,8 @@ fun AskAiPlayerOverlay(
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     val mic = remember { AskAiSpeechInput(context) }
-    val speaker = remember { AndroidAskAiSpeaker(context) }
+    // The app's one speaker (Koin), shared with the Ask AI screen: already warm when it has spoken before.
+    val speaker: AskAiSpeaker = org.koin.compose.koinInject()
     val hearing by mic.hearing.collectAsStateWithLifecycle()
     val speaking by speaker.speaking.collectAsStateWithLifecycle()
     val appLocale = LocalConfiguration.current.locales[0]
@@ -108,10 +109,11 @@ fun AskAiPlayerOverlay(
         vm.place = AskAiPlace.PLAYER
         onDispose {
             mic.release()
-            speaker.release()
+            speaker.stop()
             duck(false)
         }
     }
+    LaunchedEffect(state.voice.active) { if (state.voice.active) speaker.warmUp() }
     // Quieter while listening or speaking only.
     val ducking = askAiOverlayDucks(hearing, speaking)
     LaunchedEffect(ducking) { duck(ducking) }
@@ -155,18 +157,33 @@ fun AskAiPlayerOverlay(
     val spoken = spokenReply(state.status)
     LaunchedEffect(state.answerSeq) {
         if (state.answerSeq > 0 && spoken != null && vm.takeSpeakable(state.answerSeq)) {
-            speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.settings)
+            speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.effective, vm.premiumVoiceSource)
         }
     }
 
     // Actions run on the player; "Done" closes the overlay by itself shortly after (the customer sees it happen).
     val status = state.status
     val action = ((status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Action)
+    // A language the stream does not name on some tracks: the customer picks the track (never a guess).
+    var trackChoice by remember { mutableStateOf<Pair<AskAiActionKind, List<tv.own.owntv.player.TrackOption>>?>(null) }
     LaunchedEffect(action) {
+        trackChoice = null
         when (action?.outcome) {
             AskAiActionOutcome.READY -> {
                 val ran = control.run(action.action)
-                if (!ran && action.action.kind in TRACK_KINDS && control.hasPlayer()) vm.actionNotOffered() else vm.actionRan(ran)
+                when {
+                    ran -> vm.actionRan(true)
+                    action.action.kind in TRACK_KINDS && control.hasPlayer() -> {
+                        val pick = control.tracksToPick(action.action)
+                        if (pick.isNotEmpty()) {
+                            trackChoice = action.action.kind to pick
+                            delay(60); runCatching { actionFocus.requestFocus() }
+                        } else {
+                            vm.actionNotOffered()
+                        }
+                    }
+                    else -> vm.actionRan(false)
+                }
             }
             AskAiActionOutcome.DONE -> {
                 delay(CLOSE_AFTER_DONE_MS)
@@ -251,12 +268,42 @@ fun AskAiPlayerOverlay(
                 hearing is AskAiHearing.Listening -> (hearing as AskAiHearing.Listening).partial.ifBlank { stringResource(R.string.ask_ai_player_say) }
                 hearing is AskAiHearing.Failed -> stringResource(hearingProblemText((hearing as AskAiHearing.Failed).problem))
                 status is AskAiStatus.Thinking -> state.lastQuestion.orEmpty()
+                trackChoice != null -> stringResource(
+                    if (trackChoice?.first == AskAiActionKind.SET_SUBTITLES) R.string.ask_ai_track_pick_subtitles else R.string.ask_ai_track_pick_audio,
+                )
                 status is AskAiStatus.Answered -> answerSummary(status.answer)
                 else -> spoken ?: stringResource(R.string.ask_ai_player_hint)
             }
             Text(body, style = MaterialTheme.typography.titleLarge, color = colors.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
             // Confirmation, or up to four cards to pick from (a channel named is never tuned blind).
-            if (action?.outcome == AskAiActionOutcome.CONFIRM) {
+            val choosing = trackChoice
+            if (choosing != null) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    choosing.second.take(MAX_TRACKS).forEachIndexed { i, track ->
+                        FocusableSurface(
+                            onClick = {
+                                trackChoice = null
+                                vm.actionRan(control.selectTrack(choosing.first, track))
+                            },
+                            modifier = Modifier.widthIn(min = 150.dp, max = 260.dp).then(if (i == 0) Modifier.focusRequester(actionFocus) else Modifier),
+                            shape = RoundedCornerShape(14.dp),
+                            focusedContainerColor = colors.primaryContainer,
+                            unfocusedContainerColor = colors.surfaceContainerHigh,
+                        ) { focused ->
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Text(
+                                    track.label.ifBlank { track.codec.orEmpty() },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (focused) colors.onPrimaryContainer else colors.onSurface,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                track.codec?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1) }
+                            }
+                        }
+                    }
+                }
+            } else if (action?.outcome == AskAiActionOutcome.CONFIRM) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ActionButton(stringResource(R.string.ask_ai_action_yes), primary = true, onClick = { vm.confirmAction(true) }, modifier = Modifier.focusRequester(actionFocus))
@@ -340,4 +387,5 @@ private fun hearingProblemText(p: AskAiHearingProblem): Int = when (p) {
 
 private const val MAX_CARDS = 4
 private const val CLOSE_AFTER_DONE_MS = 1_800L
+private const val MAX_TRACKS = 5
 private val TRACK_KINDS = setOf(AskAiActionKind.SET_AUDIO_LANGUAGE, AskAiActionKind.SET_SUBTITLES)

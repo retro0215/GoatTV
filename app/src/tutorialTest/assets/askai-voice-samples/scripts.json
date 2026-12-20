@@ -1,0 +1,11 @@
+[
+ {"id":"movies-en","topic":"Movie recommendations","lang":"en","text":"Here are three picks for tonight. Dune: Part Two, a big sci-fi adventure. The Holdovers, a warm comedy set at a winter boarding school. And Oppenheimer, if you want something gripping."},
+ {"id":"movies-es","topic":"Movie recommendations","lang":"es","text":"Aquí tienes tres opciones para esta noche. Dune: Parte dos, una gran aventura de ciencia ficción. Los que se quedan, una comedia entrañable en un internado. Y Oppenheimer, si buscas algo intenso."},
+ {"id":"movies-fr","topic":"Movie recommendations","lang":"fr","text":"Voici trois idées pour ce soir. Dune : Deuxième partie, une grande aventure de science-fiction. Winter Break, une comédie touchante dans un pensionnat. Et Oppenheimer, si vous voulez quelque chose de captivant."},
+ {"id":"sports-en","topic":"Sports update","lang":"en","text":"The Celtics lead the Knicks 98 to 91 with four minutes left in the fourth quarter. It's on TNT, channel 214. Want me to switch to it?"},
+ {"id":"sports-es","topic":"Sports update","lang":"es","text":"El Real Madrid gana dos a uno al Barcelona en el minuto setenta. Lo dan en ESPN Deportes, canal 315. ¿Quieres que lo ponga?"},
+ {"id":"sports-fr","topic":"Sports update","lang":"fr","text":"Le Paris Saint-Germain mène un à zéro contre Marseille à la mi-temps. C'est sur beIN Sports 1, chaîne 402. Voulez-vous que je mette ce match ?"},
+ {"id":"help-en","topic":"Troubleshooting","lang":"en","text":"Sorry the picture keeps freezing. First, restart your box: unplug it for ten seconds, then plug it back in. If it still freezes, run a speed test from Settings, then Diagnostic Center."},
+ {"id":"help-es","topic":"Troubleshooting","lang":"es","text":"Siento que la imagen se congele. Primero, reinicia el dispositivo: desconéctalo diez segundos y vuelve a conectarlo. Si sigue pasando, haz una prueba de velocidad en Ajustes, Centro de diagnóstico."},
+ {"id":"help-fr","topic":"Troubleshooting","lang":"fr","text":"Désolé que l'image se fige. D'abord, redémarrez le boîtier : débranchez-le dix secondes, puis rebranchez-le. Si le problème continue, lancez un test de débit dans Paramètres, Centre de diagnostic."}
+]

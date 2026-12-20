@@ -28,9 +28,34 @@ class AskAiVoiceTest {
     // ------------------------------------------------------------ spoken text
 
     @Test
-    fun theSummaryIsSpokenWithTheFirstThreeTitles() {
+    fun theSummaryIsSpokenWithTheFirstTwoTitles_theRestStayOnScreen() {
         val text = AskAiSpeech.spokenText("Here are 4 picks from your library.", listOf("Groundhog Day", "Scrooged", "Stripes", "Ghostbusters"))
-        assertEquals("Here are 4 picks from your library. Groundhog Day, Scrooged, Stripes.", text)
+        assertEquals("Here are 4 picks from your library. Groundhog Day, Scrooged.", text)
+    }
+
+    @Test
+    fun aSpokenReplyFitsThePremiumLimit() {
+        // Short and conversational, and never refused by Premium AI Voice as too long (service default 160).
+        assertEquals(160, AskAiSpeech.MAX_CHARS)
+        val text = AskAiSpeech.spokenText("These are great picks for a cosy night in with the family. ".repeat(4), listOf("A very long film title indeed", "Another long title"))
+        assertTrue(text.length <= AskAiSpeech.MAX_CHARS)
+    }
+
+    // ------------------------------------------------------------ three voice modes
+
+    @Test
+    fun turningVoiceOnPicksStandard_premiumIsHeardAsStandardWhenTheBrandDoesNotOfferIt() {
+        val store = InMemoryAskAiVoiceStore()
+        assertEquals(AskAiVoiceMode.TEXT, store.settings.value.mode) // Text Only until the customer turns voice on
+        val vm = vm(setOf("voice"), store)
+        vm.setVoiceEnabled(true)
+        assertEquals(AskAiVoiceMode.STANDARD, store.settings.value.mode)
+        vm.setVoiceMode(AskAiVoiceMode.PREMIUM)
+        val noPremium = AskAiVoiceUi(allowed = true, settings = store.settings.value, premiumAllowed = false)
+        assertEquals(AskAiVoiceMode.STANDARD, noPremium.effective.mode)
+        val premium = noPremium.copy(premiumAllowed = true)
+        assertEquals(AskAiVoiceMode.PREMIUM, premium.effective.mode)
+        assertTrue(premium.active)
     }
 
     @Test
@@ -89,7 +114,7 @@ class AskAiVoiceTest {
 
     @Test
     fun nothingStartsWhenMutedOffOrNotAllowed() {
-        val on = AskAiVoiceSettings(enabled = true)
+        val on = AskAiVoiceSettings(mode = AskAiVoiceMode.STANDARD)
         assertTrue(AskAiSpeech.mayStart(AskAiVoiceUi(allowed = true, settings = on), muted = false))
         assertFalse(AskAiSpeech.mayStart(AskAiVoiceUi(allowed = true, settings = on), muted = true))
         assertFalse(AskAiSpeech.mayStart(AskAiVoiceUi(allowed = false, settings = on), muted = false))
@@ -116,7 +141,7 @@ class AskAiVoiceTest {
 
     @Test
     fun aReplyIsSpokenOnce_notAgainWhenComingBack() = runTest(dispatcher) {
-        val vm = vm(setOf("voice"), InMemoryAskAiVoiceStore(AskAiVoiceSettings(enabled = true)))
+        val vm = vm(setOf("voice"), InMemoryAskAiVoiceStore(AskAiVoiceSettings(mode = AskAiVoiceMode.STANDARD)))
         vm.onOpened(); advanceUntilIdle()
         vm.ask("my app keeps freezing"); advanceUntilIdle()
         val seq = vm.state.value.answerSeq
@@ -129,7 +154,7 @@ class AskAiVoiceTest {
 
     @Test
     fun theBrandSwitchOffMeansSilence_evenIfTheCustomerTurnedVoiceOn() = runTest(dispatcher) {
-        val vm = vm(setOf("appControl"), InMemoryAskAiVoiceStore(AskAiVoiceSettings(enabled = true)))
+        val vm = vm(setOf("appControl"), InMemoryAskAiVoiceStore(AskAiVoiceSettings(mode = AskAiVoiceMode.STANDARD)))
         vm.onOpened(); advanceUntilIdle()
         assertFalse(vm.state.value.voice.allowed)
         vm.ask("my app keeps freezing"); advanceUntilIdle()
@@ -172,7 +197,7 @@ class AskAiVoiceTest {
         val catalog = FakeCatalog(library = listOf(movie("The Dark Knight", 1)))
         val vm = AskAiViewModel(
             AskAiSession(engine, catalog, FakeSubscription()), catalog, { true }, profile,
-            voiceStore = InMemoryAskAiVoiceStore(AskAiVoiceSettings(enabled = true)), capabilities = { setOf("voice") },
+            voiceStore = InMemoryAskAiVoiceStore(AskAiVoiceSettings(mode = AskAiVoiceMode.STANDARD)), capabilities = { setOf("voice") },
         )
         vm.onOpened(); advanceUntilIdle()
         vm.ask("what should i watch"); advanceUntilIdle()

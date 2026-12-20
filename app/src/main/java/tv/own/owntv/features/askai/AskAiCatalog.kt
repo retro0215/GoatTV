@@ -252,7 +252,7 @@ class RoomAskAiCatalog(
 
     private fun Ctx.card(c: ChannelEntity) = AskAiCard(
         key = AskAiTitles.channelKey(c), type = AskAiMediaType.LIVE, id = c.id,
-        title = liveNames[CustomizeKeys.channel(c)] ?: c.name, posterUrl = c.logoUrl,
+        title = liveNames[CustomizeKeys.channel(c)] ?: c.name, posterUrl = c.logoUrl, number = c.number?.takeIf { it > 0 },
     )
 
     private fun wants(types: Set<AskAiMediaType>, t: AskAiMediaType) = types.isEmpty() || t in types

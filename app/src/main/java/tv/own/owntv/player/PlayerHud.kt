@@ -181,6 +181,12 @@ fun PlayerHud(
     onOpenFullGuide: (() -> Unit)? = null,
     /** Ask AI over the player (Phase 3): a HUD button and the remote's search/voice key, when the build has Ask AI. */
     onAskAi: (() -> Unit)? = null,
+    /**
+     * Ask AI's optional remote shortcut: holding OK while the controls are hidden opens Ask AI listening. The microphone
+     * button of Google TV / onn remotes goes to the TV's assistant and never reaches apps (tested on the onn), so this is
+     * the in-app way to start talking. A short OK press still shows the controls, exactly as before.
+     */
+    askAiHoldOk: Boolean = false,
     // Set after Back closed that overlay: open with the controls up and focus on the Guide button, then
     // [onGuideFocused] (so a later HUD rebuild starts on plain video again).
     focusGuideOnShow: Boolean = false,
@@ -245,6 +251,9 @@ fun PlayerHud(
     val nextCountdown = ((msToAdvance + 999L) / 1000L).toInt().coerceIn(0, 30)
 
     var controlsVisible by remember { mutableStateOf(focusGuideOnShow) }
+    // Hold-OK shortcut state: the press started with the controls hidden, and its key-up must not click anything.
+    var holdFromHidden by remember { mutableStateOf(false) }
+    var swallowCenterUp by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) } // stream technical-info overlay
     // Used only by "Report this stream", which writes the current readout into the playback log (F18).
     val reportContext = androidx.compose.ui.platform.LocalContext.current
@@ -447,6 +456,25 @@ fun PlayerHud(
                     digitBuffer = ""
                     if (num != null) { submissionRequest = num; submissionTick++ }
                     return@onPreviewKeyEvent true
+                }
+            }
+            // ---- Ask AI hold-OK shortcut (off unless the customer turned it on) ----
+            val isCenter = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+            if (isCenter && askAiHoldOk && onAskAi != null) {
+                val repeat = e.nativeKeyEvent.repeatCount
+                if (e.type == KeyEventType.KeyDown && repeat == 0) holdFromHidden = !controlsVisible
+                if (e.type == KeyEventType.KeyDown && repeat > 0 && holdFromHidden) {
+                    if (repeat == HOLD_OK_REPEATS) {
+                        controlsVisible = false
+                        swallowCenterUp = true
+                        onAskAi()
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                if (e.type == KeyEventType.KeyUp && swallowCenterUp) {
+                    swallowCenterUp = false
+                    holdFromHidden = false
+                    return@onPreviewKeyEvent true // the hold opened Ask AI: its release clicks nothing
                 }
             }
             // ---- Existing key handling (unchanged, but skip for digit KeyUp already consumed above) ----
@@ -777,3 +805,6 @@ fun PlayerHud(
         HudDialog.NONE -> Unit
     }
 }
+
+/** Key repeats before a held OK counts as the Ask AI shortcut (about 0.8 s on Android TV: 500 ms, then 50 ms each). */
+private const val HOLD_OK_REPEATS = 6

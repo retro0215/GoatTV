@@ -37,6 +37,9 @@ class AskAiSession(
     /** The Ask AI 2.0 capabilities the brand has switched on (cached by the engine). */
     suspend fun capabilities(): Set<String> = engine.capabilities()
 
+    /** Premium AI Voice from the Ask AI service, or null (simulated assistant, no service). */
+    val premiumVoice: AskAiPremiumVoiceSource? get() = engine as? AskAiPremiumVoiceSource
+
     /** Whether an action may run, from the brand's switch, the profile and the screen; the app runs READY ones. */
     private suspend fun action(a: AskAiAction, scope: AskAiScope, appControl: Boolean, place: AskAiPlace = AskAiPlace.SCREEN): AskAiAnswer {
         // A channel asked for by name is never tuned blind: the customer picks it from cards (no unexpected changes).

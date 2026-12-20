@@ -55,7 +55,10 @@ internal val ASK_AI_VOICE_LANGUAGES = listOf("en", "es", "fr")
 internal fun AskAiVoicePanel(
     voice: AskAiVoiceUi,
     speaker: AskAiSpeaker,
-    onEnabled: (Boolean) -> Unit,
+    onMode: (AskAiVoiceMode) -> Unit,
+    onPremiumVoice: (AskAiPremiumVoice) -> Unit,
+    onHoldOk: (Boolean) -> Unit,
+    premiumSource: AskAiPremiumVoiceSource?,
     onRate: (AskAiVoiceRate) -> Unit,
     onVoice: (language: String, name: String?) -> Unit,
     returnFocus: FocusRequester,
@@ -69,6 +72,8 @@ internal fun AskAiVoicePanel(
     var options by remember { mutableStateOf<List<AskAiVoiceOption>?>(null) }
     val sample = sampleText(language)
     val close = { speaker.stop(); handoff.handBack(returnFocus); onDismiss() }
+    // Samples are heard even with Text only selected (the customer is choosing), always with Standard Voice.
+    val standard = voice.settings.copy(mode = AskAiVoiceMode.STANDARD)
 
     LaunchedEffect(Unit) {
         androidx.compose.runtime.withFrameNanos { }
@@ -91,16 +96,46 @@ internal fun AskAiVoicePanel(
             Text(stringResource(R.string.ask_ai_voice_body), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
             Column(Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Label(stringResource(R.string.ask_ai_voice_on))
+                // Three modes: Text Only, Standard Voice (this TV, free) and Premium AI Voice (only when the brand offers it).
+                val mode = voice.settings.mode
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Choice(stringResource(R.string.ask_ai_voice_on), voice.settings.enabled, Modifier.focusRequester(first)) { onEnabled(true) }
-                    Choice(stringResource(R.string.ask_ai_voice_off), !voice.settings.enabled) { speaker.stop(); onEnabled(false) }
+                    Choice(stringResource(R.string.ask_ai_voice_off), mode == AskAiVoiceMode.TEXT, Modifier.focusRequester(first)) { speaker.stop(); onMode(AskAiVoiceMode.TEXT) }
+                    Choice(stringResource(R.string.ask_ai_voice_mode_standard), mode == AskAiVoiceMode.STANDARD || (mode == AskAiVoiceMode.PREMIUM && !voice.premiumAllowed)) {
+                        onMode(AskAiVoiceMode.STANDARD)
+                        speaker.speak(sample, Locale(language), standard)
+                    }
+                    if (voice.premiumAllowed) {
+                        Choice(stringResource(R.string.ask_ai_voice_mode_premium), mode == AskAiVoiceMode.PREMIUM) {
+                            onMode(AskAiVoiceMode.PREMIUM)
+                            speaker.speak(sample, Locale(language), voice.settings.copy(mode = AskAiVoiceMode.PREMIUM), premiumSource)
+                        }
+                    }
+                }
+                if (voice.premiumAllowed && mode == AskAiVoiceMode.PREMIUM) {
+                    Text(stringResource(R.string.ask_ai_voice_premium_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Label(stringResource(R.string.ask_ai_voice_premium_label))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AskAiPremiumVoice.entries.forEach { pv ->
+                            Choice(stringResource(if (pv == AskAiPremiumVoice.FEMALE) R.string.ask_ai_voice_premium_female else R.string.ask_ai_voice_premium_male), voice.settings.premiumVoice == pv) {
+                                onPremiumVoice(pv)
+                                speaker.speak(sample, Locale(language), voice.settings.copy(mode = AskAiVoiceMode.PREMIUM, premiumVoice = pv), premiumSource)
+                            }
+                        }
+                    }
+                }
+                Label(stringResource(R.string.ask_ai_shortcut_label))
+                Text(stringResource(R.string.ask_ai_shortcut_body), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Choice(stringResource(R.string.ask_ai_shortcut_hold_ok), voice.settings.holdOkShortcut) { onHoldOk(true) }
+                    Choice(stringResource(R.string.ask_ai_shortcut_off), !voice.settings.holdOkShortcut) { onHoldOk(false) }
                 }
                 Label(stringResource(R.string.ask_ai_voice_speed))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AskAiVoiceRate.entries.forEach { rate ->
                         Choice(stringResource(rateLabel(rate)), voice.settings.rate == rate) {
                             onRate(rate)
-                            speaker.speak(sample, Locale(language), voice.settings.copy(rate = rate))
+                            speaker.speak(sample, Locale(language), standard.copy(rate = rate))
                         }
                     }
                 }
@@ -119,13 +154,13 @@ internal fun AskAiVoicePanel(
                         val picked = voice.settings.voices[language]
                         Choice(stringResource(R.string.ask_ai_voice_automatic), picked == null, Modifier.fillMaxWidth()) {
                             onVoice(language, null)
-                            speaker.speak(sample, Locale(language), voice.settings.copy(voices = voice.settings.voices - language))
+                            speaker.speak(sample, Locale(language), standard.copy(voices = voice.settings.voices - language))
                         }
                         list.take(MAX_VOICES).forEachIndexed { i, o ->
                             val label = if (o.highQuality) stringResource(R.string.ask_ai_voice_option_hq, i + 1) else stringResource(R.string.ask_ai_voice_option, i + 1)
                             Choice(label, picked == o.name, Modifier.fillMaxWidth()) {
                                 onVoice(language, o.name)
-                                speaker.speak(sample, Locale(language), voice.settings.copy(voices = voice.settings.voices + (language to o.name)))
+                                speaker.speak(sample, Locale(language), standard.copy(voices = voice.settings.voices + (language to o.name)))
                             }
                         }
                     }

@@ -139,9 +139,10 @@ fun AskAiScreen(
 
     // Ask AI 2.0 Phase 2: replies spoken by the TV's own voice when the brand allows it and the customer turned it on.
     // Any remote key stops speech at once; Back while speaking only stops it (a second Back leaves Ask AI).
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val speaker = remember { AndroidAskAiSpeaker(context) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { speaker.release() } }
+    // One speaker for the app (Koin): the voice engine starts once, is warmed when Ask AI opens, and stays warm.
+    val speaker: AskAiSpeaker = org.koin.compose.koinInject()
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { speaker.stop() } }
+    LaunchedEffect(state.voice.active) { if (state.voice.active) speaker.warmUp() }
     val speaking by speaker.speaking.collectAsStateWithLifecycle()
     var swallowBackUp by remember { mutableStateOf(false) }
     var voicePanel by remember { mutableStateOf(false) }
@@ -150,7 +151,7 @@ fun AskAiScreen(
     val spoken = spokenReply(state.status)
     LaunchedEffect(state.answerSeq) {
         if (state.answerSeq > 0 && spoken != null && vm.takeSpeakable(state.answerSeq)) {
-            speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.settings)
+            speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.effective, vm.premiumVoiceSource)
         }
     }
     BackHandler { if (speaker.speaking.value) speaker.stop() else { vm.cancel(); actions.onBack() } }
@@ -208,6 +209,10 @@ fun AskAiScreen(
             true
         }
     }
+
+    // The remote's search / voice key (on remotes that hand it to apps): start listening at once.
+    val listenRequest by vm.listenRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(listenRequest) { if (vm.takeListenRequest()) { delay(150); startVoice() } }
 
     // Focus: the question field first; the first card when picks arrive; Try again after a failure.
     val status = state.status
@@ -286,7 +291,10 @@ fun AskAiScreen(
         AskAiVoicePanel(
             voice = state.voice,
             speaker = speaker,
-            onEnabled = vm::setVoiceEnabled,
+            onMode = vm::setVoiceMode,
+            onPremiumVoice = vm::setPremiumVoice,
+            onHoldOk = vm::setHoldOkShortcut,
+            premiumSource = vm.premiumVoiceSource,
             onRate = vm::setVoiceRate,
             onVoice = vm::setVoice,
             returnFocus = voiceButtonFocus,
@@ -683,7 +691,9 @@ private fun ResultsPanel(
                 is AskAiAnswer.Action -> ActionPanel(a, actions, onConfirmAction, onActionRan, primaryActionFocus)
                 is AskAiAnswer.NothingFound, is AskAiAnswer.Unsupported -> Message(
                     answerSummary(a),
-                    stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
+                    // A refused request (unsafe, or not for this profile) never suggests searching for the same thing.
+                    if (a is AskAiAnswer.Unsupported && a.reason == UnsupportedReason.UNSAFE) null
+                    else stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
                     primaryActionFocus,
                 )
                 else -> Column(Modifier.fillMaxSize()) {
@@ -925,6 +935,10 @@ internal fun cardMeta(card: AskAiCard): String {
             AskAiMediaType.LIVE -> R.string.ask_ai_card_channel
         },
     )
+    // A channel says its number, so the customer can also tune it with the remote's digits.
+    if (card.type == AskAiMediaType.LIVE && card.number != null) {
+        return stringResource(R.string.ask_ai_card_meta, stringResource(R.string.ask_ai_card_channel_number, card.number), type)
+    }
     return card.year?.let { stringResource(R.string.ask_ai_card_meta, it.toString(), type) } ?: type
 }
 
@@ -1025,7 +1039,10 @@ internal fun spokenReply(status: AskAiStatus): String? = when (status) {
             is AskAiAnswer.Picks, is AskAiAnswer.TitleMatches, is AskAiAnswer.RecentlyAdded, is AskAiAnswer.Channels -> a.cards.map { it.title }
             else -> emptyList()
         }
-        AskAiSpeech.spokenText(answerSummary(a), titles, (a as? AskAiAnswer.Support)?.steps)
+        // A command that simply worked is not spoken: the screen shows "Done" and the customer sees it happen. Support
+        // steps stay on screen (a spoken reply is a sentence, not the article).
+        if (a is AskAiAnswer.Action && (a.outcome == AskAiActionOutcome.DONE || a.outcome == AskAiActionOutcome.READY)) null
+        else AskAiSpeech.spokenText(answerSummary(a), titles)
     }
     is AskAiStatus.Failed -> stringResource(problemText(status.problem))
     is AskAiStatus.Unavailable -> stringResource(problemText(status.problem))

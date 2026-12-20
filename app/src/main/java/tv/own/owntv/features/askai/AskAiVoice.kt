@@ -19,13 +19,44 @@ enum class AskAiVoiceRate(val factor: Float, val wire: String) {
     }
 }
 
+/**
+ * How replies are heard. Text Only says nothing; Standard Voice is this TV's own text-to-speech (free, offline);
+ * Premium AI Voice is natural speech from the Ask AI service, offered only when the brand switches it on in the
+ * dashboard, and replaced by Standard Voice whenever it is off, over a limit or too slow.
+ */
+enum class AskAiVoiceMode(val wire: String) {
+    TEXT("text"),
+    STANDARD("standard"),
+    PREMIUM("premium");
+
+    companion object {
+        fun of(wire: String?): AskAiVoiceMode? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** The Premium AI Voice the customer picked (the service's female or male voice). */
+enum class AskAiPremiumVoice(val wire: String) {
+    FEMALE("female"),
+    MALE("male");
+
+    companion object {
+        fun of(wire: String?): AskAiPremiumVoice = entries.firstOrNull { it.wire == wire } ?: FEMALE
+    }
+}
+
 /** The customer's choices, kept on this device only. Spoken replies are off until the customer turns them on. */
 data class AskAiVoiceSettings(
-    val enabled: Boolean = false,
+    val mode: AskAiVoiceMode = AskAiVoiceMode.TEXT,
     val rate: AskAiVoiceRate = AskAiVoiceRate.NORMAL,
     /** A device voice picked for a language ("es" to a voice name); a language with no pick uses the device default. */
     val voices: Map<String, String> = emptyMap(),
-)
+    val premiumVoice: AskAiPremiumVoice = AskAiPremiumVoice.FEMALE,
+    /** Holding OK during playback opens Ask AI listening (off unless the customer turns it on). */
+    val holdOkShortcut: Boolean = false,
+) {
+    /** Spoken replies are on (Standard or Premium). */
+    val enabled: Boolean get() = mode != AskAiVoiceMode.TEXT
+}
 
 /** One voice the device can speak with, without a network connection. */
 data class AskAiVoiceOption(val name: String, val language: String, val highQuality: Boolean)
@@ -37,6 +68,13 @@ interface AskAiSpeaker {
 
     /** Speaks [text] in [locale]; false when it cannot (no voice for the language, muted, engine missing). */
     fun speak(text: String, locale: Locale, settings: AskAiVoiceSettings): Boolean
+
+    /** As [speak], with Premium AI Voice from [premium] when the settings ask for it (Standard Voice on any miss). */
+    fun speak(text: String, locale: Locale, settings: AskAiVoiceSettings, premium: AskAiPremiumVoiceSource?): Boolean =
+        speak(text, locale, settings)
+
+    /** Starts the voice engine and loads the voice in the background, so the first reply is not late. */
+    fun warmUp() = Unit
 
     /** Stops speaking at once (any remote key, Back, a new question, leaving Ask AI). */
     fun stop()
@@ -69,19 +107,34 @@ class InMemoryAskAiVoiceStore(initial: AskAiVoiceSettings = AskAiVoiceSettings()
 }
 
 /** What the screen needs to know about voice: whether the brand allows it and the customer's choices. */
-data class AskAiVoiceUi(val allowed: Boolean = false, val settings: AskAiVoiceSettings = AskAiVoiceSettings()) {
+data class AskAiVoiceUi(
+    val allowed: Boolean = false,
+    val settings: AskAiVoiceSettings = AskAiVoiceSettings(),
+    /** The brand offers Premium AI Voice right now (dashboard switch, caps and this TV's daily allowance). */
+    val premiumAllowed: Boolean = false,
+) {
     val active: Boolean get() = allowed && settings.enabled
+
+    /** The choices as they apply now: Premium the brand does not offer is heard as Standard Voice. */
+    val effective: AskAiVoiceSettings
+        get() = if (settings.mode == AskAiVoiceMode.PREMIUM && !premiumAllowed) settings.copy(mode = AskAiVoiceMode.STANDARD) else settings
 }
 
 object AskAiSpeech {
     /** The brand switch on the service (dashboard → Ask AI → Capabilities → Voice). */
     const val CAPABILITY = "voice"
 
-    /** Long replies are cut at a sentence end: a TV reply is a sentence or two, never an article read aloud. */
-    const val MAX_CHARS = 420
+    /** The brand switch for Premium AI Voice (dashboard → Ask AI → Voice); the service also checks every limit. */
+    const val PREMIUM_CAPABILITY = "premiumVoice"
 
-    /** At most this many titles are read after the summary ("…: Groundhog Day, Scrooged and Stripes."). */
-    const val MAX_TITLES = 3
+    /**
+     * Long replies are cut at a sentence end: a TV reply is a short, spoken sentence, never the screen read aloud. The
+     * same as the service's default Premium limit, so a reply sent to Premium AI Voice is never refused as too long.
+     */
+    const val MAX_CHARS = 160
+
+    /** At most this many titles are read after the summary ("…: Groundhog Day, Scrooged."). The rest are on screen. */
+    const val MAX_TITLES = 2
 
     /**
      * The words spoken for a reply: the sentence the screen shows, then the first titles, cleaned of what a voice

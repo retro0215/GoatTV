@@ -60,6 +60,12 @@
             android:name="tv.own.owntv.features.sports.live.SportsFixtureInstaller"
             android:authorities="${applicationId}.sportsfeedfixtures"
             android:exported="false" />
+        <!-- Ask AI voice comparison (GoatTV Test only): adb writes the fixed sample sentences with this TV's Standard
+             Voice to the app's files. Only the shell / system (DUMP permission) can send it. Never in a customer APK. -->
+        <receiver
+            android:name="tv.own.owntv.features.askai.AskAiVoiceSampleReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <!-- Ask AI: the offline simulated assistant (no network, no key, no cost); GoatTV Test only. -->
         <provider
             android:name="tv.own.owntv.features.askai.AskAiSimulationInstaller"

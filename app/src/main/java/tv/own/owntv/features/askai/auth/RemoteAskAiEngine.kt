@@ -40,7 +40,7 @@ import java.util.UUID
 class RemoteAskAiEngine(
     private val auth: AskAiAuthClient,
     private val locale: () -> String = { Locale.getDefault().toLanguageTag() },
-) : AskAiEngine {
+) : AskAiEngine, tv.own.owntv.features.askai.AskAiPremiumVoiceSource {
 
     @Volatile
     private var lastInterpret: Pair<AskAiIntent, String>? = null
@@ -139,6 +139,51 @@ class RemoteAskAiEngine(
         }
     }
 
+    /**
+     * Premium AI Voice (contract: POST /v1/speak). Never throws: any refusal, limit, slow or broken reply is a miss, and
+     * the reply is then spoken by Standard Voice. It does not use up an Ask AI question.
+     */
+    override suspend fun speech(
+        text: String,
+        language: String,
+        voice: tv.own.owntv.features.askai.AskAiPremiumVoice,
+    ): tv.own.owntv.features.askai.AskAiPremiumAudio {
+        val miss = { why: tv.own.owntv.features.askai.AskAiPremiumMiss -> tv.own.owntv.features.askai.AskAiPremiumAudio.Missed(why) }
+        val body = JSONObject()
+            .put("requestId", UUID.randomUUID().toString())
+            .put("text", text)
+            .put("lang", language.takeIf { it in SPEECH_LANGUAGES } ?: "en")
+            .put("voice", voice.wire)
+        val r = try {
+            auth.send("POST", PATH_SPEAK, body.toString().toByteArray(Charsets.UTF_8))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return miss(tv.own.owntv.features.askai.AskAiPremiumMiss.NETWORK)
+        }
+        if (r.status != 200) {
+            return miss(
+                when (r.errorCode) {
+                    "VOICE_LIMIT" -> tv.own.owntv.features.askai.AskAiPremiumMiss.LIMIT
+                    "TOO_LONG" -> tv.own.owntv.features.askai.AskAiPremiumMiss.TOO_LONG
+                    "VOICE_OFF", "DISABLED" -> tv.own.owntv.features.askai.AskAiPremiumMiss.OFF
+                    else -> tv.own.owntv.features.askai.AskAiPremiumMiss.NETWORK
+                },
+            )
+        }
+        return try {
+            val o = JSONObject(r.body)
+            if (o.optString("format") != "wav") return miss(tv.own.owntv.features.askai.AskAiPremiumMiss.BAD_AUDIO)
+            val wav = android.util.Base64.decode(o.getString("audio"), android.util.Base64.DEFAULT)
+            if (wav.size < 44) miss(tv.own.owntv.features.askai.AskAiPremiumMiss.BAD_AUDIO)
+            else tv.own.owntv.features.askai.AskAiPremiumAudio.Ready(wav, cached = o.optBoolean("cached", false))
+        } catch (e: JSONException) {
+            miss(tv.own.owntv.features.askai.AskAiPremiumMiss.BAD_AUDIO)
+        } catch (e: IllegalArgumentException) {
+            miss(tv.own.owntv.features.askai.AskAiPremiumMiss.BAD_AUDIO)
+        }
+    }
+
     private suspend fun call(path: String, body: JSONObject): JSONObject {
         val r = try {
             auth.send("POST", path, body.toString().toByteArray(Charsets.UTF_8))
@@ -162,6 +207,8 @@ class RemoteAskAiEngine(
         const val PATH_RANK = "/v1/rank"
         const val PATH_SUPPORT = "/v1/support/answer"
         const val PATH_GRANT = "/v1/grant"
+        const val PATH_SPEAK = "/v1/speak"
+        private val SPEECH_LANGUAGES = setOf("en", "es", "fr")
         const val CAPABILITY_TTL_MS = 5 * 60_000L
     }
 }

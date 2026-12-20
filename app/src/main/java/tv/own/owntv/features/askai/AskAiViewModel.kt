@@ -54,10 +54,33 @@ class AskAiViewModel(
         return _state.value.voice.active
     }
 
-    fun setVoiceEnabled(on: Boolean) {
-        voiceStore.update { it.copy(enabled = on) }
-        SafeLog.i(TAG, "ask ai voice enabled=$on")
+    /** Turning spoken replies on picks Standard Voice (free); Premium AI Voice is always the customer's own choice. */
+    fun setVoiceEnabled(on: Boolean) = setVoiceMode(if (on) AskAiVoiceMode.STANDARD else AskAiVoiceMode.TEXT)
+
+    fun setVoiceMode(mode: AskAiVoiceMode) {
+        voiceStore.update { it.copy(mode = mode) }
+        SafeLog.i(TAG, "ask ai voice mode=${mode.wire}")
     }
+
+    fun setPremiumVoice(voice: AskAiPremiumVoice) = voiceStore.update { it.copy(premiumVoice = voice) }
+
+    fun setHoldOkShortcut(on: Boolean) {
+        voiceStore.update { it.copy(holdOkShortcut = on) }
+        SafeLog.i(TAG, "ask ai shortcut hold_ok=$on")
+    }
+
+    private val _listenRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private var listenPending = false
+    /** Bumped when the remote's search / voice key asks Ask AI to start listening (the screen opens the microphone). */
+    val listenRequests: kotlinx.coroutines.flow.StateFlow<Int> = _listenRequests
+
+    fun requestListening() { listenPending = true; _listenRequests.value += 1 }
+
+    /** True once per request: the screen opens the microphone for it. */
+    fun takeListenRequest(): Boolean = listenPending.also { listenPending = false }
+
+    /** Where Premium AI Voice comes from (the Ask AI service), or null. */
+    val premiumVoiceSource: AskAiPremiumVoiceSource? get() = session.premiumVoice
 
     fun setVoiceRate(rate: AskAiVoiceRate) = voiceStore.update { it.copy(rate = rate) }
 
@@ -67,14 +90,16 @@ class AskAiViewModel(
     }
 
     private suspend fun refreshVoiceAllowed() {
-        val allowed = try {
-            AskAiSpeech.CAPABILITY in capabilities()
+        val caps = try {
+            capabilities()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            false
+            emptySet()
         }
-        _state.value = _state.value.copy(voice = _state.value.voice.copy(allowed = allowed))
+        val allowed = AskAiSpeech.CAPABILITY in caps
+        val premium = allowed && AskAiSpeech.PREMIUM_CAPABILITY in caps
+        _state.value = _state.value.copy(voice = _state.value.voice.copy(allowed = allowed, premiumAllowed = premium))
     }
 
     /** The screen opened: show Ready, or why Ask AI cannot be used right now. */

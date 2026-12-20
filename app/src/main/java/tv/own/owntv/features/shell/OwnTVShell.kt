@@ -237,6 +237,12 @@ fun OwnTVShell(
     val askAiVm = if (MainSection.askAiEnabled) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>() else null
     // Phase 3: Ask AI over the player has its own conversation (and runs player actions); same build flag.
     val askAiPlayerVm = if (MainSection.askAiEnabled) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>(key = "askai-player") else null
+    // Ask AI's optional hold-OK shortcut during playback (customer setting, Ask AI → Voice).
+    val askAiHoldOk = if (MainSection.askAiEnabled) {
+        org.koin.compose.koinInject<tv.own.owntv.features.askai.AskAiVoiceStore>().settings.collectAsStateWithLifecycle().value.holdOkShortcut
+    } else {
+        false
+    }
     var askAiOverlay by remember { mutableStateOf<tv.own.owntv.features.askai.AskAiOverlayStart?>(null) }
     val favoritesVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.favorites.FavoritesViewModel>()
     val liveVm = org.koin.androidx.compose.koinViewModel<LiveViewModel>()
@@ -771,6 +777,18 @@ fun OwnTVShell(
             // 4.6.0: when the reminder warning's window takes focus mid-press, the release Android sends here
             // is canceled: no button, Guide OK or Multiscreen move acts on it (CanceledKeyRelease).
             .ignoreCanceledKeyReleases()
+            // Ask AI from anywhere in the app on remotes whose search / voice key reaches apps (many generic boxes;
+            // Google TV, Shield and Fire TV microphone buttons go to the TV's own assistant instead). In the player
+            // the key opens Ask AI over the video (PlayerHud); Multiscreen keeps its own keys until Ask AI arrives there.
+            .onPreviewKeyEvent { e ->
+                val askKey = e.key == Key.Search || e.key == Key.VoiceAssist
+                if (!askKey || askAiVm == null || playerMode == PlayerMode.FULLSCREEN || isMultiscreen) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) {
+                    askAiVm.requestListening()
+                    if (selectedSection != MainSection.ASK_AI) onSelectSection(MainSection.ASK_AI)
+                }
+                true
+            }
             // 4.6.1: a quick second OK just after choosing a film/episode version is dropped, wherever
             // focus is at that instant (VersionChoiceKeyGuard).
             .swallowConfirmKeys(VersionChoiceKeyGuard.guard),
@@ -1252,6 +1270,7 @@ fun OwnTVShell(
                         tuneStatus = if (isTunedLive) liveTuneStatus else null,
                         onRetryTune = if (isTunedLive) liveVm::retryTune else null,
                         onAskAi = if (askAiPlayerVm != null) { { askAiOverlay = tv.own.owntv.features.askai.AskAiOverlayStart.LISTEN } } else null,
+                        askAiHoldOk = askAiHoldOk,
                         modifier = Modifier.fillMaxSize(),
                     )
 

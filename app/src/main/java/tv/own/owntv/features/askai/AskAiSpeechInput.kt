@@ -46,6 +46,8 @@ enum class AskAiHearingProblem {
  * own recognizer only, and are never logged.
  */
 class AskAiSpeechInput(private val context: Context) {
+    private var openedAt = 0L
+    private var endedAt = 0L
     private val _hearing = MutableStateFlow<AskAiHearing>(AskAiHearing.Idle)
     val hearing: StateFlow<AskAiHearing> = _hearing.asStateFlow()
 
@@ -76,6 +78,8 @@ class AskAiSpeechInput(private val context: Context) {
             SafeLog.w(TAG, "ask ai mic start failed")
             _hearing.value = AskAiHearing.Failed(AskAiHearingProblem.NO_RECOGNIZER)
         }
+        openedAt = android.os.SystemClock.elapsedRealtime()
+        endedAt = 0L
         SafeLog.i(TAG, "ask ai mic open")
     }
 
@@ -108,6 +112,7 @@ class AskAiSpeechInput(private val context: Context) {
         }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {
+            endedAt = android.os.SystemClock.elapsedRealtime()
             if (_hearing.value is AskAiHearing.Listening) _hearing.value = AskAiHearing.Finishing
         }
         override fun onError(error: Int) {
@@ -119,6 +124,9 @@ class AskAiSpeechInput(private val context: Context) {
         override fun onResults(results: Bundle?) {
             if (_hearing.value is AskAiHearing.Idle) return
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+            val now = android.os.SystemClock.elapsedRealtime()
+            // Timing only (never the words): mic open → end of speech → words ready.
+            SafeLog.i(TAG, "ask ai mic heard total_ms=${now - openedAt} after_speech_ms=${if (endedAt > 0) now - endedAt else -1}")
             _hearing.value = if (text.isEmpty()) AskAiHearing.Failed(AskAiHearingProblem.NOTHING_HEARD) else AskAiHearing.Heard(text)
         }
         override fun onPartialResults(partialResults: Bundle?) {
