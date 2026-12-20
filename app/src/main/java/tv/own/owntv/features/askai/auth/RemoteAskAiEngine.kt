@@ -40,6 +40,7 @@ import java.util.UUID
 class RemoteAskAiEngine(
     private val auth: AskAiAuthClient,
     private val locale: () -> String = { Locale.getDefault().toLanguageTag() },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : AskAiEngine, tv.own.owntv.features.askai.AskAiPremiumVoiceSource {
 
     @Volatile
@@ -75,23 +76,42 @@ class RemoteAskAiEngine(
     @Volatile
     private var capabilityCache: Pair<Long, Set<String>>? = null
 
-    /** The brand's switched-on features from the grant (free, no question used), kept for [CAPABILITY_TTL_MS]. */
+    /**
+     * The brand's switched-on features from the grant (free, no question used), kept for [CAPABILITY_TTL_MS].
+     *
+     * When a refresh fails for a passing reason (offline, busy, rate limited, timeout, server error), the last grant
+     * the service confirmed is kept for up to [CAPABILITY_STALE_MS]: a local command such as "unmute" never asks the
+     * cloud anything, so it must not stop working because a session could not be renewed (seen on the onn when the
+     * staging session limit was reached). An explicit answer from the service (switched off, revoked, no grant)
+     * clears it at once, and a device that never had a grant has nothing to keep: it stays closed.
+     */
     override suspend fun capabilities(): Set<String> {
-        capabilityCache?.let { (at, set) -> if (System.currentTimeMillis() - at < CAPABILITY_TTL_MS) return set }
+        val now = clock()
+        capabilityCache?.let { (at, set) -> if (now - at < CAPABILITY_TTL_MS) return set }
+        fun stale(): Set<String> = capabilityCache?.takeIf { now - it.first < CAPABILITY_STALE_MS }?.second ?: emptySet()
         val set = try {
             val r = auth.send("GET", PATH_GRANT, null)
-            if (r.status != 200) return emptySet()
-            val o = JSONObject(r.body)
-            val f = o.optJSONObject("features")
-            if (!o.optBoolean("enabled", false) || f == null) emptySet() else f.keys().asSequence().filter { f.optBoolean(it, false) }.toSet()
+            when {
+                r.status == 200 -> {
+                    val o = JSONObject(r.body)
+                    val f = o.optJSONObject("features")
+                    if (!o.optBoolean("enabled", false) || f == null) emptySet() else f.keys().asSequence().filter { f.optBoolean(it, false) }.toSet()
+                }
+                r.status == 429 || r.status >= 500 -> return stale()
+                else -> emptySet() // 401/403/404: the service says no
+            }
         } catch (e: IOException) {
-            return emptySet()
+            return stale()
         } catch (e: JSONException) {
-            return emptySet()
+            return stale()
         } catch (e: AskAiEngineException) {
-            return emptySet()
+            return when (e.problem) {
+                AskAiProblem.BUSY, AskAiProblem.TIMEOUT, AskAiProblem.OFFLINE, AskAiProblem.DAILY_LIMIT -> stale()
+                AskAiProblem.SERVICE_UNAVAILABLE, AskAiProblem.SUBSCRIPTION_INACTIVE -> { capabilityCache = null; emptySet() }
+                else -> emptySet() // an answer we do not understand: closed, but the last grant is not forgotten
+            }
         }
-        capabilityCache = System.currentTimeMillis() to set
+        capabilityCache = now to set
         return set
     }
 
@@ -210,6 +230,7 @@ class RemoteAskAiEngine(
         const val PATH_SPEAK = "/v1/speak"
         private val SPEECH_LANGUAGES = setOf("en", "es", "fr")
         const val CAPABILITY_TTL_MS = 5 * 60_000L
+        const val CAPABILITY_STALE_MS = 24 * 60 * 60_000L
     }
 }
 

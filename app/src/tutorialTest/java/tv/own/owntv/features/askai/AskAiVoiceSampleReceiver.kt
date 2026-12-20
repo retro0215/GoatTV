@@ -27,11 +27,16 @@ class AskAiVoiceSampleReceiver : BroadcastReceiver() {
         lateinit var tts: TextToSpeech
         tts = TextToSpeech(app) { status ->
             if (status != TextToSpeech.SUCCESS) { SafeLog.w(TAG, "voice samples: engine unavailable"); pending.finish(); return@TextToSpeech }
-            val jobs = mutableListOf<Triple<String, Voice, String>>() // file name, voice, text
+            tts.voices.orEmpty().filter { it.locale.language in setOf("en", "es", "fr") }.sortedBy { it.name }.forEach {
+                SafeLog.i(TAG, "voice samples: voice ${it.name} network=${it.isNetworkConnectionRequired} features=${it.features.orEmpty().sorted()}")
+            }
+            val jobs = mutableListOf<Triple<String, Voice?, String>>() // file name, voice (null: language default), text
             for (i in 0 until scripts.length()) {
                 val s = scripts.getJSONObject(i)
                 val lang = s.getString("lang")
-                voicesFor(tts, lang).forEachIndexed { v, voice ->
+                val voices = voicesFor(tts, lang)
+                if (voices.isEmpty()) jobs += Triple("android-a-${s.getString("id")}.wav", null, s.getString("text"))
+                voices.forEachIndexed { v, voice ->
                     jobs += Triple("android-${if (v == 0) "a" else "b"}-${s.getString("id")}.wav", voice, s.getString("text"))
                 }
             }
@@ -53,8 +58,12 @@ class AskAiVoiceSampleReceiver : BroadcastReceiver() {
             })
             if (jobs.isEmpty()) { tts.shutdown(); pending.finish(); return@TextToSpeech }
             jobs.forEach { (name, voice, text) ->
-                names.append(name).append('\t').append(voice.name).append('\n')
-                tts.voice = voice
+                if (voice != null) {
+                    tts.voice = voice
+                } else {
+                    tts.language = Locale.forLanguageTag(if (name.endsWith("-es.wav")) "es-US" else "fr-FR")
+                }
+                names.append(name).append('\t').append(tts.voice?.name ?: "default").append('\n')
                 tts.setSpeechRate(1.0f)
                 tts.synthesizeToFile(text, null, File(out, name), name)
             }

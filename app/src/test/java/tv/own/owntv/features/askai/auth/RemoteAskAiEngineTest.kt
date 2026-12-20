@@ -37,6 +37,8 @@ class RemoteAskAiEngineTest {
     private var interpretReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
     private var rankReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
     private var supportReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
+    private var grantReply: () -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
+    private var now = 1_000_000L
 
     private val transport = AskAiTransport { _, path, body, _ ->
         val o = body?.let { JSONObject(String(it)) } ?: JSONObject()
@@ -47,6 +49,7 @@ class RemoteAskAiEngineTest {
             RemoteAskAiEngine.PATH_INTERPRET -> interpretReply(o)
             RemoteAskAiEngine.PATH_RANK -> rankReply(o)
             RemoteAskAiEngine.PATH_SUPPORT -> supportReply(o)
+            RemoteAskAiEngine.PATH_GRANT -> grantReply()
             else -> AskAiHttpResponse(404, "{}")
         }
     }
@@ -55,9 +58,43 @@ class RemoteAskAiEngineTest {
     private val engine = RemoteAskAiEngine(
         AskAiAuthClient(transport, { Key() }, { AskAiIdentity("goat", "tv.own.owntv", "installid0123456789") }, { claim }),
         locale = { "en-US" },
+        clock = { now },
     )
 
     private fun ok(o: JSONObject) = AskAiHttpResponse(200, o.toString())
+
+    @Test
+    fun localCommandsKeepTheLastGrantWhenARefreshFailsForAPassingReason_butAnExplicitOffWins() = runTest {
+        val granted = """{"enabled":true,"features":{"appControl":true,"voice":true,"support":false}}"""
+        grantReply = { AskAiHttpResponse(200, granted) }
+        assertEquals(setOf("appControl", "voice"), engine.capabilities())
+        // Seen on the onn: the session could not be renewed (staging session limit), so "unmute" was refused.
+        for (passing in listOf(
+            AskAiHttpResponse(429, """{"error":{"code":"RATE_LIMITED"}}"""),
+            AskAiHttpResponse(503, "{}"),
+        )) {
+            now += RemoteAskAiEngine.CAPABILITY_TTL_MS + 1
+            grantReply = { passing }
+            assertEquals("kept after ${passing.status}", setOf("appControl", "voice"), engine.capabilities())
+        }
+        // Not forever.
+        now += RemoteAskAiEngine.CAPABILITY_STALE_MS
+        assertEquals(emptySet<String>(), engine.capabilities())
+        // The service says Ask AI is off: closed at once, and nothing is kept for later.
+        grantReply = { AskAiHttpResponse(200, granted) }
+        now += RemoteAskAiEngine.CAPABILITY_TTL_MS + 1
+        assertEquals(setOf("appControl", "voice"), engine.capabilities())
+        now += RemoteAskAiEngine.CAPABILITY_TTL_MS + 1
+        grantReply = { AskAiHttpResponse(403, """{"error":{"code":"DISABLED"}}""") }
+        assertEquals(emptySet<String>(), engine.capabilities())
+        now += RemoteAskAiEngine.CAPABILITY_TTL_MS + 1
+        grantReply = { AskAiHttpResponse(503, "{}") }
+        assertEquals("after an explicit off, a later outage does not bring the old grant back", emptySet<String>(), engine.capabilities())
+        // An admin switch-off arrives as a normal grant without the feature.
+        grantReply = { AskAiHttpResponse(200, """{"enabled":true,"features":{"appControl":false}}""") }
+        now += RemoteAskAiEngine.CAPABILITY_TTL_MS + 1
+        assertEquals(emptySet<String>(), engine.capabilities())
+    }
 
     @Test
     fun interpretThenRankIsOneQuestionAndOnlyChosenFieldsLeaveTheDevice() = runTest {
