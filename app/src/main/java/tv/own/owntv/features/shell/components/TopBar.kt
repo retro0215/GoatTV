@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -69,6 +70,8 @@ fun TopBar(
     // Ask AI (flag ASK_AI): the compact sparkle button right after Search. False = not in this build.
     askAiAvailable: Boolean = false,
     onAskAiClick: () -> Unit = {},
+    // Lets the shell put focus back on the Ask AI button when the full-screen Ask AI closes.
+    askAiFocusRequester: FocusRequester? = null,
     playlistInteractive: Boolean = false,
     onPlaylistClick: () -> Unit = {},
     playlistDownFocusRequester: FocusRequester? = null,
@@ -112,7 +115,7 @@ fun TopBar(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionChip(label = sectionLabel)
             SearchPill(onClick = onSearchClick, visible = searchVisible)
-            if (askAiAvailable) AskAiPill(onClick = onAskAiClick, visible = searchVisible)
+            if (askAiAvailable) AskAiPill(onClick = onAskAiClick, visible = searchVisible, focusRequester = askAiFocusRequester)
             // Only focusable while the nav panel holds focus (same rule as the search pill) so it can
             // never trap D-pad focus inside a section.
             if (continueLabel != null) {
@@ -190,7 +193,7 @@ private fun SearchPill(onClick: () -> Unit, visible: Boolean) {
  * can never trap D-pad focus inside a section); the brand accent fills it on focus.
  */
 @Composable
-private fun AskAiPill(onClick: () -> Unit, visible: Boolean) {
+private fun AskAiPill(onClick: () -> Unit, visible: Boolean, focusRequester: FocusRequester? = null) {
     val colors = OwnTVTheme.colors
     val alpha by animateFloatAsState(if (visible) 1f else 0f, ownTvTween(160), label = "askAiPillAlpha")
     FocusableSurface(
@@ -198,6 +201,7 @@ private fun AskAiPill(onClick: () -> Unit, visible: Boolean) {
         modifier = Modifier
             .widthIn(max = 160.dp)
             .graphicsLayer { this.alpha = alpha }
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .focusProperties { canFocus = visible },
         shape = RoundedCornerShape(TopBarChipCorner),
         surface = GlassSurface.TOPBAR,

@@ -166,6 +166,8 @@ fun OwnTVShell(
     val scope = rememberCoroutineScope()
     val sidebarFocus = remember { FocusRequester() }
     val homeFirstRowFocus = remember { FocusRequester() }
+    // Ask AI's top-bar button: closing the full-screen Ask AI puts focus back on it (not on Home's first card).
+    val askAiPillFocus = remember { FocusRequester() }
     var focusedLayer by remember { mutableStateOf(ShellLayer.SIDEBAR) }
     var showExit by remember { mutableStateOf(false) }
     var showAvatarPicker by remember { mutableStateOf(false) }
@@ -630,6 +632,22 @@ fun OwnTVShell(
         onDispose { liveLifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Closing the full-screen Ask AI: Home, with focus on the Ask AI button it is opened from. The button is focusable
+    // only while the rail holds focus (TopBar), so the rail takes focus first and the button once that has composed;
+    // if the button cannot take it, focus stays on the rail. Without this the system's default search put focus on
+    // Home's first card.
+    val closeAskAiToHome = {
+        onSelectSection(MainSection.HOME)
+        scope.launch {
+            kotlinx.coroutines.android.awaitFrame()
+            runCatching { sidebarFocus.requestFocus() }
+            kotlinx.coroutines.android.awaitFrame()
+            kotlinx.coroutines.android.awaitFrame()
+            runCatching { askAiPillFocus.requestFocus() }
+        }
+        Unit
+    }
+
     BackHandler {
         when {
             playerMode == PlayerMode.FULLSCREEN -> exitPlayer()
@@ -813,7 +831,7 @@ fun OwnTVShell(
               vm = askAiVm,
               simulated = tv.own.owntv.features.askai.AskAiEngines.simulated,
               actions = tv.own.owntv.features.askai.AskAiActions(
-                  onBack = { onSelectSection(MainSection.HOME) },
+                  onBack = { closeAskAiToHome() },
                   onPlayMovie = { id -> scope.launch { if (movieVm.playByIdAsync(id) && movieVm.opensInAppById(id)) openFullscreen(MainSection.MOVIES) } },
                   onOpenSeries = { id ->
                       seriesVm.openSeriesById(id)
@@ -854,7 +872,7 @@ fun OwnTVShell(
                                   else -> { onSelectSection(target); true }
                               }
                           }
-                          tv.own.owntv.features.askai.AskAiActionKind.GO_BACK -> { onSelectSection(MainSection.HOME); true }
+                          tv.own.owntv.features.askai.AskAiActionKind.GO_BACK -> { closeAskAiToHome(); true }
                           // Continue watching is the first row on Home.
                           tv.own.owntv.features.askai.AskAiActionKind.CONTINUE_WATCHING -> { onSelectSection(MainSection.HOME); true }
                           tv.own.owntv.features.askai.AskAiActionKind.MULTISCREEN_OPEN -> {
@@ -916,6 +934,7 @@ fun OwnTVShell(
                     searchVisible = focusedLayer == ShellLayer.SIDEBAR,
                     askAiAvailable = MainSection.askAiEnabled,
                     onAskAiClick = { onSelectSection(MainSection.ASK_AI) },
+                    askAiFocusRequester = askAiPillFocus,
                     playlistInteractive = playlists.size > 1,
                     onPlaylistClick = { showPlaylistPicker = true },
                     playlistDownFocusRequester = homeFirstRowFocus.takeIf { selectedSection == MainSection.HOME },
