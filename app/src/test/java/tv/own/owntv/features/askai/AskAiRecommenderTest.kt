@@ -34,6 +34,18 @@ class AskAiRecommenderTest {
         AskAiRecommender.cards(AskAiRecommender.rank(p, wish, now, nowYear, seed, limit, exclude)).map { it.title }
 
     @Test
+    fun newArrivalsMixWithEstablishedTitles() {
+        val words = "Apple Banjo Cactus Dolphin Ember Falcon Garnet Harbor Igloo Jasper Kettle Lantern".split(' ')
+        val fresh = words.take(6).mapIndexed { i, w -> c("$w Fresh", year = 2000 + i * 4, source = AskAiPickSource.NEW_IN_GENRE, added = now - 86_400_000L) }
+        val known = words.drop(6).mapIndexed { i, w -> c("$w Known", year = 1982 + i * 7) }
+        for (seed in 1L..5L) {
+            val picks = titles(pool(*(fresh + known).toTypedArray()), seed = seed)
+            assertTrue("seed $seed: $picks", picks.count { it.endsWith("Known") } >= 2)
+            assertTrue("seed $seed: $picks", picks.count { it.endsWith("Fresh") } >= 2)
+        }
+    }
+
+    @Test
     fun watchedSeenAndDismissedTitlesAreNeverPicked() {
         val p = pool(
             c("Superbad"), c("Step Brothers"), c("Anchorman"), c("Game Night"),

@@ -502,7 +502,9 @@ class RoomAskAiCatalog(
                 dao.newestMovies(movieGenreCats, max(fromYear, nowYear - 3), toYear, POOL_NEWEST).keepMovies(c).forEach {
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_IN_GENRE)
                 }
-                dao.sampleMovies(movieGenreCats, max(fromYear, 1985), toYear, 6.0, 9.4, seedFor(seed), POOL_SAMPLE).keepMovies(c).forEach {
+                val sampleYears = max(fromYear, 1985)..toYear
+                dao.movies(dao.sampleMovieIds(movieGenreCats, 6.0, 9.4, seedFor(seed), POOL_SAMPLE * SAMPLE_READ))
+                    .filter { (it.parsedYear ?: it.year ?: 0) in sampleYears }.take(POOL_SAMPLE).keepMovies(c).forEach {
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.GENRE_SAMPLE)
                 }
             }
@@ -510,7 +512,9 @@ class RoomAskAiCatalog(
                 dao.newestSeries(seriesGenreCats, max(fromYear, nowYear - 3), toYear, POOL_NEWEST / 2).keepSeries(c).forEach {
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.NEW_IN_GENRE)
                 }
-                dao.sampleSeries(seriesGenreCats, max(fromYear, 1985), toYear, 6.0, 9.4, seedFor(seed + 1), POOL_SAMPLE / 2).keepSeries(c).forEach {
+                val sampleYears = max(fromYear, 1985)..toYear
+                dao.series(dao.sampleSeriesIds(seriesGenreCats, 6.0, 9.4, seedFor(seed + 1), POOL_SAMPLE / 2 * SAMPLE_READ))
+                    .filter { (it.parsedYear ?: it.year ?: 0) in sampleYears }.take(POOL_SAMPLE / 2).keepSeries(c).forEach {
                     candidate(c.card(it), it.categoryId, it.providerLanguage, AskAiPickSource.GENRE_SAMPLE)
                 }
             }
@@ -671,6 +675,8 @@ class RoomAskAiCatalog(
         const val LIVE_SEARCH_ROWS = 600
         const val POOL_NEWEST = 60
         const val POOL_SAMPLE = 80
+        /** Sample ids read per kept row: room for the release-year filter applied after the rows are loaded. */
+        const val SAMPLE_READ = 3
         const val HISTORY_ROWS = 200
         const val FAVORITE_ROWS = 100
         const val MAX_IDS = 400

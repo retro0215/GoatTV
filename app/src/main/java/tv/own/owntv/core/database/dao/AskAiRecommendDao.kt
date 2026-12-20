@@ -27,11 +27,15 @@ interface AskAiRecommendDao {
     )
     suspend fun newestMovies(categoryIds: List<Long>, fromYear: Int, toYear: Int, limit: Int): List<MovieEntity>
 
+    /**
+     * A seeded sample of ids only: read from the (categoryId, rating) index without touching the rows, so a 20,000-title
+     * category costs milliseconds; the caller loads the few rows it keeps with [movies].
+     */
     @Query(
-        "SELECT * FROM movies WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear " +
-            "AND rating >= :minRating AND rating <= :maxRating ORDER BY (id * :seed) % 100003 LIMIT :limit",
+        "SELECT id FROM movies WHERE categoryId IN (:categoryIds) AND rating >= :minRating AND rating <= :maxRating " +
+            "ORDER BY (id * :seed) % 100003 LIMIT :limit",
     )
-    suspend fun sampleMovies(categoryIds: List<Long>, fromYear: Int, toYear: Int, minRating: Double, maxRating: Double, seed: Long, limit: Int): List<MovieEntity>
+    suspend fun sampleMovieIds(categoryIds: List<Long>, minRating: Double, maxRating: Double, seed: Long, limit: Int): List<Long>
 
     @Query(
         "SELECT * FROM series WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear " +
@@ -40,10 +44,10 @@ interface AskAiRecommendDao {
     suspend fun newestSeries(categoryIds: List<Long>, fromYear: Int, toYear: Int, limit: Int): List<SeriesEntity>
 
     @Query(
-        "SELECT * FROM series WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear " +
-            "AND rating >= :minRating AND rating <= :maxRating ORDER BY (id * :seed) % 100003 LIMIT :limit",
+        "SELECT id FROM series WHERE categoryId IN (:categoryIds) AND rating >= :minRating AND rating <= :maxRating " +
+            "ORDER BY (id * :seed) % 100003 LIMIT :limit",
     )
-    suspend fun sampleSeries(categoryIds: List<Long>, fromYear: Int, toYear: Int, minRating: Double, maxRating: Double, seed: Long, limit: Int): List<SeriesEntity>
+    suspend fun sampleSeriesIds(categoryIds: List<Long>, minRating: Double, maxRating: Double, seed: Long, limit: Int): List<Long>
 
     /** The profile's movies and series, newest first; an episode counts as its series. */
     @Query(

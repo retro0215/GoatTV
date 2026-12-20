@@ -62,6 +62,8 @@ data class AskAiPool(
  */
 object AskAiRecommender {
     const val REPEAT_DAYS = 14
+    /** Days a shown pick rests completely before it may come back (then held back less each day until [REPEAT_DAYS]). */
+    const val REST_DAYS = 3
     private const val DAY_MS = 86_400_000L
 
     data class Scored(val candidate: AskAiCandidate, val score: Double, val why: AskAiWhy)
@@ -75,7 +77,14 @@ object AskAiRecommender {
         limit: Int,
         /** Titles shown in this conversation already: never again in it ("more", "something different"). */
         exclude: Set<String> = emptySet(),
-    ): List<Scored> = diverse(score(pool, wish, nowMs, nowYear, seed, exclude), limit)
+    ): List<Scored> {
+        val all = score(pool, wish, nowMs, nowYear, seed, exclude)
+        // Shown in the last few days: not offered again while anything else fits (variety never brings them back).
+        val recent = pool.learned.shown.filter { nowMs - it.atMs in 0 until REST_DAYS * DAY_MS }.map { it.signature }.toSet()
+        val picked = diverse(all.filter { it.candidate.signature !in recent }, limit)
+        if (picked.size >= limit) return picked
+        return picked + diverse(all.filter { it.candidate.signature in recent }, limit - picked.size)
+    }
 
     fun cards(picked: List<Scored>): List<AskAiCard> = picked.map { s -> s.candidate.card.copy(why = s.why, reason = null) }
 
@@ -161,6 +170,8 @@ object AskAiRecommender {
             if (primary != null && primary == oc.genres.firstOrNull()) p += 0.35
             if (decade != null && decade == oc.card.year?.div(10)) p += 0.25
             if (sameFranchise(c.signature, oc.signature)) p += 2.0
+            // A mix of new arrivals and established titles, not six of one kind (the assistant's picks are exempt).
+            if (c.source != AskAiPickSource.SUGGESTED && c.source == oc.source) p += 0.3
             if (c.card.type != oc.card.type) p -= 0.05
         }
         return p

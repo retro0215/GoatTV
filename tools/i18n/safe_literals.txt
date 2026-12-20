@@ -403,17 +403,19 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	android.database.sqlite.SQLiteFullException
 1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	database log is not being reused: wal=${inUse / MB} MB, copied back ${cp.checkpointedFrames} of ${cp.logFrames} frames
 1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	storage low: ${free / MB} MB free
-2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	AND rating >= :minRating AND rating <= :maxRating ORDER BY (id * :seed) % 100003 LIMIT :limit
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	CASE WHEN h.mediaType = 'EPISODE' THEN (SELECT e.seriesId FROM episodes e WHERE e.id = h.itemId) ELSE h.itemId END AS itemId,
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	FROM watch_history h LEFT JOIN playback_progress p
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ON p.profileId = h.profileId AND p.mediaType = h.mediaType AND p.itemId = h.itemId
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ORDER BY (id * :seed) % 100003 LIMIT :limit
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ORDER BY addedAt DESC LIMIT :limit
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ORDER BY h.watchedAt DESC LIMIT :limit
-2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM movies WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM movies WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM movies WHERE id IN (:ids)
-2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM series WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM series WHERE categoryId IN (:categoryIds) AND COALESCE(parsedYear, year, 0) BETWEEN :fromYear AND :toYear
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM series WHERE id IN (:ids)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT h.mediaType AS mediaType,
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT id FROM movies WHERE categoryId IN (:categoryIds) AND rating >= :minRating AND rating <= :maxRating
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT id FROM series WHERE categoryId IN (:categoryIds) AND rating >= :minRating AND rating <= :maxRating
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT itemId FROM favorites WHERE profileId = :profileId AND mediaType = :type ORDER BY addedAt DESC LIMIT :limit
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	WHERE h.profileId = :profileId AND h.mediaType IN ('MOVIE', 'SERIES', 'EPISODE')
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	h.watchedAt AS watchedAt, p.positionMs AS positionMs, p.durationMs AS durationMs
