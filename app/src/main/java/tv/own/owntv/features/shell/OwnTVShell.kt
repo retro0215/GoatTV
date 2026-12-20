@@ -44,6 +44,7 @@ import tv.own.owntv.ui.components.longPressMenuGuard
 import tv.own.owntv.ui.components.ignoreCanceledKeyReleases
 import tv.own.owntv.features.versions.VersionChoiceKeyGuard
 import tv.own.owntv.features.versions.swallowConfirmKeys
+import tv.own.owntv.features.versions.swallowHeldConfirmKey
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -791,7 +792,9 @@ fun OwnTVShell(
             }
             // 4.6.1: a quick second OK just after choosing a film/episode version is dropped, wherever
             // focus is at that instant (VersionChoiceKeyGuard).
-            .swallowConfirmKeys(VersionChoiceKeyGuard.guard),
+            .swallowConfirmKeys(VersionChoiceKeyGuard.guard)
+            // Ask AI's hold-OK shortcut: the held OK's repeats and release never press anything in Ask AI.
+            .then(Modifier.swallowHeldConfirmKey()),
     ) {
       
       if (isMultiscreen) {

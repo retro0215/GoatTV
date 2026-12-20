@@ -254,6 +254,7 @@ fun PlayerHud(
     // Hold-OK shortcut state: the press started with the controls hidden, and its key-up must not click anything.
     var holdFromHidden by remember { mutableStateOf(false) }
     var swallowCenterUp by remember { mutableStateOf(false) }
+    val holdTimer = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     var showInfo by remember { mutableStateOf(false) } // stream technical-info overlay
     // Used only by "Report this stream", which writes the current readout into the playback log (F18).
     val reportContext = androidx.compose.ui.platform.LocalContext.current
@@ -461,20 +462,31 @@ fun PlayerHud(
             // ---- Ask AI hold-OK shortcut (off unless the customer turned it on) ----
             val isCenter = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
             if (isCenter && askAiHoldOk && onAskAi != null) {
+                // Timed rather than counted: remotes and Android builds differ in how many repeats a held key sends.
                 val repeat = e.nativeKeyEvent.repeatCount
-                if (e.type == KeyEventType.KeyDown && repeat == 0) holdFromHidden = !controlsVisible
-                if (e.type == KeyEventType.KeyDown && repeat > 0 && holdFromHidden) {
-                    if (repeat == HOLD_OK_REPEATS) {
-                        controlsVisible = false
-                        swallowCenterUp = true
-                        onAskAi()
+                if (e.type == KeyEventType.KeyDown && repeat == 0) {
+                    swallowCenterUp = false // a release the shell's guard swallowed never reached us
+                    holdFromHidden = !controlsVisible
+                    holdTimer[0]?.cancel()
+                    if (holdFromHidden) {
+                        holdTimer[0] = hudScope.launch {
+                            delay(HOLD_OK_MS)
+                            controlsVisible = false
+                            swallowCenterUp = true
+                            tv.own.owntv.features.versions.HeldConfirmKeyGuard.armNow()
+                            onAskAi()
+                        }
                     }
-                    return@onPreviewKeyEvent true
                 }
-                if (e.type == KeyEventType.KeyUp && swallowCenterUp) {
-                    swallowCenterUp = false
+                if (e.type == KeyEventType.KeyDown && repeat > 0 && holdFromHidden) return@onPreviewKeyEvent true
+                if (e.type == KeyEventType.KeyUp) {
+                    holdTimer[0]?.cancel()
+                    holdTimer[0] = null
                     holdFromHidden = false
-                    return@onPreviewKeyEvent true // the hold opened Ask AI: its release clicks nothing
+                    if (swallowCenterUp) {
+                        swallowCenterUp = false
+                        return@onPreviewKeyEvent true // the hold opened Ask AI: its release clicks nothing
+                    }
                 }
             }
             // ---- Existing key handling (unchanged, but skip for digit KeyUp already consumed above) ----
@@ -806,5 +818,5 @@ fun PlayerHud(
     }
 }
 
-/** Key repeats before a held OK counts as the Ask AI shortcut (about 0.8 s on Android TV: 500 ms, then 50 ms each). */
-private const val HOLD_OK_REPEATS = 6
+/** How long OK must stay held (controls hidden) before it opens Ask AI; a normal press is far shorter. */
+private const val HOLD_OK_MS = 700L

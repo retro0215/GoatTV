@@ -4,6 +4,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 
 /**
  * Swallows OK/Enter for a moment after a version was chosen.
@@ -47,4 +48,35 @@ object VersionChoiceKeyGuard {
 /** Applies [guard] to every key event that reaches this subtree (see [ConfirmKeyGuard]). */
 fun Modifier.swallowConfirmKeys(guard: ConfirmKeyGuard): Modifier = onPreviewKeyEvent { event ->
     guard.swallows(ConfirmKeyGuard.isConfirm(event.key), event.nativeKeyEvent.eventTime)
+}
+
+/**
+ * Swallows OK/Enter until the remote's OK is released, once something armed it while OK was still held.
+ *
+ * Ask AI's "Hold OK to ask" opens over the video while the customer's finger is still on OK: the key's repeats and
+ * its release would otherwise reach whatever Ask AI focuses first and press it. Applied at the shell's root, like
+ * [VersionChoiceKeyGuard]. A release that never comes (focus left the window) is forgotten after [MAX_HOLD_MS].
+ */
+object HeldConfirmKeyGuard {
+    private const val MAX_HOLD_MS = 10_000L
+    private var armedAt: Long = Long.MIN_VALUE
+
+    fun armNow() { armedAt = android.os.SystemClock.uptimeMillis() }
+
+    /** True when this event must be dropped; the release that ends the hold is dropped too and disarms. */
+    fun swallows(isConfirmKey: Boolean, isRelease: Boolean, eventUptimeMs: Long): Boolean {
+        if (!isConfirmKey || armedAt == Long.MIN_VALUE) return false
+        if (eventUptimeMs - armedAt > MAX_HOLD_MS) { armedAt = Long.MIN_VALUE; return false }
+        if (isRelease) armedAt = Long.MIN_VALUE
+        return true
+    }
+}
+
+/** Applies [HeldConfirmKeyGuard] to every key event that reaches this subtree. */
+fun Modifier.swallowHeldConfirmKey(): Modifier = onPreviewKeyEvent { event ->
+    HeldConfirmKeyGuard.swallows(
+        ConfirmKeyGuard.isConfirm(event.key),
+        event.type == androidx.compose.ui.input.key.KeyEventType.KeyUp,
+        event.nativeKeyEvent.eventTime,
+    )
 }
