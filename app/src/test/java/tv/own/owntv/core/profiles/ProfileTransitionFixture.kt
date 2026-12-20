@@ -405,12 +405,21 @@ abstract class ProfileTransitionFixture {
     protected fun allJobs(): Set<Job> =
         (viewModels.map { it.viewModelScope.coroutineContext.job } + background.coroutineContext.job).flatMap { it.children }.toSet()
 
-    /** The one job [start] begins in [vm]: once it is completed, whatever it was going to do is done. */
+    /**
+     * The one job [start] begins in [vm]: once it is completed, whatever it was going to do is done.
+     * [start] must only begin the job (not settle it): a job that can run to its end inside [start] is gone from
+     * the view model's children before it can be found. To wait for such a change, use [settleUntil] on its result.
+     */
     protected fun startedBy(vm: ViewModel, start: () -> Unit): Job {
         val job = vm.viewModelScope.coroutineContext.job
         val before = job.children.toSet()
         start()
-        return (job.children.toSet() - before).single()
+        val begun = job.children.toSet() - before
+        check(begun.size == 1) {
+            if (begun.isEmpty()) "start() began no job that is still running: it never began one, or it already ended inside start()"
+            else "start() began ${begun.size} jobs, expected one"
+        }
+        return begun.single()
     }
 
     protected companion object {

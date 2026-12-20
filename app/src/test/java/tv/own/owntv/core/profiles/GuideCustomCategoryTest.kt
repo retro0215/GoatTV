@@ -243,8 +243,14 @@ class GuideCustomCategoryTest : ProfileTransitionFixture() {
         every { categoryDao.observe(any(), MediaType.LIVE) } returns flow { throw java.io.IOException("unreadable") }
         assertEquals(emptySet<String>(), listed(vm, category = null))
         every { categoryDao.observe(any(), MediaType.LIVE) } returns flowOf(listOf(news, adultLive))
-        val job = startedBy(vm) { vm.setCategoryFilter(CustomizeKeys.category(news)); settle() }
-        settleUntil("the category") { job.isCompleted }
+        // Wait for what the customer sees, not for the reload's job: the job is launched while the category change is
+        // settled and can finish on the real background threads before startedBy() looks for it (it then found no job:
+        // "Collection is empty", about 1 run in 10 when warm). If it stayed empty, this times out instead.
+        vm.setCategoryFilter(CustomizeKeys.category(news))
+        settleUntil("the category") {
+            val s = vm.state.value
+            !s.loading && !s.refreshing && s.channels.mapTo(mutableSetOf()) { it.name } == names(bbc)
+        }
         assertEquals(names(bbc), vm.state.value.channels.mapTo(mutableSetOf()) { it.name })
     }
 
