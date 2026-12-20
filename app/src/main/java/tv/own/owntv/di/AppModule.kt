@@ -99,6 +99,7 @@ val appModule = module {
     // Ask AI (flag ASK_AI; GoatTV Test only). The assistant is the tutorialTest-only simulation until the Ask AI
     // service is approved (no network, no key, no cost). Cards come only from this device's catalog (RoomAskAiCatalog).
     // One voice setting for the Ask AI screen and Ask AI over the player: a change in one is seen by the other.
+    single<tv.own.owntv.features.askai.AskAiProfileStore> { tv.own.owntv.features.askai.PrefsAskAiProfileStore(androidContext()) }
     single<tv.own.owntv.features.askai.AskAiVoiceStore> { tv.own.owntv.features.askai.PrefsAskAiVoiceStore(androidContext()) }
     // One speaker for the app: the device voice engine is created the first time Ask AI opens with spoken replies on
     // (never at app start) and then stays warm, so replies start in a fraction of a second.
@@ -107,6 +108,7 @@ val appModule = module {
         val catalog = tv.own.owntv.features.askai.RoomAskAiCatalog(
             settings = get(), profileDao = get(), sourceDao = get(), categoryDao = get(), movieDao = get(),
             seriesDao = get(), channelDao = get(), customize = get(),
+            profiles = get(),
         )
         val xtream = get<tv.own.owntv.core.parser.XtreamClient>()
         val subscription = tv.own.owntv.features.askai.RoomAskAiSubscriptionReader(

@@ -394,4 +394,7 @@
     <string name="ask_ai_player_no_microphone">No se encontró ningún micrófono. Usa un control remoto con voz o escribe tu pregunta.</string>
     <string name="ask_ai_player_busy">El micrófono está ocupado. Inténtalo de nuevo en un momento.</string>
     <string name="ask_ai_player_network">La voz necesita internet. Revisa tu conexión o escribe tu pregunta.</string>
+    <string name="ask_ai_region_arabic">Árabe</string>
+    <string name="ask_ai_region_caribbean">Caribe</string>
+    <string name="ask_ai_region_africa">África</string>
 </resources>

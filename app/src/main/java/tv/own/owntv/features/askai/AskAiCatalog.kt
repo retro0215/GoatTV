@@ -98,6 +98,13 @@ interface AskAiCatalog {
     /** An ordinary title/channel search, exact title first; one card per film or series (see [AskAiTitlePrefs]). */
     suspend fun search(query: String, types: Set<AskAiMediaType>, limit: Int, prefs: AskAiTitlePrefs = AskAiTitlePrefs()): List<AskAiCard>
 
+    /**
+     * Live channels by name: the profile's preferred region first (United States unless changed), or the country the
+     * customer named ("UK ESPN", "Canadian TSN"); see [AskAiChannelOrder].
+     */
+    suspend fun searchChannels(query: String, limit: Int): List<AskAiCard> =
+        search(query, setOf(AskAiMediaType.LIVE), limit)
+
     /** Titles added to the catalog within [window] (catalog-addition date, not release date). */
     suspend fun recentlyAdded(window: RecentWindow, types: Set<AskAiMediaType>, nowMs: Long, limit: Int): List<AskAiCard>
 }
@@ -166,7 +173,7 @@ internal object AskAiTitles {
      * "ESPN" is usually the channel) and the shortest name. For "the new …" the most recent release comes first among
      * the titles that are or start with the name ("the new Dune movie": Dune: Part Two 2024, then Dune 2021).
      */
-    fun orderSearch(found: List<Pair<Int, AskAiCard>>, prefs: AskAiTitlePrefs): List<AskAiCard> {
+    fun orderSearch(found: List<Pair<Int, AskAiCard>>, prefs: AskAiTitlePrefs, tieBreak: (AskAiCard) -> Int = { 0 }): List<AskAiCard> {
         var order = if (prefs.newest) {
             compareBy<Pair<Int, AskAiCard>> { if (it.first <= 1) 0 else 1 }
                 .thenByDescending { it.second.year ?: Int.MIN_VALUE }
@@ -177,6 +184,7 @@ internal object AskAiTitles {
         // A year the viewer gave: the title from that year (or one off, as providers list them) before the others.
         if (prefs.year != null) order = order.thenBy { if (it.second.year != null && yearsAgree(it.second.year, prefs.year)) 0 else 1 }
         order = order.thenBy { if (it.second.type == AskAiMediaType.LIVE) -1 else it.second.type.ordinal }
+            .thenBy { tieBreak(it.second) }
             .thenBy { signature(withoutPrefix(it.second.title)).length }
         return found.sortedWith(order).map { it.second }
     }
@@ -195,12 +203,15 @@ class RoomAskAiCatalog(
     private val seriesDao: SeriesDao,
     private val channelDao: ChannelDao,
     private val customize: CustomizationStore,
+    private val profiles: AskAiProfileStore = InMemoryAskAiProfileStore(),
 ) : AskAiCatalog {
 
     private val rulesReader = HomeContentRulesReader(customize, profileDao, categoryDao, sourceDao)
 
     private data class Ctx(
         val profileId: Long,
+        val profile: AskAiProfileRef,
+        val settings: AskAiProfileSettings,
         val rules: HomeContentRules,
         val movieIds: List<Long>,
         val seriesIds: List<Long>,
@@ -214,9 +225,12 @@ class RoomAskAiCatalog(
     private suspend fun ctx(): Ctx? = try {
         val pid = profileDao.existingProfileIdOrNull(settings.activeProfileId.first())
         val rules = pid?.let { rulesReader.forProfile(it) }
-        if (pid == null || rules == null) null
+        val profile = pid?.let { profileDao.getById(it) }?.let { AskAiProfileRef(it.id, it.createdAt) }
+        if (pid == null || rules == null || profile == null) null
         else Ctx(
             profileId = pid,
+            profile = profile,
+            settings = profiles.settings(profile),
             rules = rules,
             movieIds = activeSourceIds(settings, sourceDao, pid, MediaType.MOVIE),
             seriesIds = activeSourceIds(settings, sourceDao, pid, MediaType.SERIES),
@@ -250,10 +264,47 @@ class RoomAskAiCatalog(
         addedIsUpdate = true,
     )
 
-    private fun Ctx.card(c: ChannelEntity) = AskAiCard(
+    private fun Ctx.card(c: ChannelEntity, region: String? = null, quality: String? = null) = AskAiCard(
         key = AskAiTitles.channelKey(c), type = AskAiMediaType.LIVE, id = c.id,
         title = liveNames[CustomizeKeys.channel(c)] ?: c.name, posterUrl = c.logoUrl, number = c.number?.takeIf { it > 0 },
+        region = region, quality = quality,
     )
+
+    /** Channels matching [query] that this profile may watch, with what [AskAiChannelOrder] sorts by. */
+    private suspend fun liveRows(c: Ctx, query: String): List<AskAiChannelOrder.Row> {
+        val fts = AskAiTitles.ftsQuery(query) ?: return emptyList()
+        val sig = AskAiTitles.signature(query)
+        if (sig.isEmpty() || c.liveIds.isEmpty()) return emptyList()
+        return channelDao.searchListDetailedFts(fts, c.liveIds, LIVE_SEARCH_ROWS)
+            .filter { c.rules.allowsChannel(it.channel) }
+            .map { r ->
+                val ch = r.channel
+                val spoken = AskAiTitles.signature(AskAiChannelRegion.spokenName(c.liveNames[CustomizeKeys.channel(ch)] ?: ch.name))
+                val match = listOf(spoken, AskAiTitles.signature(AskAiTitles.withoutPrefix(ch.name))).minOf { n ->
+                    when {
+                        n == sig -> 0
+                        n.startsWith(sig) -> 1
+                        else -> 2
+                    }
+                }
+                val region = AskAiChannelRegion.of(ch.name, r.categoryName)
+                val quality = AskAiChannelRegion.quality(ch.name, r.categoryName)
+                AskAiChannelOrder.Row(c.card(ch, region, quality), match, region, quality, AskAiChannelRegion.kind(ch.name), spoken.length)
+            }
+    }
+
+    override suspend fun searchChannels(query: String, limit: Int): List<AskAiCard> {
+        val c = ctx() ?: return emptyList()
+        val asked = AskAiChannelRegion.asked(query.trim())
+        val whole = liveRows(c, query)
+        // "France 24", "ESPN UK": a channel whose name is (or starts with) all of it wins over reading a country out of it.
+        if (asked.region == null || asked.name == query.trim() || whole.any { it.match <= 1 }) {
+            return AskAiChannelOrder.pick(whole, c.settings.region, limit)
+        }
+        val named = liveRows(c, asked.name)
+        return if (named.isEmpty()) AskAiChannelOrder.pick(whole, c.settings.region, limit)
+        else AskAiChannelOrder.pick(named, asked.region, limit)
+    }
 
     private fun wants(types: Set<AskAiMediaType>, t: AskAiMediaType) = types.isEmpty() || t in types
 
@@ -324,10 +375,11 @@ class RoomAskAiCatalog(
                 else -> 2
             }
         }
+        val liveOrder = HashMap<String, Int>()
         if (wants(types, AskAiMediaType.LIVE) && c.liveIds.isNotEmpty()) {
-            channelDao.searchListDetailedFts(fts, c.liveIds, SEARCH_ROWS).map { it.channel }
-                .filter { c.rules.allowsChannel(it) }
-                .forEach { ch -> found += quality(ch.name) to c.card(ch) }
+            val rows = AskAiChannelOrder.sort(liveRows(c, query), c.settings.region)
+            rows.forEachIndexed { i, r -> liveOrder[r.card.key] = i }
+            rows.forEach { r -> found += r.match to r.card }
         }
         if (wants(types, AskAiMediaType.MOVIE) && c.movieIds.isNotEmpty()) {
             movieDao.searchListFts(fts, c.movieIds, SEARCH_ROWS)
@@ -347,7 +399,7 @@ class RoomAskAiCatalog(
                 }
                 .forEach { s -> found += quality(s.canonicalTitle.ifBlank { s.name }) to c.card(s) }
         }
-        return AskAiTitles.orderSearch(found, prefs).distinctBy { it.key }.take(limit)
+        return AskAiTitles.orderSearch(found, prefs) { liveOrder[it.key] ?: 0 }.distinctBy { it.key }.take(limit)
     }
 
     override suspend fun recentlyAdded(window: RecentWindow, types: Set<AskAiMediaType>, nowMs: Long, limit: Int): List<AskAiCard> {
@@ -402,6 +454,9 @@ class RoomAskAiCatalog(
         const val TAG = "AskAi"
         const val SUGGEST_ROWS = 50
         const val SEARCH_ROWS = 40
+        // Channel names repeat across countries and event slots ("ESPN+ 1" … "ESPN+ 400"): read enough to reach the
+        // preferred region's copy, which the name order alone may put far down.
+        const val LIVE_SEARCH_ROWS = 600
         const val PAGE = 100
         const val MAX_SCAN = 2_000
         const val DAY_MS = 86_400_000L

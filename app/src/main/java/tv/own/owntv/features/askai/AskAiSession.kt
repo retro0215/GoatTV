@@ -44,7 +44,7 @@ class AskAiSession(
     private suspend fun action(a: AskAiAction, scope: AskAiScope, appControl: Boolean, place: AskAiPlace = AskAiPlace.SCREEN): AskAiAnswer {
         // A channel asked for by name is never tuned blind: the customer picks it from cards (no unexpected changes).
         if (a.kind == AskAiActionKind.TUNE_CHANNEL && a.number == null && !a.target.isNullOrBlank()) {
-            val cards = catalog.search(a.target, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)
+            val cards = catalog.searchChannels(a.target, AskAiEngine.MAX_PICKS)
             return if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Channels(cards)
         }
         val run = if (place.playing) place.runnable else runnable
@@ -87,7 +87,7 @@ class AskAiSession(
             if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.TitleMatches(query, cards.wished(prefs))
         }
         is AskAiIntent.Channel -> {
-            val cards = catalog.search(intent.name, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)
+            val cards = catalog.searchChannels(intent.name, AskAiEngine.MAX_PICKS)
             if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Channels(cards)
         }
         is AskAiIntent.Discover ->
@@ -122,7 +122,7 @@ class AskAiSession(
     /** Live now lands in the Guide for this milestone; a named channel is searched like a channel command. */
     private suspend fun liveNow(intent: AskAiIntent.LiveNow): AskAiAnswer {
         val q = intent.query ?: return AskAiAnswer.LiveGuide
-        val cards = catalog.search(q, setOf(AskAiMediaType.LIVE), AskAiEngine.MAX_PICKS)
+        val cards = catalog.searchChannels(q, AskAiEngine.MAX_PICKS)
         return if (cards.isEmpty()) AskAiAnswer.NothingFound() else AskAiAnswer.Channels(cards)
     }
 

@@ -936,8 +936,17 @@ internal fun cardMeta(card: AskAiCard): String {
         },
     )
     // A channel says its number, so the customer can also tune it with the remote's digits.
-    if (card.type == AskAiMediaType.LIVE && card.number != null) {
-        return stringResource(R.string.ask_ai_card_meta, stringResource(R.string.ask_ai_card_channel_number, card.number), type)
+    if (card.type == AskAiMediaType.LIVE) {
+        // Number (tune with the remote's digits), then quality and country when the provider says: "Channel 205 • FHD • US".
+        val lead = card.number?.let { stringResource(R.string.ask_ai_card_channel_number, it) }
+        val details = listOfNotNull(card.quality, card.region?.let { channelRegionLabel(it) })
+        val tail = details.fold(null as String?) { acc, d -> if (acc == null) d else stringResource(R.string.ask_ai_card_meta, acc, d) }
+        return when {
+            lead != null && tail != null -> stringResource(R.string.ask_ai_card_meta, lead, tail)
+            lead != null -> stringResource(R.string.ask_ai_card_meta, lead, type)
+            tail != null -> stringResource(R.string.ask_ai_card_meta, type, tail)
+            else -> type
+        }
     }
     return card.year?.let { stringResource(R.string.ask_ai_card_meta, it.toString(), type) } ?: type
 }
@@ -1101,4 +1110,13 @@ private fun contactMethodLabel(method: SupportContact.Method): Int = when (metho
     SupportContact.Method.EMAIL -> R.string.ask_ai_contact_email
     SupportContact.Method.TELEGRAM -> R.string.ask_ai_contact_telegram
     SupportContact.Method.WEBSITE -> R.string.ask_ai_contact_website
+}
+
+/** A channel's country on its card: the provider's code ("US", "UK", "CA"), or a word for the groups without one. */
+@Composable
+internal fun channelRegionLabel(code: String): String = when (code) {
+    AskAiChannelRegion.ARABIC -> stringResource(R.string.ask_ai_region_arabic)
+    AskAiChannelRegion.CARIBBEAN -> stringResource(R.string.ask_ai_region_caribbean)
+    AskAiChannelRegion.AFRICA -> stringResource(R.string.ask_ai_region_africa)
+    else -> code
 }

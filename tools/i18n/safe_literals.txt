@@ -1276,6 +1276,45 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	movie:${m.sourceId}:${m.remoteId ?: "id${m.id}"}
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:$sig
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:${s.sourceId}:${s.remoteId ?: "id${s.id}"}
+6	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:argentina|argentine|argentino)
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:australia|australian|aussie|australien(?:ne)?|australiano|australie)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:brazil|brasil|brazilian|br[ée]sil)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:canada|canadian|canadiense|canadienne?|canad[áa])
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:france|francia)
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:germany|alemania|allemagne|deutschland)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:ireland|irish|irlanda|irland[ée]s|irlande|irlandaise?)
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:italy|italia|italie)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:mexico|m[ée]xico|mexican|mexicano|mexicaine?|mexique)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:new zealand|nueva zelanda|nouvelle[- ]z[ée]lande)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:spain|espa[ñn]a|espagne)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:uk|u\\.k\\.|british|britain|united kingdom|england|reino unido|brit[áa]nic[oa]|britannique|royaume[- ]uni)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:usa|u\\.s\\.a?\\.?|united states|american|estados unidos|estadounidense|am[ée]ricaine?|[ée]tats[- ]unis)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:8K|4K|UHD|2160P)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:8K|4K|UHD|2160P|FHD|1080P|HEVC|HD|720P|SD|HDR|ᴴᴰ|[0-9]\\.[0-9])(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:FHD|1080P|HEVC)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:HD|720P|ᴴᴰ)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:SD|LOW BANDWIDTH)(?![\\p{L}\\p{N}])
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	-
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	4K
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	: OFF AIR
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	@
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AFRICA
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AR
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AT
+4	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AU
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	BE
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	BO
+6	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	BR
+5	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CA
+4	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CARIB
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CH
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CL
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CN
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CO
+6	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	DE
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	DK
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	EC
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many (screens|devices|connections)|max(imum)? (screens|connections)|connections? (do|does|can) i)\\b
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many days|days (are |do i have |have i got )?left|days remaining)\\b

@@ -653,4 +653,7 @@
     <string name="ask_ai_player_no_microphone">No microphone found. Use a voice remote, or type your question.</string>
     <string name="ask_ai_player_busy">The microphone is busy. Try again in a moment.</string>
     <string name="ask_ai_player_network">Voice needs the internet. Check your connection, or type your question.</string>
+    <string name="ask_ai_region_arabic">Arabic</string>
+    <string name="ask_ai_region_caribbean">Caribbean</string>
+    <string name="ask_ai_region_africa">Africa</string>
 </resources>

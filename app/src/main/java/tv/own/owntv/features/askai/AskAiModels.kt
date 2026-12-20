@@ -70,6 +70,10 @@ data class AskAiCard(
     val wish: VersionWish = VersionWish.STANDARD,
     /** Live channels: the provider's channel number (as the channel list shows it), when there is one. */
     val number: Int? = null,
+    /** Live channels: where the provider places it (see [AskAiChannelRegion]), when it says. */
+    val region: String? = null,
+    /** Live channels: the quality the provider advertises (4K, FHD, HD, SD), when it says. */
+    val quality: String? = null,
 )
 
 /** The version a customer asked for: the standard 1080p one unless they said 4K or Dolby Vision. */
