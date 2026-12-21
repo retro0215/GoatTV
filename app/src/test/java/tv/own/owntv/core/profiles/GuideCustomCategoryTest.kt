@@ -256,7 +256,16 @@ class GuideCustomCategoryTest : ProfileTransitionFixture() {
 
     // ---- profile changes ----
 
+    /** WP-D: each profile's last Guide category, kept as the real DataStore does (per profile id). */
+    private fun savedCategories(vararg picks: Pair<Long, String>): MutableMap<Long, String> {
+        val saved = java.util.concurrent.ConcurrentHashMap<Long, String>(picks.toMap())
+        coEvery { settings.lastGuideCategory(any()) } answers { saved[firstArg()] ?: "" }
+        coEvery { settings.setLastGuideCategory(any(), any()) } answers { saved[firstArg()] = secondArg() }
+        return saved
+    }
+
     @Test fun `the parent's category leaves at once, and Kids gets its own`() {
+        savedCategories(KIDS to folder.id, KIDS_2 to folder.id) // each Kids profile picked the folder itself
         val vm = guide()
         vm.setScreenVisible(true)
         assertEquals(names(bbc, adultCh, unsorted, unknown), listed(vm))
@@ -269,10 +278,11 @@ class GuideCustomCategoryTest : ProfileTransitionFixture() {
 
     @Test fun `a custom category loaded late is not shown after away and back`() {
         val vm = guide()
-        vm.setCategoryFilter(folder.id); settle()
+        // WPF-D1: a profile change resets the category, so the folder is picked after the helper's own away-and-back;
+        // the pick starts the slow members read. (Not saved here: a restored pick would load before the read is held.)
         late(4, 0, { pause ->
             coEvery { customMembers.itemIds(any(), MediaType.LIVE, folder.id) } coAnswers { pause(); stored.map { it.id } }
-        }, { vm.load() }, { vm.state.value.channels.size })
+        }, { vm.setCategoryFilter(folder.id) }, { vm.state.value.channels.size })
     }
 
     @Test fun `WP-D - the guide opens on the category this profile last picked`() {
@@ -287,6 +297,52 @@ class GuideCustomCategoryTest : ProfileTransitionFixture() {
         val kids = guide().also { it.setScreenVisible(true) }
         settle()
         assertEquals("Kids never picked one: All", null, kids.categoryFilter.value)
+    }
+
+    @Test fun `WPF-D1 - a profile switch without restarting gives each profile its own category, every time`() {
+        val saved = savedCategories()
+        val vm = guide().also { it.setScreenVisible(true) }
+        settle()
+        vm.setCategoryFilter(folder.id); settle() // the parent picks the folder
+        assertEquals(folder.id, saved[PARENT])
+        repeat(3) { round ->
+            switchTo(KIDS)
+            settle()
+            assertEquals("round $round: Kids never picked one, so All, not the parent's", null, vm.categoryFilter.value)
+            switchTo(PARENT)
+            settleUntil("round $round: the parent's folder is back") { vm.categoryFilter.value == folder.id }
+        }
+        assertEquals("switching does not overwrite what Kids picked", null, saved[KIDS])
+    }
+
+    @Test fun `WPF-D1 - two profiles keep independent selections through repeated switches`() {
+        val saved = savedCategories()
+        val vm = guide().also { it.setScreenVisible(true) }
+        settle()
+        switchTo(KIDS); settle()
+        vm.setCategoryFilter(folder.id); settle() // Kids picks the folder
+        switchTo(PARENT); settle()
+        assertEquals("the parent does not get Kids' pick", null, vm.categoryFilter.value)
+        repeat(3) { round ->
+            switchTo(KIDS)
+            settleUntil("round $round: Kids' folder is back") { vm.categoryFilter.value == folder.id }
+            switchTo(KIDS_2); settle()
+            assertEquals("round $round: the second Kids profile has its own (none)", null, vm.categoryFilter.value)
+            switchTo(PARENT); settle()
+            assertEquals("round $round: the parent's own (All)", null, vm.categoryFilter.value)
+        }
+        assertEquals(mapOf(KIDS to folder.id), saved.filterValues { it.isNotBlank() })
+    }
+
+    @Test fun `WPF-D1 - a stored category the new profile no longer offers is not restored`() {
+        savedCategories(KIDS to "custom:gone")
+        val vm = guide().also { it.setScreenVisible(true) }
+        settle()
+        vm.setCategoryFilter(folder.id); settle()
+        switchTo(KIDS); settle()
+        assertEquals(null, vm.categoryFilter.value)
+        switchTo(PARENT)
+        settleUntil("the parent's folder is back") { vm.categoryFilter.value == folder.id }
     }
 
     // ---- playing one of its channels ----

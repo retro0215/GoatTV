@@ -138,6 +138,8 @@ class EpgViewModel(
     private var loadJob: kotlinx.coroutines.Job? = null
     private var backfillJob: kotlinx.coroutines.Job? = null
     private var categoryJob: kotlinx.coroutines.Job? = null
+    /** WPF-D1: the running restore of the active profile's last Guide category ([restoreGuideCategoryOnOpen]). */
+    private var categoryRestore: kotlinx.coroutines.Job? = null
 
     /**
      * The last full load's channel list before its category filter, so a category change only has to
@@ -260,13 +262,14 @@ class EpgViewModel(
 
     /**
      * WP-D (OwnTV 5.2.3 audit, from OwnTV Core 7275cd1b): the Guide opens on the category this profile last picked,
-     * not always on All. Once, when the Guide is created, for the profile active then; only if that profile's
-     * category list (already filtered for it, so nothing a Kids profile may not see) still offers it, only while the
-     * same profile is active, and only if nothing was picked meanwhile. A profile change while the Guide is open is
-     * left to [endForProfileChange] exactly as before.
+     * not always on All. When the Guide is created and after every profile change ([endForProfileChange]), for the
+     * profile active then; only if that profile's category list (already filtered for it, so nothing a Kids profile
+     * may not see) still offers it, only while the same profile is active, and only if nothing was picked meanwhile.
+     * A newer call replaces a running one, so the profile stored last wins.
      */
     private fun restoreGuideCategoryOnOpen() {
-        viewModelScope.launch {
+        categoryRestore?.cancel()
+        categoryRestore = viewModelScope.launch {
             val pid = settings.activeProfileId.first()
             if (pid < 0) return@launch
             val stored = settings.lastGuideCategory(pid).takeIf { it.isNotBlank() } ?: return@launch
@@ -408,6 +411,9 @@ class EpgViewModel(
      */
     private fun endForProfileChange() {
         categoryJob?.cancel()
+        // WPF-D1: the outgoing profile's category leaves with it; the incoming one gets its own back below.
+        categoryRestore?.cancel()
+        _categoryFilter.value = null
         releaseGridCache()
         lastBase = null
         lastSignal = null
@@ -416,6 +422,7 @@ class EpgViewModel(
         _matchSummary.value = null
         _state.value = EpgUiState()
         if (screenVisible.value) load()
+        restoreGuideCategoryOnOpen()
     }
 
     init {
