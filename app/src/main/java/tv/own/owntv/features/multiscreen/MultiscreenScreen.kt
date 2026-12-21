@@ -398,7 +398,9 @@ fun MultiscreenScreen(
     }
     // AUDIO-013: the audible tile is the app's playback session (audio focus, ducking, media keys), like every other
     // engine; it outranks the shell's choice while Multiscreen is open and is handed back when Multiscreen closes.
-    val audibleEngine = focusedId?.takeIf { it in playerIds }?.let { msState.engineFor(it) }
+    // WP-C: the audible tile is the focused one, or a playing tile while the focused one has failed.
+    val audibleTileId = msState.audibleId.value
+    val audibleEngine = audibleTileId?.takeIf { it in playerIds }?.let { msState.engineFor(it) }
     DisposableEffect(audibleEngine) {
         playbackSession.attachOverlay(audibleEngine)
         onDispose { playbackSession.attachOverlay(null) }
@@ -587,7 +589,7 @@ fun MultiscreenScreen(
                     msState = msState,
                     surroundMode = surroundMode,
                     hwDecoding = hwDecoding,
-                    audibleId = focusedId,
+                    audibleId = audibleTileId,
                     fullscreenId = shownFullscreenId,
                     moveModeIndex = moveModeIndex,
                     moveTargetIndex = moveTargetIndex,

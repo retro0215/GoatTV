@@ -138,7 +138,8 @@ class MultiscreenState internal constructor(
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (released) return
-                val step = recovery.onError(error.errorCode, PlayerErrors.httpStatusOf(error))
+                val exhausted = MultiscreenTileRecovery.isDecoderExhausted(error.errorCode, MultiscreenTileRecovery.causeTextsOf(error))
+                val step = recovery.onError(error.errorCode, PlayerErrors.httpStatusOf(error), decoderExhausted = exhausted)
                 SafeLog.w("MultiscreenDiag", "TILE_ERROR channelId=${channel.id} errorCode=${error.errorCode} next=${step.javaClass.simpleName}")
                 execute(this@TileSession, step)
             }
@@ -201,6 +202,12 @@ class MultiscreenState internal constructor(
     /** Tiles the customer muted from the HUD: silent even when they have the audio focus. */
     private val muted = mutableStateMapOf<Long, Boolean>()
     private var lastFocusedId: Long? = null
+
+    /**
+     * WP-C: the tile that is audible now: the focused tile, or, while the focused tile has failed, the first playing
+     * tile ([MultiscreenAudio.audibleTile]). The screen gives this tile to PlaybackSession and marks it as audible.
+     */
+    val audibleId = androidx.compose.runtime.mutableStateOf<Long?>(null)
 
     /** Tiles stopped while another tile is fullscreen: no decoder, no connection, player kept for the grid. */
     private val parked = mutableSetOf<Long>()
@@ -287,11 +294,13 @@ class MultiscreenState internal constructor(
                 failures[s.channel.id] = step.failure
                 tileStatus.remove(s.channel.id)
                 if (recoveringId == s.channel.id) recoveringId = null
+                applyAudioFocus(lastFocusedId) // WP-C: a failed audible tile hands the sound to a playing one
             }
             is MultiscreenTileRecovery.Step.Reload -> {
                 s.failure.value = null
                 s.hudError.value = null
-                failures.remove(s.channel.id)
+                val wasFailed = failures.remove(s.channel.id) != null
+                if (wasFailed) applyAudioFocus(lastFocusedId) // WP-C: the sound returns to the focused tile on Retry
                 tileStatus[s.channel.id] = TileStatus.RECONNECTING
                 s.pending = scope.launch {
                     if (step.delayMs > 0) delay(step.delayMs)
@@ -351,8 +360,17 @@ class MultiscreenState internal constructor(
      */
     fun applyAudioFocus(focusedId: Long?) {
         lastFocusedId = focusedId
+        val target = MultiscreenAudio.audibleTile(
+            focusedId = focusedId,
+            order = sessions.keys.toList(),
+            failed = failures.keys,
+            parked = parked,
+            muted = muted.filterValues { it }.keys,
+            started = sessions.filterValues { it.started && !it.released }.keys,
+        )
+        audibleId.value = target
         sessions.forEach { (id, s) ->
-            val audible = id == focusedId && muted[id] != true
+            val audible = id == target && muted[id] != true
             if (s.audible == audible) return@forEach
             s.audible = audible
             s.player.trackSelectionParameters = s.player.trackSelectionParameters
