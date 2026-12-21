@@ -1439,6 +1439,7 @@ class OwnTVPlayer(
             val t = text.trim()
             if (t.isEmpty()) return
             if (isLiveContent && BROKEN_PTS_RX.containsMatchIn(t)) noteBrokenTimestamp()
+            HwdecRefusal.refusedCodec(prefix, level, t)?.let(::onHardwareDecoderRefused)
             val keep = level <= 20 /* error/fatal */ || (level <= 30 /* warn */ && FAILURE_RX.containsMatchIn(t))
             if (!keep) return
             val safe = HttpClient.redactUrl("${prefix.trim().trimEnd(':')}: $t")
@@ -1451,6 +1452,25 @@ class OwnTVPlayer(
             // cause already captured for this load (e.g. "HTTP error 400", an SSL error, a codec message).
             if (lastMpvError != null && GENERIC_FAIL_RX.containsMatchIn(t)) return
             lastMpvError = safe
+        }
+    }
+
+    /** WPF-D2: the load generation whose hardware refusal was already handled (one software reopen per load). */
+    @Volatile private var hwRefusalHandledGen = -1
+
+    /**
+     * WPF-D2 (see [HwdecRefusal]): this device's MediaCodec decoder refused to start for [codec]. For a codec outside
+     * [HwdecRefusal.KEEP_RETRY_LADDER], reopen the item in software now instead of retrying the refused decoder.
+     * Runs from mpv's log thread; only for the direct (hardware) path of the load that is current.
+     */
+    private fun onHardwareDecoderRefused(codec: String) {
+        val gen = loadGeneration
+        if (!HwdecRefusal.straightToSoftware(codec) || hwRefusalHandledGen == gen) return
+        if (!_directRender.value || forceSoftwareThisLoad) return
+        hwRefusalHandledGen = gen
+        scope.launch {
+            if (gen != loadGeneration || forceSoftwareThisLoad) return@launch
+            trySoftwareRescue("hardware decoder refused $codec")
         }
     }
 

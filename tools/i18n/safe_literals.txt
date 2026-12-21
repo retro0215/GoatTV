@@ -3316,6 +3316,12 @@
 1	technical	app/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	vod
 1	log	app/src/main/java/tv/own/owntv/player/FrameRateController.kt	AFR: ${fps}fps -> mode $targetId deferred ${waitMs}ms (cooldown)
 1	log	app/src/main/java/tv/own/owntv/player/FrameRateController.kt	AFR: video ${fps}fps matches no mode -> display default
+1	regex	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	^(\\w+)_mediacodec: MediaCodec 0x[0-9a-fA-F]+ failed to start
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	av1
+1	log	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	ffmpeg/video
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	h264
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	hevc
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	vp9
 5	empty	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	-- $dropped diagnostic lines dropped (writer behind) --
 1	log	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	OwnTV-diagnostics
@@ -3480,6 +3486,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	fresh
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx,apv,mpeg2video,mpeg4
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardReset: old mpv instance destroyed — core unblocked (${tookMs}ms)
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardware decoder refused $codec
 1	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hwdec-codecs
 20	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"}
