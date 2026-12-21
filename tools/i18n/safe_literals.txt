@@ -3487,6 +3487,7 @@
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx,apv,mpeg2video,mpeg4
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardReset: old mpv instance destroyed — core unblocked (${tookMs}ms)
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardware decoder refused $codec
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardware decoder refused $codec; software rung not available here, the decode check handles it
 1	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hwdec-codecs
 20	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"}

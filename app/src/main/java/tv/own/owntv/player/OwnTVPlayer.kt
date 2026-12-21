@@ -590,6 +590,12 @@ class OwnTVPlayer(
     // fails before any frame: a stream we know is >1080p must NOT fall back to software decode (the guard
     // would just kill it) — we retry the hardware decoder instead, which is what a manual Retry does.
     @Volatile private var lastVideoHeightPx = 0
+    /**
+     * WPF-D2: the video height decoded for the CURRENT item only (0 = not known yet), cleared when a new item starts.
+     * [lastVideoHeightPx] deliberately carries over to the next item (surface handling), so a 4K film followed by an
+     * SD one kept the software rung closed for the SD one; the software rung's size gate reads this instead.
+     */
+    @Volatile private var itemVideoHeightPx = 0
     // Which attached surface the last >1080p video decoded on: only that one needs rebuilding before the
     // next load (see needsFreshMpvSurface). Holds numbers, never a Surface.
     private val heavySurface = HeavySurfaceTracker()
@@ -1470,7 +1476,9 @@ class OwnTVPlayer(
         hwRefusalHandledGen = gen
         scope.launch {
             if (gen != loadGeneration || forceSoftwareThisLoad) return@launch
-            trySoftwareRescue("hardware decoder refused $codec")
+            if (!trySoftwareRescue("hardware decoder refused $codec")) {
+                SafeLog.i(TAG, "hardware decoder refused $codec; software rung not available here, the decode check handles it")
+            }
         }
     }
 
@@ -1739,7 +1747,7 @@ class OwnTVPlayer(
             if (height > 0) consecutiveHardResets = 0 // successful decode — reset thrash guard
             // Remember heaviness like the mpv path does, so the NEXT load (autoplay/toggle back to mpv)
             // knows a >1080p decoder session just ran on this surface and recreates it first.
-            if (height > 0) lastVideoHeightPx = height
+            if (height > 0) { lastVideoHeightPx = height; itemVideoHeightPx = height }
             heavySurface.onDecoded(height) // ExoPlayer draws on the same attached surface
             updateAspect()
             _videoRes.value = resolutionLabel(height, width)
@@ -1951,7 +1959,7 @@ class OwnTVPlayer(
 
     /** The software rung is available. Kept gated at ≤1080p — [enforceDecodeGuard] would abort above it. */
     private fun canTrySoftwareRescue(): Boolean =
-        hwDecodingActive() && !glUnsupported && lastVideoHeightPx <= 1080 && currentUrl != null
+        hwDecodingActive() && !glUnsupported && itemVideoHeightPx <= 1080 && currentUrl != null
 
     /** Honest terminal state for a decode failure; presentation wording belongs to the HUD. */
     private fun decodeFailureMessage(raw: String?): PlaybackFailure {
@@ -3111,7 +3119,7 @@ class OwnTVPlayer(
         isLiveContent = isLive
         // A brand-new item (not an in-place reload / retry) starts fresh VOD audio diagnostics.
         if (resetRetries) vodAudio { if (isLive) stopItem() else startItem(meta.contentKey) }
-        if (resetRetries) { vodAudioSession.newItem(isLive); lastAudioCandidates = null }
+        if (resetRetries) { vodAudioSession.newItem(isLive); lastAudioCandidates = null; itemVideoHeightPx = 0 }
         currentAudioScope = meta.audioScope
         if (resetRetries) startSeriesAudio(if (isLive) null else meta.audioScope)
         currentUrl = url
@@ -4889,6 +4897,7 @@ class OwnTVPlayer(
                 currentHeightPx = value.toInt()
                 if (value > 0) {
                     lastVideoHeightPx = value.toInt() // remember for recovery decisions on a later failed load
+                    itemVideoHeightPx = value.toInt()
                     heavySurface.onDecoded(value.toInt())
                     videoCheckJob?.cancel() // video is decoding → watchdog not needed
                     // A real frame decoded → playback genuinely works. Dismiss any error the watchdog raised
