@@ -799,7 +799,7 @@ class OwnTVPlayer(
         if (value == lastAudioChannels) return
         lastAudioChannels = value
         setPropertyString("audio-channels", value)
-        android.util.Log.i(TAG, "audio-channels=$value")
+        SafeLog.i(TAG, "audio-channels=$value")
     }
 
     /** True when this load may use multichannel — the mode allows it and no stereo recovery is in force. */
