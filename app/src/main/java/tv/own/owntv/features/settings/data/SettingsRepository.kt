@@ -395,6 +395,36 @@ class SettingsRepository(
 
     private fun recentSearchesKey(profileId: Long) = stringPreferencesKey("recent_searches_$profileId")
 
+    /** WP-D (from OwnTV Core 437df4b8): the per-profile "Save watch history" switch (absent = on). */
+    private fun historyEnabledKey(profileId: Long) = booleanPreferencesKey("$HISTORY_ENABLED_PREFIX$profileId")
+
+    fun historyEnabled(profileId: Long): Flow<Boolean> = prefsFlow { it[historyEnabledKey(profileId)] ?: true }
+
+    suspend fun setHistoryEnabled(profileId: Long, enabled: Boolean) {
+        if (profileId < 0) return
+        context.dataStore.edit { it[historyEnabledKey(profileId)] = enabled }
+    }
+
+    /** Every profile whose switch is off, for [tv.own.owntv.core.history.WatchHistoryPolicy]. */
+    val historyDisabledProfiles: Flow<Set<Long>> = prefsFlow { prefs ->
+        prefs.asMap().entries.mapNotNullTo(HashSet()) { (k, v) ->
+            if (v == false && k.name.startsWith(HISTORY_ENABLED_PREFIX)) k.name.removePrefix(HISTORY_ENABLED_PREFIX).toLongOrNull() else null
+        }
+    }
+
+    /** WP-D (OwnTV 5.2.3 audit, from OwnTV Core 7275cd1b): the TV Guide's own category, per profile. */
+    private fun lastGuideCategoryKey(profileId: Long) = stringPreferencesKey("last_guide_category_$profileId")
+
+    /** [profileId]'s last category picked in the TV Guide ("" = All / none saved). Device-only: not in backups. */
+    suspend fun lastGuideCategory(profileId: Long): String =
+        if (profileId < 0) "" else context.dataStore.data.first()[lastGuideCategoryKey(profileId)].orEmpty()
+
+    /** Saves a category the customer picked in the TV Guide ("" = All). Never written by a startup placement. */
+    suspend fun setLastGuideCategory(profileId: Long, key: String) {
+        if (profileId < 0) return
+        context.dataStore.edit { it[lastGuideCategoryKey(profileId)] = key }
+    }
+
     /**
      * [profileId]'s saved category for [section] ("" = none). With [adoptLegacy] (only for a non-Kids profile) a
      * device-wide value saved by an older version is moved to this profile first, when it has none of its own.
@@ -434,6 +464,8 @@ class SettingsRepository(
             listOf(MediaType.LIVE, MediaType.MOVIE, MediaType.SERIES).forEach { prefs.remove(lastCategoryKey(it, profileId)) }
             prefs.remove(lastLiveChannelKey(profileId))
             prefs.remove(recentSearchesKey(profileId))
+            prefs.remove(lastGuideCategoryKey(profileId))
+            prefs.remove(historyEnabledKey(profileId))
         }
     }
 
@@ -2361,3 +2393,5 @@ class SettingsRepository(
     }
 }
 
+/** WP-D: per-profile "Save watch history" keys are "history_enabled_<profileId>". */
+internal const val HISTORY_ENABLED_PREFIX = "history_enabled_"

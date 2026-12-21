@@ -45,9 +45,8 @@ data class CategoryEntity(
         ForeignKey(entity = CategoryEntity::class, parentColumns = ["id"], childColumns = ["categoryId"], onDelete = ForeignKey.SET_NULL),
     ],
     indices = [
-        Index("sourceId"),
+        // v41: no (sourceId) or (name) index — composites starting with sourceId serve those queries.
         Index("categoryId"),
-        Index("name"),
         Index("epgChannelId"),
         Index(value = ["sourceId", "remoteId"], unique = true),
         // Composite grid read-indices (v6): A–Z order (ORDER BY name) and playlist/provider order
@@ -127,7 +126,7 @@ fun resolveStreamUrl(url: String, source: SourceEntity?): String {
         ForeignKey(entity = CategoryEntity::class, parentColumns = ["id"], childColumns = ["categoryId"], onDelete = ForeignKey.SET_NULL),
     ],
     indices = [
-        Index("sourceId"),
+        // v41: no (sourceId) index — the (sourceId, ...) composites serve those queries.
         Index("categoryId"),
         Index("name"),
         // Composite (filter + order) indices so the grid's "WHERE sourceId/categoryId ORDER BY name" never
@@ -188,7 +187,7 @@ data class MovieEntity(
         ForeignKey(entity = CategoryEntity::class, parentColumns = ["id"], childColumns = ["categoryId"], onDelete = ForeignKey.SET_NULL),
     ],
     indices = [
-        Index("sourceId"),
+        // v41: no (sourceId) index — the (sourceId, ...) composites serve those queries.
         Index("categoryId"),
         Index("name"),
         // Composite (filter + order) indices — see MovieEntity: avoids a full table sort on the Series grid.

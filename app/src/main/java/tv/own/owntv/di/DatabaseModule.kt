@@ -70,6 +70,7 @@ val databaseModule = module {
                 OwnTVDatabase.MIGRATION_37_38,
                 OwnTVDatabase.MIGRATION_38_39,
                 OwnTVDatabase.MIGRATION_39_40,
+                OwnTVDatabase.MIGRATION_40_41,
             )
             .addCallback(object : RoomDatabase.Callback() {
                 // Self-heal index/FTS drift on every open (no-op when healthy): an interrupted bulk

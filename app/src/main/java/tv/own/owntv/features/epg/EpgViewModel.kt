@@ -252,7 +252,32 @@ class EpgViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    fun setCategoryFilter(categoryKey: String?) { _categoryFilter.value = categoryKey }
+    /** The customer picked [categoryKey] (null = All) in the Guide's picker: shown now and remembered for this profile. */
+    fun setCategoryFilter(categoryKey: String?) {
+        _categoryFilter.value = categoryKey
+        viewModelScope.launch { settings.setLastGuideCategory(settings.activeProfileId.first(), categoryKey.orEmpty()) }
+    }
+
+    /**
+     * WP-D (OwnTV 5.2.3 audit, from OwnTV Core 7275cd1b): the Guide opens on the category this profile last picked,
+     * not always on All. Once, when the Guide is created, for the profile active then; only if that profile's
+     * category list (already filtered for it, so nothing a Kids profile may not see) still offers it, only while the
+     * same profile is active, and only if nothing was picked meanwhile. A profile change while the Guide is open is
+     * left to [endForProfileChange] exactly as before.
+     */
+    private fun restoreGuideCategoryOnOpen() {
+        viewModelScope.launch {
+            val pid = settings.activeProfileId.first()
+            if (pid < 0) return@launch
+            val stored = settings.lastGuideCategory(pid).takeIf { it.isNotBlank() } ?: return@launch
+            val cats = guideCategories.first { it.isNotEmpty() }
+            if (_categoryFilter.value == null && settings.activeProfileId.first() == pid &&
+                GuideCategoryMemory.restorable(stored, cats.map { it.key })
+            ) {
+                _categoryFilter.value = stored
+            }
+        }
+    }
 
     private val _state = MutableStateFlow(EpgUiState())
     val state: StateFlow<EpgUiState> = _state.asStateFlow()
@@ -395,6 +420,7 @@ class EpgViewModel(
 
     init {
         transitions.onChange(viewModelScope, clear = ::endForProfileChange)
+        restoreGuideCategoryOnOpen()
         // Re-filter the grid as the user types (DB-level, so it searches ALL guide channels, not
         // just the visible rows). drop(1): the screen triggers the initial load itself.
         _query

@@ -108,7 +108,7 @@ import tv.own.owntv.core.database.dao.ProviderMetadataDao
         // Program Reminders
         ReminderEntity::class,
     ],
-    version = 40, // v7: content_order (Move). v8: contentHash + browse/unique indexes. v9: EPG contentHash + natural key. v10: TMDB metadata cache. v11: movies/series rating-sort indexes. v12: metadata_cache trailerKey. v13: metadata_cache logoPath. v14: sources.mac (Stalker portal). v15: external-subtitle cache/selection/timing tables. v16: subtitle_link (downloaded-sub ↔ content). v17: sources.syncLive/Movies/Series (skip-sync enabledScope). v18: series.episodesSyncedAt (episode-cache freshness, S8). v19: epg_channels.iconUrl (XMLTV channel logos). v20: channels (sourceId, number) index for direct tune. v21: series.addedAt + date-added sort indexes. v22: series_sort_order (per-series season/episode order). v23: sources.hlsSupported and sources.preferHls. v24: custom_category_members (user custom categories, #87). v25: sources.livePrerollSecs (per-playlist "Pre-buffer"). v26: channels.catchupType + channels.httpHeaders (M3U catch-up styles + per-channel HTTP headers). v27: sources.maxConnections (Xtream session limit read at sync). v28: movies.httpHeaders + episodes.httpHeaders (per-item M3U HTTP headers). v29: optional Stalker serial/device IDs/signature. v30: source-scoped Now Trending snapshots. v31: indexed provider-title metadata and persistent Trending attempt state. v32: playback_prefs (per-item zoom + volume, keyed by the P6 stable content key). v33: channels/movies/episodes drmConfig (M3U Widevine/ClearKey licence details, #115). v34: sources.expiryMs/expiryDate (subscription expiration warning). v35: provider_metadata_cache (on-demand rich provider metadata). v36: episodes rating/releaseDate/stillUrl columns. v37: fix epg_programmes missing DEFAULT 0. v38: reminders table. v39: drop the two redundant epg_programmes indexes (PERF-005). v40: reminders unique per profile (profileId, channelId, programStartMs) instead of per TV (OwnTV 5.2.3 audit F3).
+    version = 41, // v7: content_order (Move). v8: contentHash + browse/unique indexes. v9: EPG contentHash + natural key. v10: TMDB metadata cache. v11: movies/series rating-sort indexes. v12: metadata_cache trailerKey. v13: metadata_cache logoPath. v14: sources.mac (Stalker portal). v15: external-subtitle cache/selection/timing tables. v16: subtitle_link (downloaded-sub ↔ content). v17: sources.syncLive/Movies/Series (skip-sync enabledScope). v18: series.episodesSyncedAt (episode-cache freshness, S8). v19: epg_channels.iconUrl (XMLTV channel logos). v20: channels (sourceId, number) index for direct tune. v21: series.addedAt + date-added sort indexes. v22: series_sort_order (per-series season/episode order). v23: sources.hlsSupported and sources.preferHls. v24: custom_category_members (user custom categories, #87). v25: sources.livePrerollSecs (per-playlist "Pre-buffer"). v26: channels.catchupType + channels.httpHeaders (M3U catch-up styles + per-channel HTTP headers). v27: sources.maxConnections (Xtream session limit read at sync). v28: movies.httpHeaders + episodes.httpHeaders (per-item M3U HTTP headers). v29: optional Stalker serial/device IDs/signature. v30: source-scoped Now Trending snapshots. v31: indexed provider-title metadata and persistent Trending attempt state. v32: playback_prefs (per-item zoom + volume, keyed by the P6 stable content key). v33: channels/movies/episodes drmConfig (M3U Widevine/ClearKey licence details, #115). v34: sources.expiryMs/expiryDate (subscription expiration warning). v35: provider_metadata_cache (on-demand rich provider metadata). v36: episodes rating/releaseDate/stillUrl columns. v37: fix epg_programmes missing DEFAULT 0. v38: reminders table. v39: drop the two redundant epg_programmes indexes (PERF-005). v40: reminders unique per profile (profileId, channelId, programStartMs) instead of per TV (OwnTV 5.2.3 audit F3). v41: drop the redundant single-column catalogue indexes channels/movies/series (sourceId) and channels (name) (OwnTV 5.2.3 audit WP-D).
 
     exportSchema = true,
 )
@@ -187,6 +187,29 @@ abstract class OwnTVDatabase : RoomDatabase() {
          * programme for the whole TV, so a second profile could not set one. Only the index changes; no row is
          * touched (every existing row already satisfies the new, looser uniqueness). Instant on any size of table.
          */
+        /**
+         * v40 -> v41 (OwnTV 5.2.3 audit WP-D, after OwnTV Core 56b74860): drops four single-column catalogue indexes
+         * that every insert, update and delete of a large catalogue has to keep up to date: (sourceId) on channels,
+         * movies and series, and channels (name). EXPLAIN QUERY PLAN over every Room query touching those tables
+         * (214) found every query they served served by a composite with the same leading column, or by the
+         * primary key, with no new scan and no new temporary sort; channels (name) served none. Unlike upstream the
+         * (categoryId) indexes stay: without them the per-category sync prune walks the whole playlist. Dropping an
+         * index rewrites no row and is a SQLite 3.0 feature (Android 7 has 3.9). Last hop: carries [healSchema].
+         */
+        val MIGRATION_40_41 = object : androidx.room.migration.Migration(40, 41) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                REDUNDANT_CATALOGUE_INDEXES_V41.forEach { db.execSQL("DROP INDEX IF EXISTS `$it`") }
+                healSchema(db)
+            }
+        }
+
+        val REDUNDANT_CATALOGUE_INDEXES_V41: List<String> = listOf(
+            "index_channels_sourceId",
+            "index_movies_sourceId",
+            "index_series_sourceId",
+            "index_channels_name",
+        )
+
         val MIGRATION_39_40 = object : androidx.room.migration.Migration(39, 40) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("DROP INDEX IF EXISTS `index_reminders_channelId_programStartMs`")
@@ -1058,9 +1081,7 @@ abstract class OwnTVDatabase : RoomDatabase() {
          */
         val EXPECTED_NON_UNIQUE_INDEXES: Map<String, List<String>> = mapOf(
             "channels" to listOf(
-                "CREATE INDEX IF NOT EXISTS `index_channels_sourceId` ON `channels` (`sourceId`)",
                 "CREATE INDEX IF NOT EXISTS `index_channels_categoryId` ON `channels` (`categoryId`)",
-                "CREATE INDEX IF NOT EXISTS `index_channels_name` ON `channels` (`name`)",
                 "CREATE INDEX IF NOT EXISTS `index_channels_epgChannelId` ON `channels` (`epgChannelId`)",
                 "CREATE INDEX IF NOT EXISTS `index_channels_sourceId_name` ON `channels` (`sourceId`, `name`)",
                 "CREATE INDEX IF NOT EXISTS `index_channels_categoryId_name` ON `channels` (`categoryId`, `name`)",
@@ -1069,7 +1090,6 @@ abstract class OwnTVDatabase : RoomDatabase() {
                 "CREATE INDEX IF NOT EXISTS `index_channels_sourceId_number` ON `channels` (`sourceId`, `number`)",
             ),
             "movies" to listOf(
-                "CREATE INDEX IF NOT EXISTS `index_movies_sourceId` ON `movies` (`sourceId`)",
                 "CREATE INDEX IF NOT EXISTS `index_movies_categoryId` ON `movies` (`categoryId`)",
                 "CREATE INDEX IF NOT EXISTS `index_movies_name` ON `movies` (`name`)",
                 "CREATE INDEX IF NOT EXISTS `index_movies_sourceId_name` ON `movies` (`sourceId`, `name`)",
@@ -1083,7 +1103,6 @@ abstract class OwnTVDatabase : RoomDatabase() {
                 "CREATE INDEX IF NOT EXISTS `index_movies_sourceId_titleSignature_parsedYear` ON `movies` (`sourceId`, `titleSignature`, `parsedYear`)",
             ),
             "series" to listOf(
-                "CREATE INDEX IF NOT EXISTS `index_series_sourceId` ON `series` (`sourceId`)",
                 "CREATE INDEX IF NOT EXISTS `index_series_categoryId` ON `series` (`categoryId`)",
                 "CREATE INDEX IF NOT EXISTS `index_series_name` ON `series` (`name`)",
                 "CREATE INDEX IF NOT EXISTS `index_series_sourceId_name` ON `series` (`sourceId`, `name`)",

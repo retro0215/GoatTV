@@ -148,6 +148,9 @@ internal fun ProfileEditorDialog(
     onConfirm: (name: String, avatarId: Int, isKids: Boolean, pin: String?) -> Unit,
     onDismiss: () -> Unit,
     takenNames: Set<String> = emptySet(),
+    /** WP-D: the profile's "Save watch history" switch; shown only when [onSaveHistory] is given (editing). */
+    initialSaveHistory: Boolean = true,
+    onSaveHistory: ((Boolean) -> Unit)? = null,
 ) {
     val colors = OwnTVTheme.colors
     var name by remember { mutableStateOf(initial?.name ?: "") }
@@ -155,6 +158,7 @@ internal fun ProfileEditorDialog(
     var isKids by remember { mutableStateOf(initial?.isKids ?: false) }
     var pin by remember { mutableStateOf("") }
     var removePin by remember { mutableStateOf(false) }
+    var saveHistory by remember(initialSaveHistory) { mutableStateOf(initialSaveHistory) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val nameTaken = name.trim().isNotEmpty() && name.trim().lowercase() in takenNames
@@ -193,6 +197,10 @@ internal fun ProfileEditorDialog(
 
         ToggleRow(label = stringResource(R.string.profiles_kids), desc = stringResource(R.string.profiles_kids_description), checked = isKids) { isKids = it }
         Spacer(Modifier.height(12.dp))
+        if (onSaveHistory != null) {
+            ToggleRow(label = stringResource(R.string.profiles_save_history), desc = stringResource(R.string.profiles_save_history_description), checked = saveHistory) { saveHistory = it }
+            Spacer(Modifier.height(12.dp))
+        }
         if (initial?.pinHash != null) {
             ToggleRow(label = stringResource(R.string.profiles_remove_pin), desc = stringResource(R.string.profiles_no_pin), checked = removePin) { removePin = it }
             Spacer(Modifier.height(12.dp))
@@ -215,7 +223,10 @@ internal fun ProfileEditorDialog(
             Spacer(Modifier.weight(1f))
             OwnTVButton(
                 label = stringResource(if (initial == null) R.string.profiles_create else R.string.profiles_save),
-                onClick = { onConfirm(name, avatarId, isKids, if (removePin) "" else pin.takeIf { it.isNotBlank() }) },
+                onClick = {
+                    if (onSaveHistory != null && saveHistory != initialSaveHistory) onSaveHistory(saveHistory)
+                    onConfirm(name, avatarId, isKids, if (removePin) "" else pin.takeIf { it.isNotBlank() })
+                },
                 enabled = name.isNotBlank() && !nameTaken && (removePin || pin.isEmpty() || pin.length >= 4),
             )
         }

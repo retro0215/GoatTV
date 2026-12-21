@@ -158,7 +158,8 @@ class ReminderProfileMigrationTest {
 
     @Test fun `version and wiring - never a destructive fallback`() {
         val src = { p: String -> (File("src/main/java/tv/own/owntv/$p").takeIf(File::exists) ?: File("app/src/main/java/tv/own/owntv/$p")).readText() }
-        assertTrue(src("core/database/OwnTVDatabase.kt").contains("    version = 40, //"))
+        assertTrue(src("core/database/OwnTVDatabase.kt").contains("    version = ${RecoveryFixture.LATEST}, //"))
+        assertTrue(RecoveryFixture.LATEST >= 40)
         assertTrue(src("di/DatabaseModule.kt").contains("OwnTVDatabase.MIGRATION_39_40,"))
         assertFalse(src("di/DatabaseModule.kt").contains("fallbackToDestructiveMigration"))
     }

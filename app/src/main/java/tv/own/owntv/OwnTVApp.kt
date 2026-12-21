@@ -119,6 +119,11 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
                     on || BuildConfig.DEBUG || BuildConfig.DIAGNOSTIC_BUILD
             }
         }
+        // WP-D: keep the per-profile "Save watch history" switches where every History writer checks them.
+        appScope.launch {
+            GlobalContext.get().get<tv.own.owntv.features.settings.data.SettingsRepository>().historyDisabledProfiles
+                .collect { tv.own.owntv.core.history.WatchHistoryPolicy.historyOff = it }
+        }
         // Phase 10N: the safety net for a profile id that changed without being announced.
         appScope.launch {
             val koin = GlobalContext.get()

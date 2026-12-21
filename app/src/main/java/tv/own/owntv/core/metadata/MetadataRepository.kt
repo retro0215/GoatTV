@@ -621,8 +621,10 @@ class MetadataRepository(
         /**
          * Bump when a matcher change makes previously cached misses wrong — existing installs then drop
          * their negative rows once ([healNegativeMatchesOnce]). 1 = scoring against `original_title`.
+         * 2 = WP-D TitleNormalizer port (release tags, hyphenated/en-dash prefixes, no-break spaces, trailing
+         * translation) and the English overview fallback.
          */
-        private const val MATCH_HEURISTICS_VERSION = 1
+        private const val MATCH_HEURISTICS_VERSION = 2
 
         /**
          * Focus debounce for on-demand metadata resolves, shared by the movie / series / episode panes.

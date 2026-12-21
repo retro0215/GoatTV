@@ -275,6 +275,20 @@ class GuideCustomCategoryTest : ProfileTransitionFixture() {
         }, { vm.load() }, { vm.state.value.channels.size })
     }
 
+    @Test fun `WP-D - the guide opens on the category this profile last picked`() {
+        val saved = java.util.concurrent.ConcurrentHashMap<Long, String>() // as the real DataStore does
+        coEvery { settings.lastGuideCategory(any()) } answers { saved[firstArg()] ?: "" }
+        coEvery { settings.setLastGuideCategory(any(), any()) } answers { saved[firstArg()] = secondArg() }
+        guide().also { it.setScreenVisible(true); it.setCategoryFilter(folder.id) }
+        settle()
+        val reopened = guide().also { it.setScreenVisible(true) }
+        settleUntil("the parent's category is back") { reopened.categoryFilter.value == folder.id }
+        switchTo(KIDS)
+        val kids = guide().also { it.setScreenVisible(true) }
+        settle()
+        assertEquals("Kids never picked one: All", null, kids.categoryFilter.value)
+    }
+
     // ---- playing one of its channels ----
 
     @Test fun `Kids - an adult or unclassified member given to the players is refused, an allowed one plays`() {

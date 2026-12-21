@@ -395,11 +395,15 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	movies
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	series
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE UNIQUE INDEX IF NOT EXISTS `index_reminders_profileId_channelId_programStartMs`
-1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `$it`
+2	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `$it`
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `index_reminders_channelId_programStartMs`
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ON `reminders` (`profileId`, `channelId`, `programStartMs`)
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_channels_name
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_channels_sourceId
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId_epgChannelId
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_movies_sourceId
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_series_sourceId
 1	sql	app/src/main/java/tv/own/owntv/core/database/RoomWal.kt	PRAGMA page_size
 1	sql	app/src/main/java/tv/own/owntv/core/database/RoomWal.kt	PRAGMA wal_checkpoint(PASSIVE)
 1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	ENOSPC
@@ -786,6 +790,19 @@
 1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	$profileId|${seriesKey(series)}
 1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	${series.sourceId}|id:${series.id}
 1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	${series.sourceId}|r:$it
+11	empty	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	HD SD FHD UHD HEVC VIP MULTI SUB DUB LAT
+1	regex	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	\\s+[-–—]\\s+(?:CAM|TS|HDTS|TC|PRE-?DVD)$
+1	regex	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	^\\s*([0-9A-Z][0-9A-Z+\\-]*(?:\\s+[0-9A-Z+\\-]+)*)\\s+[-–—]\\s+
+1	regex	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	^\\s*([A-Z0-9+]{1,8}(?:-[A-Z0-9+]{1,8}){0,2})\\s*[|:]\\s*
+4	empty	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	\0
+1	uri	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	,translations
+1	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	US
+1	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	data
+5	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	en
+1	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	iso_3166_1
+2	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	iso_639_1
+2	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	translations
 1	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	cellular
 1	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	ethernet
 1	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	none
@@ -1963,8 +1980,12 @@
 1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide cleanup deferred
 1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide follow-up failed
 2	technical	app/src/main/java/tv/own/owntv/features/settings/data/BrowseStateMigration.kt	\0
+29	empty	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	\0
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	$HISTORY_ENABLED_PREFIX$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	catalog_title_rules_version
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	history_enabled_
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_${sectionKeyName(section)}_category_$profileId
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_guide_category_$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_live_channel_$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	live
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	movie_version_choices
