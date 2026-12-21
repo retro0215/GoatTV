@@ -651,6 +651,7 @@ class OwnTVDatabaseMigrationTest {
             OwnTVDatabase.MIGRATION_36_37,
             OwnTVDatabase.MIGRATION_37_38,
             OwnTVDatabase.MIGRATION_38_39,
+            OwnTVDatabase.MIGRATION_39_40,
         )
         .allowMainThreadQueries()
         .build()

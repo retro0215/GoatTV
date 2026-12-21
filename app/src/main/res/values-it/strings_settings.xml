@@ -396,9 +396,7 @@
     <string name="settings_hardware_decoding">Decodifica hardware</string>
     <string name="settings_hardware_decoding_description">Usa il decoder hardware della TV. Disattiva l\'opzione se alcuni flussi vanno a scatti o mostrano artefatti.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">Deinterlacciamento</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">Attenua le righe a pettine che alcuni vecchi canali SD mostrano in movimento. Si applica al motore mpv mentre disegna l’immagine da sé, quindi disattiva la decodifica hardware se non noti differenze.</string>
     <string name="settings_movies_series_player">Player per film e serie</string>
     <string name="settings_live_tv_player">Player per la TV in diretta</string>
     <string name="settings_engine_order"><xliff:g id="first">%1$s</xliff:g>, poi <xliff:g id="second">%2$s</xliff:g></string>

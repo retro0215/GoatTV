@@ -39,9 +39,10 @@ class ProgramReminders(
     /** BUG-027: a reminder was set (the app may now ask for the notification permission). */
     private val onReminderSet: () -> Unit = {},
 ) {
-    /** One reminder slot: the unique (channel, programme start) the table is keyed on. */
+    /** One programme: (channel, programme start). Since v40 each profile may hold its own reminder for it. */
     data class Key(val channelId: Long, val programStartMs: Long)
 
+    /** [OTHER_PROFILE] is kept for callers' exhaustive `when`s; since v40 it is never returned (each profile has its own). */
     enum class Status { NONE, SET, OTHER_PROFILE }
 
     /** [RESTRICTED]: the active profile may not watch the channel (or its rules are unknown). */
@@ -60,8 +61,8 @@ class ProgramReminders(
         activeProfileId.flatMapLatest { pid -> reminderDao.observeForProfile(pid) }
 
     suspend fun status(channel: ChannelEntity, programStartMs: Long): Status {
-        val row = reminderDao.getFor(channel.id, programStartMs) ?: return Status.NONE
-        return if (row.profileId == activeProfileId.first()) Status.SET else Status.OTHER_PROFILE
+        reminderDao.getFor(activeProfileId.first(), channel.id, programStartMs) ?: return Status.NONE
+        return Status.SET
     }
 
     /**
@@ -77,9 +78,8 @@ class ProgramReminders(
         val pid = activeProfileId.first()
         if (channel.sourceId !in sourceDao.sourceIdsForProfile(pid)) return SetResult.NOT_IN_PROFILE
         if (!mayWatch(pid, current)) return SetResult.RESTRICTED
-        reminderDao.getFor(channel.id, startMs)?.let { existing ->
-            return if (existing.profileId == pid) SetResult.ALREADY_SET else SetResult.OTHER_PROFILE
-        }
+        // F3 (v40): another profile's reminder for the same programme no longer blocks this one.
+        if (reminderDao.getFor(pid, channel.id, startMs) != null) return SetResult.ALREADY_SET
         val reminder = ReminderEntity(
             profileId = pid,
             sourceId = channel.sourceId,
@@ -95,9 +95,8 @@ class ProgramReminders(
         )
         val id = reminderDao.insert(reminder)
         if (id <= 0L) {
-            // Lost a race with another set of the same slot (unique index, IGNORE): report who holds it.
-            val holder = reminderDao.getFor(channel.id, startMs)
-            return if (holder == null || holder.profileId == pid) SetResult.ALREADY_SET else SetResult.OTHER_PROFILE
+            // Lost a race with another set by this profile (unique per profile, IGNORE): it is already set.
+            return SetResult.ALREADY_SET
         }
         jobs.schedule(reminder.copy(id = id))
         onReminderSet()
@@ -106,7 +105,7 @@ class ProgramReminders(
 
     /** Removes the active profile's reminder for the programme, and its pending warning and tune jobs. */
     suspend fun remove(channel: ChannelEntity, programStartMs: Long): RemoveResult {
-        val row = reminderDao.getFor(channel.id, programStartMs) ?: return RemoveResult.NOT_SET
+        val row = reminderDao.getFor(activeProfileId.first(), channel.id, programStartMs) ?: return RemoveResult.NOT_SET
         return delete(row)
     }
 
@@ -119,7 +118,7 @@ class ProgramReminders(
     private suspend fun delete(row: ReminderEntity): RemoveResult {
         if (row.profileId != activeProfileId.first()) return RemoveResult.OTHER_PROFILE
         reminderDao.deleteById(row.id)
-        jobs.cancel(row.channelId, row.programStartMs)
+        cancelJobsIfLast(row)
         return RemoveResult.REMOVED
     }
 
@@ -137,7 +136,7 @@ class ProgramReminders(
         val due = reminderDao.getAll().filter { it.profileId == pid && it.programStartMs <= at }
         for (r in due) {
             reminderDao.deleteById(r.id)
-            jobs.cancel(r.channelId, r.programStartMs)
+            cancelJobsIfLast(r)
         }
         return due.filter { it.programEndMs > at }.sortedByDescending { it.programStartMs }
     }
@@ -187,7 +186,14 @@ class ProgramReminders(
         for (r in reminderDao.getAll()) {
             val owners = sourceDao.profileIdsForSource(r.sourceId)
             if (r.profileId !in owners && owners.size == 1) {
-                reminderDao.updateProfileId(r.id, owners.single())
+                val owner = owners.single()
+                if (reminderDao.getFor(owner, r.channelId, r.programStartMs) != null) {
+                    // v40: the owner already has its own reminder for this programme; the legacy copy is a duplicate.
+                    reminderDao.deleteById(r.id)
+                    SafeLog.i(TAG, "reminder legacy duplicate removed id=${r.id} sourceId=${r.sourceId}")
+                    continue
+                }
+                reminderDao.updateProfileId(r.id, owner)
                 SafeLog.i(TAG, "reminder owner repaired id=${r.id} sourceId=${r.sourceId}")
             }
         }
@@ -203,10 +209,15 @@ class ProgramReminders(
         val orphans = reminderDao.ofDeletedProfiles()
         for (r in orphans) {
             reminderDao.deleteById(r.id)
-            jobs.cancel(r.channelId, r.programStartMs)
+            cancelJobsIfLast(r)
         }
         if (orphans.isNotEmpty()) SafeLog.i(TAG, "reminders of deleted profiles removed=${orphans.size}")
         return orphans.size
+    }
+
+    /** The warning/tune jobs are per programme and serve every profile's reminder: cancel them only with the last one. */
+    private suspend fun cancelJobsIfLast(row: ReminderEntity) {
+        if (reminderDao.countForSlot(row.channelId, row.programStartMs) == 0) jobs.cancel(row.channelId, row.programStartMs)
     }
 
     private companion object {

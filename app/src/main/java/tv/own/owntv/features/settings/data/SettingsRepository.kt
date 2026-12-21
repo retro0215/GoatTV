@@ -1114,20 +1114,10 @@ class SettingsRepository(
         context.dataStore.edit { it[Keys.SEEK_STEP_SEC] = seconds }
     }
 
-    /**
-     * Deinterlacing for interlaced broadcast material (old SD channels that show combing on movement).
-     * Off by default, because the TV's own panel processing usually handles it and a filter that isn't
-     * needed only costs frames.
-     *
-     * mpv only, and only while mpv is doing its own rendering — on the direct decoder-to-surface path
-     * ([OwnTVPlayer] `vo=mediacodec_embed`) no video filter runs at all, so nothing is inserted there.
-     * The setting's description says so rather than pretending otherwise.
-     */
-    val deinterlace: Flow<Boolean> = prefsFlow { it[Keys.DEINTERLACE] ?: false }
-
-    suspend fun setDeinterlace(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DEINTERLACE] = enabled }
-    }
+    // Deinterlacing setting removed (OwnTV 5.2.3 audit F1, 21 Dec 2026): the bundled libmpv (dev.jdtech.mpv 1.1.0)
+    // ships libavfilter with only buffer/format/scale/pad/fps/aresample - no yadif or bwdif - so mpv's "deinterlace"
+    // could never insert a filter: the switch changed nothing. Keys.DEINTERLACE stays only so a reset still clears a
+    // value saved by older versions. Hardware decoding (ExoPlayer and mpv's direct path) is unaffected.
 
     /** How far one press of Rewind/Forward moves inside a live channel's catch-up archive. */
     val liveRewindStepSec: Flow<Int> = prefsFlow { it[Keys.LIVE_REWIND_STEP_SEC] ?: SeekSteps.DEFAULT_LIVE_REWIND_STEP_SEC }

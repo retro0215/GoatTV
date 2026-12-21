@@ -402,9 +402,7 @@
     <string name="settings_hardware_decoding">فك الترميز بالأجهزة</string>
     <string name="settings_hardware_decoding_description">استخدام وحدة فك الترميز بالأجهزة في التلفزيون. عطّل هذا الخيار إذا تقطعت بعض عمليات البث أو ظهرت بها عيوب مرئية.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">إزالة التشابك</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">تنعيم الخطوط المتداخلة التي تظهرها بعض قنوات SD القديمة عند الحركة. يسري على محرّك mpv أثناء رسمه للصورة بنفسه، لذا أوقف فك التشفير العتادي إذا لم يُحدث فرقًا.</string>
     <string name="settings_movies_series_player">مشغّل الأفلام والمسلسلات</string>
     <string name="settings_live_tv_player">مشغّل البث المباشر</string>
     <string name="settings_engine_order"><xliff:g id="first">%1$s</xliff:g>، ثم <xliff:g id="second">%2$s</xliff:g></string>

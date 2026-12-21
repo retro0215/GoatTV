@@ -54,6 +54,7 @@
 1	log	app/src/main/java/tv/own/owntv/OwnTVApp.kt	SensitiveText
 1	file-path	app/src/main/java/tv/own/owntv/OwnTVApp.kt	image_cache
 1	performance	app/src/main/java/tv/own/owntv/OwnTVApp.kt	koin-started
+1	log	app/src/main/java/tv/own/owntv/OwnTVApp.kt	mpv-probe
 1	log	app/src/main/java/tv/own/owntv/OwnTVApp.kt	redaction rule $it does not compile here; diagnostic text is withheld
 1	log	app/src/main/java/tv/own/owntv/Perf.kt	$label @${SystemClock.elapsedRealtime() - base}ms
 1	log	app/src/main/java/tv/own/owntv/Perf.kt	OwnTVPerf
@@ -393,7 +394,10 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	channels
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	movies
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	series
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE UNIQUE INDEX IF NOT EXISTS `index_reminders_profileId_channelId_programStartMs`
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `$it`
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `index_reminders_channelId_programStartMs`
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ON `reminders` (`profileId`, `channelId`, `programStartMs`)
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId_epgChannelId
 1	sql	app/src/main/java/tv/own/owntv/core/database/RoomWal.kt	PRAGMA page_size
@@ -490,10 +494,13 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	UPDATE movies SET sortOrder = :sortOrder WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	WHERE f.profileId = :profileId AND f.mediaType = 'MOVIE' AND x.sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	WHERE h.profileId = :profileId AND h.mediaType = 'MOVIE' AND x.sourceId IN (:sourceIds)
-1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs LIMIT 1
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs ORDER BY id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE id = :id
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE profileId = :profileId AND channelId = :channelId AND programStartMs = :programStartMs LIMIT 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE profileId = :profileId ORDER BY programStartMs ASC
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE sourceId = :sourceId AND programStartMs > :startAfterMs
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT COUNT(*) FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT EXISTS(SELECT 1 FROM reminders WHERE profileId = :profileId AND channelId = :channelId AND programStartMs = :programStartMs)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	UPDATE reminders SET channelId = :channelId WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	UPDATE reminders SET profileId = :profileId WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND (CAST(sourceId AS TEXT) || ':' || COALESCE(remoteId, name)) IN (:keys)
@@ -543,6 +550,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	WHERE sourceId IN (:sourceIds) AND addedAt IS NOT NULL
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	movies
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	series
+2	room-schema	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	profileId
 1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	PRAGMA quick_check
 1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_BUSY
 1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_CORRUPT
@@ -750,6 +758,8 @@
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	%2B
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	+
 2	protocol	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	UTF-8
+1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[^\\p{L}\\p{N} ]
+1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\\p{N}+
 2	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	fc
 3	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	na
 2	empty	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	\0
@@ -974,6 +984,7 @@
 1	technical	app/src/main/java/tv/own/owntv/core/sync/work/GuideSyncNotifications.kt	${localized.resources.configuration.locales[0]?.toLanguageTag().orEmpty()}:$name
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/GuideSyncNotifications.kt	owntv_guide_updates
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	PROGRAM_REMINDERS
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder legacy duplicate removed id=${r.id} sourceId=${r.sourceId}
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder owner repaired id=${r.id} sourceId=${r.sourceId}
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=other profile
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=restricted
@@ -1875,6 +1886,7 @@
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback to mpv
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv couldn't play it: ${failure.second} (${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error; ${player.diagnoseOpenFailure()})
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv unavailable on this device: not starting mpv for '${channel.name}' — reason=$reason
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	no video frame rendered on mpv (audio plays, no picture)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	stream link failed: $cause
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	unknown
@@ -3382,6 +3394,10 @@
 1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	timed out
 1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	tls handshake
 1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	x509_crt_parse_file for ca cert
+1	log	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	MpvRuntime
+1	technical	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	dev.jdtech.mpv.MPVLib
+1	log	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	mpv could not be created (${reason.javaClass.simpleName}): ExoPlayer only
+1	log	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	mpv unavailable on this device (${t.javaClass.simpleName}): ExoPlayer only
 1	log	app/src/main/java/tv/own/owntv/player/MpvSurfaceDetach.kt	mpv-abort
 1	empty	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	MpvTiming

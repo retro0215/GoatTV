@@ -954,12 +954,10 @@
 1	app/src/main/java/tv/own/owntv/core/database/dao/ProviderMetadataDao.kt	DELETE FROM provider_metadata_cache
 1	app/src/main/java/tv/own/owntv/core/database/dao/ProviderMetadataDao.kt	DELETE FROM provider_metadata_cache WHERE sourceId = :sourceId
 1	app/src/main/java/tv/own/owntv/core/database/dao/ProviderMetadataDao.kt	SELECT * FROM provider_metadata_cache WHERE key = :key LIMIT 1
-1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	DELETE FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	DELETE FROM reminders WHERE id = :id
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE profileId = :profileId
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE triggerAtMs <= :currentTimeMs
-2	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT EXISTS(SELECT 1 FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs)
 1	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	(SELECT rowid FROM series_fts WHERE series_fts MATCH :ftsQuery)
 1	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND (categoryId IS NULL OR categoryId NOT IN (:excludedCategoryIds))
 1	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND id IN (SELECT rowid FROM series_fts WHERE series_fts MATCH :ftsQuery) ORDER BY name ASC LIMIT :limit
@@ -1156,7 +1154,6 @@
 1	app/src/main/java/tv/own/owntv/core/database/entity/ProfileEntities.kt	type
 1	app/src/main/java/tv/own/owntv/core/database/entity/ProviderMetadataEntity.kt	provider_metadata_cache
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	channelId
-1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	profileId
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	programStartMs
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	reminders
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	triggerAtMs
@@ -1303,8 +1300,6 @@
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	9
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[._\\-:|/+]
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[\\[(\\{][^\\])}]*[\\])}]
-1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[^a-z0-9 ]
-1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\\d+
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\\s+
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	ae
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	alt
@@ -4102,7 +4097,6 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	decoder-drops=${getPropertyString("decoder-frame-drop-count")}
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	decoder-frame-drop-count
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	default
-1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	deinterlace
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-cache-duration
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-lavf-analyzeduration
@@ -4216,7 +4210,7 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv_open hls=$effectiveHls live=$isLiveContent probe=trimmed tolerant=$tolerant
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	msg-level
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mute
-24	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no
+23	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — audio progressing but no video frame after ~${elapsedMs}ms
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — reconnect budget exhausted, surfacing error
@@ -4337,7 +4331,7 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog: archive loaded but produced no video
 4	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	width
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	xsub
-22	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
+21	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	ytdl
 6	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	\0
 2	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	$relativePath$EXPORT_NAME

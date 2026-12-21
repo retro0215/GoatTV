@@ -12,17 +12,18 @@ interface ReminderDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(reminder: ReminderEntity): Long
 
-    @Query("DELETE FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs")
-    suspend fun delete(channelId: Long, programStartMs: Long)
+    /** Every profile's reminder for the programme (one firing job serves them all). */
+    @Query("SELECT * FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs ORDER BY id")
+    suspend fun forSlot(channelId: Long, programStartMs: Long): List<ReminderEntity>
+
+    @Query("SELECT COUNT(*) FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs")
+    suspend fun countForSlot(channelId: Long, programStartMs: Long): Int
 
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    @Query("SELECT EXISTS(SELECT 1 FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs)")
-    suspend fun exists(channelId: Long, programStartMs: Long): Boolean
-
-    @Query("SELECT EXISTS(SELECT 1 FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs)")
-    fun observeExists(channelId: Long, programStartMs: Long): Flow<Boolean>
+    @Query("SELECT EXISTS(SELECT 1 FROM reminders WHERE profileId = :profileId AND channelId = :channelId AND programStartMs = :programStartMs)")
+    suspend fun exists(profileId: Long, channelId: Long, programStartMs: Long): Boolean
 
     @Query("SELECT * FROM reminders WHERE triggerAtMs <= :currentTimeMs")
     suspend fun getDueReminders(currentTimeMs: Long): List<ReminderEntity>
@@ -45,8 +46,8 @@ interface ReminderDao {
     suspend fun getForSourceStartingAfter(sourceId: Long, startAfterMs: Long): List<ReminderEntity>
 
     /** The reminder for one programme slot (unique on channel + start), whoever set it. */
-    @Query("SELECT * FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs LIMIT 1")
-    suspend fun getFor(channelId: Long, programStartMs: Long): ReminderEntity?
+    @Query("SELECT * FROM reminders WHERE profileId = :profileId AND channelId = :channelId AND programStartMs = :programStartMs LIMIT 1")
+    suspend fun getFor(profileId: Long, channelId: Long, programStartMs: Long): ReminderEntity?
 
     /** A profile's reminders, soonest first. */
     @Query("SELECT * FROM reminders WHERE profileId = :profileId ORDER BY programStartMs ASC")

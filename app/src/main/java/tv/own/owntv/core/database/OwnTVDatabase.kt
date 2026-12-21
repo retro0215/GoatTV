@@ -108,7 +108,7 @@ import tv.own.owntv.core.database.dao.ProviderMetadataDao
         // Program Reminders
         ReminderEntity::class,
     ],
-    version = 39, // v7: content_order (Move). v8: contentHash + browse/unique indexes. v9: EPG contentHash + natural key. v10: TMDB metadata cache. v11: movies/series rating-sort indexes. v12: metadata_cache trailerKey. v13: metadata_cache logoPath. v14: sources.mac (Stalker portal). v15: external-subtitle cache/selection/timing tables. v16: subtitle_link (downloaded-sub ↔ content). v17: sources.syncLive/Movies/Series (skip-sync enabledScope). v18: series.episodesSyncedAt (episode-cache freshness, S8). v19: epg_channels.iconUrl (XMLTV channel logos). v20: channels (sourceId, number) index for direct tune. v21: series.addedAt + date-added sort indexes. v22: series_sort_order (per-series season/episode order). v23: sources.hlsSupported and sources.preferHls. v24: custom_category_members (user custom categories, #87). v25: sources.livePrerollSecs (per-playlist "Pre-buffer"). v26: channels.catchupType + channels.httpHeaders (M3U catch-up styles + per-channel HTTP headers). v27: sources.maxConnections (Xtream session limit read at sync). v28: movies.httpHeaders + episodes.httpHeaders (per-item M3U HTTP headers). v29: optional Stalker serial/device IDs/signature. v30: source-scoped Now Trending snapshots. v31: indexed provider-title metadata and persistent Trending attempt state. v32: playback_prefs (per-item zoom + volume, keyed by the P6 stable content key). v33: channels/movies/episodes drmConfig (M3U Widevine/ClearKey licence details, #115). v34: sources.expiryMs/expiryDate (subscription expiration warning). v35: provider_metadata_cache (on-demand rich provider metadata). v36: episodes rating/releaseDate/stillUrl columns. v37: fix epg_programmes missing DEFAULT 0. v38: reminders table. v39: drop the two redundant epg_programmes indexes (PERF-005).
+    version = 40, // v7: content_order (Move). v8: contentHash + browse/unique indexes. v9: EPG contentHash + natural key. v10: TMDB metadata cache. v11: movies/series rating-sort indexes. v12: metadata_cache trailerKey. v13: metadata_cache logoPath. v14: sources.mac (Stalker portal). v15: external-subtitle cache/selection/timing tables. v16: subtitle_link (downloaded-sub ↔ content). v17: sources.syncLive/Movies/Series (skip-sync enabledScope). v18: series.episodesSyncedAt (episode-cache freshness, S8). v19: epg_channels.iconUrl (XMLTV channel logos). v20: channels (sourceId, number) index for direct tune. v21: series.addedAt + date-added sort indexes. v22: series_sort_order (per-series season/episode order). v23: sources.hlsSupported and sources.preferHls. v24: custom_category_members (user custom categories, #87). v25: sources.livePrerollSecs (per-playlist "Pre-buffer"). v26: channels.catchupType + channels.httpHeaders (M3U catch-up styles + per-channel HTTP headers). v27: sources.maxConnections (Xtream session limit read at sync). v28: movies.httpHeaders + episodes.httpHeaders (per-item M3U HTTP headers). v29: optional Stalker serial/device IDs/signature. v30: source-scoped Now Trending snapshots. v31: indexed provider-title metadata and persistent Trending attempt state. v32: playback_prefs (per-item zoom + volume, keyed by the P6 stable content key). v33: channels/movies/episodes drmConfig (M3U Widevine/ClearKey licence details, #115). v34: sources.expiryMs/expiryDate (subscription expiration warning). v35: provider_metadata_cache (on-demand rich provider metadata). v36: episodes rating/releaseDate/stillUrl columns. v37: fix epg_programmes missing DEFAULT 0. v38: reminders table. v39: drop the two redundant epg_programmes indexes (PERF-005). v40: reminders unique per profile (profileId, channelId, programStartMs) instead of per TV (OwnTV 5.2.3 audit F3).
 
     exportSchema = true,
 )
@@ -182,6 +182,22 @@ abstract class OwnTVDatabase : RoomDatabase() {
          * dropped either. Last hop, so it carries [healSchema] (standing rule), whose canonical list no longer
          * contains these two, so nothing recreates them. The freed pages are left to the daily storage maintenance.
          */
+        /**
+         * v39 -> v40 (OwnTV 5.2.3 audit F3): a reminder is unique per profile. The old index allowed one reminder per
+         * programme for the whole TV, so a second profile could not set one. Only the index changes; no row is
+         * touched (every existing row already satisfies the new, looser uniqueness). Instant on any size of table.
+         */
+        val MIGRATION_39_40 = object : androidx.room.migration.Migration(39, 40) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS `index_reminders_channelId_programStartMs`")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_reminders_profileId_channelId_programStartMs` " +
+                        "ON `reminders` (`profileId`, `channelId`, `programStartMs`)",
+                )
+                healSchema(db)
+            }
+        }
+
         val MIGRATION_38_39 = object : androidx.room.migration.Migration(38, 39) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 REDUNDANT_EPG_INDEXES_V39.forEach { db.execSQL("DROP INDEX IF EXISTS `$it`") }

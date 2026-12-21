@@ -26,8 +26,10 @@ object DatabaseContents {
      * v38 -> v39 (PERF-005) only dropped two indexes: a v38 database already waiting for repair when the app is
      * updated (the open gate stops its migration from running) can still be repaired. A unit test compares the two
      * exported Room schemas, so an entry here can never hide a real column change.
+     * v39 -> v40 (OwnTV 5.2.3 audit F3) only replaced the reminders unique index with a looser per-profile one, so
+     * every row of a v38 or v39 file also fits v40.
      */
-    val TABLE_IDENTICAL_PREVIOUS: Map<Long, Set<Long>> = mapOf(39L to setOf(38L))
+    val TABLE_IDENTICAL_PREVIOUS: Map<Long, Set<Long>> = mapOf(39L to setOf(38L), 40L to setOf(39L, 38L))
 
     fun copyCompatible(damagedVersion: Long, freshVersion: Long?): Boolean =
         damagedVersion == freshVersion || damagedVersion in TABLE_IDENTICAL_PREVIOUS[freshVersion].orEmpty()

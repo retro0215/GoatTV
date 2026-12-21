@@ -392,9 +392,7 @@
     <string name="settings_hardware_decoding">하드웨어 디코딩</string>
     <string name="settings_hardware_decoding_description">TV의 하드웨어 디코더를 사용합니다. 일부 스트림이 끊기거나 화면에 이상이 나타나면 끄세요.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">디인터레이스</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">일부 오래된 SD 채널에서 움직일 때 나타나는 빗살 같은 줄을 부드럽게 합니다. mpv가 직접 화면을 그릴 때 적용되므로 차이가 없으면 하드웨어 디코딩을 꺼 보세요.</string>
     <string name="settings_movies_series_player">영화 및 시리즈 플레이어</string>
     <string name="settings_live_tv_player">실시간 TV 플레이어</string>
     <string name="settings_engine_order"><xliff:g id="first">%1$s</xliff:g> 다음 <xliff:g id="second">%2$s</xliff:g></string>

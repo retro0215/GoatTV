@@ -7,7 +7,8 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "reminders",
     indices = [
-        Index(value = ["channelId", "programStartMs"], unique = true),
+        // v40 (OwnTV 5.2.3 audit F3): one reminder per programme PER PROFILE (was one per programme for the whole TV).
+        Index(value = ["profileId", "channelId", "programStartMs"], unique = true),
         Index(value = ["profileId"]),
         Index(value = ["triggerAtMs"]),
     ]

@@ -1572,7 +1572,8 @@ class LiveViewModel(
         // outranks the setting AND a per-channel pin, because handing such a channel to mpv can only
         // produce a failure and a wasted handover.
         val drmProtected = channel.drmConfig != null
-        val onMpv = if (drmProtected) false else pin ?: (refusing || setting.startsOnMpv)
+        // F2: on a device where mpv cannot load (Android 7.x), every tune is ExoPlayer only.
+        val onMpv = if (drmProtected || tv.own.owntv.player.MpvRuntime.unavailable) false else pin ?: (refusing || setting.startsOnMpv)
         // A pin that contradicts an "only" setting re-opens the handover for this one channel. Without
         // that, the exception channel would be locked to the engine the user just said cannot play it,
         // with the ladder forbidden from ever reaching the one that can — a dead end of our own making.
@@ -1827,6 +1828,7 @@ class LiveViewModel(
         // runs on mpv while still unpinned, and the old pin-based logic then did nothing on click. Keying off
         // _liveOnExo makes every click flip the live engine, with the pin following the choice.
         val goToMpv = _liveOnExo.value // on Exo now → switch to mpv; on mpv now → switch to Exo
+        if (goToMpv && tv.own.owntv.player.MpvRuntime.unavailable) return // F2: no mpv on this device
         engineLog("engine toggle '${channel.name}' -> ${if (goToMpv) "mpv" else "exoplayer"} (currentlyOnExo=${_liveOnExo.value})")
         val epoch = transitions.epoch
         viewModelScope.launch {
@@ -2046,7 +2048,8 @@ class LiveViewModel(
      *  is a new chance, including for a channel that ended the last one on its final rung. */
     private suspend fun armLadder(channel: ChannelEntity, preference: tv.own.owntv.player.EnginePreference) {
         forceTsForExo = null
-        ladder.arm(channel.streamUrl, preference) { hasHlsAlternative(channel) }
+        // F2: no mpv rungs at all where mpv cannot load.
+        ladder.arm(channel.streamUrl, tv.own.owntv.player.MpvRuntime.restrict(preference)) { hasHlsAlternative(channel) }
     }
 
     /** Whether "Prefer HLS" actually rewrote this channel's URL, i.e. whether an HLS rung differs from a
@@ -2136,6 +2139,11 @@ class LiveViewModel(
 
     private suspend fun fallbackToMpv(channel: ChannelEntity, reason: String, forceTs: Boolean = false) {
         val epoch = transitions.epoch
+        if (tv.own.owntv.player.MpvRuntime.unavailable) {
+            // F2: never hand a stream to an engine this device cannot load (the ladder has no mpv rungs here).
+            engineLog("mpv unavailable on this device: not starting mpv for '${channel.name}' — reason=$reason")
+            return
+        }
         engineLog("starting mpv for '${channel.name}' — reason=$reason")
         clearTimeshift() // the live channel is being re-opened at the edge — the rewind is over
         // Preserve the format Exo actually discovered. Some panels redirect their advertised `.ts`

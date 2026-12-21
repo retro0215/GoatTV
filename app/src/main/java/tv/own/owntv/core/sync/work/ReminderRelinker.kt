@@ -85,16 +85,19 @@ class ReminderRelinker(
         if (sourceType == SourceType.M3U && !isUniqueM3uKey(sourceId, key)) return Outcome.AMBIGUOUS
         val target = matches.single()
 
-        // The same programme already has a reminder on the new row (set again after the refresh):
-        // the unique (channelId, programStartMs) index forbids a second one, and that one already tunes.
-        if (reminderDao.exists(target.id, reminder.programStartMs)) return Outcome.CONFLICT
+        // The same profile already has a reminder for the programme on the new row (set again after the refresh):
+        // the unique (profileId, channelId, programStartMs) index forbids a second one, and that one already tunes.
+        if (reminderDao.exists(reminder.profileId, target.id, reminder.programStartMs)) return Outcome.CONFLICT
 
         reminderDao.updateChannelId(reminder.id, target.id)
         // Re-enqueue under the new channel's work names so a later cancel finds them. Once the start
         // has passed the pending jobs are left alone: ReminderWorker looks the row up by reminder id,
         // so it reads the new channel, and re-enqueueing would only repeat the 60-second notice.
         if (reminder.programStartMs > now()) {
-            jobs.cancel(reminder.channelId, reminder.programStartMs)
+            // The old programme's jobs may still serve another profile's reminder there (v40): keep them if so.
+            if (reminderDao.countForSlot(reminder.channelId, reminder.programStartMs) == 0) {
+                jobs.cancel(reminder.channelId, reminder.programStartMs)
+            }
             jobs.schedule(reminder.copy(channelId = target.id))
         }
         return Outcome.RELINKED
@@ -129,7 +132,7 @@ class ReminderRelinker(
             if (reminder.programStartMs <= now) {
                 // BUG-041: a tune missed in the background while its programme is still on is kept, for the profile
                 // that set it (ProgramReminders.takeMissedTunes); one whose programme ended is removed, as before.
-                if (reminder.programEndMs <= now) reminderDao.delete(reminder.channelId, reminder.programStartMs)
+                if (reminder.programEndMs <= now) reminderDao.deleteById(reminder.id)
             } else {
                 jobs.schedule(reminder)
             }

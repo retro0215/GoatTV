@@ -392,9 +392,7 @@
     <string name="settings_hardware_decoding">硬件解码</string>
     <string name="settings_hardware_decoding_description">使用电视的硬件解码器。如果部分流媒体出现卡顿或画面伪影，请关闭此功能。</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">去隔行</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">平滑某些老旧标清频道在画面移动时出现的梳状条纹。仅在 mpv 自行绘制画面时生效，因此如果没有变化，请关闭硬件解码。</string>
     <string name="settings_movies_series_player">电影和剧集播放器</string>
     <string name="settings_live_tv_player">直播电视播放器</string>
     <string name="settings_engine_order">先 <xliff:g id="first">%1$s</xliff:g>，后 <xliff:g id="second">%2$s</xliff:g></string>

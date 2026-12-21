@@ -71,22 +71,25 @@ class ProgramRemindersTest {
     private val reminderDao = mockk<ReminderDao>().also { dao ->
         coEvery { dao.insert(any()) } answers {
             val r = firstArg<ReminderEntity>()
-            if (reminders.value.any { it.channelId == r.channelId && it.programStartMs == r.programStartMs }) {
-                -1L // unique index + OnConflictStrategy.IGNORE
+            if (reminders.value.any { it.profileId == r.profileId && it.channelId == r.channelId && it.programStartMs == r.programStartMs }) {
+                -1L // unique (profileId, channelId, programStartMs) index + OnConflictStrategy.IGNORE
             } else {
                 val id = nextReminderId++
                 reminders.value = reminders.value + r.copy(id = id)
                 id
             }
         }
-        coEvery { dao.getFor(any(), any()) } answers {
-            reminders.value.find { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }
+        coEvery { dao.getFor(any(), any(), any()) } answers {
+            reminders.value.find { it.profileId == firstArg<Long>() && it.channelId == secondArg<Long>() && it.programStartMs == thirdArg<Long>() }
         }
         coEvery { dao.getById(any()) } answers { reminders.value.find { it.id == firstArg<Long>() } }
         coEvery { dao.getAll() } answers { reminders.value }
         coEvery { dao.deleteById(any()) } answers { reminders.value = reminders.value.filterNot { it.id == firstArg<Long>() } }
-        coEvery { dao.delete(any(), any()) } answers {
-            reminders.value = reminders.value.filterNot { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }
+        coEvery { dao.forSlot(any(), any()) } answers {
+            reminders.value.filter { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }.sortedBy { it.id }
+        }
+        coEvery { dao.countForSlot(any(), any()) } answers {
+            reminders.value.count { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }
         }
         coEvery { dao.updateProfileId(any(), any()) } answers {
             reminders.value = reminders.value.map { if (it.id == firstArg<Long>()) it.copy(profileId = secondArg()) else it }
@@ -97,8 +100,8 @@ class ProgramRemindersTest {
         coEvery { dao.getForSourceStartingAfter(any(), any()) } answers {
             reminders.value.filter { it.sourceId == firstArg<Long>() && it.programStartMs > secondArg<Long>() }
         }
-        coEvery { dao.exists(any(), any()) } answers {
-            reminders.value.any { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }
+        coEvery { dao.exists(any(), any(), any()) } answers {
+            reminders.value.any { it.profileId == firstArg<Long>() && it.channelId == secondArg<Long>() && it.programStartMs == thirdArg<Long>() }
         }
         every { dao.observeForProfile(any()) } answers {
             val pid = firstArg<Long>()
@@ -190,7 +193,7 @@ class ProgramRemindersTest {
     @Test fun `losing an insert race schedules nothing`() = runBlocking {
         val news = channel(10)
         // Another caller inserts between our check and our insert.
-        coEvery { reminderDao.getFor(news.id, start) } returnsMany listOf(null, null)
+        coEvery { reminderDao.getFor(1L, news.id, start) } returnsMany listOf(null, null)
         reminders.value = listOf(row(id = 99, channel = news, profileId = 1))
         enqueued.clear()
         assertEquals(SetResult.ALREADY_SET, actions.set(news, "News", start, start + hour))
@@ -200,19 +203,72 @@ class ProgramRemindersTest {
 
     // ---- Profile isolation ---------------------------------------------------------------------------
 
-    @Test fun `another profile neither sees, removes nor duplicates a reminder on a shared playlist`() = runBlocking {
+    @Test fun `another profile neither sees nor removes a reminder on a shared playlist`() = runBlocking {
         val shared = channel(30)
         actions.set(shared, "Match", start, start + hour) // profile 1
 
         activeProfile.value = 2L
-        assertEquals(Status.OTHER_PROFILE, actions.status(shared, start))
+        assertEquals(Status.NONE, actions.status(shared, start))
         assertEquals(emptySet<Key>(), actions.observeScheduled().first())
         assertTrue(actions.observeUpcoming().first().isEmpty())
-        assertEquals(SetResult.OTHER_PROFILE, actions.set(shared, "Match", start, start + hour))
-        assertEquals(RemoveResult.OTHER_PROFILE, actions.remove(shared, start))
+        assertEquals(RemoveResult.NOT_SET, actions.remove(shared, start))
         assertEquals(RemoveResult.OTHER_PROFILE, actions.cancel(reminders.value.single().id))
         assertEquals(1, reminders.value.size)
         assertEquals(jobsFor(shared), enqueued.keys)
+    }
+
+    // ---- F3 (OwnTV 5.2.3 audit, v40): reminders across multiple profiles ---------------------------------
+
+    @Test fun `two profiles each set their own reminder for the same programme`() = runBlocking {
+        val shared = channel(30)
+        assertEquals(SetResult.SET, actions.set(shared, "Match", start, start + hour)) // profile 1
+        activeProfile.value = 2L
+        assertEquals(SetResult.SET, actions.set(shared, "Match", start, start + hour))
+        assertEquals(Status.SET, actions.status(shared, start))
+        assertEquals(setOf(Key(shared.id, start)), actions.observeScheduled().first())
+        assertEquals(SetResult.ALREADY_SET, actions.set(shared, "Match", start, start + hour))
+        assertEquals(listOf(1L, 2L), reminders.value.map { it.profileId }.sorted())
+        assertEquals("one shared pair of jobs serves both", jobsFor(shared), enqueued.keys)
+    }
+
+    @Test fun `removing one profile's reminder keeps the other's and its jobs, the last removal cancels them`() = runBlocking {
+        val shared = channel(30)
+        actions.set(shared, "Match", start, start + hour) // profile 1
+        activeProfile.value = 2L
+        actions.set(shared, "Match", start, start + hour)
+
+        assertEquals(RemoveResult.REMOVED, actions.remove(shared, start)) // profile 2
+        assertEquals(listOf(1L), reminders.value.map { it.profileId })
+        assertEquals("profile 1 still needs the jobs", jobsFor(shared), enqueued.keys)
+
+        activeProfile.value = 1L
+        assertEquals(Status.SET, actions.status(shared, start))
+        assertEquals(RemoveResult.REMOVED, actions.remove(shared, start))
+        assertTrue(reminders.value.isEmpty())
+        assertTrue(enqueued.isEmpty())
+    }
+
+    @Test fun `each profile only tunes and sees the banner for its own reminder`() = runBlocking {
+        val shared = channel(30)
+        actions.set(shared, "Match", start, start + hour)
+        activeProfile.value = 2L
+        actions.set(shared, "Match", start, start + hour)
+        val (mine1, mine2) = reminders.value.sortedBy { it.profileId }
+
+        assertEquals(false, actions.belongsToActiveProfile(mine1))
+        assertNull(actions.tuneChannelId(mine1))
+        assertEquals(true, actions.belongsToActiveProfile(mine2))
+        assertEquals(shared.id, actions.tuneChannelId(mine2))
+    }
+
+    @Test fun `a legacy copy owned by the wrong profile is dropped when the owner already has its own`() = runBlocking {
+        val solo = channel(40)
+        links[3L] = listOf(40L)
+        activeProfile.value = 3L
+        actions.set(solo, "Show", start, start + hour)
+        reminders.value = reminders.value + row(id = 77, channel = solo, profileId = 1) // 4.5.0 saved it as profile 1
+        actions.repairLegacyOwners()
+        assertEquals(listOf(3L), reminders.value.map { it.profileId })
     }
 
     @Test fun `another profile's reminder never tunes and shows no banner`() = runBlocking {

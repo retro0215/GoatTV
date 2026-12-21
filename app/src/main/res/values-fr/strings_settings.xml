@@ -396,9 +396,7 @@
     <string name="settings_hardware_decoding">Décodage matériel</string>
     <string name="settings_hardware_decoding_description">Utiliser le décodeur matériel du téléviseur. Désactivez cette option si certains flux saccadent ou présentent des artefacts.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">Désentrelacement</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">Lisse les lignes en peigne que certaines vieilles chaînes SD affichent lors des mouvements. S’applique au moteur mpv lorsqu’il dessine lui-même l’image ; si rien ne change, désactivez le décodage matériel.</string>
     <string name="settings_movies_series_player">Lecteur pour les films et les séries</string>
     <string name="settings_live_tv_player">Lecteur pour la TV en direct</string>
     <string name="settings_engine_order"><xliff:g id="first">%1$s</xliff:g>, puis <xliff:g id="second">%2$s</xliff:g></string>

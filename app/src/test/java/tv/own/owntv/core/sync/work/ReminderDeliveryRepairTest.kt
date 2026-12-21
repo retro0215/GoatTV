@@ -51,9 +51,10 @@ class ReminderDeliveryRepairTest {
         coEvery { dao.getAll() } answers { rows.toList() }
         coEvery { dao.getById(any()) } answers { rows.find { it.id == firstArg<Long>() } }
         coEvery { dao.deleteById(any()) } answers { rows.removeAll { it.id == firstArg<Long>() } }
-        coEvery { dao.delete(any(), any()) } answers { rows.removeAll { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() } }
+        coEvery { dao.forSlot(any(), any()) } answers { rows.filter { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }.sortedBy { it.id } }
+        coEvery { dao.countForSlot(any(), any()) } answers { rows.count { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() } }
         coEvery { dao.insert(any()) } answers { val r = firstArg<ReminderEntity>().copy(id = (rows.maxOfOrNull { it.id } ?: 0) + 1); rows += r; r.id }
-        coEvery { dao.getFor(any(), any()) } answers { rows.find { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() } }
+        coEvery { dao.getFor(any(), any(), any()) } answers { rows.find { it.profileId == firstArg<Long>() && it.channelId == secondArg<Long>() && it.programStartMs == thirdArg<Long>() } }
     }
 
     private fun reminder(id: Long, profile: Long = 1, start: Long = now + 10 * 60_000, end: Long = start + hour) = ReminderEntity(
@@ -164,6 +165,41 @@ class ReminderDeliveryRepairTest {
         assertEquals(ReminderFiring.Outcome.SKIPPED_OTHER_PROFILE, fire(ReminderFiring.Type.WARNING, theirs))
         assertEquals(listOf(1L), notified)
         assertEquals("the warning never deletes", 2, rows.size)
+    }
+
+    // ---- F3 (OwnTV 5.2.3 audit, v40): two profiles, one programme, one shared pair of jobs ----
+
+    private fun sameProgramme(): Pair<ReminderEntity, ReminderEntity> {
+        val p1 = reminder(1, start = now)
+        val p2 = p1.copy(id = 2, profileId = 2).also { rows += it } // same channel + start, other profile
+        return p1 to p2
+    }
+
+    @Test fun `the shared job warns and tunes for the profile in use, whichever reminder id it carries`() {
+        val (p1, p2) = sameProgramme()
+        activeProfile.value = 2L
+        assertEquals(ReminderFiring.Outcome.NOTIFIED, fire(ReminderFiring.Type.WARNING, p1)) // job enqueued last by profile 1
+        assertEquals(listOf(2L), notified)
+        screenListening = true
+        assertEquals(ReminderFiring.Outcome.TUNED, fire(ReminderFiring.Type.AUTOTUNE, p1))
+        assertEquals("profile 1 keeps its reminder for later (BUG-041)", listOf(p1.id), rows.map { it.id })
+        assertTrue(rows.none { it.id == p2.id })
+    }
+
+    @Test fun `with neither profile on screen the warning is skipped and both reminders are kept`() {
+        val (p1, _) = sameProgramme()
+        activeProfile.value = 3L
+        assertEquals(ReminderFiring.Outcome.SKIPPED_OTHER_PROFILE, fire(ReminderFiring.Type.WARNING, p1))
+        assertTrue(notified.isEmpty())
+        assertEquals(2, rows.size)
+    }
+
+    @Test fun `an obsolete programme removes every profile's reminder for it`() {
+        val (p1, _) = sameProgramme()
+        val late = ReminderFiring(reminderDao, { notified += it.id }, { it.profileId == activeProfile.value }, { true },
+            now = { p1.programStartMs + ReminderFiring.LATE_LIMIT_MS + 1 })
+        assertEquals(ReminderFiring.Outcome.EXPIRED, runBlocking { late.fire(ReminderFiring.Type.AUTOTUNE, p1.id, p1.channelId, p1.programStartMs) })
+        assertTrue(rows.isEmpty())
     }
 
     // ---- BUG-042 ----

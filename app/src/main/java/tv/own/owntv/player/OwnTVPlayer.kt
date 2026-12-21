@@ -754,14 +754,6 @@ class OwnTVPlayer(
         setPropertyString("hwdec", targetHwdec())
         if (surfaceAttached) setPropertyString("vo", targetVo())
         _directRender.value = targetVo() == "mediacodec_embed"
-        applyDeinterlace()
-    }
-
-    /** Settings → Deinterlacing. Written on every render-config change because the render path decides
-     *  whether it can do anything: no video filter runs on the direct decoder-to-surface output, so this
-     *  only takes effect once mpv is rendering itself (hardware decoding off, or a software rescue). */
-    private fun MPVLib.applyDeinterlace() {
-        setPropertyString("deinterlace", if (deinterlace) "yes" else "no")
     }
 
     /** mpv `audio-channels`: multichannel allowed → multichannel LPCM where the sink **unambiguously**
@@ -940,8 +932,6 @@ class OwnTVPlayer(
     // below apply changes live to a running player.
     private var hwDecoding = true
 
-    /** Settings → Deinterlacing (Off / Auto). See [applyDeinterlace] for where it can take effect. */
-    private var deinterlace = false
     // Escape-hatch toggle: when off, no live fps/bitrate measuring runs at all (declared values only).
     private var measuredStreamStats = true
     // Live latency (#72): demuxer readahead seconds for live streams; null = keep the device budget
@@ -1104,10 +1094,6 @@ class OwnTVPlayer(
         settings.hwDecoding.onEach { on ->
             hwDecoding = on
             if (initialized) mpvAsync { applyRenderConfig() }
-        }.launchIn(scope)
-        settings.deinterlace.onEach { on ->
-            deinterlace = on
-            if (initialized) mpvAsync { applyDeinterlace() }
         }.launchIn(scope)
         settings.surroundMode.onEach { mode ->
             val changed = surroundMode != mode
@@ -2354,6 +2340,7 @@ class OwnTVPlayer(
      *  ExoPlayer start, or the reverse). Not persisted — the next item follows the setting again. */
     fun toggleVodEngine() {
         if (isLiveContent) return
+        if (exoActive && MpvRuntime.unavailable) return // F2: no mpv on this device to switch to
         val url = currentUrl ?: return
         // Both directions swap one MediaCodec session for another on TV-class silicon: the outgoing
         // decoder takes a moment to release, and the surface it rendered to stays dirty (Realtek
@@ -2618,7 +2605,18 @@ class OwnTVPlayer(
         playerBudget = budget
         SafeLog.i(TAG, "PlayerBudget: $budget")
         val subtitleFontsDir = prepareSubtitleFontsDir()
-        mpv = MPVLib.create(context)?.apply {
+        // F2 (OwnTV 5.2.3 audit): the native load is tried once, guarded. Where it cannot load (Android 7.x with this
+        // API-26 libmpv), or creating mpv throws, mpv stays null - every caller already handles that - and
+        // MpvRuntime narrows all engine choices to ExoPlayer only instead of crashing the first playback.
+        mpv = if (!MpvRuntime.probe()) null else try { createMpv(budget, subtitleFontsDir) } catch (t: Throwable) {
+            MpvRuntime.markUnavailable(t)
+            null
+        }
+        finishInit()
+    }
+
+    private fun createMpv(budget: PlayerBudget, subtitleFontsDir: java.io.File?): MPVLib? =
+        MPVLib.create(context)?.apply {
             subtitleFontsDir?.let { setOptionString("sub-fonts-dir", it.absolutePath) }
             setOptionString("vo", if (useDirect()) "mediacodec_embed" else "gpu")
             setOptionString("gpu-context", "android")
@@ -2729,6 +2727,8 @@ class OwnTVPlayer(
             addObserver(this@OwnTVPlayer)
             addLogObserver(logObserver) // capture mpv's error output for the on-screen "err: …" detail line
         }
+
+    private fun finishInit() {
         // Everything below is per-player, not per-mpv-core: run it on the first init only, never again
         // on the re-init that follows a hard reset (see [oneTimeInitDone]).
         if (!oneTimeInitDone) {
@@ -3189,13 +3189,15 @@ class OwnTVPlayer(
         // outranks both the setting and a per-item pin, because the alternative is not a slower route
         // but no route at all.
         val drmProtected = currentDrm != null
-        val startOnExo = if (drmProtected) true else pinnedToExo ?: !vodEngine.startsOnMpv
+        // F2: where mpv cannot load, Movies & Series play on ExoPlayer only (no handover to mpv).
+        val mpvMissing = MpvRuntime.unavailable
+        val startOnExo = if (drmProtected || mpvMissing) true else pinnedToExo ?: !vodEngine.startsOnMpv
         // A pin that contradicts an "only" setting re-opens the handover for this one item: the user
         // named an engine for it *against* the global rule, so locking that item to the engine they
         // overrode would leave it with no way to reach the one that plays it. Everything else keeps the
         // setting's own rules, including its refusal to hand over at all.
         itemEngine = when {
-            drmProtected -> tv.own.owntv.player.EnginePreference.EXO_ONLY
+            drmProtected || mpvMissing -> tv.own.owntv.player.EnginePreference.EXO_ONLY
             vodEngine.allowsHandover || startOnExo == vodEngine.startsOnMpv ->
                 tv.own.owntv.player.EnginePreference.firstOn(onMpv = !startOnExo)
             else -> vodEngine

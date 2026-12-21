@@ -77,4 +77,57 @@ class EpgMatcherTest {
         val candidates = listOf(EpgMatcher.Candidate("cnn.us", "CNN International"))
         assertNull(EpgMatcher.bestEpgMatch("Discovery Channel", candidates))
     }
+
+    // ---- F4 (OwnTV 5.2.3 audit, ported from OwnTV Core 8f515474): names outside the Latin alphabet ----
+
+    @Test fun `normalize keeps non-Latin scripts`() {
+        assertEquals("кинопремьера", EpgMatcher.normalizeForEpg("КИНОПРЕМЬЕРА HD"))
+        assertEquals("первый канал", EpgMatcher.normalizeForEpg("Первый канал"))
+        assertEquals("ут 1", EpgMatcher.normalizeForEpg("УТ-1 HD"))
+        assertEquals("ερτ 1", EpgMatcher.normalizeForEpg("ΕΡΤ 1"))
+        assertEquals("中央电视台", EpgMatcher.normalizeForEpg("中央电视台 4K"))
+        assertEquals("الجزيرة", EpgMatcher.normalizeForEpg("AR| الجزيرة HD"))
+    }
+
+    @Test fun `normalize keeps words whole when marks sit mid-word`() {
+        assertEquals("чайка", EpgMatcher.normalizeForEpg("Чайка"))
+        assertEquals("ёж тв", EpgMatcher.normalizeForEpg("Ёж ТВ"))
+        assertEquals("télé", EpgMatcher.normalizeForEpg("Télé"))
+        assertEquals("スカパー", EpgMatcher.normalizeForEpg("ｽｶﾊﾟｰ"))
+    }
+
+    @Test fun `normalize folds decorative quality tags`() {
+        assertEquals("cnn", EpgMatcher.normalizeForEpg("(US) CNN ᴴᴰ"))
+        assertEquals("", EpgMatcher.normalizeForEpg("HD"))
+    }
+
+    @Test fun `different channel numbers never match in any digit script`() {
+        val a = EpgMatcher.normalizeForEpg("قناة ٢")
+        val b = EpgMatcher.normalizeForEpg("قناة ٣")
+        assertTrue(EpgMatcher.scoreNormalized(a, b) < EpgMatcher.AUTO_THRESHOLD)
+        assertTrue(
+            EpgMatcher.scoreNormalized(EpgMatcher.normalizeForEpg("MTV ٢"), EpgMatcher.normalizeForEpg("MTV 2")) >= EpgMatcher.AUTO_THRESHOLD,
+        )
+    }
+
+    @Test fun `best match finds a Cyrillic channel by name`() {
+        val candidates = listOf(
+            EpgMatcher.Candidate("5770", "СТС"),
+            EpgMatcher.Candidate("209", "КИНОПРЕМЬЕРА"),
+            EpgMatcher.Candidate("101", "Discovery Channel"),
+        )
+        val result = EpgMatcher.bestEpgMatch("КИНОПРЕМЬЕРА HD", candidates)
+        assertEquals("209", result?.epgChannelId)
+        assertTrue((result?.score ?: 0.0) >= EpgMatcher.AUTO_THRESHOLD)
+    }
+
+    @Test fun `a name that is only noise still matches nothing`() {
+        assertNull(EpgMatcher.bestEpgMatch("HD", listOf(EpgMatcher.Candidate("1", "Discovery"))))
+    }
+
+    @Test fun `plain Latin names normalise exactly as before`() {
+        assertEquals("fuss tv 3", EpgMatcher.normalizeForEpg("DE| FUSS-TV 3 [HD]"))
+        assertEquals("sky sports 2", EpgMatcher.normalizeForEpg("UK: Sky Sports 2 FHD"))
+        assertEquals("espn", EpgMatcher.normalizeForEpg("US| ESPN HD"))
+    }
 }

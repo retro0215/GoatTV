@@ -92,6 +92,11 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // 4.6.6: diagnostics older builds stored (on customer devices too) can hold a CDN session token the old rules
         // missed. Re-redact them once, on a low-priority background thread a few seconds after start.
         tv.own.owntv.core.diagnostics.StoredDiagnosticsSanitizer.startOnce(this)
+        // F2 (OwnTV 5.2.3 audit): on Android 7.x the API-26 libmpv may not load. Try it once now, off the main thread, so
+        // the first tune is already routed to ExoPlayer there instead of crashing. Newer Android loads mpv lazily as before.
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            Thread({ tv.own.owntv.player.MpvRuntime.probeEarlyIfOldAndroid(android.os.Build.VERSION.SDK_INT) }, "mpv-probe").start()
+        }
 
         // Pushwoosh initialization (flavor-isolated via source sets). Never in the isolated test APK,
         // which does not even carry the Pushwoosh/Firebase libraries.
