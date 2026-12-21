@@ -287,6 +287,31 @@ class OwnTVPlayer(
             "reconnect=1,reconnect_streamed=1,reconnect_delay_max=8,reconnect_on_http_error=5xx"
 
         /**
+         * WP-B (OwnTV 5.2.3 audit, from OwnTV Core 1a91cd29): live raw TS also retries HTTP 458 ("account busy"),
+         * which a panel answers for a moment after a channel change while the previous session still counts, so the
+         * buffer holds the picture instead of a black screen. Bounded to three retries (0+1+3 s), inside
+         * [LIVE_OPEN_TIMEOUT_MS]: one connection at a time, never more than the account's own capacity, and a panel
+         * that stays busy still ends in the normal error. The bundled FFmpeg (libavformat 63) supports both options.
+         */
+        internal const val LIVE_TS_RECONNECT_OPTIONS =
+            "reconnect_at_eof=1,reconnect_on_http_error=[5xx,458],reconnect_max_retries=3"
+
+        /**
+         * WP-B: mpv's `network-timeout` for live (FFmpeg's connect and read wait). A dead live connection is given up
+         * in 10 s instead of 60, the same bound [LIVE_OPEN_TIMEOUT_MS] and the stall watchdog already put on a channel,
+         * so the reconnect ladder starts sooner. Films keep [MPV_NETWORK_TIMEOUT_SECS].
+         */
+        const val LIVE_NETWORK_TIMEOUT_SECS = 10
+
+        /**
+         * WP-B (from OwnTV Core 652c498a): mpv's `hwdec-codecs`. mpv 0.42's own default list (checked in the bundled
+         * libmpv) plus `mpeg2video` and `mpeg4`, which it leaves out, so SD MPEG-2 channels and MPEG-4 part 2 (Xvid)
+         * films use the device's MediaCodec decoder where it has one (the bundled FFmpeg carries mpeg2_mediacodec and
+         * mpeg4_mediacodec). A device without such a decoder falls back exactly as before.
+         */
+        internal const val HWDEC_CODECS = "h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx,apv,mpeg2video,mpeg4"
+
+        /**
          * FFmpeg stream-layer options for one load. Every stream gets the plain reconnect set — that is
          * the long-shipped behaviour and providers depend on it.
          *
@@ -302,7 +327,7 @@ class OwnTVPlayer(
             // Path only — a `.ts` appearing in a query string says nothing about the transport, and the
             // effective-HLS test above already reads the path alone.
             live && !hls && url.substringBefore('?').contains(".ts", ignoreCase = true) ->
-                "$STREAM_RECONNECT_OPTIONS,reconnect_at_eof=1"
+                "$STREAM_RECONNECT_OPTIONS,$LIVE_TS_RECONNECT_OPTIONS"
             else -> STREAM_RECONNECT_OPTIONS
         }
 
@@ -763,7 +788,19 @@ class OwnTVPlayer(
      *  [AudioOutputPolicy] and every engine forces stereo for the rest of the session. Always decoded
      *  PCM, so the audio clock stays alive. */
     private fun audioChannelsValue(): String =
-        if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) "auto-safe" else "stereo"
+        if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) MpvAudioChannels.listFor(MpvAudioChannels.outputPcmChannelCounts(context)) else "stereo"
+
+    /** WP-B: the `audio-channels` mpv was last given. A write re-inits mpv's audio, so a load writes only a change. */
+    @Volatile private var lastAudioChannels: String? = null
+
+    /** WP-B: the output can change between loads (a receiver switched on, HDMI re-plugged): re-read it per load. */
+    private fun MPVLib.refreshAudioChannels() {
+        val value = audioChannelsValue()
+        if (value == lastAudioChannels) return
+        lastAudioChannels = value
+        setPropertyString("audio-channels", value)
+        android.util.Log.i(TAG, "audio-channels=$value")
+    }
 
     /** True when this load may use multichannel — the mode allows it and no stereo recovery is in force. */
     private fun multichannelAllowed(): Boolean = AudioOutputPolicy.allowsMultichannel(effectiveSurround())
@@ -802,7 +839,7 @@ class OwnTVPlayer(
         if (!initialized) return
         mpvAsync {
             val sur = multichannelAllowed()
-            setPropertyString("audio-channels", audioChannelsValue())
+            audioChannelsValue().also { lastAudioChannels = it; setPropertyString("audio-channels", it) }
             setPropertyString("audio-format", if (sur) "s16" else "")
             setPropertyString("audio-samplerate", if (sur) "48000" else "0")
         }
@@ -2621,6 +2658,7 @@ class OwnTVPlayer(
             setOptionString("vo", if (useDirect()) "mediacodec_embed" else "gpu")
             setOptionString("gpu-context", "android")
             setOptionString("hwdec", if (useDirect()) "mediacodec" else "no")
+            setOptionString("hwdec-codecs", HWDEC_CODECS) // WP-B: + MPEG-2 / MPEG-4 part 2 on the hardware decoder
             setOptionString("ao", "audiotrack")
             // Surround sound (opt-in, default off): decode Dolby/DTS to MULTICHANNEL LPCM (5.1/7.1) over HDMI. The
             // AudioTrack stays a normal PCM track, so getTimestamp() keeps mpv's audio clock alive and the
@@ -2628,7 +2666,7 @@ class OwnTVPlayer(
             // (auto → stereo on a 2.0 TV, 5.1/7.1 on a capable receiver). Off → a plain stereo downmix.
             // (We never bitstream/spdif: on Realtek the passthrough AudioTrack reports no clock, which
             // stalls the direct VO into a ~2fps slideshow on Dolby/DTS content.)
-            setOptionString("audio-channels", audioChannelsValue())
+            audioChannelsValue().also { lastAudioChannels = it; setOptionString("audio-channels", it) }
             // Compatibility for multichannel: some HALs choke on Float / 44.1 kHz 5.1 PCM (mis-sized buffer
             // → 2× drain, #25). Pin the universally-safe 16-bit/48 kHz output when surround is on.
             val sur = multichannelAllowed()
@@ -3602,8 +3640,9 @@ class OwnTVPlayer(
             // the normal value — its own open/stall watchdogs and reconnect ladder bound it.
             setPropertyString(
                 "network-timeout",
-                (if (isLiveContent) MPV_NETWORK_TIMEOUT_SECS else VOD_OPEN_NETWORK_TIMEOUT_SECS).toString(),
+                (if (isLiveContent) LIVE_NETWORK_TIMEOUT_SECS else VOD_OPEN_NETWORK_TIMEOUT_SECS).toString(),
             )
+            refreshAudioChannels()
             // 5B: an `aid` set at runtime survives into the next file when its track list looks the same
             // (mpv's documented track-selection behaviour), so a new item starts from auto again. `alang`
             // (the preferred-language setting) is a separate option and still applies.

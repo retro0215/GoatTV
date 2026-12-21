@@ -80,7 +80,7 @@ class LiveReconnectLadderTest {
             OwnTVPlayer.streamLavfOptionsFor("http://panel/live/7.m3u8?token=x", live = true, hls = true),
         )
         assertEquals(
-            "${OwnTVPlayer.STREAM_RECONNECT_OPTIONS},reconnect_at_eof=1",
+            "${OwnTVPlayer.STREAM_RECONNECT_OPTIONS},${OwnTVPlayer.LIVE_TS_RECONNECT_OPTIONS}",
             OwnTVPlayer.streamLavfOptionsFor("http://panel/live/7.ts", live = true, hls = false),
         )
         assertEquals(
@@ -94,7 +94,7 @@ class LiveReconnectLadderTest {
         // The permanent-black-screen case: mpv reconnected to the same 1.8 KB manifest forever because
         // the URL said `.ts`. Nothing about the URL changes — only what we learned about the panel.
         assertEquals(
-            "${OwnTVPlayer.STREAM_RECONNECT_OPTIONS},reconnect_at_eof=1",
+            "${OwnTVPlayer.STREAM_RECONNECT_OPTIONS},${OwnTVPlayer.LIVE_TS_RECONNECT_OPTIONS}",
             OwnTVPlayer.streamLavfOptionsFor("http://panel/live/7.ts", live = true, hls = false),
         )
         // Learned to be HLS → the manifest's EOF is legitimate, so no reconnect_at_eof.

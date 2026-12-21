@@ -3974,7 +3974,6 @@
 2	app/src/main/java/tv/own/owntv/player/MpvVideoSurface.kt	DEPRECATION
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	#00000000
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	#FFFFFFFF
-1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$STREAM_RECONNECT_OPTIONS,reconnect_at_eof=1
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$reason — archive rescue: reopening mid-GOP catch-up in software decode
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$reason — rescue rung 1: hwdec=mediacodec-copy (GL compositing)
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$reason — rescue rung 2: software decode
@@ -4062,7 +4061,6 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	archive didn't start on hardware
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	attachSurface
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-bitrate
-2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-channels
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-codec-name
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-delay
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-format
@@ -4075,7 +4073,6 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio/true-hd
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio/vnd.dts
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audiotrack
-1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	auto-safe
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	av1
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	avc
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	c2.android
