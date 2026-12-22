@@ -680,7 +680,12 @@ class EpgRepository(
         }
         val storeIds = storeFiles.map { it.first }
         val collected = HashMap<String, MutableList<EpgProgrammeEntity>>()
+        // P2-C: the same past window, copy filter and first-copy rule as the import, or a channel whose feed holds only
+        // old programmes is emptied by every sync and filled again here after every catalog sync (seen on the onn).
+        val past = guidePastWindow(now, keys)
         for ((storeId, file) in storeFiles) {
+            val feedDedupe = tv.own.owntv.core.epg.FeedDedupe() // per feed: each feed's rows are its own
+            val starts = HashMap<String, HashSet<Long>>()
             var foundHere = 0
             runCatching {
                 file.inputStream().use { input ->
@@ -689,7 +694,9 @@ class EpgRepository(
                         onChannel = { _, _, _ -> },
                         onProgramme = { channelId, startMs, stopMs, title, desc ->
                             val key = channelId.trim().lowercase()
-                            if (key in keys && stopMs > from && startMs < to) {
+                            if (key in keys && stopMs > from && startMs < to && stopMs > past.from(key) &&
+                                feedDedupe.accept(key, startMs, stopMs, title) && starts.getOrPut(key) { HashSet() }.add(startMs)
+                            ) {
                                 collected.getOrPut(key) { ArrayList() }
                                     .add(EpgProgrammeEntity(sourceId = storeId, epgChannelId = key, startMs = startMs, stopMs = stopMs, title = title, description = desc))
                                 foundHere++
