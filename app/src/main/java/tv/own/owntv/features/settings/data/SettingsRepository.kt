@@ -209,7 +209,9 @@ class SettingsRepository(
         // preserved across every later update.
         val LIVE_LATENCY_RESET_416 = booleanPreferencesKey("live_latency_reset_416")
         val HDR_ENABLED = booleanPreferencesKey("hdr_enabled")
+        // Films and series. P2-B: Live TV has its own switch below, which reads this one until it is set.
         val AUTO_FRAME_RATE = booleanPreferencesKey("auto_frame_rate")
+        val AUTO_FRAME_RATE_LIVE = booleanPreferencesKey("auto_frame_rate_live")
         // v4.1.6 one-shot: AFR caused visible HDMI re-handshakes on some TVs. Existing installs are
         // forced Off once; subsequent user changes are preserved across every later update.
         val AUTO_FRAME_RATE_RESET_416 = booleanPreferencesKey("auto_frame_rate_reset_416")
@@ -1550,12 +1552,22 @@ class SettingsRepository(
      * VOD. Default off; users whose display switches cleanly can opt in.
      */
     val autoFrameRate: Flow<Boolean> = prefsFlow { prefs ->
-        // Also report Off before the startup migration coroutines complete, so an auto-resumed channel
-        // cannot briefly request a display-mode switch on the first launch after either safety reset.
-        val migrated = prefs[Keys.AUTO_FRAME_RATE_RESET_416] == true &&
-            prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] == true
-        if (migrated) prefs[Keys.AUTO_FRAME_RATE] ?: false else false
+        if (afrMigrated(prefs)) prefs[Keys.AUTO_FRAME_RATE] ?: false else false
     }
+
+    /**
+     * P2-B (upstream OwnTV_Core 4c0ad46b): [autoFrameRate] is films and series; this is Live TV. A 24 Hz switch can be
+     * a nuisance on films on one TV while 25/50 fps broadcast judders without it. Until it is set it follows the one
+     * switch there used to be, so nothing changes for anyone on update.
+     */
+    val autoFrameRateLive: Flow<Boolean> = prefsFlow { prefs ->
+        if (afrMigrated(prefs)) prefs[Keys.AUTO_FRAME_RATE_LIVE] ?: prefs[Keys.AUTO_FRAME_RATE] ?: false else false
+    }
+
+    // Also report Off before the startup migration coroutines complete, so an auto-resumed channel
+    // cannot briefly request a display-mode switch on the first launch after either safety reset.
+    private fun afrMigrated(prefs: Preferences): Boolean =
+        prefs[Keys.AUTO_FRAME_RATE_RESET_416] == true && prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] == true
 
     /**
      * Whether the one-time Auto-frame-rate suggestion has already been answered (F13).
@@ -1571,9 +1583,16 @@ class SettingsRepository(
         context.dataStore.edit { it[Keys.AUTO_FRAME_RATE_PROMPTED] = true }
     }
 
-    suspend fun setAutoFrameRate(enabled: Boolean) {
+    suspend fun setAutoFrameRate(enabled: Boolean) = setAutoFrameRate(Keys.AUTO_FRAME_RATE, enabled)
+
+    suspend fun setAutoFrameRateLive(enabled: Boolean) = setAutoFrameRate(Keys.AUTO_FRAME_RATE_LIVE, enabled)
+
+    private suspend fun setAutoFrameRate(key: Preferences.Key<Boolean>, enabled: Boolean) {
         context.dataStore.edit {
-            it[Keys.AUTO_FRAME_RATE] = enabled
+            // Live TV still reading the films value: give it that value of its own first, so changing films does not
+            // change Live TV with it.
+            if (it[Keys.AUTO_FRAME_RATE_LIVE] == null) it[Keys.AUTO_FRAME_RATE_LIVE] = it[Keys.AUTO_FRAME_RATE] ?: false
+            it[key] = enabled
             it[Keys.AUTO_FRAME_RATE_RESET_416] = true
             it[Keys.AUTO_FRAME_RATE_RESET_PRE12] = true
             // Someone who has found the setting doesn't need to be told it exists.
@@ -1586,6 +1605,7 @@ class SettingsRepository(
         context.dataStore.edit { prefs ->
             if (prefs[Keys.AUTO_FRAME_RATE_RESET_416] == true) return@edit
             prefs[Keys.AUTO_FRAME_RATE] = false
+            prefs.remove(Keys.AUTO_FRAME_RATE_LIVE)
             prefs[Keys.AUTO_FRAME_RATE_RESET_416] = true
         }
     }
@@ -1610,6 +1630,7 @@ class SettingsRepository(
             if (prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] == true) return@edit
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
                 prefs[Keys.AUTO_FRAME_RATE] = false
+                prefs.remove(Keys.AUTO_FRAME_RATE_LIVE)
             }
             prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] = true
         }
@@ -2041,7 +2062,7 @@ class SettingsRepository(
         Keys.PANEL_W_MOVIES_CAT, Keys.PANEL_W_MOVIES_LIST, Keys.PANEL_W_MOVIES_PREVIEW,
         Keys.PANEL_W_SERIES_CAT, Keys.PANEL_W_SERIES_LIST, Keys.PANEL_W_SERIES_PREVIEW)
     private val backupBoolKeys = listOf(
-        Keys.LIVE_PREVIEW, Keys.LIVE_PREVIEW_AUDIO, Keys.HDR_ENABLED, Keys.AUTO_FRAME_RATE, Keys.AUTO_FRAME_RATE_PROMPTED, Keys.ANDROID_TV_HOME, Keys.HW_DECODING,
+        Keys.LIVE_PREVIEW, Keys.LIVE_PREVIEW_AUDIO, Keys.HDR_ENABLED, Keys.AUTO_FRAME_RATE, Keys.AUTO_FRAME_RATE_LIVE, Keys.AUTO_FRAME_RATE_PROMPTED, Keys.ANDROID_TV_HOME, Keys.HW_DECODING,
         Keys.VOD_PREFER_EXO, Keys.MEASURED_STREAM_STATS, Keys.DETAILED_DIAGNOSTICS, Keys.DIRECT_TUNE, Keys.EXTERNAL_PLAYER,
         Keys.EXTERNAL_PLAYER_LIVE, Keys.EXTERNAL_PLAYER_MOVIES, Keys.EXTERNAL_PLAYER_SERIES, Keys.UPDATE_CHECK_ON_START, Keys.SURROUND_SOUND, Keys.AUTO_PLAY_NEXT, Keys.PROXY_ENABLED,
         Keys.WEATHER_ENABLED, Keys.WEATHER_FAHRENHEIT, Keys.RESUME_LAST_CHANNEL, Keys.METADATA_ENABLED, Keys.CH_NAV_ENABLED,

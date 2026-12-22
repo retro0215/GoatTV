@@ -460,9 +460,7 @@
     <!-- Translators: Description of the HDR output setting. 'HDR' is High Dynamic Range. -->
     <string name="settings_hdr_description">Use HDR output when the video &amp; TV support it</string>
     <!-- Translators: Setting label for auto frame rate matching. -->
-    <string name="settings_auto_frame_rate">Auto frame rate</string>
     <!-- Translators: Description of the auto frame rate setting. Explains when to turn it off. -->
-    <string name="settings_auto_frame_rate_description">Match the TV\'s refresh rate to the video (24/25/50/60 fps) in full screen, for Live TV and VOD, and restore it on exit. Turn off if your TV or receiver re-handshakes HDMI noisily on every channel change.</string>
     <!-- Translators: Extra warning appended to Auto frame rate on devices older than Android 12. -->
     <string name="settings_auto_frame_rate_warning_suffix">Not recommended on this TV: below Android 12 the rate can\'t be changed smoothly.</string>
     <!-- Translators: Title warning that Auto frame rate may blank the display on this older TV. -->
@@ -2153,4 +2151,8 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_skip_show_10">10 s</string>
     <string name="settings_skip_show_30">30 s</string>
     <string name="settings_skip_show_whole">Whole part</string>
+    <string name="settings_auto_frame_rate_films">Auto frame rate: films and series</string>
+    <string name="settings_auto_frame_rate_films_description">Match the TV\'s refresh rate to films and episodes (24/25/30 fps) in full screen, and restore it on exit. 25 fps plays at 50 Hz and 30 fps at 60 Hz when the TV offers them.</string>
+    <string name="settings_auto_frame_rate_live">Auto frame rate: Live TV</string>
+    <string name="settings_auto_frame_rate_live_description">The same for Live TV and catch-up (25/50/60 fps broadcast). Turn off if your TV or receiver re-handshakes HDMI noisily on every channel change.</string>
 </resources>

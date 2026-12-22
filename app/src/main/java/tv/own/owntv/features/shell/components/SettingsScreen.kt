@@ -236,6 +236,7 @@ fun SettingsScreen(
     val startupRowFocus = remember { FocusRequester() }
     val errorLogRowFocus = remember { FocusRequester() }
     val afrRowFocus = remember { FocusRequester() }
+    val afrLiveRowFocus = remember { FocusRequester() }
     val livePreviewQuickFocus = remember { FocusRequester() }
     val livePreviewRowFocus = remember { FocusRequester() }
     val glassEffectRowFocus = remember { FocusRequester() }
@@ -285,6 +286,9 @@ fun SettingsScreen(
     val previewAudio by settingsVm.livePreviewAudio.collectAsStateWithLifecycle()
     val hdr by settingsVm.hdrEnabled.collectAsStateWithLifecycle()
     val autoFrameRate by settingsVm.autoFrameRate.collectAsStateWithLifecycle()
+    val autoFrameRateLive by settingsVm.autoFrameRateLive.collectAsStateWithLifecycle()
+    // P2-B: which switch the pre-Android-12 warning is about to turn on (films and series, or Live TV).
+    var afrWarningForLive by remember { mutableStateOf(false) }
     val surroundMode by settingsVm.surroundMode.collectAsStateWithLifecycle()
     val autoPlayNext by settingsVm.autoPlayNext.collectAsStateWithLifecycle()
     val skipChoices by settingsVm.skipChoices.collectAsStateWithLifecycle()
@@ -335,9 +339,20 @@ fun SettingsScreen(
         if (!autoFrameRate && afrNeedsWarning) {
             savedScroll = scrollState.value
             dialogReturn = returnFocus
+            afrWarningForLive = false
             showAfrWarning = true
         } else {
             settingsVm.setAutoFrameRate(!autoFrameRate)
+        }
+    }
+    val toggleAutoFrameRateLive: (FocusRequester) -> Unit = { returnFocus ->
+        if (!autoFrameRateLive && afrNeedsWarning) {
+            savedScroll = scrollState.value
+            dialogReturn = returnFocus
+            afrWarningForLive = true
+            showAfrWarning = true
+        } else {
+            settingsVm.setAutoFrameRateLive(!autoFrameRateLive)
         }
     }
     val toggleLivePreview: (FocusRequester) -> Unit = { returnFocus ->
@@ -741,13 +756,23 @@ fun SettingsScreen(
         )
         SettingsRow(
             tone = TileTone.PRIMARY, icon = OwnTVIcon.VIDEO,
-            title = stringResource(R.string.settings_auto_frame_rate),
-            desc = stringResource(R.string.settings_auto_frame_rate_description) +
+            title = stringResource(R.string.settings_auto_frame_rate_films),
+            desc = stringResource(R.string.settings_auto_frame_rate_films_description) +
                 if (afrNeedsWarning) " " + stringResource(R.string.settings_auto_frame_rate_warning_suffix) else "",
             chip = if (autoFrameRate) stringResource(R.string.common_on) else stringResource(R.string.common_off),
             chipTone = if (autoFrameRate) TileTone.PRIMARY else TileTone.SECONDARY,
             modifier = Modifier.focusRequester(afrRowFocus),
             onClick = { toggleAutoFrameRate(afrRowFocus) },
+        )
+        SettingsRow(
+            tone = TileTone.PRIMARY, icon = OwnTVIcon.LIVE_TV,
+            title = stringResource(R.string.settings_auto_frame_rate_live),
+            desc = stringResource(R.string.settings_auto_frame_rate_live_description) +
+                if (afrNeedsWarning) " " + stringResource(R.string.settings_auto_frame_rate_warning_suffix) else "",
+            chip = if (autoFrameRateLive) stringResource(R.string.common_on) else stringResource(R.string.common_off),
+            chipTone = if (autoFrameRateLive) TileTone.PRIMARY else TileTone.SECONDARY,
+            modifier = Modifier.focusRequester(afrLiveRowFocus),
+            onClick = { toggleAutoFrameRateLive(afrLiveRowFocus) },
         )
         SettingsRow(
             tone = TileTone.SECONDARY, icon = OwnTVIcon.AUDIO,
@@ -941,8 +966,10 @@ fun SettingsScreen(
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_mini_player_root), stringResource(R.string.settings_search_keywords_mini), OwnTVIcon.PIP, TileTone.TERTIARY) { open(SettingsTab.MINI_PLAYER) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_quick_hdr), stringResource(R.string.settings_search_keywords_hdr), OwnTVIcon.VIDEO, TileTone.PRIMARY,
                     chip = if (hdr) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (hdr) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setHdrEnabled(!hdr) },
-                SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_auto_frame_rate), stringResource(R.string.settings_search_keywords_afr), OwnTVIcon.VIDEO, TileTone.PRIMARY,
+                SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_auto_frame_rate_films), stringResource(R.string.settings_search_keywords_afr), OwnTVIcon.VIDEO, TileTone.PRIMARY,
                     chip = if (autoFrameRate) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (autoFrameRate) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { toggleAutoFrameRate(searchFieldFocus) },
+                SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_auto_frame_rate_live), stringResource(R.string.settings_search_keywords_afr), OwnTVIcon.LIVE_TV, TileTone.PRIMARY,
+                    chip = if (autoFrameRateLive) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (autoFrameRateLive) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { toggleAutoFrameRateLive(searchFieldFocus) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_surround_sound), stringResource(R.string.settings_search_keywords_surround), OwnTVIcon.AUDIO, TileTone.SECONDARY,
                     chip = surroundModeLabel(surroundMode), chipTone = if (surroundMode == SurroundMode.STEREO) TileTone.SECONDARY else TileTone.PRIMARY, showChevron = false) { settingsVm.cycleSurroundMode() },
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_autoplay_next), stringResource(R.string.settings_search_keywords_autoplay), OwnTVIcon.SKIP_NEXT, TileTone.SECONDARY,
@@ -1161,7 +1188,7 @@ fun SettingsScreen(
     }
     if (showAfrWarning) {
         AutoFrameRateWarningDialog(
-            onEnable = { settingsVm.setAutoFrameRate(true); showAfrWarning = false },
+            onEnable = { if (afrWarningForLive) settingsVm.setAutoFrameRateLive(true) else settingsVm.setAutoFrameRate(true); showAfrWarning = false },
             onDismiss = { showAfrWarning = false },
         )
     }

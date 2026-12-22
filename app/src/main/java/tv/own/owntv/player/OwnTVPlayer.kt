@@ -893,7 +893,9 @@ class OwnTVPlayer(
             setPropertyString("cache-pause-wait", prerollSecs.toString())
         } else {
             setPropertyString("cache-pause-initial", "no")
-            setPropertyString("cache-pause-wait", "1")
+            // P2-B (upstream OwnTV_Core 1de78b1e): live resumes after 2 s in hand, like ExoPlayer after a re-buffer;
+            // with 1 s mpv stop-started more often than ExoPlayer on the same jittery line. Films keep 1 s.
+            setPropertyString("cache-pause-wait", mpvResumeWaitSecs(isLiveContent))
         }
         if (isLiveContent) {
             SafeLog.i(TAG, "live_buffer preroll=${prerollSecs}s readahead=${liveReadahead ?: budgetReadahead} latency=${liveBufferSecs ?: -1}")
@@ -1038,6 +1040,8 @@ class OwnTVPlayer(
     /** Settings → Video player → Auto frame rate. mpv doesn't act on it (the Compose surface does), but
      *  the ExoPlayer handoff engine has its own frame-rate mechanism that must follow the same switch. */
     private var autoFrameRate = false
+    /** P2-B: Live TV's own switch; the live frame-rate probe follows it (films and series follow [autoFrameRate]). */
+    private var autoFrameRateLive = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -1227,6 +1231,7 @@ class OwnTVPlayer(
         // SECOND mechanism (Surface.setFrameRate) that must follow the same switch, so the value is
         // tracked here and handed to the handoff engine in [startExo].
         settings.autoFrameRate.onEach { autoFrameRate = it }.launchIn(scope)
+        settings.autoFrameRateLive.onEach { autoFrameRateLive = it }.launchIn(scope)
         // Subtitle overlay is fed by OBSERVING "sub-text" (see eventProperty) — not polling. The old
         // 250 ms getPropertyString poll logged a "property unavailable" error 4×/sec whenever no line
         // was on screen, flooding logcat and burning a cross-thread call the whole time.
@@ -2143,7 +2148,7 @@ class OwnTVPlayer(
         // Auto frame rate and the preferred languages used to reach mpv only, so an item that landed on
         // ExoPlayer (image-subtitle handoff, "prefer ExoPlayer for VOD", or an mpv fallback) quietly
         // ignored three settings the user had set. Same values, same source of truth.
-        engine.autoFrameRateEnabled = autoFrameRate
+        engine.autoFrameRateEnabled = if (isLiveContent) autoFrameRateLive else autoFrameRate
         // Series audio memory: an episode's remembered language is ExoPlayer's preferred one from its start.
         engine.prefAudioLang = if (isLiveContent) prefAudioLang else seriesAudioSession.exoLanguage(prefAudioLang)
         engine.prefSubLang = prefSubLang
@@ -5138,7 +5143,7 @@ class OwnTVPlayer(
                 // Only when something consumes the result: Auto frame rate (the display-mode switch) or
                 // the measured-stats escape hatch (the fps chip). With both off nobody reads _videoFps,
                 // and the probe was still waking the mpv worker three times per open for nothing.
-                if (autoFrameRate || measuredStreamStats) {
+                if (autoFrameRateLive || measuredStreamStats) {
                     val fgen = loadGeneration
                     scope.launch {
                         delay(LIVE_FPS_PROBE_MS)
@@ -5527,3 +5532,6 @@ class OwnTVPlayer(
         }
     }
 }
+
+/** mpv's `cache-pause-wait` after an underrun when no pre-roll is set: 2 s for live (P2-B), 1 s for films. */
+internal fun mpvResumeWaitSecs(live: Boolean): String = if (live) "2" else "1"

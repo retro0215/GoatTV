@@ -330,7 +330,9 @@ fun OwnTVShell(
     // Any player shown again (Watch, a reminder, back from the Guide) ends the Guide's preview session.
     LaunchedEffect(playerMode) { if (playerMode != PlayerMode.NONE) guideSession = GuidePlayback.NONE }
 
-    val autoFrameRate by settingsRepo.autoFrameRate.collectAsStateWithLifecycle(initialValue = false)
+    val autoFrameRateFilms by settingsRepo.autoFrameRate.collectAsStateWithLifecycle(initialValue = false)
+    // P2-B: Live TV has its own switch; what is playing decides which one applies (and which the suggestion turns on).
+    val autoFrameRateLive by settingsRepo.autoFrameRateLive.collectAsStateWithLifecycle(initialValue = false)
     val afrPrompted by settingsRepo.autoFrameRatePrompted.collectAsStateWithLifecycle(initialValue = true)
     val directTuneEnabled by settingsRepo.directTune.collectAsStateWithLifecycle(initialValue = true)
     
@@ -1215,8 +1217,10 @@ fun OwnTVShell(
                 else -> Modifier.align(miniPos.alignment).padding(24.dp).fillMaxWidth(tv.own.owntv.player.MiniPlayerSize.fraction(miniSizePct)).aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black)
             },
         ) {
+            // P2-B: Live TV (and its catch-up) follows the Live switch; films and series the films one.
+            val autoFrameRate = if (zapSource == MainSection.LIVE_TV) autoFrameRateLive else autoFrameRateFilms
             if (liveOnExo) {
-                tv.own.owntv.player.ExoPreviewSurface(engine = liveVm.previewEngine, modifier = Modifier.fillMaxSize(), autoFrameRate = playerMode == PlayerMode.FULLSCREEN && autoFrameRate, role = tv.own.owntv.player.SurfaceOwnership.Role.PLAYER)
+                tv.own.owntv.player.ExoPreviewSurface(engine = liveVm.previewEngine, modifier = Modifier.fillMaxSize(), autoFrameRate = playerMode == PlayerMode.FULLSCREEN && autoFrameRateLive, role = tv.own.owntv.player.SurfaceOwnership.Role.PLAYER)
             } else {
                 MpvVideoSurface(player = player, modifier = Modifier.fillMaxSize(), autoFrameRate = isFull && autoFrameRate)
             }
@@ -1226,8 +1230,9 @@ fun OwnTVShell(
                 tv.own.owntv.player.SubtitleOverlay(player = player, modifier = Modifier.fillMaxSize(), sizeScale = if (isFull) 1f else (tv.own.owntv.player.MiniPlayerSize.fraction(miniSizePct) * 1.5f).coerceIn(0.35f, 0.7f))
             }
             if (controlsShown && !autoFrameRate && !afrPrompted) {
+                val liveAfr = zapSource == MainSection.LIVE_TV
                 val activeFps by if (liveOnExo) liveVm.previewEngine.videoFps.collectAsStateWithLifecycle() else player.videoFps.collectAsStateWithLifecycle()
-                tv.own.owntv.player.AutoFrameRatePrompt(fps = activeFps, afrEnabled = autoFrameRate, alreadyPrompted = afrPrompted, onEnable = { scope.launch { settingsRepo.setAutoFrameRate(true); settingsRepo.setAutoFrameRatePrompted() } }, onDismiss = { scope.launch { settingsRepo.setAutoFrameRatePrompted() } })
+                tv.own.owntv.player.AutoFrameRatePrompt(fps = activeFps, afrEnabled = autoFrameRate, alreadyPrompted = afrPrompted, onEnable = { scope.launch { if (liveAfr) settingsRepo.setAutoFrameRateLive(true) else settingsRepo.setAutoFrameRate(true); settingsRepo.setAutoFrameRatePrompted() } }, onDismiss = { scope.launch { settingsRepo.setAutoFrameRatePrompted() } })
             }
             if (controlsShown) {
                 // The reminder listener and banner live at the shell's root now (Phase 4), so they work

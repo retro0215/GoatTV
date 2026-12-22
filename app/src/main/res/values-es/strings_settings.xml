@@ -218,8 +218,6 @@
     <string name="settings_mini_player_root">Minirreproductor</string>
     <string name="settings_mini_player_root_description">Tamaño y posición del minirreproductor acoplado</string>
     <string name="settings_hdr_description">Usa la salida HDR cuando el vídeo y el televisor sean compatibles</string>
-    <string name="settings_auto_frame_rate">Frecuencia de fotogramas automática</string>
-    <string name="settings_auto_frame_rate_description">Ajusta la frecuencia de refresco del televisor a la del vídeo (24/25/50/60 fps) en pantalla completa, tanto para TV en directo como para VOD, y la restaura al salir. Desactívalo si tu televisor o receptor vuelve a establecer la conexión HDMI de forma molesta cada vez que cambias de canal.</string>
     <string name="settings_surround_sound">Sonido envolvente</string>
     <string name="settings_surround_description">Descodifica Dolby/DTS como sonido envolvente (5.1/7.1) para un receptor 5.1/7.1 real. Déjalo DESACTIVADO para los altavoces del televisor o una barra de sonido estéreo; en algunos televisores y barras de sonido, el audio multicanal puede retrasarse respecto al vídeo. Si se desincroniza, ajústalo en el menú Audio del reproductor → Sincronización A/V.</string>
     <string name="settings_autoplay_next">Reproducir automáticamente el siguiente episodio</string>
@@ -1072,4 +1070,8 @@
     <string name="settings_skip_show_10">10 s</string>
     <string name="settings_skip_show_30">30 s</string>
     <string name="settings_skip_show_whole">Toda la parte</string>
+    <string name="settings_auto_frame_rate_films">Frecuencia automática: películas y series</string>
+    <string name="settings_auto_frame_rate_films_description">Ajusta la frecuencia de refresco del televisor a películas y episodios (24/25/30 fps) en pantalla completa y la restaura al salir. 25 fps se reproducen a 50 Hz y 30 fps a 60 Hz si el televisor lo permite.</string>
+    <string name="settings_auto_frame_rate_live">Frecuencia automática: TV en directo</string>
+    <string name="settings_auto_frame_rate_live_description">Lo mismo para la TV en directo y la repetición (emisiones de 25/50/60 fps). Desactívalo si tu televisor o receptor renegocia HDMI en cada cambio de canal.</string>
 </resources>

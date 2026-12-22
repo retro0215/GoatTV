@@ -2016,6 +2016,7 @@
 2	technical	app/src/main/java/tv/own/owntv/features/settings/data/BrowseStateMigration.kt	\0
 29	empty	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	\0
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	$HISTORY_ENABLED_PREFIX$profileId
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	auto_frame_rate_live
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	catalog_title_rules_version
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	history_enabled_
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_${sectionKeyName(section)}_category_$profileId
@@ -2039,6 +2040,7 @@
 1	log	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	cold_start
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	resume
+2	empty	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/shell/components/TopBar.kt	askAiPillAlpha
 6	technical	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	[^A-Z0-9:@ ]
@@ -3385,6 +3387,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio: restoring the customer's track ${target.index} on this channel
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoderName=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	encoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	frames dropped faster than shown
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_error status=${code ?: -1} type=$type dataType=$dataType canceled=$canceled uri=${HttpClient.redactUrl(uri)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	none
@@ -3394,6 +3397,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	passthroughEnabled=${audioWatchdog.outputPassthrough}
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	picture frozen
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	player stale (${stale.joinToString()}) built=$builtConfig — rebuilding player
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	progressWatchdog: dropping more frames than it shows (frames=$frames dropped=$dropped)
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	restore fresh-url failed: ${it.message}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface from $role kept off the decoder (owner $surfaceOwner)
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch (owner $surfaceOwner) - watching frames
@@ -3491,6 +3495,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	${thread.state} $top
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	, Retry-After
 3	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	-
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	2
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	<
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	AUDIO_RECOVERY_STEREO_APPLIED sound_unverified=true
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	LIVE_OPEN_TIMEOUT after ${openingMs}ms $diagnosis

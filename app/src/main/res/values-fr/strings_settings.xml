@@ -218,8 +218,6 @@
     <string name="settings_mini_player_root">Mini-lecteur</string>
     <string name="settings_mini_player_root_description">Taille et position du mini-lecteur ancré</string>
     <string name="settings_hdr_description">Utiliser la sortie HDR lorsque la vidéo et le téléviseur la prennent en charge</string>
-    <string name="settings_auto_frame_rate">Fréquence d’images automatique</string>
-    <string name="settings_auto_frame_rate_description">Adapter la fréquence de rafraîchissement du téléviseur à la vidéo (24/25/50/60 ips) en plein écran, pour la TV en direct et la VOD, puis la rétablir en quittant la lecture. Désactivez cette option si votre téléviseur ou récepteur relance bruyamment la négociation HDMI à chaque changement de chaîne.</string>
     <string name="settings_surround_sound">Son surround</string>
     <string name="settings_surround_description">Décoder Dolby/DTS en son surround (5.1/7.1) pour un véritable récepteur 5.1/7.1. Laissez cette option DÉSACTIVÉE avec les haut-parleurs du téléviseur ou une barre de son stéréo — sur certains téléviseurs et certaines barres de son, le multicanal peut retarder le son par rapport à l’image. En cas de décalage progressif, ajustez le menu Audio du lecteur → Synchronisation A/V.</string>
     <string name="settings_autoplay_next">Lire automatiquement l’épisode suivant</string>
@@ -1072,4 +1070,8 @@
     <string name="settings_skip_show_10">10 s</string>
     <string name="settings_skip_show_30">30 s</string>
     <string name="settings_skip_show_whole">Toute la partie</string>
+    <string name="settings_auto_frame_rate_films">Fréquence automatique : films et séries</string>
+    <string name="settings_auto_frame_rate_films_description">Adapter la fréquence de rafraîchissement du téléviseur aux films et épisodes (24/25/30 ips) en plein écran, puis la rétablir en quittant. 25 ips passent à 50 Hz et 30 ips à 60 Hz si le téléviseur le propose.</string>
+    <string name="settings_auto_frame_rate_live">Fréquence automatique : TV en direct</string>
+    <string name="settings_auto_frame_rate_live_description">La même chose pour la TV en direct et le replay (diffusions 25/50/60 ips). Désactivez-la si votre téléviseur ou ampli renégocie le HDMI à chaque changement de chaîne.</string>
 </resources>

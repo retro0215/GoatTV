@@ -339,6 +339,14 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setAutoFrameRate(enabled) }
     }
 
+    /** P2-B: Live TV's own Auto frame rate switch (follows the films one until changed). */
+    val autoFrameRateLive: StateFlow<Boolean> = settings.autoFrameRateLive
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setAutoFrameRateLive(enabled: Boolean) {
+        viewModelScope.launch { settings.setAutoFrameRateLive(enabled) }
+    }
+
     // The old surround BOOLEAN is gone from here: [surroundMode] replaced it, and the leftover flow
     // defaulted to `true` where the setting's own default is `false` — a trap for anyone who wired a UI
     // to it. The legacy key itself still lives in SettingsRepository, which reads it so an upgrading

@@ -216,8 +216,6 @@
     <string name="settings_mini_player_root">미니 플레이어</string>
     <string name="settings_mini_player_root_description">고정된 미니 플레이어의 크기와 위치</string>
     <string name="settings_hdr_description">동영상과 TV가 지원할 때 HDR 출력을 사용합니다</string>
-    <string name="settings_auto_frame_rate">자동 프레임 레이트</string>
-    <string name="settings_auto_frame_rate_description">전체 화면에서 실시간 TV와 VOD의 동영상에 맞게 TV 화면 주사율(24/25/50/60fps)을 조정하고 종료할 때 복원합니다. 채널을 바꿀 때마다 TV 또는 리시버가 HDMI 핸드셰이크를 다시 수행해 소음이 발생하면 끄세요.</string>
     <string name="settings_surround_sound">서라운드 사운드</string>
     <string name="settings_surround_description">실제 5.1/7.1 리시버를 사용할 때 Dolby/DTS를 서라운드(5.1/7.1)로 디코딩합니다. TV 스피커나 스테레오 사운드바를 사용한다면 끄세요. 일부 TV/사운드바에서는 다채널 오디오가 영상보다 지연될 수 있습니다. 싱크가 어긋나면 플레이어의 오디오 메뉴 → A/V 동기화에서 미세 조정하세요.</string>
     <string name="settings_autoplay_next">다음 에피소드 자동 재생</string>

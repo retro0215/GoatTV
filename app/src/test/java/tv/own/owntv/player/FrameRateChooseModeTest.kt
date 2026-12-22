@@ -35,7 +35,7 @@ class FrameRateChooseModeTest {
         assertEquals(uhd24.id, choose(23.976f))
         assertEquals(uhd50.id, choose(25f))
         assertEquals(uhd50.id, choose(50f))
-        assertEquals(uhd30.id, choose(30f)) // the lowest multiple wins: 30 Hz over 60 Hz
+        assertEquals(uhd60.id, choose(30f)) // P2-B: 30 fps prefers 60 Hz (each frame twice) over 30 Hz
         assertEquals(uhd60.id, choose(60f))
     }
 
@@ -54,8 +54,9 @@ class FrameRateChooseModeTest {
     @Test
     fun `a seamless mode is preferred when several match`() {
         val modes = listOf(uhd60, uhd30)
-        assertEquals(uhd30.id, choose(30f, modes = modes))
-        assertEquals(uhd60.id, choose(30f, modes = modes, seamless = listOf(60f)))
+        assertEquals(uhd60.id, choose(30f, modes = modes))
+        assertEquals(uhd30.id, choose(30f, modes = modes, seamless = listOf(30f)))
+        assertEquals(uhd24.id, choose(24f, modes = listOf(uhd60, uhd24)))
     }
 
     @Test
@@ -71,7 +72,8 @@ class FrameRateChooseModeTest {
         // Listed as a seamless alternative: allowed.
         assertEquals(uhd50.id, choose(25f, seamless = listOf(50f), preference = MATCH_SEAMLESS_ONLY))
         // Staying on the current mode is seamless even though Android lists only the OTHER rates.
-        assertEquals(uhd30.id, choose(30f, current = uhd30, seamless = listOf(60f), preference = MATCH_SEAMLESS_ONLY))
+        // (The alternative is a non-multiple, so this still tests staying put rather than the 60 Hz preference.)
+        assertEquals(uhd30.id, choose(30f, current = uhd30, seamless = listOf(50f), preference = MATCH_SEAMLESS_ONLY))
     }
 
     @Test
@@ -102,5 +104,44 @@ class FrameRateChooseModeTest {
         assertNull(FrameRateController.nextModeId(chosenId = 7, requestedId = 7))
         assertEquals(7, FrameRateController.nextModeId(chosenId = 7, requestedId = 0))
         assertEquals(7, FrameRateController.nextModeId(chosenId = 7, requestedId = 3))
+    }
+
+    // ---- P2-B (upstream OwnTV 98647f3a) ----
+
+    private val uhd25 = ModeSpec(7, 3840, 2160, 25f)
+    private val uhd2397 = ModeSpec(8, 3840, 2160, 23.976f)
+    private val uhd48 = ModeSpec(9, 3840, 2160, 48f)
+
+    @Test
+    fun `25 fps plays at 50 Hz and 30 fps at 60 Hz when the TV offers both`() {
+        assertEquals(uhd50.id, choose(25f, modes = listOf(uhd60, uhd50, uhd25)))
+        assertEquals(uhd50.id, choose(25f, modes = listOf(uhd60, uhd50, uhd25), current = uhd50))
+        assertEquals(uhd5994.id, choose(29.97f, modes = listOf(uhd5994, uhd30, uhd60)))
+        // No doubled mode: the next multiple still matches.
+        assertEquals(uhd25.id, choose(25f, modes = listOf(uhd60, uhd25)))
+    }
+
+    @Test
+    fun `films stay at their own rate and 50 or 60 fps at 1x`() {
+        assertEquals(uhd24.id, choose(24f, modes = listOf(uhd60, uhd48, uhd24)))
+        assertEquals(uhd50.id, choose(50f, modes = listOf(uhd60, uhd50, uhd25)))
+        assertEquals(uhd60.id, choose(60f, modes = listOf(uhd60, uhd30)))
+    }
+
+    @Test
+    fun `23_976 fps takes the closest 24 Hz mode, not whichever comes first`() {
+        // The old summed Float score lost the 0.024 Hz difference beside the large weights.
+        assertEquals(uhd2397.id, choose(23.976f, modes = listOf(uhd24, uhd2397, uhd60)))
+        assertEquals(uhd24.id, choose(24f, modes = listOf(uhd2397, uhd24, uhd60)))
+    }
+
+    @Test
+    fun `the multiple ranking itself`() {
+        assertEquals(0, FrameRateController.multipleRank(2, 25f))
+        assertEquals(1, FrameRateController.multipleRank(1, 25f))
+        assertEquals(0, FrameRateController.multipleRank(2, 29.97f))
+        assertEquals(0, FrameRateController.multipleRank(1, 23.976f))
+        assertEquals(2, FrameRateController.multipleRank(2, 24f))
+        assertEquals(0, FrameRateController.multipleRank(1, 50f))
     }
 }

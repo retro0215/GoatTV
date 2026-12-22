@@ -784,6 +784,8 @@ class LivePreviewEngine(
     private var lastProgressPos = -1L
     private var lastProgressWallMs = 0L // SystemClock.elapsedRealtime() of the last forward position move
     private var frozenChecks = 0
+    /** P2-B: "dropping more frames than it shows", also polled from [progressWatchdog]. */
+    private val dropWatch = FrameDropWatch()
     private val progressWatchdog = object : Runnable {
         override fun run() {
             val p = player
@@ -846,8 +848,21 @@ class LivePreviewEngine(
                 } else {
                     frozenChecks = 0
                 }
+                // P2-B (upstream 1763ef2d): a slideshow. The decoder hands back frames ExoPlayer discards faster
+                // than it shows any; mpv plays such streams cleanly, so this load is failed and the live ladder
+                // moves the channel on (same path as the re-buffer flap). Same guards as the frozen check above.
+                if (!_audioOnly.value && everRendered && hasVideo) {
+                    val dropped = (currentDroppedFrames(p) - dropsBaseline).coerceAtLeast(0).toLong()
+                    if (dropWatch.poll(frames.toLong(), dropped)) {
+                        LiveDiagnosticsLog.event("progressWatchdog: dropping more frames than it shows (frames=$frames dropped=$dropped)")
+                        failLoad("frames dropped faster than shown"); return
+                    }
+                } else {
+                    dropWatch.reset()
+                }
             } else {
                 frozenChecks = 0; lastProgressPos = -1L; lastProgressWallMs = 0L
+                dropWatch.reset()
             }
             mainHandler.postDelayed(this, PROGRESS_CHECK_MS)
         }
@@ -1425,7 +1440,7 @@ class LivePreviewEngine(
         _error.value = null
         _errorInfo.value = null
         frameCounter.set(0); lastFrameCount = 0; everRendered = false; lastProgressPos = -1L; lastProgressWallMs = 0L; frozenChecks = 0
-        throughputTracker.reset(); fpsSample.resetAll(); dropsBaseline = currentDroppedFrames(player)
+        throughputTracker.reset(); fpsSample.resetAll(); dropWatch.reset(); dropsBaseline = currentDroppedFrames(player)
         audioWatchdog.reset()
         _currentMeta.value = meta
         _zoomMode.value = defaultZoom // start new content at the user's default zoom, same as mpv/VOD
@@ -1735,6 +1750,7 @@ class LivePreviewEngine(
         mainHandler.removeCallbacks(healthyReset)
         mainHandler.removeCallbacks(handoffCheck)
         frameCounter.set(0); lastFrameCount = 0; everRendered = false; lastProgressPos = -1L; frozenChecks = 0
+        dropWatch.reset()
         audioTrackList = emptyList(); audioSelections = emptyList(); _audioCount.value = 0
         textTrackList = emptyList(); textSelections = emptyList(); _subCount.value = 0
         _subtitleOn.value = false; _cues.value = emptyList(); _audioUnsupported.value = false

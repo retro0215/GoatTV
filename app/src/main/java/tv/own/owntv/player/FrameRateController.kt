@@ -52,6 +52,9 @@ object FrameRateController {
     /** Refresh rates within this many Hz of an exact multiple count as a match (panels report 59.94 etc). */
     private const val TOLERANCE_HZ = 0.35f
     private const val MAX_MULTIPLE = 3
+    /** P2-B: 25, 29.97 and 30 fps lie between these, the rates shown at a doubled refresh rate ([multipleRank]). */
+    private const val DOUBLED_RATE_MIN_FPS = 24.5f
+    private const val DOUBLED_RATE_MAX_FPS = 30.5f
     /** Grace period before a release actually lands — see [reset]. */
     private const val RESET_DELAY_MS = 1_500L
 
@@ -218,9 +221,16 @@ object FrameRateController {
             .filter { it.width == current.width && it.height == current.height }
             .filter { !seamlessOnly || preferred(it) }
             .mapNotNull { mode -> multipleOf(mode.hz, wanted)?.let { mode to it } }
-            .minByOrNull { (mode, mult) ->
-                (if (preferred(mode)) 0f else 1_000_000f) + mult * 1000f + abs(mode.hz - mult * wanted)
-            }
+            // P2-B (upstream OwnTV 98647f3a): compared key by key. One summed Float score lost the closeness term
+            // next to the large weights (0.024 Hz vanishes beside 1e6), so 23.976 fps took whichever 24 Hz mode
+            // came first; and the multiple is ranked by [multipleRank], so 25 fps prefers 50 Hz over 25 Hz.
+            .minWithOrNull(
+                compareBy<Pair<ModeSpec, Int>>(
+                    { (mode, _) -> if (preferred(mode)) 0 else 1 },
+                    { (_, mult) -> multipleRank(mult, wanted) },
+                    { (mode, mult) -> abs(mode.hz - mult * wanted) },
+                ),
+            )
             ?.first?.id
     }
 
@@ -286,6 +296,18 @@ object FrameRateController {
     }
 
     /** 1..MAX_MULTIPLE if [refreshRate] is (about) that many times [fps], else null. */
+    /**
+     * P2-B (upstream OwnTV 98647f3a): how [chooseMode] ranks a refresh rate that is [multiple] times [fps], lowest
+     * first. 25 and 30 fps (29.97 included) put their doubled rate first: 25 Hz and 30 Hz modes are rarely used ones
+     * on most panels (and some TVs blank longer to reach them), while 50 and 60 Hz are what they run every day and
+     * show each frame exactly twice. Every other rate keeps the lowest multiple, so films stay at 24 Hz (23.976) and
+     * 50/60 fps at 1x. A missing doubled mode falls back to the next.
+     */
+    internal fun multipleRank(multiple: Int, fps: Float): Int {
+        val preferred = if (fps > DOUBLED_RATE_MIN_FPS && fps < DOUBLED_RATE_MAX_FPS) 2 else 1
+        return if (multiple == preferred) 0 else multiple
+    }
+
     private fun multipleOf(refreshRate: Float, fps: Float): Int? =
         (1..MAX_MULTIPLE).firstOrNull { abs(refreshRate - it * fps) <= TOLERANCE_HZ }
 
