@@ -920,12 +920,13 @@
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep skipped sourceId=$storeId channels before=$channelsBefore now=${channelsWithProgrammes.size}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep sourceId=$sourceId removed=${result.removed} batches=${result.batches} complete=${result.complete}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync stopped: storage (written=$writtenCount accepted=$processedCount)
-33	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+34	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read catch-up channels — keeping the full guide past
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read custom EPG matches
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount incomplete=${incomplete != null}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channel prune
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	expiry prune
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — a guide import is running
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	outsidePast=$outsidePast feedCopies=${feedDedupe.dropped} repeats=$inFeedRepeats
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stale sweep

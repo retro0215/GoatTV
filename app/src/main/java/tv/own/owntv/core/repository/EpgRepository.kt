@@ -754,6 +754,13 @@ class EpgRepository(
         // Nothing to repair before the user has ever synced a guide — and without this the query
         // below would return every channel the source has.
         if (bulkInsertHelper.tableIsEmpty("epg_programmes")) return@withContext 0
+        // P2-C: a guide import is writing right now (seen on the onn: the catalogue sync finished 30 s into the first
+        // import, so 12,821 channels looked empty and the whole feed was parsed twice at once). The import fills them;
+        // nothing is remembered, so the next catalogue sync looks again.
+        if (importGate.isBusy) {
+            SafeLog.i("EpgRepository", "guide gap fill sourceId=$sourceId skipped — a guide import is running")
+            return@withContext 0
+        }
         val missing = channelDao.epgChannelIdsWithoutProgrammes(sourceId)
             .filterTo(HashSet()) { it.isNotBlank() }
         if (missing.isEmpty()) return@withContext 0

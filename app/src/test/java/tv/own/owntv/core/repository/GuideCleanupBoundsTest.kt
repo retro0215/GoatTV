@@ -50,6 +50,7 @@ class GuideCleanupBoundsTest {
     private val unbounded = GuidePrune.Budget(maxBatches = Int.MAX_VALUE, maxMs = Long.MAX_VALUE)
 
     private lateinit var dao: JdbcEpgDao
+    private lateinit var lastChannelDao: ChannelDao
     private var body: () -> InputStream = { ByteArrayInputStream(ByteArray(0)) }
 
     private fun repo(budgets: EpgRepository.Budgets, guard: WalGuard = TestWalGuards.unlimited(), catalogBusy: () -> Boolean = { false }, epgIds: List<String> = emptyList()): EpgRepository {
@@ -60,6 +61,7 @@ class GuideCleanupBoundsTest {
         every { settings.activeProfileId } returns flowOf(-1L)
         val channelDao = mockk<ChannelDao>(relaxed = true)
         coEvery { channelDao.allEpgChannelIds() } returns epgIds
+        lastChannelDao = channelDao
         val bulk = mockk<BulkInsertHelper>(relaxed = true)
         coEvery { bulk.tableIsEmpty(any()) } coAnswers { dao.count() == 0L }
         coEvery { bulk.withOptimizedBulkInsert<Any?>(any(), any(), any(), any(), any()) } coAnswers { arg<suspend () -> Any?>(4).invoke() }
@@ -358,6 +360,22 @@ class GuideCleanupBoundsTest {
         assertTrue(runBlocking { r.storeProgrammesForIdsFromCache(setOf("ch0", "ch1", "ch2")) })
         assertEquals(48L, dao.count("sourceId = $source"))
         assertEquals(0L, dao.count("sourceId = $source AND stopMs <= ${System.currentTimeMillis() - 6 * hour}"))
+    }
+
+    @Test fun `the gap fill waits for no import - it skips while one is writing (P2-C)`() = runBlocking {
+        val r = repo(budgets(cap = 100_000), epgIds = listOf("ch0"))
+        refresh(r, guide(1, 10)) // the table is not empty, so only the gate can stop the fill
+        val release = java.util.concurrent.CountDownLatch(1)
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val feed = ByteArrayInputStream(guide(1, 10)) // the same feed, held back until released
+        body = { object : InputStream() { override fun read(): Int { entered.countDown(); release.await(); return feed.read() } } }
+        val import = launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { r.refreshUrl(source, url, null) } }
+        assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(0, r.fillGuideGapsForSource(1L))
+        io.mockk.coVerify(exactly = 0) { lastChannelDao.epgChannelIdsWithoutProgrammes(any()) }
+        release.countDown(); import.join()
+        r.fillGuideGapsForSource(1L) // with the import done it looks again
+        io.mockk.coVerify(exactly = 1) { lastChannelDao.epgChannelIdsWithoutProgrammes(1L) }
     }
 
     // ---- Channels that left the feed ----
