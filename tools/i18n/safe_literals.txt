@@ -1961,17 +1961,24 @@
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	version lookup failed movieId=${movie.id}
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	watch next refresh failed
 1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenBufferPolicy.kt	onn.
+3	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	[\\[\\](){}|:_\\-–—.,/]+
+1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\\b(?:4k|8k|uhd|fhd|qhd|hd|sd|hevc|h\\.?265|h\\.?264|avc|2160p?|1440p?|1080p?|1080i|720p?|576p?|540p?|480p?|360p?|50fps|60fps|25fps|30fps|hq|lq)\\b
 3	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}
-4	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	MultiscreenDiag
+7	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	MultiscreenDiag
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	PERF_RESTORE from=$tileId to=${original.id} why=CUSTOMER done=$ok
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	PERF_RESTORE from=${action.current.id} to=${action.original.id} why=${action.why} done=$ok
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	PERF_SWAP from=${sw.from.id} to=${sw.to.id} fromHeight=${sw.fromHeight} toHeight=${sw.toHeight}
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}
 1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	ms
 3	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	multiscreen
 1	compiler	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MULTISCREEN_AUDIO channelId=$id audible=$audible
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	Multiscreen
-11	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MultiscreenDiag
+12	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MultiscreenDiag
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_DEFERRED channelId=$id verdict=$verdict recovering=$recoveringId
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_DROPS channelId=$id dropping=$now ratio=${s.drops.lastRatio} height=$height
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_ERROR channelId=${channel.id} errorCode=${error.errorCode} next=${step.javaClass.simpleName}
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_HEALTH channelId=$id phase=${sample.phase} pos=${sample.positionMs} frames=${sample.renderedFrames} dropped=${sample.droppedFrames} queued=${sample.queuedInput} bufferedMs=$bufferedMs cap=$cap
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_MEMORY level=$level capped=$capped
@@ -2038,6 +2045,7 @@
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	live
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	movie_version_choices
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	movies
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	multiscreen_performance_mode
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	onboarding_imported_source_id
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	recent_searches_$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	remote_shortcuts

@@ -762,4 +762,8 @@
     <string name="content_episode_other_versions">Other versions</string>
     <!-- Translators: Message shown after switching a series to another version when that version's episodes could not be loaded; the previous version stays open. -->
     <string name="content_version_switch_failed">Couldn\'t load that version. Try again later.</string>
+    <string name="multiscreen_performance_on">Performance Mode: On</string>
+    <string name="multiscreen_performance_off">Performance Mode: Off</string>
+    <string name="multiscreen_performance_original">Back to the original version</string>
+    <string name="multiscreen_performance_hint">Some screens are dropping frames. Performance Mode (in a screen\'s menu) can play lower-resolution versions of the same channels.</string>
 </resources>

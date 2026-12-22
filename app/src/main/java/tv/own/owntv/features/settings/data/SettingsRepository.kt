@@ -328,6 +328,8 @@ class SettingsRepository(
         // Master toggle + a per-direction skip count (CH+ toward first, CH− toward last). Counts are
         // clamped to [1, CH_NAV_HARD_MAX] on write; the UI warns above CH_NAV_WARN_THRESHOLD.
         val CH_NAV_ENABLED = booleanPreferencesKey("ch_nav_enabled")
+        // P2-E: Multiscreen Performance Mode (prototype). Off unless the customer turns it on.
+        val MULTISCREEN_PERFORMANCE = booleanPreferencesKey("multiscreen_performance_mode")
         val CH_NAV_UP_SKIP = intPreferencesKey("ch_nav_up_skip")
         val CH_NAV_DOWN_SKIP = intPreferencesKey("ch_nav_down_skip")
         // Manual panel-width adjustment (v4.3.x): per section (Live/Movies/Series) a master toggle plus
@@ -1285,6 +1287,12 @@ class SettingsRepository(
     // --- CH+- key paging (browse panels): master toggle + per-direction skip counts ---
     // Clamped to [1, ChNavLimits.HARD_MAX] on write so an accidental huge value can never persist.
     val chNavEnabled: Flow<Boolean> = prefsFlow { it[Keys.CH_NAV_ENABLED] ?: true }
+
+    /** P2-E: lower-resolution versions of the same channels when Multiscreen drops frames. Off by default. */
+    val multiscreenPerformance: Flow<Boolean> = prefsFlow { it[Keys.MULTISCREEN_PERFORMANCE] ?: false }
+    suspend fun setMultiscreenPerformance(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.MULTISCREEN_PERFORMANCE] = enabled }
+    }
     suspend fun setChNavEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.CH_NAV_ENABLED] = enabled }
     }
@@ -2087,7 +2095,7 @@ class SettingsRepository(
         Keys.LIVE_PREVIEW, Keys.LIVE_PREVIEW_AUDIO, Keys.HDR_ENABLED, Keys.AUTO_FRAME_RATE, Keys.AUTO_FRAME_RATE_LIVE, Keys.AUTO_FRAME_RATE_PROMPTED, Keys.ANDROID_TV_HOME, Keys.HW_DECODING,
         Keys.VOD_PREFER_EXO, Keys.MEASURED_STREAM_STATS, Keys.DETAILED_DIAGNOSTICS, Keys.DIRECT_TUNE, Keys.EXTERNAL_PLAYER,
         Keys.EXTERNAL_PLAYER_LIVE, Keys.EXTERNAL_PLAYER_MOVIES, Keys.EXTERNAL_PLAYER_SERIES, Keys.UPDATE_CHECK_ON_START, Keys.SURROUND_SOUND, Keys.AUTO_PLAY_NEXT, Keys.PROXY_ENABLED,
-        Keys.WEATHER_ENABLED, Keys.WEATHER_FAHRENHEIT, Keys.RESUME_LAST_CHANNEL, Keys.METADATA_ENABLED, Keys.CH_NAV_ENABLED,
+        Keys.WEATHER_ENABLED, Keys.WEATHER_FAHRENHEIT, Keys.RESUME_LAST_CHANNEL, Keys.METADATA_ENABLED, Keys.CH_NAV_ENABLED, Keys.MULTISCREEN_PERFORMANCE,
         Keys.DNS_ENABLED,
         Keys.REMEMBER_LAST_LIVE, Keys.REMEMBER_LAST_MOVIES, Keys.REMEMBER_LAST_SERIES,
         Keys.REMEMBER_CAT_LIVE, Keys.REMEMBER_CAT_MOVIES, Keys.REMEMBER_CAT_SERIES,

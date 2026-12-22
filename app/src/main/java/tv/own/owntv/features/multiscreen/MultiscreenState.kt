@@ -117,6 +117,8 @@ class MultiscreenState internal constructor(
         var started = false
         /** 6B-1: the tile's health, and the frames its video renderer handed to the screen. */
         val monitor = TileHealthMonitor()
+        /** P2-E: the share of frames it drops (Performance Mode's "sustained drops"). */
+        val drops = TileDropWindow()
         val frames = java.util.concurrent.atomic.AtomicLong()
         private val frameListener = androidx.media3.exoplayer.video.VideoFrameMetadataListener { _, _, _, _ -> frames.incrementAndGet() }
         var polls = 0
@@ -427,6 +429,7 @@ class MultiscreenState internal constructor(
         for ((id, s) in tiles) {
             val sample = sampleOf(s, at)
             val result = s.monitor.sample(sample)
+            notePerformance(id, s, sample, at)
             s.recovery.noteHealth(at, result.healthy)
             if (result.healthy) {
                 if (recoveringId == id) recoveringId = null
@@ -498,11 +501,38 @@ class MultiscreenState internal constructor(
         fullscreenId = fullscreen
         tileHeightsPx = heightsPx
         val until = now() + LAYOUT_GRACE_MS
+        dropGraceUntilMs = until
         sessions.values.forEach { s ->
             s.monitor.extendGrace(until)
+            s.drops.clear()
             applyQuality(s)
         }
     }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // P2-E: Performance Mode inputs (the decisions are in MultiscreenPerformance.kt)
+
+    private var dropGraceUntilMs = 0L
+
+    /** Feeds a playing tile's frame counters to its drop window and remembers the height its picture really has. */
+    private fun notePerformance(id: Long, s: TileSession, sample: TileHealthMonitor.Sample, at: Long) {
+        val playing = sample.phase == TileHealthMonitor.Phase.READY && sample.playWhenReady && sample.hasVideo
+        if (!playing || at < dropGraceUntilMs) {
+            s.drops.clear()
+            return
+        }
+        val height = runCatching { s.player.videoFormat?.height ?: 0 }.getOrDefault(0)
+        if (height > 0 && sample.renderedFrames > 0) measuredHeights[id] = height
+        val was = s.drops.dropping
+        val now = s.drops.add(at, sample.renderedFrames, sample.droppedFrames)
+        if (now != was) SafeLog.i("MultiscreenDiag", "TILE_DROPS channelId=$id dropping=$now ratio=${s.drops.lastRatio} height=$height")
+    }
+
+    /** Tiles on screen that drop too many frames now. */
+    fun droppingIds(): Set<Long> = sessions.filterValues { it.drops.dropping && !it.released }.keys.toSet()
+
+    /** The height [channelId] was last seen playing at on this device (in this app run), or null if never measured. */
+    fun measuredHeight(channelId: Long): Int? = measuredHeights[channelId]
 
     private fun videoHeights(p: ExoPlayer): List<Int> = runCatching {
         p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
@@ -609,6 +639,12 @@ class MultiscreenState internal constructor(
     }
 
     companion object {
+        /**
+         * P2-E: heights measured from the decoder, by channel id, for the whole app run (a channel measured once, then
+         * replaced, is still known). Only measured values: a channel's name never fills this.
+         */
+        internal val measuredHeights = java.util.concurrent.ConcurrentHashMap<Long, Int>()
+
         /** Between two health-driven recoveries, of any tiles. */
         const val HEALTH_COOLDOWN_MS = 5_000L
 

@@ -200,6 +200,29 @@ class MultiscreenViewModel(
         else MultiscreenAddResult.ADDED
     }
 
+    // ---- P2-E: Performance Mode ----
+
+    val performanceMode: StateFlow<Boolean> = settings.multiscreenPerformance
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    fun setPerformanceMode(enabled: Boolean) {
+        viewModelScope.launch { settings.setMultiscreenPerformance(enabled) }
+    }
+
+    /**
+     * Other versions of [channel] this profile may show (see [PerformanceSiblings]); empty for a channel without a guide
+     * id. Read from the database once per channel and app run.
+     */
+    suspend fun siblingsOf(channel: ChannelEntity): List<ChannelEntity> {
+        siblingCache[channel.id]?.let { return it.filter(::mayShow) }
+        val id = channel.epgChannelId?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val found = runCatching { PerformanceSiblings.of(channel, channelDao.findByEpgChannelId(id)) }.getOrDefault(emptyList())
+        siblingCache[channel.id] = found
+        return found.filter(::mayShow)
+    }
+
+    private val siblingCache = java.util.concurrent.ConcurrentHashMap<Long, List<ChannelEntity>>()
+
     fun removeChannel(channelId: Long) {
         store.removeChannel(channelId)
     }
