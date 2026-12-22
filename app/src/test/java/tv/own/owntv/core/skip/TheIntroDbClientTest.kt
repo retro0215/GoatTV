@@ -29,14 +29,18 @@ class TheIntroDbClientTest {
     private fun json(code: Int, body: String) = Response.Builder().code(code).body(body.toResponseBody("application/json".toMediaType()))
 
     @Test fun `an episode lookup sends only the TMDB id, season, episode and the file's length`() = runTest {
-        serve = { json(200, """{"intro":[{"start_ms":1000,"end_ms":60000}]}""") }
+        serve = { json(200, """{"tvdb_id":121361,"type":"tv","season":1,"episode":2,"intro":[{"start_ms":1000,"end_ms":60000}]}""") }
         val lookup = client.media(1399, 1, 2, 3_696_273, nowMs = 0)
-        assertEquals(TheIntroDbClient.Lookup.Found(listOf(RawSkipSegment(SkipKind.INTRO, 1000, 60_000))), lookup)
+        assertEquals(
+            TheIntroDbClient.Lookup.Found(SkipAnswer(listOf(RawSkipSegment(SkipKind.INTRO, 1000, 60_000)), "tv", 1, 2, null)),
+            lookup,
+        )
         val url = seen.single().url
         assertEquals("api.theintrodb.org", url.host)
         assertEquals("https", url.scheme)
         assertEquals("/v4/media", url.encodedPath)
-        assertEquals(setOf("tmdb_id", "season", "episode", "duration_ms"), url.queryParameterNames)
+        assertEquals(setOf("tmdb_id", "season", "episode", "duration_ms", "details"), url.queryParameterNames)
+        assertEquals("true", url.queryParameter("details"))
         assertEquals("1399", url.queryParameter("tmdb_id"))
         assertEquals("2", url.queryParameter("episode"))
         assertEquals("3696273", url.queryParameter("duration_ms"))
@@ -47,9 +51,9 @@ class TheIntroDbClientTest {
     }
 
     @Test fun `a film lookup has no season or episode, and an unknown length is not sent`() = runTest {
-        serve = { json(200, """{"credits":[{"start_ms":8177000,"end_ms":null}]}""") }
-        client.media(550, null, null, null, nowMs = 0)
-        assertEquals(setOf("tmdb_id"), seen.single().url.queryParameterNames)
+        serve = { json(200, """{"type":"movie","credits":[{"start_ms":8177000,"end_ms":null}]}""") }
+        assertTrue(client.media(550, null, null, null, nowMs = 0) is TheIntroDbClient.Lookup.Found)
+        assertEquals(setOf("tmdb_id", "details"), seen.single().url.queryParameterNames)
     }
 
     @Test fun `answers without times, unlisted titles, limits and errors`() = runTest {
@@ -63,6 +67,18 @@ class TheIntroDbClientTest {
         assertEquals(TheIntroDbClient.Lookup.Failed, client.media(1, null, null, null, nowMs = 0))
         serve = { throw IOException("unreachable") }
         assertEquals(TheIntroDbClient.Lookup.Failed, client.media(1, null, null, null, nowMs = 0))
+    }
+
+    @Test fun `an answer for another title is ignored - a show for a film, or another season or episode`() = runTest {
+        serve = { json(200, """{"type":"tv","season":1,"episode":1,"intro":[{"start_ms":1000,"end_ms":60000}]}""") }
+        assertEquals(TheIntroDbClient.Lookup.NotFound, client.media(550, null, null, null, nowMs = 0))
+        assertEquals(TheIntroDbClient.Lookup.NotFound, client.media(1399, 1, 2, null, nowMs = 0))
+        assertEquals(TheIntroDbClient.Lookup.NotFound, client.media(1399, 2, 1, null, nowMs = 0))
+        serve = { json(200, """{"type":"movie","intro":[{"start_ms":1000,"end_ms":60000}]}""") }
+        assertEquals(TheIntroDbClient.Lookup.NotFound, client.media(1399, 1, 1, null, nowMs = 0))
+        // A busy proxy or captive portal answering 200 with a page.
+        serve = { json(200, "<html>sign in</html>") }
+        assertEquals(TheIntroDbClient.Lookup.NotFound, client.media(550, null, null, null, nowMs = 0))
     }
 
     @Test fun `a 429 waits for the longest window named, and at least a minute`() = runTest {

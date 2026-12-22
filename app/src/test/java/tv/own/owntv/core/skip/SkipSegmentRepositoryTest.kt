@@ -24,7 +24,7 @@ class SkipSegmentRepositoryTest {
     )
 
     @Test fun `a found item is asked once for the session, with the playing copy's length`() = runTest {
-        val repo = repository(Lookup.Found(intro))
+        val repo = repository(Lookup.Found(SkipAnswer(intro)))
         assertEquals(intro, repo.segmentsFor(key, 3_000_000))
         now += 10 * 60 * 60_000L
         assertEquals(intro, repo.segmentsFor(key, 3_000_000))
@@ -33,7 +33,7 @@ class SkipSegmentRepositoryTest {
     }
 
     @Test fun `a miss is remembered for thirty minutes only`() = runTest {
-        val repo = repository(Lookup.NotFound, Lookup.Found(intro))
+        val repo = repository(Lookup.NotFound, Lookup.Found(SkipAnswer(intro)))
         assertTrue(repo.segmentsFor(key, null).isEmpty())
         now += SkipSegmentRepository.MISS_TTL_MS - 1
         assertTrue(repo.segmentsFor(key, null).isEmpty())
@@ -51,7 +51,7 @@ class SkipSegmentRepositoryTest {
     }
 
     @Test fun `over the limit nothing is asked until the service's reset`() = runTest {
-        val repo = repository(Lookup.Limited(untilMs = now + 60_000), Lookup.Found(intro))
+        val repo = repository(Lookup.Limited(untilMs = now + 60_000), Lookup.Found(SkipAnswer(intro)))
         assertTrue(repo.segmentsFor(key, null).isEmpty())
         assertTrue(repo.segmentsFor(SkipSegmentRepository.Key(550, null, null), null).isEmpty())
         assertEquals(1, calls)
@@ -61,14 +61,14 @@ class SkipSegmentRepositoryTest {
     }
 
     @Test fun `a failed lookup is asked again next time`() = runTest {
-        val repo = repository(Lookup.Failed, Lookup.Found(intro))
+        val repo = repository(Lookup.Failed, Lookup.Found(SkipAnswer(intro)))
         assertTrue(repo.segmentsFor(key, null).isEmpty())
         assertEquals(intro, repo.segmentsFor(key, null))
         assertEquals(2, calls)
     }
 
     @Test fun `the cache is bounded - the least recently used title is asked again`() = runTest {
-        val repo = repository(Lookup.Found(intro))
+        val repo = repository(Lookup.Found(SkipAnswer(intro)))
         for (id in 1..SkipSegmentRepository.MAX_ENTRIES + 1) repo.segmentsFor(SkipSegmentRepository.Key(id, null, null), null)
         assertEquals(SkipSegmentRepository.MAX_ENTRIES + 1, calls)
         repo.segmentsFor(SkipSegmentRepository.Key(SkipSegmentRepository.MAX_ENTRIES + 1, null, null), null)

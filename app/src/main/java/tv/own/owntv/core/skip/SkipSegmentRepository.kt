@@ -21,7 +21,7 @@ class SkipSegmentRepository(
     /** A film is (tmdbId, null, null); an episode is the show's tmdbId with its season and episode. */
     data class Key(val tmdbId: Int, val season: Int?, val episode: Int?)
 
-    private class Entry(val segments: List<RawSkipSegment>, val atMs: Long)
+    private class Entry(val answer: SkipAnswer, val atMs: Long)
 
     private val mutex = Mutex()
     private val cache = object : LinkedHashMap<Key, Entry>(64, 0.75f, true) {
@@ -29,24 +29,27 @@ class SkipSegmentRepository(
     }
     private var blockedUntilMs = 0L
 
-    /** The raw parts for [key]; empty when none are known or the service cannot be asked right now. */
-    suspend fun segmentsFor(key: Key, durationMs: Long?): List<RawSkipSegment> = mutex.withLock {
+    /** The answer for [key]; [NONE] when nothing is known or the service cannot be asked right now. */
+    suspend fun answerFor(key: Key, durationMs: Long?): SkipAnswer = mutex.withLock {
         val now = clock()
         cache[key]?.let { hit ->
-            if (hit.segments.isNotEmpty() || now - hit.atMs < MISS_TTL_MS) return hit.segments
+            if (hit.answer.segments.isNotEmpty() || now - hit.atMs < MISS_TTL_MS) return hit.answer
         }
-        if (now < blockedUntilMs) return emptyList()
+        if (now < blockedUntilMs) return NONE
         when (val result = lookup(key, durationMs)) {
-            is TheIntroDbClient.Lookup.Found -> result.segments.also { cache[key] = Entry(it, now) }
-            TheIntroDbClient.Lookup.NotFound, TheIntroDbClient.Lookup.Unlisted ->
-                emptyList<RawSkipSegment>().also { cache[key] = Entry(it, now) }
-            is TheIntroDbClient.Lookup.Limited -> emptyList<RawSkipSegment>().also { blockedUntilMs = result.untilMs }
-            TheIntroDbClient.Lookup.Failed -> emptyList()
+            is TheIntroDbClient.Lookup.Found -> result.answer.also { cache[key] = Entry(it, now) }
+            TheIntroDbClient.Lookup.NotFound, TheIntroDbClient.Lookup.Unlisted -> NONE.also { cache[key] = Entry(it, now) }
+            is TheIntroDbClient.Lookup.Limited -> NONE.also { blockedUntilMs = result.untilMs }
+            TheIntroDbClient.Lookup.Failed -> NONE
         }
     }
+
+    /** The raw parts for [key] (see [answerFor]). */
+    suspend fun segmentsFor(key: Key, durationMs: Long?): List<RawSkipSegment> = answerFor(key, durationMs).segments
 
     companion object {
         const val MAX_ENTRIES = 300
         const val MISS_TTL_MS = 30 * 60_000L
+        val NONE = SkipAnswer(emptyList())
     }
 }

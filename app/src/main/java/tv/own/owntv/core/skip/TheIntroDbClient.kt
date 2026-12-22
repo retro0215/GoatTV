@@ -21,7 +21,7 @@ class TheIntroDbClient(
     private val baseUrl: String = BASE,
 ) {
     sealed interface Lookup {
-        data class Found(val segments: List<RawSkipSegment>) : Lookup
+        data class Found(val answer: SkipAnswer) : Lookup
         /** The service knows the title but has no times for this film or episode yet. */
         data object NotFound : Lookup
         /** The service does not list the title at all. */
@@ -43,6 +43,9 @@ class TheIntroDbClient(
             append(baseUrl).append("/media?tmdb_id=").append(tmdbId)
             if (season != null && episode != null) append("&season=").append(season).append("&episode=").append(episode)
             if (durationMs != null && durationMs > 0) append("&duration_ms=").append(durationMs)
+            // P2-A hardening: the reference length (group_duration_ms) and each part's support, so a copy of another
+            // cut gets no times and only well supported parts are skipped automatically.
+            append("&details=true")
         }
         try {
             val request = Request.Builder().url(url)
@@ -60,8 +63,15 @@ class TheIntroDbClient(
                         Lookup.Failed
                     }
                     else -> {
-                        val segments = SkipSegments.parse(response.body.string())
-                        if (segments.isEmpty()) Lookup.NotFound else Lookup.Found(segments)
+                        val answer = SkipSegments.parseAnswer(response.body.string())
+                        when {
+                            !describes(answer, season, episode) -> {
+                                SafeLog.w(TAG, "answer describes another title; ignored")
+                                Lookup.NotFound
+                            }
+                            answer.segments.isEmpty() -> Lookup.NotFound
+                            else -> Lookup.Found(answer)
+                        }
                     }
                 }
             }
@@ -72,6 +82,14 @@ class TheIntroDbClient(
             Lookup.Failed
         }
     }
+
+    /** The answer is for what was asked: a film for a film, and the same season and episode for an episode. */
+    private fun describes(answer: SkipAnswer, season: Int?, episode: Int?): Boolean =
+        if (season != null && episode != null) {
+            answer.type == TYPE_TV && answer.season == season && answer.episode == episode
+        } else {
+            answer.type == TYPE_MOVIE
+        }
 
     /** How long a 429 asks us to wait: the longest window the headers name, at least a minute. */
     private fun retryAfterMs(response: Response): Long {
@@ -90,5 +108,7 @@ class TheIntroDbClient(
         /** The service asks clients to name the app in the User-Agent. */
         private const val USER_AGENT = "GoatTV"
         const val MIN_BACKOFF_MS = 60_000L
+        private const val TYPE_TV = "tv"
+        private const val TYPE_MOVIE = "movie"
     }
 }

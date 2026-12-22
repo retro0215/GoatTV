@@ -45,8 +45,88 @@ class SkipSegmentsTest {
     }
 
     @Test fun `parts shorter than three seconds are dropped and ends are clamped to the file`() {
-        val raw = listOf(RawSkipSegment(SkipKind.PREVIEW, 10_000, 12_000), RawSkipSegment(SkipKind.RECAP, 0, 90_000))
-        assertEquals(listOf(SkipSegment(SkipKind.RECAP, 0, 60_000)), SkipSegments.normalize(raw, 60_000))
+        val raw = listOf(RawSkipSegment(SkipKind.PREVIEW, 10_000, 12_000), RawSkipSegment(SkipKind.PREVIEW, 2_950_000, 3_100_000))
+        assertEquals(listOf(SkipSegment(SkipKind.PREVIEW, 2_950_000, 3_000_000)), SkipSegments.normalize(raw, 3_000_000))
+    }
+
+    // --- P2-A hardening, against answer shapes read from the live v4 API on 21 Dec 2026 (details=true) ---
+
+    private val gotDetails = """
+        {"tvdb_id":121361,"type":"tv","season":1,"episode":1,"group_duration_ms":3695000,
+         "intro":[{"start_ms":445668,"end_ms":544640,"confidence":0.08753535332686721,"submission_count":28}],
+         "credits":[{"start_ms":3630366,"end_ms":null,"confidence":0.5031611136944133,"submission_count":24}]}
+    """.trimIndent()
+    private val fightClubDetails = """
+        {"tvdb_id":247,"type":"movie","group_duration_ms":8342000,
+         "intro":[{"start_ms":null,"end_ms":119000,"confidence":0.6,"submission_count":1}],
+         "credits":[{"start_ms":8146833,"end_ms":null,"confidence":0.9359999999999999,"submission_count":3}]}
+    """.trimIndent()
+
+    @Test fun `the whole answer is read - type, numbers, reference length and each part's support`() {
+        val a = SkipSegments.parseAnswer(gotDetails)
+        assertEquals("tv", a.type)
+        assertEquals(1, a.season)
+        assertEquals(1, a.episode)
+        assertEquals(3_695_000L, a.referenceDurationMs)
+        assertEquals(28, a.segments.first().submissions)
+        assertEquals(0.0875, a.segments.first().confidence!!, 0.001)
+        val film = SkipSegments.parseAnswer(fightClubDetails)
+        assertEquals("movie", film.type)
+        assertNull(film.season)
+    }
+
+    @Test fun `another cut of the same title gets no times at all`() {
+        val a = SkipSegments.parseAnswer(fightClubDetails)
+        // Extended / other cut: 9.5 million ms against the 8.342 million the times were measured on.
+        assertTrue(SkipSegments.normalize(a, 9_500_000).isEmpty())
+        // PAL speed-up (4 % shorter) is another cut too.
+        assertTrue(SkipSegments.normalize(a, 8_342_000L * 96 / 100).isEmpty())
+        // The same cut, a second or two apart, keeps them.
+        assertEquals(2, SkipSegments.normalize(a, 8_343_500).size)
+        assertTrue(SkipSegments.durationMatches(3_695_000, 3_696_273))
+        assertTrue(SkipSegments.durationMatches(600_000, 619_000))
+        assertFalse(SkipSegments.durationMatches(600_000, 621_000))
+    }
+
+    @Test fun `only well supported parts measured on this cut may be skipped automatically`() {
+        val got = SkipSegments.normalize(SkipSegments.parseAnswer(gotDetails), 3_696_273)
+        assertTrue("28 submissions", got.first { it.kind == SkipKind.INTRO }.trusted)
+        val film = SkipSegments.normalize(SkipSegments.parseAnswer(fightClubDetails), 8_342_000)
+        assertFalse("one submission at 0.6", film.first { it.kind == SkipKind.INTRO }.trusted)
+        assertTrue("3 submissions", film.first { it.kind == SkipKind.CREDITS }.trusted)
+        // No reference length in the answer: the button only.
+        val noRef = SkipSegments.parseAnswer(gotDetails.replace("\"group_duration_ms\":3695000,", ""))
+        assertNull(noRef.referenceDurationMs)
+        assertTrue(SkipSegments.normalize(noRef, 3_696_273).none { it.trusted })
+        // Longer than eight minutes: the button only, however well supported.
+        val long = SkipAnswer(listOf(RawSkipSegment(SkipKind.RECAP, 0, 9 * 60_000L, submissions = 50)), referenceDurationMs = 3_600_000)
+        assertFalse(SkipSegments.normalize(long, 3_600_000).single().trusted)
+    }
+
+    @Test fun `mistimed parts are dropped - a late intro, a giant recap, a long preview`() {
+        val d = 3_000_000L
+        val answer = SkipAnswer(
+            listOf(
+                RawSkipSegment(SkipKind.INTRO, 2_000_000, 2_060_000, submissions = 10),
+                RawSkipSegment(SkipKind.RECAP, 0, 1_000_000, submissions = 10),
+                RawSkipSegment(SkipKind.PREVIEW, 2_500_000, 2_900_000, submissions = 10),
+                RawSkipSegment(SkipKind.CREDITS, 1_000_000, null, submissions = 10),
+                RawSkipSegment(SkipKind.INTRO, 60_000, 120_000, submissions = 10),
+            ),
+            referenceDurationMs = d,
+        )
+        assertEquals(listOf(SkipSegment(SkipKind.INTRO, 60_000, 120_000, trusted = true)), SkipSegments.normalize(answer, d))
+    }
+
+    @Test fun `folding or merging an untrusted entry makes the whole part untrusted`() {
+        val answer = SkipAnswer(
+            listOf(
+                RawSkipSegment(SkipKind.INTRO, 30_000, 90_000, submissions = 10),
+                RawSkipSegment(SkipKind.INTRO, 80_000, 125_000, submissions = 1),
+            ),
+            referenceDurationMs = 3_000_000,
+        )
+        assertEquals(listOf(SkipSegment(SkipKind.INTRO, 30_000, 125_000, trusted = false)), SkipSegments.normalize(answer, 3_000_000))
     }
 
     @Test fun `overlapping entries of one kind become one part`() {

@@ -13,6 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.own.owntv.core.skip.RawSkipSegment
+import tv.own.owntv.core.skip.SkipAnswer
 import tv.own.owntv.core.skip.SkipChoices
 import tv.own.owntv.core.skip.SkipKind
 import tv.own.owntv.core.skip.SkipMode
@@ -43,12 +44,16 @@ class SkipSegmentControllerTest {
     private var answer: TheIntroDbClient.Lookup = TheIntroDbClient.Lookup.NotFound
 
     private val duration = 2_846_000L
-    private val episodeTimes = TheIntroDbClient.Lookup.Found(
-        listOf(
-            RawSkipSegment(SkipKind.INTRO, 290_000, 311_000),
-            RawSkipSegment(SkipKind.CREDITS, 2_786_000, null),
+    private fun answer(reference: Long? = 2_847_000, submissions: Int = 24) = TheIntroDbClient.Lookup.Found(
+        SkipAnswer(
+            listOf(
+                RawSkipSegment(SkipKind.INTRO, 290_000, 311_000, submissions = submissions),
+                RawSkipSegment(SkipKind.CREDITS, 2_786_000, null, submissions = submissions),
+            ),
+            type = "tv", season = 5, episode = 14, referenceDurationMs = reference,
         ),
     )
+    private val episodeTimes = answer()
 
     private fun TestScope.controller(): Pair<SkipSegmentController, CoroutineScope> {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job())
@@ -188,6 +193,60 @@ class SkipSegmentControllerTest {
         player.currentMeta.value = MediaMeta(title = "Show", contentKey = "ep-2-3", seasonNumber = 2, episodeNumber = 3)
         player.duration.value = duration
         titles.value = SkipTitle("ep", tmdbId = 1396, isEpisode = true, season = 1, episode = 1)
+        assertTrue(asked.isEmpty())
+        scope.cancel()
+    }
+
+    // --- P2-A hardening: never jump into the wrong part ---
+
+    @Test fun `another cut of the episode - no button, no automatic skip, no early move-on`() = runTest {
+        answer = answer(reference = 3_100_000)
+        choices.value = SkipChoices(intro = SkipMode.AUTO, credits = SkipMode.AUTO)
+        val (c, scope) = controller()
+        startEpisode()
+        play(289_000, 295_000)
+        assertNull(c.active.value)
+        assertNull(c.upNext.value)
+        play(2_785_000, 2_800_000)
+        assertTrue(player.seeks.isEmpty())
+        assertEquals(0, player.nexts)
+        scope.cancel()
+    }
+
+    @Test fun `a poorly supported intro in Automatic mode offers the button and never seeks by itself`() = runTest {
+        answer = answer(submissions = 1)
+        choices.value = SkipChoices(intro = SkipMode.AUTO, credits = SkipMode.AUTO)
+        val (c, scope) = controller()
+        startEpisode()
+        play(288_000, 295_000)
+        assertTrue(player.seeks.isEmpty())
+        assertEquals(SkipAction.SKIP_INTRO, c.active.value?.action)
+        // Untrusted end credits never move the episode on: the old end-of-file timing stays, with a button.
+        assertNull(c.upNext.value)
+        play(2_785_000, 2_800_000)
+        assertEquals(0, player.nexts)
+        assertEquals(SkipAction.SKIP_CREDITS, c.active.value?.action)
+        c.skip()
+        assertEquals(listOf(duration - 1_000), player.seeks)
+        scope.cancel()
+    }
+
+    @Test fun `an answer without a reference length - button only`() = runTest {
+        answer = answer(reference = null)
+        choices.value = SkipChoices(intro = SkipMode.AUTO)
+        val (c, scope) = controller()
+        startEpisode()
+        play(288_000, 295_000)
+        assertTrue(player.seeks.isEmpty())
+        assertEquals(SkipAction.SKIP_INTRO, c.active.value?.action)
+        scope.cancel()
+    }
+
+    @Test fun `season 0 or episode 0 is never looked up`() = runTest {
+        answer = episodeTimes
+        val (_, scope) = controller()
+        startEpisode(season = 0, episode = 3)
+        startEpisode(season = 2, episode = 0)
         assertTrue(asked.isEmpty())
         scope.cancel()
     }

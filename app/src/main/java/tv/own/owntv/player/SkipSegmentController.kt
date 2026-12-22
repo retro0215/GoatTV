@@ -141,15 +141,20 @@ class SkipSegmentController(
                 .first { (meta, d) -> d > 0 && matches(title, meta) }
             if (player.playingLiveOrArchive) return@launch
             val key = if (title.isEpisode) {
-                SkipSegmentRepository.Key(tmdbId, title.season ?: return@launch, title.episode ?: return@launch)
+                // Season 0 / episode 0 (specials, unknown numbers) are ordered differently by providers and TMDB: no lookup.
+                val season = title.season?.takeIf { it >= 1 } ?: return@launch
+                val episode = title.episode?.takeIf { it >= 1 } ?: return@launch
+                SkipSegmentRepository.Key(tmdbId, season, episode)
             } else {
                 SkipSegmentRepository.Key(tmdbId, null, null)
             }
             // The length of the copy actually playing: TheIntroDB matches times to cuts of different lengths.
-            val segments = SkipSegments.normalize(repository.segmentsFor(key, duration), duration)
+            val segments = SkipSegments.normalize(repository.answerFor(key, duration), duration)
             if (currentTitle.value != title || player.currentMeta.value.identity() != meta.identity()) return@launch
-            loaded.value = Loaded(segments, SkipSegments.endCredits(segments, duration), meta.identity())
+            // End credits that are not trusted never move the episode on: they offer a button instead (see [isEnd]).
+            loaded.value = Loaded(segments, SkipSegments.endCredits(segments, duration)?.takeIf { it.trusted }, meta.identity())
             SafeLog.i(TAG, "skip times s=${key.season} e=${key.episode}: ${segments.joinToString { "${it.kind} ${it.startMs / 1000}-${it.endMs / 1000}s" }.ifEmpty { "none" }}")
+            SafeLog.i(TAG, "skip times trusted for automatic: ${segments.count { it.trusted }}/${segments.size}")
             onPosition(player.position.value)
         }
     }
@@ -174,7 +179,11 @@ class SkipSegmentController(
 
         if (segment != null && segment !in seen) {
             val isEnd = segment == l.endCredits
-            val auto = !isEnd && choices.value.modeOf(segment.kind) == SkipMode.AUTO
+            // An automatic skip needs a trusted part, at most AUTO_MAX_MS long, and only ever goes forward and stays
+            // inside the file; anything else offers the button and lets the viewer decide.
+            val auto = !isEnd && choices.value.modeOf(segment.kind) == SkipMode.AUTO && segment.trusted &&
+                segment.endMs - segment.startMs <= SkipSegments.AUTO_MAX_MS &&
+                segment.endMs > positionMs && segment.endMs < player.duration.value
             if (auto && SkipPlanner.playedInto(previousMs, positionMs, segment)) {
                 seen += segment
                 skippedPart = segment
@@ -207,7 +216,7 @@ class SkipSegmentController(
         val duration = player.duration.value
         when {
             a.action == SkipAction.NEXT_EPISODE -> player.next()
-            a.segment == loaded.value?.endCredits && duration > 0 ->
+            (a.segment == loaded.value?.endCredits || a.segment.endMs >= duration - FINISH_LEAD_MS) && duration > 0 ->
                 player.seekToMs((duration - FINISH_LEAD_MS).coerceAtLeast(a.segment.startMs))
             else -> player.seekToMs(a.segment.endMs)
         }
