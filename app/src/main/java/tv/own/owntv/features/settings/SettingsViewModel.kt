@@ -665,6 +665,12 @@ class SettingsViewModel(
     // --- CH+- key paging (browse panels): master toggle + per-direction skip counts ---
     val chNavEnabled: StateFlow<Boolean> = settings.chNavEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setChNavEnabled(enabled: Boolean) { viewModelScope.launch { settings.setChNavEnabled(enabled) } }
+
+    // P2-D: remote shortcuts.
+    val remoteShortcuts: StateFlow<List<tv.own.owntv.core.remote.RemoteShortcutBinding>> =
+        settings.remoteShortcuts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.remote.RemoteShortcuts.defaults)
+    fun setRemoteShortcuts(bindings: List<tv.own.owntv.core.remote.RemoteShortcutBinding>) { viewModelScope.launch { settings.setRemoteShortcuts(bindings) } }
+    fun resetRemoteShortcuts() { viewModelScope.launch { settings.resetRemoteShortcuts() } }
     val chNavUpSkip: StateFlow<Int> = settings.chNavUpSkip.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChNavLimits.DEFAULT_SKIP)
     fun setChNavUpSkip(n: Int) { viewModelScope.launch { settings.setChNavUpSkip(n) } }
     val chNavDownSkip: StateFlow<Int> = settings.chNavDownSkip.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChNavLimits.DEFAULT_SKIP)

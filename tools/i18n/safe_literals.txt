@@ -909,6 +909,10 @@
 1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileContent.kt	profile content unavailable; failing closed
 1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileTransitions.kt	ProfileTransitions
 1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileTransitions.kt	profile change step failed
+1	log	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcutDispatcher.kt	RemoteShortcuts
+1	log	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcutDispatcher.kt	shortcut ${outcome.action} not available here
+1	preference-key	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcuts.kt	${it.keyCode}$SEPARATOR${it.press.name}$SEPARATOR${it.action.name}
+1	technical	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcuts.kt	KEYCODE_
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG $step stopped for storage; the imported guide is kept
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG channel prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG clean-up waited for the catalogue sync ms=$w total=$waited
@@ -2036,6 +2040,7 @@
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	movies
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	onboarding_imported_source_id
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	recent_searches_$profileId
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	remote_shortcuts
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	series
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	series_version_choices
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_button_show

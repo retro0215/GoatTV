@@ -467,6 +467,32 @@ fun OwnTVShell(
         onSelectSection(back)
         Unit
     }
+    // ---- P2-D: remote shortcuts. Only buttons GoatTV never handles can be assigned (RemoteShortcuts), and they act
+    // on the screens and in the fullscreen player only — never in Multiscreen or Ask AI. ----
+    val remoteShortcuts by settingsRepo.remoteShortcuts.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.remote.RemoteShortcuts.defaults)
+    androidx.compose.runtime.SideEffect {
+        val d = tv.own.owntv.core.remote.RemoteShortcutDispatcher
+        d.bindings = remoteShortcuts
+        d.playerShown = playerMode == PlayerMode.FULLSCREEN
+        d.browseScope = shortcutBrowseScope(selectedSection, askAiOpen = askAiOverlay != null)
+        d.browseHandler = { action ->
+            when (val target = shortcutSection(action)) {
+                null -> false
+                else -> when {
+                    target.isBrowse && target !in visibleSections -> false // a section this brand does not show
+                    target == selectedSection -> true
+                    target == MainSection.MULTISCREEN -> { multiscreenReturnSection = selectedSection; onSelectSection(target); true }
+                    else -> { onSelectSection(target); true }
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            tv.own.owntv.core.remote.RemoteShortcutDispatcher.browseScope = tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+            tv.own.owntv.core.remote.RemoteShortcutDispatcher.browseHandler = null
+        }
+    }
     val dockPlayer = {
         resumeVideo()
         playerMode = PlayerMode.MINI
@@ -1259,6 +1285,28 @@ fun OwnTVShell(
                     zapSource == MainSection.SERIES -> playingSeries?.let { seriesFavoriteIds.contains(it.id) } ?: false
                     else -> false
                 }
+                // P2-D: shortcuts in the fullscreen player. None while a panel, a reminder or Ask AI is over the video.
+                val shortcutPanelOpen = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || activeReminderBanner != null || askAiOverlay != null
+                val shortcutCanGuide = GuidePlayback.canOpenGuide(isTunedLive, hasChannel = previewChannel != null) && timeshiftOffset == null
+                androidx.compose.runtime.SideEffect {
+                    val d = tv.own.owntv.core.remote.RemoteShortcutDispatcher
+                    d.playerScope = shortcutPlayerScope(panelOpen = shortcutPanelOpen, tunedLive = isTunedLive)
+                    d.playerHandler = { action ->
+                        when (action) {
+                            tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_GUIDE -> shortcutCanGuide.also { if (it) openGuideFromPlayer() }
+                            tv.own.owntv.core.remote.RemoteShortcutAction.CHANNEL_LIST -> (isTunedLive && liveCanZap).also { if (it) showChannelList = true }
+                            tv.own.owntv.core.remote.RemoteShortcutAction.RECENT_CHANNELS -> isTunedLive.also { if (it) showHistoryList = true }
+                            tv.own.owntv.core.remote.RemoteShortcutAction.TOGGLE_FAVORITE -> favToggle?.let { it(); true } ?: false
+                            else -> false
+                        }
+                    }
+                }
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    onDispose {
+                        tv.own.owntv.core.remote.RemoteShortcutDispatcher.playerScope = tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+                        tv.own.owntv.core.remote.RemoteShortcutDispatcher.playerHandler = null
+                    }
+                }
                     PlayerHud(
                         player = if (liveOnExo) liveVm.previewEngine else mpvEngine, onBack = exitPlayer, onPip = dockPlayer, onAudioMode = toAudioMode,
                         inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || activeReminderBanner != null || askAiOverlay != null,
@@ -1678,6 +1726,40 @@ private fun ReminderWarningButton(
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** P2-D: the section a remote shortcut opens, or null for an action that is not a section. */
+internal fun shortcutSection(a: tv.own.owntv.core.remote.RemoteShortcutAction): MainSection? = when (a) {
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_HOME -> MainSection.HOME
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_LIVE_TV -> MainSection.LIVE_TV
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_GUIDE -> MainSection.EPG
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_MOVIES -> MainSection.MOVIES
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SERIES -> MainSection.SERIES
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SPORTS -> MainSection.SPORTS
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_FAVORITES -> MainSection.FAVORITES
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SEARCH -> MainSection.SEARCH
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_DOWNLOADS -> MainSection.DOWNLOADS
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_MULTISCREEN -> MainSection.MULTISCREEN
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SETTINGS -> MainSection.SETTINGS
+    tv.own.owntv.core.remote.RemoteShortcutAction.CHANNEL_LIST,
+    tv.own.owntv.core.remote.RemoteShortcutAction.RECENT_CHANNELS,
+    tv.own.owntv.core.remote.RemoteShortcutAction.TOGGLE_FAVORITE -> null
+}
+
+/**
+ * P2-D: where shortcuts may act outside the fullscreen player. Multiscreen keeps its tile controls and Ask AI its own
+ * keys, so both are NONE.
+ */
+internal fun shortcutBrowseScope(section: MainSection, askAiOpen: Boolean): tv.own.owntv.core.remote.RemoteShortcutScope = when {
+    askAiOpen || section == MainSection.ASK_AI || section == MainSection.MULTISCREEN -> tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+    else -> tv.own.owntv.core.remote.RemoteShortcutScope.BROWSE
+}
+
+/** P2-D: where shortcuts may act in the fullscreen player: nowhere while a panel is over the video. */
+internal fun shortcutPlayerScope(panelOpen: Boolean, tunedLive: Boolean): tv.own.owntv.core.remote.RemoteShortcutScope = when {
+    panelOpen -> tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+    tunedLive -> tv.own.owntv.core.remote.RemoteShortcutScope.PLAYER_LIVE
+    else -> tv.own.owntv.core.remote.RemoteShortcutScope.PLAYER_VOD
 }
 
 /** The app section for an Ask AI "open" action (Ask AI 2.0 contract §5.1). */

@@ -688,6 +688,8 @@ class MainActivity : ComponentActivity() {
                     isPress = event.action == android.view.KeyEvent.ACTION_DOWN,
                     isRelease = event.action == android.view.KeyEvent.ACTION_UP,
                 )
+                // P2-D: the customer's remote shortcuts (none by default; only buttons GoatTV never handles).
+                if (tv.own.owntv.core.remote.RemoteShortcutDispatcher.dispatch(event)) return true
                 return original.dispatchKeyEvent(event)
             }
             override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>?, menu: android.view.Menu?, deviceId: Int) =

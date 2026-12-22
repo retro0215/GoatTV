@@ -124,7 +124,7 @@ import java.util.Locale
 
 private enum class TileTone { PRIMARY, SECONDARY, TERTIARY }
 
-private enum class SettingsTab { ROOT, LANGUAGE, SOURCES, EPG, PROFILES, BACKUP, VIDEO, MINI_PLAYER, CUSTOMIZE, HOME, NETWORK, DNS, METADATA, OPEN_SUBTITLES, WEATHER, NAV_MENU, CH_NAV, PANEL_WIDTH, DIAGNOSTICS, TUTORIALS, REMINDERS }
+private enum class SettingsTab { ROOT, LANGUAGE, SOURCES, EPG, PROFILES, BACKUP, VIDEO, MINI_PLAYER, CUSTOMIZE, HOME, NETWORK, DNS, METADATA, OPEN_SUBTITLES, WEATHER, NAV_MENU, CH_NAV, REMOTE_SHORTCUTS, PANEL_WIDTH, DIAGNOSTICS, TUTORIALS, REMINDERS }
 
 @Composable
 private fun surroundModeLabel(mode: SurroundMode): String = stringResource(
@@ -319,6 +319,7 @@ fun SettingsScreen(
     val startupChannelResults by settingsVm.startupChannelResults.collectAsStateWithLifecycle()
     val navMenuMode by settingsVm.navMenuMode.collectAsStateWithLifecycle()
     val chNavEnabled by settingsVm.chNavEnabled.collectAsStateWithLifecycle()
+    val remoteShortcutCount = settingsVm.remoteShortcuts.collectAsStateWithLifecycle().value.size
     val rememberLastLive by settingsVm.rememberLastLive.collectAsStateWithLifecycle()
     val rememberLastMovies by settingsVm.rememberLastMovies.collectAsStateWithLifecycle()
     val rememberLastSeries by settingsVm.rememberLastSeries.collectAsStateWithLifecycle()
@@ -386,6 +387,7 @@ fun SettingsScreen(
         SettingsTab.WEATHER to FocusRequester(),
         SettingsTab.NAV_MENU to FocusRequester(),
         SettingsTab.CH_NAV to FocusRequester(),
+        SettingsTab.REMOTE_SHORTCUTS to FocusRequester(),
         SettingsTab.PANEL_WIDTH to FocusRequester(),
         SettingsTab.DIAGNOSTICS to FocusRequester(),
         SettingsTab.TUTORIALS to FocusRequester(),
@@ -425,6 +427,7 @@ fun SettingsScreen(
         SettingsTab.WEATHER -> { tv.own.owntv.features.settings.WeatherSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.NAV_MENU -> { tv.own.owntv.features.settings.NavMenuSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.CH_NAV -> { tv.own.owntv.features.settings.ChNavSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
+        SettingsTab.REMOTE_SHORTCUTS -> { tv.own.owntv.features.settings.RemoteShortcutsSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.PANEL_WIDTH -> { tv.own.owntv.features.settings.PanelWidthSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.DIAGNOSTICS -> { tv.own.owntv.features.settings.DiagnosticCenterScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.TUTORIALS -> { tv.own.owntv.features.tutorials.VideoTutorialsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
@@ -573,6 +576,14 @@ fun SettingsScreen(
             chipTone = if (chNavEnabled) TileTone.PRIMARY else TileTone.SECONDARY,
             onClick = { open(SettingsTab.CH_NAV) }, showChevron = true,
             modifier = Modifier.focusRequester(rowFocus.getValue(SettingsTab.CH_NAV)),
+        )
+        SettingsRow(
+            tone = TileTone.PRIMARY, icon = OwnTVIcon.MENU,
+            title = stringResource(R.string.settings_remote_shortcuts), desc = stringResource(R.string.settings_remote_shortcuts_description),
+            chip = remoteShortcutsChip(remoteShortcutCount),
+            chipTone = if (remoteShortcutCount > 0) TileTone.PRIMARY else TileTone.SECONDARY,
+            onClick = { open(SettingsTab.REMOTE_SHORTCUTS) }, showChevron = true,
+            modifier = Modifier.focusRequester(rowFocus.getValue(SettingsTab.REMOTE_SHORTCUTS)),
         )
         SettingsRow(
             tone = TileTone.PRIMARY, icon = OwnTVIcon.ZOOM,
@@ -925,6 +936,8 @@ fun SettingsScreen(
                     chip = navModeLabel(navMenuMode), chipTone = if (navMenuMode == tv.own.owntv.features.settings.data.SettingsRepository.NavMenuMode.DYNAMIC) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.NAV_MENU) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_ch_paging), stringResource(R.string.settings_search_keywords_ch), OwnTVIcon.PLAYLIST, TileTone.PRIMARY,
                     chip = if (chNavEnabled) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (chNavEnabled) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.CH_NAV) },
+                SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_remote_shortcuts), stringResource(R.string.settings_search_keywords_remote), OwnTVIcon.MENU, TileTone.PRIMARY,
+                    chip = remoteShortcutsChip(remoteShortcutCount), chipTone = if (remoteShortcutCount > 0) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.REMOTE_SHORTCUTS) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_panel_width), stringResource(R.string.settings_search_keywords_panel_width), OwnTVIcon.ZOOM, TileTone.PRIMARY,
                     chip = if (panelWidthCustom) stringResource(R.string.settings_live_latency_custom) else stringResource(R.string.settings_subtitle_default), chipTone = if (panelWidthCustom) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.PANEL_WIDTH) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_browsing_lists), stringResource(R.string.settings_search_keywords_browsing), OwnTVIcon.PLAYLIST, TileTone.PRIMARY) { savedScroll = scrollState.value; dialogReturn = browsingRowFocus; showBrowsing = true },
@@ -3278,3 +3291,9 @@ private fun TileTone.colors(): Pair<Color, Color> {
         TileTone.TERTIARY -> c.tertiaryContainer to c.onTertiaryContainer
     }
 }
+
+/** P2-D: the Remote shortcuts row's chip: "None", or how many are set. */
+@Composable
+private fun remoteShortcutsChip(count: Int): String =
+    if (count == 0) stringResource(R.string.settings_remote_shortcuts_none)
+    else stringResource(R.string.settings_remote_shortcuts_count, count)

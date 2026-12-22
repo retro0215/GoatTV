@@ -322,6 +322,8 @@ class SettingsRepository(
         // user has hidden (STATIC mode only — DYNAMIC ignores it).
         val NAV_MENU_MODE = stringPreferencesKey("nav_menu_mode")
         val NAV_MENU_HIDDEN = stringSetPreferencesKey("nav_menu_hidden")
+        /** P2-D: the customer's remote shortcuts ([tv.own.owntv.core.remote.RemoteShortcuts.encode]); absent = defaults. */
+        val REMOTE_SHORTCUTS = stringSetPreferencesKey("remote_shortcuts")
         // CH+- key paging for browse panels (Live/Movies/Series: category rail + item list/grid).
         // Master toggle + a per-direction skip count (CH+ toward first, CH− toward last). Counts are
         // clamped to [1, CH_NAV_HARD_MAX] on write; the UI warns above CH_NAV_WARN_THRESHOLD.
@@ -872,6 +874,24 @@ class SettingsRepository(
         context.dataStore.edit { prefs ->
             if (hidden.isEmpty()) prefs.remove(Keys.NAV_MENU_HIDDEN) else prefs[Keys.NAV_MENU_HIDDEN] = hidden
         }
+    }
+
+    // --- Remote shortcuts (P2-D) ---
+
+    /** The customer's remote shortcuts; invalid or conflicting stored entries are dropped on the way in. */
+    val remoteShortcuts: Flow<List<tv.own.owntv.core.remote.RemoteShortcutBinding>> =
+        prefsFlow { tv.own.owntv.core.remote.RemoteShortcuts.decode(it[Keys.REMOTE_SHORTCUTS]) }
+
+    suspend fun setRemoteShortcuts(bindings: List<tv.own.owntv.core.remote.RemoteShortcutBinding>) {
+        context.dataStore.edit { prefs ->
+            if (bindings.isEmpty()) prefs.remove(Keys.REMOTE_SHORTCUTS)
+            else prefs[Keys.REMOTE_SHORTCUTS] = tv.own.owntv.core.remote.RemoteShortcuts.encode(bindings)
+        }
+    }
+
+    /** "Restore default shortcuts": back to the factory setting (none). */
+    suspend fun resetRemoteShortcuts() {
+        context.dataStore.edit { it.remove(Keys.REMOTE_SHORTCUTS) }
     }
 
     // --- List sorting (per browse section) ---
@@ -2056,6 +2076,8 @@ class SettingsRepository(
     private val backupStringSetKeys = listOf(
         // The STATIC-mode hidden set rides with backup so a reinstall keeps the user's hidden icons.
         Keys.NAV_MENU_HIDDEN,
+        // P2-D: remote shortcuts; decode() drops anything a restore brings that is not a valid assignment here.
+        Keys.REMOTE_SHORTCUTS,
     )
     private val backupIntKeys = listOf(Keys.FOCUS_HIGHLIGHT_WIDTH, Keys.DEFAULT_VOLUME, Keys.SEEK_STEP_SEC, Keys.LIVE_REWIND_STEP_SEC, Keys.UI_ZOOM_PCT, Keys.FONT_SIZE_PCT, Keys.AUDIO_DELAY_MS, Keys.CATCHUP_OFFSET_MIN, Keys.EPG_OFFSET_MIN, Keys.PROXY_PORT, Keys.DNS_PORT, Keys.CH_NAV_UP_SKIP, Keys.CH_NAV_DOWN_SKIP, Keys.MINI_PLAYER_SIZE_PCT, Keys.LIVE_LATENCY_CUSTOM_SECS, Keys.LIVE_PREROLL_SECS, Keys.GLASS_SCOPE, Keys.GLASS_ALPHA, Keys.GLASS_BLUR, Keys.GLASS_HIGHLIGHT, Keys.SUB_BG_OPACITY,
         Keys.PANEL_W_LIVE_CAT, Keys.PANEL_W_LIVE_LIST, Keys.PANEL_W_LIVE_PREVIEW,
