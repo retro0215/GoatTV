@@ -444,10 +444,12 @@
 3	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM channels WHERE sourceId IN (:sourceIds) AND catchup = 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM favorites f INNER JOIN channels x ON x.id = f.itemId
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM watch_history h INNER JOIN channels x ON x.id = h.itemId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT LOWER(TRIM(epgChannelId)) AS epgId, MAX(catchupDays) AS days FROM channels
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id FROM channels WHERE id IN (:ids) AND catchup = 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id, sourceId, remoteId, name, categoryId FROM channels WHERE sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId, id, contentHash, sortOrder FROM channels WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	UPDATE channels SET sortOrder = :sortOrder WHERE id = :id
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE catchup = 1 AND epgChannelId IS NOT NULL AND epgChannelId != '' GROUP BY LOWER(TRIM(epgChannelId))
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE f.profileId = :profileId AND f.mediaType = 'LIVE' AND x.sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE h.profileId = :profileId AND h.mediaType = 'LIVE' AND x.sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CustomCategoryDao.kt	AND (COALESCE(c.categoryId, mv.categoryId, s.categoryId) IS NULL
@@ -918,11 +920,14 @@
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep skipped sourceId=$storeId channels before=$channelsBefore now=${channelsWithProgrammes.size}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep sourceId=$sourceId removed=${result.removed} batches=${result.batches} complete=${result.complete}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync stopped: storage (written=$writtenCount accepted=$processedCount)
-31	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+33	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read catch-up channels — keeping the full guide past
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read custom EPG matches
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount incomplete=${incomplete != null}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channel prune
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	expiry prune
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	outsidePast=$outsidePast feedCopies=${feedDedupe.dropped} repeats=$inFeedRepeats
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stale sweep
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	untracked=${tracker.overflowed} ms=${result.ms}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder relink failed sourceId=${source.id}

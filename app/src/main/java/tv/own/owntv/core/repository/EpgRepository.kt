@@ -187,18 +187,40 @@ class EpgRepository(
         } catch (e: Exception) {
             SafeLog.w("EpgRepository", "Unable to read channel EPG ids — using unfiltered guide sync", e)
         }
-        try {
-            val pid = settings.activeProfileId.first()
-            if (pid >= 0) {
-                customize.observe(pid, MediaType.LIVE).first().epgMatches.values
-                    .forEach { ids.add(it.trim().lowercase()) }
-            }
+        ids.addAll(customEpgMatchIds() ?: return null.also {
+            SafeLog.w("EpgRepository", "Unable to read custom EPG matches — using unfiltered guide sync")
+        })
+        return ids.ifEmpty { null }
+    }
+
+    /** Guide ids the active profile matched by hand; null when they cannot be read. */
+    private suspend fun customEpgMatchIds(): Set<String>? = try {
+        val pid = settings.activeProfileId.first()
+        if (pid < 0) emptySet() else customize.observe(pid, MediaType.LIVE).first().epgMatches.values.mapTo(HashSet()) { it.trim().lowercase() }
+    } catch (c: CancellationException) {
+        throw c
+    } catch (e: Exception) {
+        SafeLog.w("EpgRepository", "Unable to read custom EPG matches", e)
+        null
+    }
+
+    /**
+     * P2-C: how far back this import keeps each channel's programmes ([tv.own.owntv.core.epg.GuidePastWindow]). Anything
+     * it cannot read keeps the full window, so a failed read never loses catch-up programmes.
+     */
+    private suspend fun guidePastWindow(now: Long, needed: Set<String>?): tv.own.owntv.core.epg.GuidePastWindow {
+        val full = tv.own.owntv.core.epg.GuidePastWindow(now, emptyMap(), emptySet(), unfiltered = true)
+        if (needed == null) return full
+        val archive = try {
+            channelDao.catchupEpgIds().associate { it.epgId to it.days }
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            SafeLog.w("EpgRepository", "Unable to read custom EPG matches — using unfiltered guide sync", e)
+            SafeLog.w("EpgRepository", "Unable to read catch-up channels — keeping the full guide past", e)
+            return full
         }
-        return ids.ifEmpty { null }
+        val custom = customEpgMatchIds() ?: return full
+        return tv.own.owntv.core.epg.GuidePastWindow(now, archive, custom, unfiltered = false)
     }
     /** The guide URL for a source, or null if it has no EPG feed. A manual EPG URL always wins. */
     fun guideUrl(source: SourceEntity): String? = when (source.type) {
@@ -295,6 +317,11 @@ class EpgRepository(
         val channelsBefore = if (sourceEmpty) 0 else epgDao.channelsInWindow(storeId, from, to)
         val needed = neededEpgIds()
         SafeLog.d("EpgRepository", "EPG channel filter sourceId=$storeId ids=${needed?.size ?: 0} active=${needed != null}")
+        // P2-C: past only where retention keeps it, and a feed's second copy of a programme dropped while reading.
+        val past = guidePastWindow(now, needed)
+        val feedDedupe = tv.own.owntv.core.epg.FeedDedupe()
+        var outsidePast = 0
+        var inFeedRepeats = 0
         val chunkSize = if (freshSource) BulkInsertHelper.CHUNK_FRESH else BulkInsertHelper.CHUNK
         val channels = LinkedHashMap<String, EpgChannelEntity>()
         val channelsWithProgrammes = HashSet<String>()
@@ -362,6 +389,11 @@ class EpgRepository(
                             onProgramme = { channelId, startMs, stopMs, title, desc ->
                                 val key = channelId.trim().lowercase()
                                 if (stopMs > from && startMs < to && (needed == null || key in needed)) {
+                                  if (stopMs <= past.from(key)) {
+                                    outsidePast++
+                                  } else if (!feedDedupe.accept(key, startMs, stopMs, title)) {
+                                    // dropped: counted by feedDedupe
+                                  } else {
                                     channelsWithProgrammes.add(key)
                                     val programme = EpgProgrammeEntity(
                                         sourceId = storeId,
@@ -382,6 +414,8 @@ class EpgRepository(
                                             updated++
                                         }
                                         ProgrammeDecision.Unchanged -> skipped++
+                                        // P2-C: a second programme at a start this run already took: the first wins.
+                                        ProgrammeDecision.Repeat -> inFeedRepeats++
                                         // Over the memory cap (or duplicate-in-feed fallback): write through —
                                         // the unique (sourceId, epgChannelId, startMs) index + REPLACE dedupe.
                                         ProgrammeDecision.WriteThrough -> {
@@ -399,6 +433,7 @@ class EpgRepository(
                                     } else if (processedCount == 1 || processedCount % PROGRESS_PROGRAMME_STEP == 0) {
                                         onProgress(channelsWithProgrammes.size, processedCount)
                                     }
+                                  }
                                 }
                             },
                             channelFilter = needed,
@@ -492,6 +527,7 @@ class EpgRepository(
         SafeLog.i(
             "EpgRepository",
             "EPG incremental sync sourceId=$storeId inserted=$inserted updated=$updated skipped=$skipped removedProgrammes=$removedProgrammes removedChannels=$removedChannels " +
+                "outsidePast=$outsidePast feedCopies=${feedDedupe.dropped} repeats=$inFeedRepeats " +
                 "accepted=$processedCount written=$writtenCount incomplete=${incomplete != null} " +
                 "ms=${SystemClock.elapsedRealtime() - startedAt}",
         )
@@ -847,10 +883,12 @@ class EpgRepository(
 }
 
 /** Decision for one parsed programme, from [ProgrammeHashTracker.observe]. */
-private sealed interface ProgrammeDecision {
+internal sealed interface ProgrammeDecision {
     data object New : ProgrammeDecision
     data class Changed(val id: Long) : ProgrammeDecision
     data object Unchanged : ProgrammeDecision
+    /** P2-C: the feed already gave a programme at this channel and start in this run; the first one wins. */
+    data object Repeat : ProgrammeDecision
     data object WriteThrough : ProgrammeDecision
 }
 
@@ -866,14 +904,17 @@ private sealed interface ProgrammeDecision {
  * write-through, and the stale sweep compares it after the import. For a fresh source nothing is loaded and nothing
  * is stale; the maps only dedupe repeats inside the feed itself.
  */
-private class ProgrammeHashTracker(
+internal class ProgrammeHashTracker(
     private val dao: tv.own.owntv.core.database.dao.EpgDao,
     private val sourceId: Long,
     private val freshSource: Boolean,
     private val maxEntries: Int,
 ) {
     /** startMs -> (rowId, contentHash); rowId 0 = a row inserted during this run. */
-    private class Open(val map: MutableMap<Long, Pair<Long, Int>>, val seen: SortedLongSet)
+    private class Open(val map: MutableMap<Long, Pair<Long, Int>>, val seen: SortedLongSet) {
+        /** P2-C: start times decided in this run (the open channel only), so a repeat cannot flip the row. */
+        val decided = HashSet<Long>()
+    }
 
     private var current: String? = null
     private var currentOpen: Open? = null
@@ -895,6 +936,9 @@ private class ProgrammeHashTracker(
         val open = (if (channel == current) currentOpen else revisited[channel])
             ?: open(channel)
             ?: return writeThrough(channel, startMs)
+        // P2-C (upstream 5a1ff5fc): feeds list "X" and "Live: X" at one start. Last-wins made the row flip between them
+        // and both were rewritten every sync; the first one the feed lists now wins and the rest are dropped.
+        if (!open.decided.add(startMs)) return ProgrammeDecision.Repeat
         open.seen.add(startMs)
         val map = open.map
         val existing = map[startMs]
@@ -934,6 +978,8 @@ private class ProgrammeHashTracker(
         }
         entries += loaded.size
         val o = Open(loaded, returning ?: SortedLongSet())
+        // P2-C: starts the feed already gave this channel on its earlier visit were decided then.
+        returning?.forEach { o.decided.add(it) }
         if (returning != null) {
             revisited[channel] = o
         } else {
@@ -989,6 +1035,10 @@ internal class SortedLongSet {
         if (size == values.size) values = values.copyOf(size * 2)
         if (size > 0 && values[size - 1] > v) sorted = false
         values[size++] = v
+    }
+
+    fun forEach(action: (Long) -> Unit) {
+        for (i in 0 until size) action(values[i])
     }
 
     fun contains(v: Long): Boolean {
