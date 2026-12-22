@@ -1077,7 +1077,11 @@
     <string name="settings_remote_shortcuts">Raccourcis de la télécommande</string>
     <string name="settings_remote_shortcuts_description">Donnez votre propre fonction aux boutons supplémentaires de la télécommande (Guide, Info, boutons de couleur…).</string>
     <string name="settings_remote_shortcuts_none">Aucun</string>
-    <string name="settings_remote_shortcuts_count">%1$d définis</string>
+    <plurals name="settings_remote_shortcuts_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> défini</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> définis</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> définis</item>
+    </plurals>
     <string name="settings_remote_shortcuts_add">Ajouter un raccourci</string>
     <string name="settings_remote_shortcuts_add_description">Appuyez sur un bouton de la télécommande, puis choisissez ce qu\'il fait.</string>
     <string name="settings_remote_shortcuts_reset">Rétablir les raccourcis par défaut</string>

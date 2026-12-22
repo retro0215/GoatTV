@@ -3296,4 +3296,4 @@ private fun TileTone.colors(): Pair<Color, Color> {
 @Composable
 private fun remoteShortcutsChip(count: Int): String =
     if (count == 0) stringResource(R.string.settings_remote_shortcuts_none)
-    else stringResource(R.string.settings_remote_shortcuts_count, count)
+    else pluralStringResource(R.plurals.settings_remote_shortcuts_count, count, count)

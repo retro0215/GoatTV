@@ -2158,7 +2158,10 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_remote_shortcuts">Remote shortcuts</string>
     <string name="settings_remote_shortcuts_description">Give the extra buttons on your remote (Guide, Info, colored buttons…) a job of your own.</string>
     <string name="settings_remote_shortcuts_none">None</string>
-    <string name="settings_remote_shortcuts_count">%1$d set</string>
+    <plurals name="settings_remote_shortcuts_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> set</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> set</item>
+    </plurals>
     <string name="settings_remote_shortcuts_add">Add a shortcut</string>
     <string name="settings_remote_shortcuts_add_description">Press a button on the remote, then choose what it does.</string>
     <string name="settings_remote_shortcuts_reset">Restore default shortcuts</string>

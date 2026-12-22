@@ -1077,7 +1077,11 @@
     <string name="settings_remote_shortcuts">Atajos del mando</string>
     <string name="settings_remote_shortcuts_description">Asigna una función propia a los botones extra del mando (Guía, Info, botones de colores…).</string>
     <string name="settings_remote_shortcuts_none">Ninguno</string>
-    <string name="settings_remote_shortcuts_count">%1$d asignados</string>
+    <plurals name="settings_remote_shortcuts_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> asignado</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> asignados</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> asignados</item>
+    </plurals>
     <string name="settings_remote_shortcuts_add">Añadir un atajo</string>
     <string name="settings_remote_shortcuts_add_description">Pulsa un botón del mando y elige qué hace.</string>
     <string name="settings_remote_shortcuts_reset">Restablecer atajos predeterminados</string>
