@@ -2139,4 +2139,18 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_reset_series_audio_description">Choosing an audio track in a series remembers its language for that series, on this profile and playlist. Reset to make every series follow your preferred audio language again.</string>
     <string name="settings_reset_series_audio_confirm">Forget remembered series audio?</string>
     <string name="settings_reset_series_audio_confirm_description">Every series on every profile goes back to your preferred audio language. The preferred audio language setting itself does not change.</string>
+    <string name="settings_skip_intro">Skip intros</string>
+    <string name="settings_skip_recap">Skip recaps</string>
+    <string name="settings_skip_credits">Skip credits</string>
+    <string name="settings_skip_preview">Skip previews</string>
+    <string name="settings_skip_description">Times from TheIntroDB, a community database (theintrodb.org). Films and series matched with TMDB only; the title, season, episode and length are sent from this TV.</string>
+    <string name="settings_skip_credits_description">At the end credits: a skip button, or the next episode starts by itself when Autoplay next is on.</string>
+    <string name="settings_skip_mode_off">Off</string>
+    <string name="settings_skip_mode_button">Button</string>
+    <string name="settings_skip_mode_auto">Automatic</string>
+    <string name="settings_skip_button_show">Skip button shows</string>
+    <string name="settings_skip_button_show_description">How long the skip button stays on screen. Press OK while it shows to skip.</string>
+    <string name="settings_skip_show_10">10 s</string>
+    <string name="settings_skip_show_30">30 s</string>
+    <string name="settings_skip_show_whole">Whole part</string>
 </resources>

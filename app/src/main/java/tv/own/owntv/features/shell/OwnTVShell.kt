@@ -247,6 +247,8 @@ fun OwnTVShell(
         false
     }
     var askAiOverlay by remember { mutableStateOf<tv.own.owntv.features.askai.AskAiOverlayStart?>(null) }
+    // P2-A Skip intros and credits: GoatTV Test only (THEINTRODB_SKIP); other builds never create it, so never ask.
+    val skipController = if (tv.own.owntv.BuildConfig.THEINTRODB_SKIP) koinInject<tv.own.owntv.player.SkipSegmentController>() else null
     val favoritesVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.favorites.FavoritesViewModel>()
     val liveVm = org.koin.androidx.compose.koinViewModel<LiveViewModel>()
     val epgVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.epg.EpgViewModel>()
@@ -1293,6 +1295,7 @@ fun OwnTVShell(
                         onRetryTune = if (isTunedLive) liveVm::retryTune else null,
                         onAskAi = if (askAiPlayerVm != null) { { askAiOverlay = tv.own.owntv.features.askai.AskAiOverlayStart.LISTEN } } else null,
                         askAiHoldOk = askAiHoldOk,
+                        skip = if (isTunedLive) null else skipController,
                         modifier = Modifier.fillMaxSize(),
                     )
 

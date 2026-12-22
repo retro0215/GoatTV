@@ -110,6 +110,16 @@
       "value": true,
       "summary": "Persistent device score cache: the last scores show at once after an app restart, then refresh in the background. Bounded (512 KB, 36 h), not backed up, deleted when the grant is withheld or ESPN refuses.",
       "approval": "Owner 14 Dec 2026: enabled for all four brands in 4.6.5."
+    },
+    {
+      "flag": "THEINTRODB_SKIP",
+      "status": "shared",
+      "value": false,
+      "buildTypes": {
+        "tutorialTest": true
+      },
+      "summary": "Skip intros and credits (P2-A): intro, recap, credits and preview times from TheIntroDB, asked from the device and kept in memory only, with Off / Button / Automatic per part in Playback settings. Off in every customer build of all four brands; on only in the isolated GoatTV Test build type.",
+      "approval": "Owner 21 Dec 2026: Phase 2 development on integration/owntv-523-phase2. Customer builds stay off until TheIntroDB's terms for a commercial app are reviewed (LICENSING-REVIEW)."
     }
   ],
   "infrastructure": {

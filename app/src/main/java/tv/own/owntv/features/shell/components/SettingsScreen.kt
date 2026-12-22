@@ -287,6 +287,7 @@ fun SettingsScreen(
     val autoFrameRate by settingsVm.autoFrameRate.collectAsStateWithLifecycle()
     val surroundMode by settingsVm.surroundMode.collectAsStateWithLifecycle()
     val autoPlayNext by settingsVm.autoPlayNext.collectAsStateWithLifecycle()
+    val skipChoices by settingsVm.skipChoices.collectAsStateWithLifecycle()
     val updateCheckOnStart by settingsVm.updateCheckOnStart.collectAsStateWithLifecycle()
     val channelNumbers by settingsVm.directTune.collectAsStateWithLifecycle()
     val catchupTz by settingsVm.catchupTimezone.collectAsStateWithLifecycle()
@@ -773,6 +774,41 @@ fun SettingsScreen(
             chipTone = if (autoPlayNext) TileTone.PRIMARY else TileTone.SECONDARY,
             onClick = { settingsVm.setAutoPlayNext(!autoPlayNext) },
         )
+        // P2-A Skip intros and credits (TheIntroDB): GoatTV Test only until the service's terms are reviewed.
+        if (tv.own.owntv.BuildConfig.THEINTRODB_SKIP) {
+            @Composable fun modeChip(mode: tv.own.owntv.core.skip.SkipMode) = when (mode) {
+                tv.own.owntv.core.skip.SkipMode.OFF -> stringResource(R.string.settings_skip_mode_off)
+                tv.own.owntv.core.skip.SkipMode.BUTTON -> stringResource(R.string.settings_skip_mode_button)
+                tv.own.owntv.core.skip.SkipMode.AUTO -> stringResource(R.string.settings_skip_mode_auto)
+            }
+            for ((kind, title, desc) in listOf(
+                Triple(tv.own.owntv.core.skip.SkipKind.INTRO, R.string.settings_skip_intro, R.string.settings_skip_description),
+                Triple(tv.own.owntv.core.skip.SkipKind.RECAP, R.string.settings_skip_recap, R.string.settings_skip_description),
+                Triple(tv.own.owntv.core.skip.SkipKind.CREDITS, R.string.settings_skip_credits, R.string.settings_skip_credits_description),
+                Triple(tv.own.owntv.core.skip.SkipKind.PREVIEW, R.string.settings_skip_preview, R.string.settings_skip_description),
+            )) {
+                val mode = skipChoices.modeOf(kind)
+                SettingsRow(
+                    tone = TileTone.SECONDARY, icon = OwnTVIcon.SKIP_NEXT,
+                    title = stringResource(title), desc = stringResource(desc),
+                    chip = modeChip(mode),
+                    chipTone = if (mode == tv.own.owntv.core.skip.SkipMode.OFF) TileTone.SECONDARY else TileTone.PRIMARY,
+                    onClick = { settingsVm.cycleSkipMode(kind) },
+                )
+            }
+            SettingsRow(
+                tone = TileTone.SECONDARY, icon = OwnTVIcon.SKIP_NEXT,
+                title = stringResource(R.string.settings_skip_button_show),
+                desc = stringResource(R.string.settings_skip_button_show_description),
+                chip = when (skipChoices.buttonShow) {
+                    tv.own.owntv.core.skip.SkipButtonShow.START -> stringResource(R.string.settings_skip_show_10)
+                    tv.own.owntv.core.skip.SkipButtonShow.START_30 -> stringResource(R.string.settings_skip_show_30)
+                    tv.own.owntv.core.skip.SkipButtonShow.WHOLE -> stringResource(R.string.settings_skip_show_whole)
+                },
+                chipTone = TileTone.PRIMARY,
+                onClick = { settingsVm.cycleSkipButtonShow() },
+            )
+        }
         SettingsRow(
             tone = TileTone.TERTIARY, icon = OwnTVIcon.VIDEO,
             title = stringResource(R.string.settings_video_player), desc = stringResource(R.string.settings_video_player_description),

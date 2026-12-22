@@ -1286,6 +1286,18 @@ class OwnTVPlayer(
     /** HUD "Cancel" on the next-episode countdown: skip the automatic advance for the current item. */
     fun cancelAutoNext() { autoNextCancelled = true }
 
+    /** P2-A: the skip controller's view of this player (getters, so nothing is read before it is initialised). */
+    val skipPlayback: SkipPlayback = object : SkipPlayback {
+        override val position: StateFlow<Long> get() = this@OwnTVPlayer.position
+        override val duration: StateFlow<Long> get() = this@OwnTVPlayer.duration
+        override val currentMeta: StateFlow<MediaMeta> get() = this@OwnTVPlayer.currentMeta
+        override val nav: StateFlow<NavState> get() = this@OwnTVPlayer.nav
+        override val playingLiveOrArchive: Boolean get() = isLiveContent || archiveThisItem
+        override val autoNextIsCancelled: Boolean get() = autoNextCancelled
+        override fun seekToMs(targetMs: Long) { if (!isLiveContent) seekBy(targetMs - _position.value) }
+        override fun next() = this@OwnTVPlayer.next()
+    }
+
     // Emitted when the LAST item of an episode queue finishes naturally and auto-play is on, so the
     // series ViewModel can continue into the next season (it has the full series; the player only has
     // the current season's queue). Within-season advance is handled by the player itself.

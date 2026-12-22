@@ -928,6 +928,30 @@
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder relink failed sourceId=${source.id}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder relink sourceId=${source.id} ${it.values.groupingBy { o -> o }.eachCount()}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder snapshot failed sourceId=${source.id}
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	credits
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	end_ms
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	intro
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	preview
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	recap
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	start_ms
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	&duration_ms=
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	&episode=
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	&season=
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	/media?tmdb_id=
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	Accept
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	GoatTV
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	Retry-After
+1	log	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	TheIntroDB
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	User-Agent
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	X-RateLimit-Reset
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	X-UsageLimit-Reset
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	X-UsageLimit-SpecificMedia-Reset
+1	mime	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	application/json
+1	json	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	code
+1	url	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	https://api.theintrodb.org/v4
+1	log	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	lookup answered HTTP ${response.code}
+1	log	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	lookup failed: ${e.javaClass.simpleName}
+1	json	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	media_not_found
 1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	DELETE FROM provider_metadata_cache WHERE sourceId NOT IN (SELECT id FROM sources)
 1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	DELETE FROM provider_metadata_cache WHERE updatedAt < :cutoff
 1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	SELECT * FROM reminders WHERE profileId NOT IN (SELECT id FROM profiles)
@@ -1994,6 +2018,11 @@
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	recent_searches_$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	series
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	series_version_choices
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_button_show
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_credits
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_intro
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_preview
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_recap
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	watch_next_removed_series
 1	assertion	app/src/main/java/tv/own/owntv/features/setup/SetupViewModel.kt	profile creation not allowed here
 1	technical	app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt	askai-player
@@ -3566,6 +3595,10 @@
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	certificate verification failed
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	mbedtls_ssl_get_verify_result
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	not correctly signed by the trusted ca
+10	empty	app/src/main/java/tv/own/owntv/player/PlayerHud.kt	\0
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	${it.kind} ${it.startMs / 1000}-${it.endMs / 1000}s
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	GoatTV-Skip
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	none
 1	empty	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\\s+
 2	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	aac

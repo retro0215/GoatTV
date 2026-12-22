@@ -232,6 +232,12 @@ class SettingsRepository(
         val SURROUND_SOUND = booleanPreferencesKey("surround_sound")
         val SURROUND_MODE = stringPreferencesKey("surround_mode")
         val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next")
+        // P2-A Skip intros and credits (TheIntroDB): one SkipMode name per part, and how long the button shows.
+        val SKIP_INTRO = stringPreferencesKey("skip_intro")
+        val SKIP_RECAP = stringPreferencesKey("skip_recap")
+        val SKIP_CREDITS = stringPreferencesKey("skip_credits")
+        val SKIP_PREVIEW = stringPreferencesKey("skip_preview")
+        val SKIP_BUTTON_SHOW = stringPreferencesKey("skip_button_show")
         /** Legacy single external-player toggle (movies + series + downloads). Superseded by the three
          *  per-section keys below but still read as their default, so an existing setting survives. */
         val EXTERNAL_PLAYER = booleanPreferencesKey("external_player")
@@ -1113,6 +1119,32 @@ class SettingsRepository(
 
     suspend fun setAutoPlayNext(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_PLAY_NEXT] = enabled }
+    }
+
+    /** P2-A: Skip intros and credits: what each part does, and how long the skip button stays. */
+    val skipChoices: Flow<tv.own.owntv.core.skip.SkipChoices> = prefsFlow { p ->
+        fun mode(key: Preferences.Key<String>) = tv.own.owntv.core.skip.SkipMode.fromName(p[key])
+        tv.own.owntv.core.skip.SkipChoices(
+            intro = mode(Keys.SKIP_INTRO),
+            recap = mode(Keys.SKIP_RECAP),
+            credits = mode(Keys.SKIP_CREDITS),
+            preview = mode(Keys.SKIP_PREVIEW),
+            buttonShow = tv.own.owntv.core.skip.SkipButtonShow.fromName(p[Keys.SKIP_BUTTON_SHOW]),
+        )
+    }
+
+    suspend fun setSkipMode(kind: tv.own.owntv.core.skip.SkipKind, mode: tv.own.owntv.core.skip.SkipMode) {
+        val key = when (kind) {
+            tv.own.owntv.core.skip.SkipKind.INTRO -> Keys.SKIP_INTRO
+            tv.own.owntv.core.skip.SkipKind.RECAP -> Keys.SKIP_RECAP
+            tv.own.owntv.core.skip.SkipKind.CREDITS -> Keys.SKIP_CREDITS
+            tv.own.owntv.core.skip.SkipKind.PREVIEW -> Keys.SKIP_PREVIEW
+        }
+        context.dataStore.edit { it[key] = mode.name }
+    }
+
+    suspend fun setSkipButtonShow(show: tv.own.owntv.core.skip.SkipButtonShow) {
+        context.dataStore.edit { it[Keys.SKIP_BUTTON_SHOW] = show.name }
     }
 
     /** Default zoom/aspect mode applied when playback starts (a [tv.own.owntv.player.ZoomMode] name). */
@@ -1997,6 +2029,8 @@ class SettingsRepository(
         // Surround mode (Auto/Stereo only/Surround). The legacy boolean is in backupBoolKeys and stays
         // in sync, but the string is what is read first, so it has to travel too.
         Keys.SURROUND_MODE,
+        // P2-A skip choices (plain enum names; TheIntroDB answers themselves are never stored or backed up).
+        Keys.SKIP_INTRO, Keys.SKIP_RECAP, Keys.SKIP_CREDITS, Keys.SKIP_PREVIEW, Keys.SKIP_BUTTON_SHOW,
     )
     private val backupStringSetKeys = listOf(
         // The STATIC-mode hidden set rides with backup so a reinstall keeps the user's hidden icons.

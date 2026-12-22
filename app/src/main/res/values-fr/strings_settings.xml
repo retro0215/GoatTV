@@ -1058,4 +1058,18 @@
     <string name="settings_reset_series_audio_description">Choisir une piste audio dans une série mémorise sa langue pour cette série, sur ce profil et cette playlist. Réinitialisez pour que toutes les séries suivent de nouveau votre langue audio préférée.</string>
     <string name="settings_reset_series_audio_confirm">Oublier l’audio mémorisé des séries ?</string>
     <string name="settings_reset_series_audio_confirm_description">Toutes les séries, sur tous les profils, reviennent à votre langue audio préférée. Le réglage de la langue audio préférée lui-même ne change pas.</string>
+    <string name="settings_skip_intro">Passer les intros</string>
+    <string name="settings_skip_recap">Passer les résumés</string>
+    <string name="settings_skip_credits">Passer les génériques</string>
+    <string name="settings_skip_preview">Passer les aperçus</string>
+    <string name="settings_skip_description">Horaires de TheIntroDB, une base de données communautaire (theintrodb.org). Films et séries identifiés sur TMDB uniquement ; ce téléviseur envoie le titre, la saison, l’épisode et la durée.</string>
+    <string name="settings_skip_credits_description">Au générique de fin : un bouton pour passer, ou l’épisode suivant démarre seul si la lecture automatique est activée.</string>
+    <string name="settings_skip_mode_off">Désactivé</string>
+    <string name="settings_skip_mode_button">Bouton</string>
+    <string name="settings_skip_mode_auto">Automatique</string>
+    <string name="settings_skip_button_show">Durée du bouton</string>
+    <string name="settings_skip_button_show_description">Durée d’affichage du bouton pour passer. Appuyez sur OK pendant qu’il est affiché pour passer.</string>
+    <string name="settings_skip_show_10">10 s</string>
+    <string name="settings_skip_show_30">30 s</string>
+    <string name="settings_skip_show_whole">Toute la partie</string>
 </resources>

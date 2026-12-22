@@ -1,6 +1,7 @@
 package tv.own.owntv.di
 
 import org.koin.android.ext.koin.androidContext
+import kotlinx.coroutines.flow.map
 import org.koin.dsl.module
 import tv.own.owntv.player.HeroPreviewEngine
 import tv.own.owntv.player.LivePreviewEngine
@@ -48,6 +49,19 @@ val playerModule = module {
     single {
         HeroPreviewEngine(androidContext(), get(), get(), streamInUse = { get<OwnTVPlayer>().hasActiveStream || get<LivePreviewEngine>().currentUrl != null })
             .also { tv.own.owntv.player.PlaybackEngineInstances.created(it) }
+    }
+    // P2-A Skip intros and credits. Created only when a HUD asks for it, which only builds with THEINTRODB_SKIP do;
+    // lookups go from this device to TheIntroDB (no GoatTV server) and answers stay in memory.
+    single {
+        val client = tv.own.owntv.core.skip.TheIntroDbClient(get<okhttp3.OkHttpClient>())
+        val repository = tv.own.owntv.core.skip.SkipSegmentRepository(lookup = { key, durationMs ->
+            client.media(key.tmdbId, key.season, key.episode, durationMs)
+        })
+        val settings = get<tv.own.owntv.features.settings.data.SettingsRepository>()
+        val titles = get<tv.own.owntv.core.subtitles.SubtitleController>().current.map { ctx ->
+            ctx?.let { tv.own.owntv.player.SkipTitle(it.contentKey, it.tmdbId, it.isEpisode, it.season, it.episode) }
+        }
+        tv.own.owntv.player.SkipSegmentController(get<OwnTVPlayer>().skipPlayback, titles, repository, settings.skipChoices, settings.autoPlayNext)
     }
     // Audio focus (duck-don't-pause) + the system MediaSession, driven by whichever engine is playing.
     // Phase 10N: a profile change takes the player out of it at once, with its title and the remote's media keys,

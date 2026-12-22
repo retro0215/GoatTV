@@ -1058,4 +1058,18 @@
     <string name="settings_reset_series_audio_description">Al elegir una pista de audio en una serie, se recuerda su idioma para esa serie en este perfil y esta lista de reproducción. Restablécelo para que todas las series vuelvan a seguir tu idioma de audio preferido.</string>
     <string name="settings_reset_series_audio_confirm">¿Olvidar el audio recordado de las series?</string>
     <string name="settings_reset_series_audio_confirm_description">Todas las series de todos los perfiles vuelven a tu idioma de audio preferido. El ajuste del idioma de audio preferido no cambia.</string>
+    <string name="settings_skip_intro">Omitir intros</string>
+    <string name="settings_skip_recap">Omitir resúmenes</string>
+    <string name="settings_skip_credits">Omitir créditos</string>
+    <string name="settings_skip_preview">Omitir avances</string>
+    <string name="settings_skip_description">Tiempos de TheIntroDB, una base de datos comunitaria (theintrodb.org). Solo películas y series identificadas en TMDB; este televisor envía el título, la temporada, el episodio y la duración.</string>
+    <string name="settings_skip_credits_description">En los créditos finales: un botón para omitir, o el siguiente episodio empieza solo si la reproducción automática está activada.</string>
+    <string name="settings_skip_mode_off">Desactivado</string>
+    <string name="settings_skip_mode_button">Botón</string>
+    <string name="settings_skip_mode_auto">Automático</string>
+    <string name="settings_skip_button_show">Duración del botón</string>
+    <string name="settings_skip_button_show_description">Cuánto tiempo se muestra el botón para omitir. Pulsa OK mientras se ve para omitir.</string>
+    <string name="settings_skip_show_10">10 s</string>
+    <string name="settings_skip_show_30">30 s</string>
+    <string name="settings_skip_show_whole">Toda la parte</string>
 </resources>

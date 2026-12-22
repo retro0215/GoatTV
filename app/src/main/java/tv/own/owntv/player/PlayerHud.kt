@@ -199,6 +199,9 @@ fun PlayerHud(
     tuneStatus: LiveTuneStatus? = null,
     // Retry for [tuneStatus]'s failure: a fresh tune (a new link lookup), since the engine has nothing to retry.
     onRetryTune: (() -> Unit)? = null,
+    // P2-A Skip intros and credits: null outside builds with THEINTRODB_SKIP and on Live TV, which hides the skip
+    // button and keeps the next-episode card's timing exactly as before.
+    skip: SkipSegmentController? = null,
     modifier: Modifier = Modifier,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -245,12 +248,25 @@ fun PlayerHud(
     var autoNextDismissed by remember { mutableStateOf(false) }
     // Re-arm when the queued next episode changes (i.e. after an advance to a new item).
     LaunchedEffect(nextUpTitle, nav.hasNext) { autoNextDismissed = false }
-    val msToAdvance = if (!isLive && duration > 0L) (duration - 8_000L) - position else Long.MAX_VALUE
-    val showNextCard = !isLive && error == null && nav.hasNext && nextUpTitle != null &&
-        msToAdvance in 0L..30_000L && !autoNextDismissed
+    // P2-A: with end-credit times the card (or a short notice) comes at the credits instead of 30 s before the end.
+    val activeSkip = skip?.active?.collectAsStateWithLifecycle()?.value
+    val skipUpNext = skip?.upNext?.collectAsStateWithLifecycle()?.value
+    val skipButtonShow = skip?.buttonShow?.collectAsStateWithLifecycle()?.value ?: tv.own.owntv.core.skip.SkipButtonShow.DEFAULT
+    val advanceAtMs = skipUpNext?.advanceAtMs ?: (duration - 8_000L)
+    val cardWindowMs = skipUpNext?.let { it.advanceAtMs - it.cardAtMs } ?: 30_000L
+    val msToAdvance = if (!isLive && duration > 0L) advanceAtMs - position else Long.MAX_VALUE
+    val showNextCard = !isLive && error == null && nav.hasNext && nextUpTitle != null && skipUpNext?.notice != true &&
+        msToAdvance in 0L..cardWindowMs && !autoNextDismissed
+    val showNextNotice = !isLive && error == null && nav.hasNext && nextUpTitle != null && skipUpNext?.notice == true &&
+        msToAdvance in 0L..cardWindowMs
     val nextCountdown = ((msToAdvance + 999L) / 1000L).toInt().coerceIn(0, 30)
 
     var controlsVisible by remember { mutableStateOf(focusGuideOnShow) }
+    // P2-A skip button: only while the controls are hidden, for its first seconds (or the whole part). A short OK
+    // press then skips; the controls, their focus and every other key work exactly as before.
+    val showSkipPill = activeSkip != null && !isLive && error == null && !showNextCard && !showNextNotice &&
+        !controlsVisible && !inert && dialog == HudDialog.NONE && skipButtonShow.showsAt(position - activeSkip.enteredAtMs)
+    val skipOkArmed = remember { booleanArrayOf(false) }
     // Hold-OK shortcut state: the press started with the controls hidden, and its key-up must not click anything.
     var holdFromHidden by remember { mutableStateOf(false) }
     var swallowCenterUp by remember { mutableStateOf(false) }
@@ -275,6 +291,16 @@ fun PlayerHud(
     var engineMsg by remember { mutableStateOf<String?>(null) }
     var engineFlash by remember { mutableIntStateOf(0) }
     LaunchedEffect(engineFlash) { if (engineFlash > 0) { delay(1800); engineMsg = null } }
+    // P2-A: an automatic skip says so, in the same short toast the engine switch uses.
+    val skippedTexts = mapOf(
+        tv.own.owntv.core.skip.SkipKind.INTRO to stringResource(R.string.player_skipped_intro),
+        tv.own.owntv.core.skip.SkipKind.RECAP to stringResource(R.string.player_skipped_recap),
+        tv.own.owntv.core.skip.SkipKind.CREDITS to stringResource(R.string.player_skipped_credits),
+        tv.own.owntv.core.skip.SkipKind.PREVIEW to stringResource(R.string.player_skipped_preview),
+    )
+    LaunchedEffect(skip) {
+        skip?.skipped?.collect { kind -> engineMsg = skippedTexts[kind]; engineFlash++ }
+    }
     // Wrap the engine toggles so a click also surfaces the toast naming the engine we're switching TO.
     val toggleCompat: (() -> Unit)? = onToggleCompatMode?.let { cb -> {
         engineMsg = if (compatMode == true) switchedToExo else switchedToMpv; engineFlash++; cb()
@@ -501,6 +527,19 @@ fun PlayerHud(
                     }
                 }
             }
+            // ---- P2-A skip button: OK skips on release, so a hold that opened Ask AI (its release is swallowed above)
+            // never skips, and a press that began before the button appeared does not either. ----
+            if (isCenter) {
+                if (!showSkipPill || digitsActive) {
+                    if (e.type == KeyEventType.KeyDown) skipOkArmed[0] = false
+                } else if (e.type == KeyEventType.KeyDown) {
+                    if (e.nativeKeyEvent.repeatCount == 0) skipOkArmed[0] = true
+                    return@onPreviewKeyEvent true
+                } else if (e.type == KeyEventType.KeyUp) {
+                    if (skipOkArmed[0]) { skipOkArmed[0] = false; skip?.skip() }
+                    return@onPreviewKeyEvent true
+                }
+            }
             // ---- Existing key handling (unchanged, but skip for digit KeyUp already consumed above) ----
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
@@ -663,6 +702,17 @@ fun PlayerHud(
                 playFocus = nextFocus,
                 onPlayNow = { autoNextDismissed = true; player.next() },
                 onCancel = { autoNextDismissed = true; player.cancelAutoNext() },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 120.dp),
+            )
+        }
+
+        // P2-A: the skip button (with the controls hidden) and the short notice before an automatic next episode.
+        if (showSkipPill && activeSkip != null) {
+            SkipPill(action = activeSkip.action, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 120.dp))
+        }
+        if (showNextNotice) {
+            SkipNotice(
+                text = stringResource(R.string.player_next_episode_starting, nextUpTitle ?: ""),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 120.dp),
             )
         }

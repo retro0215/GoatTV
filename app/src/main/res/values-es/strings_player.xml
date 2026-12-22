@@ -263,4 +263,15 @@
     <string name="player_audio_remembered">Recordado para esta serie</string>
     <string name="player_audio_use_default">Usar el idioma predeterminado</string>
     <string name="player_audio_use_default_detail">Ajustes: <xliff:g id="language">%1$s</xliff:g></string>
+    <string name="player_skip_intro">Omitir intro</string>
+    <string name="player_skip_recap">Omitir resumen</string>
+    <string name="player_skip_credits">Omitir créditos</string>
+    <string name="player_skip_preview">Omitir avance</string>
+    <string name="player_skip_next_episode">Siguiente episodio</string>
+    <string name="player_skip_press_ok">OK</string>
+    <string name="player_skipped_intro">Intro omitida</string>
+    <string name="player_skipped_recap">Resumen omitido</string>
+    <string name="player_skipped_credits">Créditos omitidos</string>
+    <string name="player_skipped_preview">Avance omitido</string>
+    <string name="player_next_episode_starting">Siguiente episodio: <xliff:g id="title">%1$s</xliff:g></string>
 </resources>

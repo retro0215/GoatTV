@@ -365,6 +365,20 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setAutoPlayNext(enabled) }
     }
 
+    /** P2-A Skip intros and credits (shown only in builds with THEINTRODB_SKIP). */
+    val skipChoices: StateFlow<tv.own.owntv.core.skip.SkipChoices> = settings.skipChoices
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.skip.SkipChoices())
+
+    fun cycleSkipMode(kind: tv.own.owntv.core.skip.SkipKind) {
+        val next = skipChoices.value.modeOf(kind).next()
+        viewModelScope.launch { settings.setSkipMode(kind, next) }
+    }
+
+    fun cycleSkipButtonShow() {
+        val next = skipChoices.value.buttonShow.next()
+        viewModelScope.launch { settings.setSkipButtonShow(next) }
+    }
+
     // Seeded with the repository's own default (DEVICE). MANUAL here made the chip open reading "Manual"
     // for a frame before the stored value arrived — on a setting the user had never touched.
     val catchupTimezone: StateFlow<SettingsRepository.CatchupTimezone> = settings.catchupTimezone
