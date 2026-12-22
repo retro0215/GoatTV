@@ -280,13 +280,13 @@ private fun HomeRowCard(
             )
             Spacer(Modifier.width(6.dp))
         }
-        OwnTVButton("⤒", onClick = onMoveTop, style = OwnTVButtonStyle.SECONDARY, enabled = canMoveUp)
+        OwnTVButton("", icon = OwnTVIcon.MOVE_TOP, onClick = onMoveTop, style = OwnTVButtonStyle.SECONDARY, enabled = canMoveUp)
         Spacer(Modifier.width(6.dp))
         OwnTVButton("↑", onClick = onMoveUp, style = OwnTVButtonStyle.SECONDARY, enabled = canMoveUp)
         Spacer(Modifier.width(6.dp))
         OwnTVButton("↓", onClick = onMoveDown, style = OwnTVButtonStyle.SECONDARY, enabled = canMoveDown)
         Spacer(Modifier.width(6.dp))
-        OwnTVButton("⤓", onClick = onMoveBottom, style = OwnTVButtonStyle.SECONDARY, enabled = canMoveDown)
+        OwnTVButton("", icon = OwnTVIcon.MOVE_BOTTOM, onClick = onMoveBottom, style = OwnTVButtonStyle.SECONDARY, enabled = canMoveDown)
         Spacer(Modifier.width(6.dp))
         OwnTVButton(
             label = stringResource(if (hidden) R.string.common_show else R.string.common_hide),

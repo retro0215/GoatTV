@@ -107,8 +107,11 @@ internal object GuideNav {
         val normalized = normalizeProgrammes(programmes)
         val list = normalized.map { it.programme }
         val catchupIds = if (!channel.catchup) emptySet() else list.filter { canCatchup(channel, it, now) }.mapTo(HashSet()) { it.id }
-        return GuideRowData(channel.id, list, LongArray(normalized.size) { normalized[it].drawStart }, catchupIds, revision)
+        return GuideRowData(channel.id, list, LongArray(normalized.size) { normalized[it].drawStart }, catchupIds, revision, guideKey(channel))
     }
+
+    /** The guide channel id a row's programmes come from, as the EpgViewModel row cache keys it. */
+    fun guideKey(channel: ChannelEntity): String? = channel.epgChannelId?.trim()?.lowercase()
 
     /** A programme as drawn: the programme itself and where its cell starts on the timeline. */
     data class DrawnProgramme(val programme: EpgProgrammeEntity, val drawStart: Long)

@@ -26,6 +26,8 @@ enum class OwnTVIcon {
     SORT, SWAP, HEADPHONES, EXPAND,
     IMAGE, INFO, LANGUAGE, GEAR, SPARKLE,
     CATCHUP, WATCHED_CHECK,
+    // Drawn, not the "⤒"/"⤓" text glyphs: Android 7 fonts have no U+2912/U+2913 and showed empty boxes.
+    MOVE_TOP, MOVE_BOTTOM,
 }
 
 @Composable
@@ -427,6 +429,20 @@ fun OwnTVIcon(
             OwnTVIcon.WATCHED_CHECK -> {
                 drawLineStroke(p(4.8f, 12.1f), p(10.1f, 17.2f), tint, stroke)
                 drawLineStroke(p(10.1f, 17.2f), p(19.2f, 7.3f), tint, stroke)
+            }
+            OwnTVIcon.MOVE_TOP -> {
+                // bar over an up arrow: ⤒
+                drawLineStroke(p(5f, 4f), p(19f, 4f), tint, stroke)
+                drawLineStroke(p(12f, 20f), p(12f, 8.5f), tint, stroke)
+                drawLineStroke(p(6.5f, 14f), p(12f, 8.5f), tint, stroke)
+                drawLineStroke(p(17.5f, 14f), p(12f, 8.5f), tint, stroke)
+            }
+            OwnTVIcon.MOVE_BOTTOM -> {
+                // down arrow onto a bar: ⤓
+                drawLineStroke(p(5f, 20f), p(19f, 20f), tint, stroke)
+                drawLineStroke(p(12f, 4f), p(12f, 15.5f), tint, stroke)
+                drawLineStroke(p(6.5f, 10f), p(12f, 15.5f), tint, stroke)
+                drawLineStroke(p(17.5f, 10f), p(12f, 15.5f), tint, stroke)
             }
         }
     }

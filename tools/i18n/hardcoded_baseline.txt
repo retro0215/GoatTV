@@ -2791,8 +2791,6 @@
 1	app/src/main/java/tv/own/owntv/features/customize/BulkRenameDialogs.kt	✕
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	↑
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	↓
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	⤒
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	⤓
 3	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	\0
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable
 2	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable to category items
@@ -2805,8 +2803,6 @@
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	hid:${entry.key}
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	↑
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	↓
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	⤒
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	⤓
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeViewModel.kt	\0
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeViewModel.kt	Custom
 1	app/src/main/java/tv/own/owntv/features/customize/MoveToCategoryDialog.kt	new
@@ -3080,8 +3076,6 @@
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	Rebuild Now Trending
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	↑
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	↓
-1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	⤒
-1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	⤓
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsViewModel.kt	no VOD content
 1	app/src/main/java/tv/own/owntv/features/settings/LanguageSettingsScreen.kt	\0
 1	app/src/main/java/tv/own/owntv/features/settings/ManageProfilesScreen.kt	•

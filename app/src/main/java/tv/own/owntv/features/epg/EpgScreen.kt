@@ -332,7 +332,7 @@ fun EpgScreen(
         cursorChannelId = rows.getOrNull(row)?.id
     }
     fun programmesOf(channel: ChannelEntity): List<EpgProgrammeEntity> =
-        rowStore[channel.id]?.programmes ?: vm.cachedProgrammes(channel).orEmpty()
+        rowStore.currentFor(channel)?.programmes ?: vm.cachedProgrammes(channel).orEmpty()
     // The current row list for code that outlives a composition (derived states, collectors).
     val rowsState = androidx.compose.runtime.rememberUpdatedState(rows)
 
@@ -400,7 +400,9 @@ fun EpgScreen(
                 for (i in order) {
                     val ch = list[i]
                     ch.logoUrl?.let { url -> if (logoCache[url] == null) launch { logoCache.load(url) } }
-                    if (!rowStore.isCurrent(ch.id, cacheRevision)) {
+                    // GUIDE-REMATCH-001: also redone when the channel's guide id changed (a manual match).
+                    val reprepared = !rowStore.isCurrent(ch, cacheRevision)
+                    if (reprepared) {
                         val progs = vm.cachedProgrammes(ch) ?: vm.programmesFor(ch)
                         val data = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                             GuideNav.prepareRow(ch, progs, System.currentTimeMillis(), cacheRevision)
@@ -413,7 +415,7 @@ fun EpgScreen(
                     // Cell texts for rows in view (and one either side), for this part of the timeline.
                     if (i !in (first - 1)..(first + visible) || viewportMin <= 0) continue
                     val key = GuideNav.textKey(cacheRevision, bucket)
-                    if (textStore[ch.id]?.key == key) continue
+                    if (!reprepared && textStore[ch.id]?.key == key) continue
                     val data = rowStore[ch.id] ?: continue
                     val (from, to) = GuideNav.textSpan(state.windowStart, bucket, viewportMin)
                     val texts = kotlinx.coroutines.withContext(textDispatcher) {

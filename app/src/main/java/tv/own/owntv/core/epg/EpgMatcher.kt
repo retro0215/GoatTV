@@ -70,6 +70,21 @@ object EpgMatcher {
     private val NON_ALNUM = Regex("[^\\p{L}\\p{N} ]")
     private val SPACES = Regex("\\s+")
 
+    // Arabic names (A7-ARABIC, 22 Dec 2026): harakat, Quranic marks and the tatweel stretch are not letters, so
+    // NON_ALNUM used to turn them into spaces and split one word in two ("الجَزيرة"); they are dropped first.
+    // Letters written several ways in channel lists and guides fold to one form (أ/إ/آ/ٱ -> ا, ى -> ي, ة -> ه,
+    // Persian ک/ی -> ك/ي). Comparison only: the stored and displayed names are never changed.
+    private val ARABIC_MARKS = Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]")
+    private val ARABIC_FOLD = mapOf(
+        'أ' to 'ا', 'إ' to 'ا', 'آ' to 'ا', 'ٱ' to 'ا',
+        'ى' to 'ي', 'ی' to 'ي', 'ک' to 'ك', 'ة' to 'ه', 'ۀ' to 'ه',
+    )
+
+    // The word "channel" in front of (or after) an Arabic channel name: "قناة الجزيرة" is the guide's "الجزيرة".
+    // Spelled with ة or ه (both fold to ه). Like a country tag, only dropped at an end and only when a wordy
+    // token remains, so "قناة ٢" keeps its name. The Latin "channel"/"tv" stay, as before.
+    private val CHANNEL_WORDS = setOf("قناه")
+
     /**
      * Reduce a raw channel/EPG name to a comparable token string: lowercase, bracketed tags removed,
      * separators flattened to spaces, cosmetic/quality words dropped, non-alphanumerics stripped.
@@ -102,6 +117,7 @@ object EpgMatcher {
         // and halfwidth katakana returns to its normal form. Compose (NFKC), never decompose: NFKD would leave combining
         // marks that NON_ALNUM turns into spaces, splitting "Чайка" in two. java.text.Normalizer exists on Android 7.
         var s = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKC).lowercase()
+        s = foldScripts(s)
         s = s.replace(BRACKETS, " ")
         s = s.replace(SEPARATORS, " ")
         s = s.replace(NON_ALNUM, " ")
@@ -113,7 +129,30 @@ object EpgMatcher {
             tokens.filterIndexed { i, _ -> i != index }.any { t -> t.any { it.isLetter() } }
         if (canDropCountryAt(0)) tokens.removeAt(0)
         if (tokens.isNotEmpty() && canDropCountryAt(tokens.size - 1)) tokens.removeAt(tokens.size - 1)
+        fun canDropChannelWordAt(index: Int) = tokens.size > 1 && tokens[index] in CHANNEL_WORDS &&
+            tokens.filterIndexed { i, _ -> i != index }.any { t -> t.any { it.isLetter() } }
+        if (canDropChannelWordAt(0)) tokens.removeAt(0)
+        if (tokens.isNotEmpty() && canDropChannelWordAt(tokens.size - 1)) tokens.removeAt(tokens.size - 1)
         return tokens.joinToString(" ").trim()
+    }
+
+    /**
+     * Script folding before tokenising: Arabic marks dropped and letter variants unified (see [ARABIC_MARKS]),
+     * and decimal digits of every script written as ASCII digits ("٢" -> "2", "۳" -> "3"), so the channel-number
+     * guard compares numbers, not scripts. Plain loops, no ICU: runs on Android 7.
+     */
+    private fun foldScripts(s: String): String {
+        val noMarks = s.replace(ARABIC_MARKS, "")
+        val out = StringBuilder(noMarks.length)
+        for (c in noMarks) {
+            val folded = ARABIC_FOLD[c]
+            when {
+                folded != null -> out.append(folded)
+                c !in '0'..'9' && Character.isDigit(c) -> out.append(Character.digit(c, 10).let { if (it in 0..9) '0' + it else c })
+                else -> out.append(c)
+            }
+        }
+        return out.toString()
     }
 
     // ---- Combined similarity: Jaro-Winkler OR token overlap, guarded by channel numbers ----

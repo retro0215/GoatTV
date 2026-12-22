@@ -764,8 +764,11 @@
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	%2B
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	+
 2	protocol	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	UTF-8
+1	empty	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]
 1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[^\\p{L}\\p{N} ]
 1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\\p{N}+
+1	protocol	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	قناه
 2	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	fc
 3	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	na
 2	empty	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	\0
@@ -1862,7 +1865,8 @@
 5	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	year
 2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearFrom
 2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearTo
-4	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	\0
+2	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	\0
+6	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	parent
 1	performance	app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt	Guide.scrollIntoView
 2	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	EpgViewModel
@@ -2031,6 +2035,7 @@
 1	uri	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	package
 1	mime	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	text/plain
 1	log	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterViewModel.kt	diagnostic_resync
+2	empty	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	\0
 1	locale	app/src/main/java/tv/own/owntv/features/settings/ResourceDiagnosticText.kt	yMMMd
 1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide cleanup deferred
 1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide follow-up failed

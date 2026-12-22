@@ -86,7 +86,8 @@ class EpgMatcherTest {
         assertEquals("ут 1", EpgMatcher.normalizeForEpg("УТ-1 HD"))
         assertEquals("ερτ 1", EpgMatcher.normalizeForEpg("ΕΡΤ 1"))
         assertEquals("中央电视台", EpgMatcher.normalizeForEpg("中央电视台 4K"))
-        assertEquals("الجزيرة", EpgMatcher.normalizeForEpg("AR| الجزيرة HD"))
+        // A7-ARABIC: ta marbuta (ة) folds to ha (ه) for comparison only.
+        assertEquals("الجزيره", EpgMatcher.normalizeForEpg("AR| الجزيرة HD"))
     }
 
     @Test fun `normalize keeps words whole when marks sit mid-word`() {
