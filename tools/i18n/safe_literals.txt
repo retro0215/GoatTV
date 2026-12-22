@@ -1930,11 +1930,14 @@
 1	url	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	youtube.com
 1	technical	app/src/main/java/tv/own/owntv/features/home/HomeViewModel.kt	id:$id
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' - no stream link from the portal ($cause)
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' drops more frames than it shows on ExoPlayer; staying (mpv already tried or unavailable)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' playing again after the ladder ran out
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	ExoPlayer drops more frames than it shows
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	audio became undecodable during playback
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback ladder exhausted
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback to ExoPlayer
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback to mpv
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv (exoplayer slideshow earlier)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv couldn't play it: ${failure.second} (${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error; ${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv unavailable on this device: not starting mpv for '${channel.name}' — reason=$reason
@@ -3387,7 +3390,6 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio: restoring the customer's track ${target.index} on this channel
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoderName=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	encoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
-1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	frames dropped faster than shown
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_error status=${code ?: -1} type=$type dataType=$dataType canceled=$canceled uri=${HttpClient.redactUrl(uri)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	none
@@ -3614,6 +3616,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	${it.kind} ${it.startMs / 1000}-${it.endMs / 1000}s
 1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	GoatTV-Skip
 1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	none
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	skip identity not certain: button only
 1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	skip times s=${key.season} e=${key.episode}: ${segments.joinToString { "${it.kind} ${it.startMs / 1000}-${it.endMs / 1000}s" }.ifEmpty { "none" }}
 1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	skip times trusted for automatic: ${segments.count { it.trusted }}/${segments.size}
 1	empty	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\0

@@ -312,4 +312,63 @@ class LiveLadderTest {
         assertTrue(Rung.MPV_HLS.isHls && Rung.MPV_HLS.onMpv)
         assertTrue(!Rung.MPV_TS.isHls && Rung.MPV_TS.onMpv)
     }
+
+    // ---- P2-B: an ExoPlayer slideshow hands over at most once per stream per session ----
+
+    @Test
+    fun `a slideshow on ExoPlayer goes to mpv once, and the stream is remembered`() {
+        val url = "http://slide1.test/live/1.ts"
+        val ladder = ladderFor(url)
+        assertTrue(ladder.takeSlideshowHandover())
+        assertTrue(LiveStreamQuirks.showsAsSlideshow(url))
+        assertEquals(Rung.MPV_HLS, ladder.advance(failureWasAboutFormat = false))
+    }
+
+    @Test
+    fun `mpv failing back to ExoPlayer and the slideshow again keeps ExoPlayer`() {
+        val url = "http://slide2.test/live/1.ts"
+        val ladder = ladderFor(url)
+        assertTrue(ladder.takeSlideshowHandover())
+        assertEquals(Rung.MPV_HLS, ladder.advance(failureWasAboutFormat = false))
+        assertEquals(Rung.EXO_TS, ladder.advance()) // mpv fails -> back on ExoPlayer's other format
+        assertTrue(ladder.hasUntriedMpv())
+        assertFalse("no second switch even with an mpv rung left: the picture stays", ladder.takeSlideshowHandover())
+    }
+
+    @Test
+    fun `a later tune of a remembered stream never hands over on a slideshow again`() {
+        val url = "http://slide3.test/live/1.ts"
+        assertTrue(ladderFor(url).takeSlideshowHandover())
+        // The view model now starts it on mpv; if mpv fails twice the tune ends on ExoPlayer.
+        val retune = ladderFor(url, startsOnMpv = true)
+        assertFalse("on mpv: nothing to hand over", retune.takeSlideshowHandover())
+        retune.advance(); retune.advance()
+        assertFalse(retune.takeSlideshowHandover())
+        // Even a tune that starts on ExoPlayer (a pin, a setting change) does not switch for it twice.
+        assertFalse(ladderFor(url).takeSlideshowHandover())
+    }
+
+    @Test
+    fun `no mpv rung means no slideshow handover`() {
+        val url = "http://slide4.test/live/1.ts"
+        assertFalse(ladderFor(url, preference = EnginePreference.EXO_ONLY).takeSlideshowHandover())
+        assertFalse("not remembered when nothing switched", LiveStreamQuirks.showsAsSlideshow(url))
+    }
+
+    @Test
+    fun `a slideshow cannot cause more engine switches than there are rungs`() {
+        // Worst case through the whole ladder: every ExoPlayer rung reports a slideshow, every mpv rung fails.
+        val url = "http://slide5.test/live/1.ts"
+        val ladder = ladderFor(url)
+        var switches = 0
+        var rung: Rung? = Rung.EXO_HLS
+        while (rung != null) {
+            rung = if (!rung.onMpv) {
+                if (ladder.takeSlideshowHandover()) { switches++; ladder.advance(failureWasAboutFormat = false) } else null
+            } else {
+                ladder.advance()
+            }
+        }
+        assertEquals(1, switches)
+    }
 }

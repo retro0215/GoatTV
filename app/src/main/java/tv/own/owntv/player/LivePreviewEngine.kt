@@ -204,6 +204,11 @@ class LivePreviewEngine(
     private val _noVideoDetected = MutableStateFlow(false)
     val noVideoDetected: StateFlow<Boolean> = _noVideoDetected.asStateFlow()
     private var noVideoTriggered = false
+    // P2-B: ExoPlayer is dropping more frames than it shows (a slideshow). One-shot per load, observed by the VM
+    // exactly like [noVideoDetected]; the VM decides whether mpv is worth one try. ExoPlayer keeps playing meanwhile,
+    // so when it is not (mpv already failed, no mpv rung, "only" setting) the picture stays rather than an error.
+    private val _slideshowDetected = MutableStateFlow(false)
+    val slideshowDetected: StateFlow<Boolean> = _slideshowDetected.asStateFlow()
     private var readySinceMs = 0L
     // Set true once this tune is observed to be UHD (>1080p). Cheap panels (e.g. some Hisense) leak the 4K
     // hardware decoder if it's merely parked/reused (ExoPlayer's normal stop) instead of fully released —
@@ -853,9 +858,9 @@ class LivePreviewEngine(
                 // moves the channel on (same path as the re-buffer flap). Same guards as the frozen check above.
                 if (!_audioOnly.value && everRendered && hasVideo) {
                     val dropped = (currentDroppedFrames(p) - dropsBaseline).coerceAtLeast(0).toLong()
-                    if (dropWatch.poll(frames.toLong(), dropped)) {
+                    if (!_slideshowDetected.value && dropWatch.poll(frames.toLong(), dropped)) {
                         LiveDiagnosticsLog.event("progressWatchdog: dropping more frames than it shows (frames=$frames dropped=$dropped)")
-                        failLoad("frames dropped faster than shown"); return
+                        _slideshowDetected.value = true
                     }
                 } else {
                     dropWatch.reset()
@@ -1431,7 +1436,7 @@ class LivePreviewEngine(
         audioTrackList = emptyList(); audioSelections = emptyList(); _audioCount.value = 0
         textTrackList = emptyList(); textSelections = emptyList(); _subCount.value = 0
         _subtitleOn.value = false; _cues.value = emptyList(); _audioUnsupported.value = false
-        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L
+        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L; _slideshowDetected.value = false
         _audioOnlyMedia.value = false // re-decided from this stream's own track list
         hasAudioTrack = false
         hasVideoTrack = true
@@ -1754,7 +1759,7 @@ class LivePreviewEngine(
         audioTrackList = emptyList(); audioSelections = emptyList(); _audioCount.value = 0
         textTrackList = emptyList(); textSelections = emptyList(); _subCount.value = 0
         _subtitleOn.value = false; _cues.value = emptyList(); _audioUnsupported.value = false
-        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L
+        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L; _slideshowDetected.value = false
         _audioOnlyMedia.value = false // re-decided from this stream's own track list
         mainHandler.removeCallbacks(audioOnlyConfirmation)
         hasAudioTrack = false

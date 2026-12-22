@@ -38,7 +38,15 @@ interface SkipPlayback {
 }
 
 /** The playing film or episode as the film/series screens describe it (the subtitle context). */
-data class SkipTitle(val contentKey: String, val tmdbId: Long?, val isEpisode: Boolean, val season: Int?, val episode: Int?)
+data class SkipTitle(
+    val contentKey: String,
+    val tmdbId: Long?,
+    val isEpisode: Boolean,
+    val season: Int?,
+    val episode: Int?,
+    /** The metadata match key the TMDB id came from (see [SkipSegmentController.identityCertain]). */
+    val metadataKey: String? = null,
+)
 
 /**
  * P2-A: skip intro, recap, credits and preview for the film or episode playing. Hand-ported from upstream
@@ -58,6 +66,9 @@ class SkipSegmentController(
     choicesFlow: Flow<SkipChoices>,
     autoPlayNextFlow: Flow<Boolean>,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** Whether the title and episode behind [SkipTitle.tmdbId] are identified reliably enough for automatic skips.
+     *  When not (or when it cannot tell), every part is button-only. Defaults to never sure. */
+    private val identityCertain: suspend (SkipTitle) -> Boolean = { false },
 ) {
     /** The parts of the item playing, cleaned up, and its end credits. [item] is the player's item they were loaded
      *  for: the moment the player moves on, they no longer apply. */
@@ -149,12 +160,16 @@ class SkipSegmentController(
                 SkipSegmentRepository.Key(tmdbId, null, null)
             }
             // The length of the copy actually playing: TheIntroDB matches times to cuts of different lengths.
-            val segments = SkipSegments.normalize(repository.answerFor(key, duration), duration)
+            val timed = SkipSegments.normalize(repository.answerFor(key, duration), duration)
+            // Episode mapping not certain: the times may belong to another title or episode, so nothing acts on its own.
+            val certain = timed.isNotEmpty() && runCatching { identityCertain(title) }.getOrDefault(false)
+            val segments = if (certain) timed else timed.map { it.copy(trusted = false) }
             if (currentTitle.value != title || player.currentMeta.value.identity() != meta.identity()) return@launch
             // End credits that are not trusted never move the episode on: they offer a button instead (see [isEnd]).
             loaded.value = Loaded(segments, SkipSegments.endCredits(segments, duration)?.takeIf { it.trusted }, meta.identity())
             SafeLog.i(TAG, "skip times s=${key.season} e=${key.episode}: ${segments.joinToString { "${it.kind} ${it.startMs / 1000}-${it.endMs / 1000}s" }.ifEmpty { "none" }}")
             SafeLog.i(TAG, "skip times trusted for automatic: ${segments.count { it.trusted }}/${segments.size}")
+            if (!certain && timed.isNotEmpty()) SafeLog.i(TAG, "skip identity not certain: button only")
             onPosition(player.position.value)
         }
     }

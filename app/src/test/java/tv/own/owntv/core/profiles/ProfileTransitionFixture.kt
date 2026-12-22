@@ -221,6 +221,7 @@ abstract class ProfileTransitionFixture {
         every { engine.currentUrl } returns null
         every { engine.state } returns MutableStateFlow(LivePreviewEngine.State.IDLE)
         every { engine.noVideoDetected } returns MutableStateFlow(false)
+        every { engine.slideshowDetected } returns MutableStateFlow(false)
         every { engine.segmentsRefused } returns MutableStateFlow(false)
         every { engine.audioUnsupported } returns MutableStateFlow(false)
         every { engine.providerBackOff } returns MutableStateFlow(null)

@@ -351,6 +351,29 @@ class MetadataRepository(
         episodesByCacheKey(tvId, episodes, cfg.resolvedLanguage)
     }
 
+    /**
+     * P2-A: is the app sure enough of this title, and of this episode, for skip times to act on their own?
+     *
+     * The TMDB id behind a film or series is a title search accepted from [ACCEPT_THRESHOLD]; "Shameless" and its
+     * remake, or a provider's absolute anime numbering, would hand TheIntroDB another title's or episode's times.
+     * So only when:
+     * - the stored match is still this TMDB id with confidence >= [SKIP_CERTAIN_MATCH] (an exact title, or a near one
+     *   with the same year; a title the user corrected scores 1.0), and
+     * - for an episode, TMDB lists this season and episode number for that show (its cached season rows; not cached
+     *   yet = not sure). Season 0 and episode 0 never qualify.
+     * Anything else: the Skip button only. Local reads only, no network.
+     */
+    suspend fun skipIdentityCertain(localKey: String, tmdbId: Long, season: Int?, episode: Int?): Boolean = withContext(Dispatchers.IO) {
+        val cfg = settings.metadataConfig()
+        if (!cfg.enabled) return@withContext false
+        val pid = settings.activeProfileIdNow()
+        val allowsAdult = profileAllowsAdultMetadata(profileDao.getById(pid)?.isKids)
+        val match = dao.getMatch(maturityMatchKey(localKey, allowsAdult))
+        skipIdentityRule(match, tmdbId, season, episode) { tvId, s, e ->
+            dao.getCache(episodeCacheKey(tvId, s, e, cfg.resolvedLanguage)) != null
+        }
+    }
+
     /** One batched query for a season's rows, mapped back onto the local episode ids the UI keys by. */
     private suspend fun episodesByCacheKey(
         tvId: Int,
@@ -617,6 +640,25 @@ class MetadataRepository(
 
         /** Accept a match at/above this confidence; below it, prefer no metadata over a wrong one. */
         private const val ACCEPT_THRESHOLD = 0.6
+
+        /** P2-A: the match confidence skip times need to act on their own (see [skipIdentityCertain]). */
+        internal const val SKIP_CERTAIN_MATCH = 0.95
+
+        /** The rule behind [skipIdentityCertain]; [episodeListed] answers whether TMDB lists that episode for the show. */
+        internal suspend fun skipIdentityRule(
+            match: tv.own.owntv.core.database.entity.MetadataMatchEntity?,
+            tmdbId: Long,
+            season: Int?,
+            episode: Int?,
+            episodeListed: suspend (tvId: Int, season: Int, episode: Int) -> Boolean,
+        ): Boolean {
+            val tvId = match?.tmdbId ?: return false
+            if (tvId.toLong() != tmdbId || match.confidence < SKIP_CERTAIN_MATCH) return false
+            if (season == null && episode == null) return true // a film
+            val s = season?.takeIf { it >= 1 } ?: return false
+            val e = episode?.takeIf { it >= 1 } ?: return false
+            return episodeListed(tvId, s, e)
+        }
 
         /**
          * Bump when a matcher change makes previously cached misses wrong — existing installs then drop

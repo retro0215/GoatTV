@@ -54,11 +54,17 @@ class SkipSegmentControllerTest {
         ),
     )
     private val episodeTimes = answer()
+    /** What the identity check answers (P2-A: reliable episode identification); null = it throws. */
+    private var certain: Boolean? = true
+    private val identityAsked = ArrayList<SkipTitle>()
 
     private fun TestScope.controller(): Pair<SkipSegmentController, CoroutineScope> {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job())
         val repo = SkipSegmentRepository(lookup = { key, d -> asked += key to d; answer })
-        return SkipSegmentController(player, titles, repo, choices, autoPlayNext, scope) to scope
+        return SkipSegmentController(player, titles, repo, choices, autoPlayNext, scope, identityCertain = { t ->
+            identityAsked += t
+            certain ?: error("metadata unavailable")
+        }) to scope
     }
 
     private fun startEpisode(season: Int = 5, episode: Int = 14, hasNext: Boolean = true) {
@@ -248,6 +254,51 @@ class SkipSegmentControllerTest {
         startEpisode(season = 0, episode = 3)
         startEpisode(season = 2, episode = 0)
         assertTrue(asked.isEmpty())
+        scope.cancel()
+    }
+
+    // ---- P2-A: automatic skipping needs a reliably identified title and episode ----
+
+    private fun TestScope.uncertainEpisodeStaysManual(answerCertain: Boolean?) {
+        answer = episodeTimes
+        certain = answerCertain
+        choices.value = SkipChoices(intro = SkipMode.AUTO, credits = SkipMode.AUTO)
+        val (c, scope) = controller()
+        startEpisode()
+        assertEquals(1, identityAsked.size)
+        play(288_000, 292_000)
+        assertTrue("no automatic seek when the episode mapping is uncertain", player.seeks.isEmpty())
+        assertEquals("the button is still offered", SkipAction.SKIP_INTRO, c.active.value?.action)
+        c.skip()
+        assertEquals(listOf(311_000L), player.seeks)
+        // Untrusted credits never move the episode on by themselves.
+        player.seeks.clear()
+        play(2_785_000, 2_800_000)
+        assertTrue(player.seeks.isEmpty())
+        assertEquals(0, player.nexts)
+        scope.cancel()
+    }
+
+    @Test fun `an uncertain episode mapping gets the button only`() = runTest { uncertainEpisodeStaysManual(false) }
+
+    @Test fun `an identity check that fails counts as uncertain`() = runTest { uncertainEpisodeStaysManual(null) }
+
+    @Test fun `the identity check gets the title's metadata key and numbers`() = runTest {
+        answer = episodeTimes
+        val (_, scope) = controller()
+        player.currentMeta.value = MediaMeta(title = "Show", contentKey = "ep-5-14", seasonNumber = 5, episodeNumber = 14)
+        player.nav.value = NavState(hasPrev = false, hasNext = true)
+        player.duration.value = duration
+        titles.value = SkipTitle("ep-5-14", tmdbId = 1396, isEpisode = true, season = 5, episode = 14, metadataKey = "tv:3:abc")
+        assertEquals(listOf(SkipTitle("ep-5-14", 1396, true, 5, 14, "tv:3:abc")), identityAsked)
+        scope.cancel()
+    }
+
+    @Test fun `no times means no identity check`() = runTest {
+        answer = TheIntroDbClient.Lookup.NotFound
+        val (_, scope) = controller()
+        startEpisode()
+        assertTrue(identityAsked.isEmpty())
         scope.cancel()
     }
 }

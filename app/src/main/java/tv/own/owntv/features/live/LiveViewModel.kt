@@ -1566,6 +1566,8 @@ class LiveViewModel(
         // when the setting still allows both engines: in an "only" mode the user has ruled the other engine
         // out, and a lesson the app taught itself may not overturn that. A pin may, because the user made it.
         val refusing = pin == null && setting.allowsHandover && panelRefusesSegments(channel)
+        // P2-B: ExoPlayer showed this stream as a slideshow earlier this session and mpv took it: start there.
+        val slideshow = pin == null && setting.allowsHandover && LiveStreamQuirks.showsAsSlideshow(channel.streamUrl)
         // #115 — a protected (Widevine/ClearKey) channel. mpv ships no CDM, so it cannot obtain a key
         // from a licence server (it can only decrypt CENC from a key handed to it directly, which a
         // playlist never provides). So this is not a preference to weigh against the others: it
@@ -1573,7 +1575,7 @@ class LiveViewModel(
         // produce a failure and a wasted handover.
         val drmProtected = channel.drmConfig != null
         // F2: on a device where mpv cannot load (Android 7.x), every tune is ExoPlayer only.
-        val onMpv = if (drmProtected || tv.own.owntv.player.MpvRuntime.unavailable) false else pin ?: (refusing || setting.startsOnMpv)
+        val onMpv = if (drmProtected || tv.own.owntv.player.MpvRuntime.unavailable) false else pin ?: (refusing || slideshow || setting.startsOnMpv)
         // A pin that contradicts an "only" setting re-opens the handover for this one channel. Without
         // that, the exception channel would be locked to the engine the user just said cannot play it,
         // with the ladder forbidden from ever reaching the one that can — a dead end of our own making.
@@ -1587,6 +1589,7 @@ class LiveViewModel(
             drmProtected -> "exoplayer (drm)"
             pin != null -> "${if (onMpv) "mpv" else "exoplayer"} (pinned)"
             refusing -> "mpv (panel refuses segments)"
+            slideshow -> "mpv (exoplayer slideshow earlier)"
             else -> "${if (onMpv) "mpv" else "exoplayer"} (setting)"
         }
         engineLog("tune '${channel.name}' -> $reason [${preference.name}]")
@@ -1909,6 +1912,18 @@ class LiveViewModel(
                 val reason = "no video frame rendered (audio plays, no picture)"
                 advanceLadder(channel, reason)
             }
+            // P2-B: ExoPlayer shows this channel as a slideshow (drops more frames than it shows). mpv gets one
+            // try per stream per session, and only while this tune has an mpv rung left; otherwise ExoPlayer keeps
+            // its picture. With the stream remembered, its next tunes start on mpv, so no ExoPlayer/mpv loop.
+            launch {
+                previewEngine.slideshowDetected.first { it }
+                if (!isStill(channel)) return@launch
+                if (!ladder.owns(channel.streamUrl) || !ladder.takeSlideshowHandover()) {
+                    engineLog("'${channel.name}' drops more frames than it shows on ExoPlayer; staying (mpv already tried or unavailable)")
+                    return@launch
+                }
+                advanceLadder(channel, "ExoPlayer drops more frames than it shows", engineProblem = true)
+            }
             // The provider signs each segment URL with an expiring token and refuses them all; Media3 can
             // only re-issue the URL it already resolved, so no amount of retrying recovers this. mpv/FFmpeg
             // re-reads the playlist and fetches with a fresh token, so hand over as soon as it's proven.
@@ -2078,13 +2093,14 @@ class LiveViewModel(
      * Move to the next untried rung after a failure on the current one, or return false when the ladder
      * is exhausted (the caller then leaves the failure on screen — there is genuinely nothing left).
      */
-    private suspend fun advanceLadder(channel: ChannelEntity, reason: String): Boolean {
+    private suspend fun advanceLadder(channel: ChannelEntity, reason: String, engineProblem: Boolean = false): Boolean {
         if (!ladder.owns(channel.streamUrl)) return false // a newer tune owns the ladder now
         // Defensive second gate: whatever this rung is stepping away from, a panel that refused the
         // *request* has said nothing about stream format, so nothing may be learned from it. The primary
         // gate is at the call sites, which do not step at all on a refusal — this one exists so a path
         // added later cannot silently reintroduce the false lesson.
-        val next = ladder.advance(failureWasAboutFormat = !isRequestRefusal(reason)) ?: run {
+        // P2-B: an engine problem (a slideshow) says nothing about the format either: step to the other engine.
+        val next = ladder.advance(failureWasAboutFormat = !engineProblem && !isRequestRefusal(reason)) ?: run {
             // PLAY-KEEPAWAKE-001: the failure is final and on screen, so the screen may sleep again at once.
             keepAwake?.recoveryGaveUp("live fallback ladder exhausted")
             engineLog("'${channel.name}' — no fallback left ($reason)")

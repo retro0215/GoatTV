@@ -47,6 +47,9 @@ class SubtitleController(
         val tmdbId: Long?,
         /** Local media file when playing an OwnTV download (§3.3) — enables the moviehash enhancer. */
         val localFilePath: String? = null,
+        /** P2-A: the metadata match key ([MetadataRepository.movieLocalKey] / [MetadataRepository.seriesLocalKey]) the
+         *  TMDB id came from, so skip times can check how sure that match is. */
+        val metadataKey: String? = null,
     ) {
         val mediaType: String get() = if (isEpisode) "SERIES" else "MOVIE"
 
@@ -109,6 +112,7 @@ class SubtitleController(
             episode = null,
             tmdbId = tmdbId,
             localFilePath = localFilePath,
+            metadataKey = tv.own.owntv.core.metadata.MetadataRepository.movieLocalKey(movie),
         )
     }
 
@@ -124,6 +128,7 @@ class SubtitleController(
             episode = episode.episodeNumber,
             tmdbId = parentTmdbId,
             localFilePath = localFilePath,
+            metadataKey = tv.own.owntv.core.metadata.MetadataRepository.seriesLocalKey(show),
         )
     }
 

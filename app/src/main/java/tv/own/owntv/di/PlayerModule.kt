@@ -59,9 +59,17 @@ val playerModule = module {
         })
         val settings = get<tv.own.owntv.features.settings.data.SettingsRepository>()
         val titles = get<tv.own.owntv.core.subtitles.SubtitleController>().current.map { ctx ->
-            ctx?.let { tv.own.owntv.player.SkipTitle(it.contentKey, it.tmdbId, it.isEpisode, it.season, it.episode) }
+            ctx?.let { tv.own.owntv.player.SkipTitle(it.contentKey, it.tmdbId, it.isEpisode, it.season, it.episode, it.metadataKey) }
         }
-        tv.own.owntv.player.SkipSegmentController(get<OwnTVPlayer>().skipPlayback, titles, repository, settings.skipChoices, settings.autoPlayNext)
+        val metadata = get<tv.own.owntv.core.metadata.MetadataRepository>()
+        tv.own.owntv.player.SkipSegmentController(
+            get<OwnTVPlayer>().skipPlayback, titles, repository, settings.skipChoices, settings.autoPlayNext,
+            identityCertain = { t ->
+                val key = t.metadataKey
+                val id = t.tmdbId
+                key != null && id != null && metadata.skipIdentityCertain(key, id, t.season.takeIf { t.isEpisode }, t.episode.takeIf { t.isEpisode })
+            },
+        )
     }
     // Audio focus (duck-don't-pause) + the system MediaSession, driven by whichever engine is playing.
     // Phase 10N: a profile change takes the player out of it at once, with its title and the remote's media keys,
