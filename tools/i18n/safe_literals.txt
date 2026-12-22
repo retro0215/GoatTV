@@ -1963,6 +1963,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenBufferPolicy.kt	onn.
 3	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	[\\[\\](){}|:_\\-–—.,/]+
+1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\\b(?:4k|8k|uhd|2160p?|4320p?)\\b
 1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\\b(?:4k|8k|uhd|fhd|qhd|hd|sd|hevc|h\\.?265|h\\.?264|avc|2160p?|1440p?|1080p?|1080i|720p?|576p?|540p?|480p?|360p?|50fps|60fps|25fps|30fps|hq|lq)\\b
 3	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}

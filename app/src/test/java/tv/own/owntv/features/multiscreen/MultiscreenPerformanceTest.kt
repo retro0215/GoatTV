@@ -132,12 +132,27 @@ class MultiscreenPerformanceTest {
 
     @Test fun `a version already on screen or known not lower is skipped, and a channel without siblings is left alone`() {
         val heights = mapOf(fhd.id to 1080, sd.id to 720)
+        val alt = ch(4, "US: ESPN (Alt)")
+        val sibsAlt = { c: ChannelEntity -> if (c.id == fhd.id) listOf(sd, alt) else sibs(c) }
         val tiles = listOf(tile(0, sd, 720, audible = true), tile(1, fhd, 1080))
-        // sd is already on screen; uhd is unmeasured -> a trial of uhd... unless it is known not lower.
-        assertEquals(uhd, PerformancePlanner.pick(tiles, ::sibs, heights::get, emptySet())!!.to)
-        assertNull(PerformancePlanner.pick(tiles, ::sibs, heights::get, setOf(fhd.id to uhd.id)))
+        // sd is already on screen; alt is unmeasured -> a trial of alt... unless it is known not lower.
+        assertEquals(alt, PerformancePlanner.pick(tiles, sibsAlt, heights::get, emptySet())!!.to)
+        assertNull(PerformancePlanner.pick(tiles, sibsAlt, heights::get, setOf(fhd.id to alt.id)))
         val lone = ch(20, "Local 7 FHD", epg = "local7")
         assertNull(PerformancePlanner.pick(listOf(tile(0, lone, 1080)), ::sibs, heights::get, emptySet()))
+    }
+
+    @Test fun `a version named 4K is never tried, though a measured lower one with any name still is`() {
+        // Seen on the onn: ESPN 2 already at 720p, its only untried version "ESPN 2 4K" (2160p HEVC) was tried.
+        val tiles = listOf(tile(0, sd, 720, audible = true), tile(1, fhd, 1080))
+        assertNull(PerformancePlanner.pick(tiles, ::sibs, mapOf(fhd.id to 1080, sd.id to 720)::get, emptySet()))
+        for (n in listOf("US: ESPN 4K", "US: ESPN UHD", "US: ESPN 2160p", "US: ESPN [8K]")) assertTrue(n, PerformanceSiblings.markedVeryHigh(n))
+        for (n in listOf("US: ESPN FHD", "US: ESPN", "US: 4KIDS TV", "Channel 4")) assertFalse(n, PerformanceSiblings.markedVeryHigh(n))
+        // A measurement outranks the name: a "4K" entry the box measured at 720 is a normal lower choice.
+        val s = PerformancePlanner.pick(listOf(tile(0, news, 1080, audible = true), tile(1, fhd, 1080)), { listOf(uhd) },
+            mapOf(fhd.id to 1080, uhd.id to 720)::get, emptySet())!!
+        assertEquals(uhd, s.to)
+        assertFalse(s.trial)
     }
 
     @Test fun `the tallest tile goes first`() {
@@ -204,9 +219,8 @@ class MultiscreenPerformanceTest {
         g.run(back)
         assertTrue((fhd.id to a.swap.to.id) in m.notLower)
         assertTrue(m.swapped.isEmpty())
-        // The other version is tried next, after the cool-down.
-        val next = tick(m, g, 60_000) as Action.Apply
-        assertTrue(next.swap.to.id != a.swap.to.id)
+        // The only other version is named 4K, so nothing is left to try, even after the cool-down.
+        assertNull(tick(m, g, 60_000))
     }
 
     @Test fun `a trial that never shows a picture is put back`() {

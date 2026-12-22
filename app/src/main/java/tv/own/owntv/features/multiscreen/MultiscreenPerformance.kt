@@ -88,6 +88,11 @@ internal object PerformanceSiblings {
     fun baseName(name: String): String =
         SEPARATORS.replace(QUALITY.replace(name.lowercase(), " "), " ").split(' ').filter { it.isNotBlank() }.joinToString(" ")
 
+    private val VERY_HIGH = Regex("""\b(?:4k|8k|uhd|2160p?|4320p?)\b""", RegexOption.IGNORE_CASE)
+
+    /** Whether the name claims 4K or more. Used only to rule a version out of a trial, never to rule one in. */
+    fun markedVeryHigh(name: String): Boolean = VERY_HIGH.containsMatchIn(name)
+
     private fun guideId(c: ChannelEntity): String? = c.epgChannelId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 
     /** Whether [b] is the same channel as [a] in another version (never [a] itself). */
@@ -126,7 +131,8 @@ internal object PerformancePlanner {
     /**
      * The swap to make, or null. Tiles: never the audible or a fullscreen one, the tallest measured first (the last
      * of equal ones, so the top-left tiles change last). Versions: not on screen, not known to be no lower; a measured
-     * lower one first (the tallest of those, losing the least), else one never measured (a trial).
+     * lower one first (the tallest of those, losing the least), else one never measured (a trial), but never one whose
+     * name says 4K/UHD: a name never proves a version lower, though it can rule out a trial that would load the box more.
      */
     fun pick(
         tiles: List<Tile>,
@@ -143,7 +149,8 @@ internal object PerformancePlanner {
             val options = siblingsOf(t.channel).filter { it.id !in onScreen && (t.channel.id to it.id) !in notLower }
             val measured = options.mapNotNull { s -> heightOf(s.id)?.takeIf { it in 1 until h }?.let { s to it } }
             measured.maxByOrNull { it.second }?.let { (s, sh) -> return Swap(t.index, t.channel, s, h, sh) }
-            options.firstOrNull { heightOf(it.id) == null }?.let { return Swap(t.index, t.channel, it, h, null) }
+            options.firstOrNull { heightOf(it.id) == null && !PerformanceSiblings.markedVeryHigh(it.name) }
+                ?.let { return Swap(t.index, t.channel, it, h, null) }
         }
         return null
     }
