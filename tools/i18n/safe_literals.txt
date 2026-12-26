@@ -1767,9 +1767,11 @@
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-signature
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-time
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	Ask AI service must be https
+1	log	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	AskAiTransport
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	^http://(127\\.0\\.0\\.1|localhost):[0-9]{2,5}/?$
 1	mime	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	application/json
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	askai_install
+1	log	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	call failed $method ${pathWithQuery.substringBefore('?')} ${e.javaClass.simpleName}
 1	url	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	https://
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	install_id
 1	url	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/grant

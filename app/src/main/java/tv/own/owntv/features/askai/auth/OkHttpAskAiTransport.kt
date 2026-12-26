@@ -15,6 +15,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import tv.own.owntv.core.diagnostics.SafeLog
+import java.io.IOException
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.TimeUnit
@@ -32,7 +34,13 @@ class OkHttpAskAiTransport(
         require(baseUrl.startsWith("https://") || LOOPBACK.matches(baseUrl)) { "Ask AI service must be https" }
     }
 
+    // The shared client turns retryOnConnectionFailure off (stream sync owns its retries). Ask AI needs it on: between
+    // the challenge and /v1/session the device generates a Keystore key (seconds on slow boxes), and a server, proxy
+    // or router that closes the idle pooled connection in that gap made the session call fail at once as OFFLINE
+    // ("unexpected end of stream", reproduced on Android 7.0 and 8.1). A re-sent call is still signed, its nonce and
+    // challenge single-use; a spent challenge is already retried once with a fresh one by AskAiAuthClient.
     private val http = client.newBuilder()
+        .retryOnConnectionFailure(true)
         .callTimeout(15, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
@@ -46,16 +54,23 @@ class OkHttpAskAiTransport(
                 .apply { headers.forEach { (k, v) -> header(k, v) } }
                 .build()
             val max = maxBodyBytes(pathWithQuery)
-            http.newCall(request).execute().use { r ->
-                val text = r.body?.source()?.let { src ->
-                    src.request(max)
-                    src.buffer.readUtf8(minOf(src.buffer.size, max))
-                }.orEmpty()
-                AskAiHttpResponse(r.code, text)
+            try {
+                http.newCall(request).execute().use { r ->
+                    val text = r.body?.source()?.let { src ->
+                        src.request(max)
+                        src.buffer.readUtf8(minOf(src.buffer.size, max))
+                    }.orEmpty()
+                    AskAiHttpResponse(r.code, text)
+                }
+            } catch (e: IOException) {
+                // Only the method, the path without its query and the exception class: never the host, body or headers.
+                SafeLog.w(TAG, "call failed $method ${pathWithQuery.substringBefore('?')} ${e.javaClass.simpleName}")
+                throw e
             }
         }
 
     companion object {
+        private const val TAG = "AskAiTransport"
         private val JSON_TYPE = "application/json".toMediaType()
         private val LOOPBACK = Regex("""^http://(127\.0\.0\.1|localhost):[0-9]{2,5}/?$""")
         private const val MAX_BODY_BYTES = 64L * 1024
