@@ -35,7 +35,7 @@ object AskAiLocalRouter {
             """|quand (expire|se termine|finit|prend fin) mon (abonnement|compte|forfait)|date d'(expiration|echeance))\b""",
     )
     private val upgrade = Regex(
-        """\b(upgrade|more (screens|devices|connections)|add(ing)? (a |an |another |more )?(screens?|devices?|connections?)|change (my )?(plan|package|subscription)|bigger (plan|package)""" +
+        """\b(upgrade (my |the |our )?(subscription|plan|account|package|service)|more (screens|devices|connections)|add(ing)? (a |an |another |more )?(screens?|devices?|connections?)|change (my )?(plan|package|subscription)|bigger (plan|package)""" +
             """|mas (pantallas|dispositivos|conexiones)|(agregar|anadir) (una |un |otra |otro |mas )?(pantallas?|dispositivos?|conexion(es)?)|cambiar (de |mi )?(plan|paquete)|mejorar (mi )?plan""" +
             """|plus d'(ecrans|appareils|connexions)|ajouter (un |une |des |d'autres )?(ecrans?|appareils?|connexions?)|changer (de |mon )?(forfait|abonnement|offre))\b""",
     )
@@ -50,6 +50,10 @@ object AskAiLocalRouter {
             """|problemas?|no funciona|no puedo|no me deja|falla\w*|congel\w*|se traba|iniciar sesion|contrasena""" +
             """|probleme|ne (fonctionne|marche)|je ne peux|impossible|erreur|bloqu\w*|gel\w*|mot de passe|(me|se) connecter|n'arrive pas|identifiant)\b""",
     )
+    /** Review finding 6: "I want to watch Upgrade", "who can help me find a movie" are entertainment questions. */
+    private val entertainment = Regex(
+        """\b(watch|watching|movies?|films?|shows?|series|episodes?|channels?|actor|actress|peliculas?|ver|serie|regarder|chaines?|emissions?)\b""",
+    )
     private val ownAccount = Regex("""\b(my|our|i|me|mi|mis|yo|puedo|tengo|quiero|mon|ma|mes|je|j|moi)\b""")
     private val marks = Regex("""\p{Mn}+""")
 
@@ -57,6 +61,7 @@ object AskAiLocalRouter {
         val q = marks.replace(Normalizer.normalize(question.lowercase(Locale.ROOT), Normalizer.Form.NFD), "")
             .replace('\u2019', '\'').replace(Regex("""\s+"""), " ").trim()
         if (q.length < 6 || !ownAccount.containsMatchIn(q) && !q.contains("subscription") && !contact.containsMatchIn(q)) return null
+        if (entertainment.containsMatchIn(q) && !q.contains("subscription") && !q.contains("suscripcion") && !q.contains("abonnement")) return null
         return when {
             upgrade.containsMatchIn(q) && !problem.containsMatchIn(q) -> SubscriptionTopic.UPGRADE
             connections.containsMatchIn(q) -> SubscriptionTopic.CONNECTIONS
