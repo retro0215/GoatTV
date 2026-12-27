@@ -18,7 +18,17 @@ data class SuggestedTitle(val title: String, val year: Int? = null)
 
 enum class RecentWindow(val days: Int) { TODAY(1), WEEK(7), MONTH(30) }
 
-enum class SubscriptionTopic { EXPIRY, DAYS_LEFT, RENEW, CONNECTIONS }
+/**
+ * Subscription questions answered on the device. EXPIRY, DAYS_LEFT and CONNECTIONS come from the customer's own provider
+ * (checked live); RENEW, UPGRADE and CONTACT also need the authorized support contact, which only the Ask AI service
+ * decides (Reseller Intelligence stage 5: after verifying who sold this subscription; otherwise a neutral message).
+ */
+enum class SubscriptionTopic {
+    EXPIRY, DAYS_LEFT, RENEW, CONNECTIONS, UPGRADE, CONTACT;
+
+    /** Whether the answer carries the authorized support contact (and so asks the service for it). */
+    val needsContact: Boolean get() = this == RENEW || this == UPGRADE || this == CONTACT
+}
 
 enum class SupportArea { BUFFERING, FREEZING, AUDIO, LOGIN, CONNECTIVITY, SPORTS, GUIDE, APP_UPDATE, OTHER }
 
@@ -143,12 +153,19 @@ sealed interface AskAiAnswer {
     data class RecentlyAdded(val window: RecentWindow, override val cards: List<AskAiCard>) : AskAiAnswer
     data class Channels(override val cards: List<AskAiCard>) : AskAiAnswer
     data class Subscription(val topic: SubscriptionTopic, val status: SubscriptionStatus) : AskAiAnswer
+    /**
+     * Who to contact, how to renew or upgrade (RI stage 5). [contact] is the authorized contact the service verified for
+     * this subscription, or null: then the neutral "contact the provider you purchased from" message. [status] is the
+     * provider-checked subscription shown with a renewal answer (null for the other topics).
+     */
+    data class ContactInfo(val topic: SubscriptionTopic, val contact: SupportContact?, val status: SubscriptionStatus? = null) : AskAiAnswer
     data class Sports(val team: String?) : AskAiAnswer
     /** "What's on now": the TV Guide answers it from the local EPG. */
     data object LiveGuide : AskAiAnswer
     /**
      * Troubleshooting. [steps] come from the brand's published help articles (server-filtered), or are null when no
-     * article fits; [contact] is the brand's support contact from the same service.
+     * article fits; [contact] is the authorized contact the service verified for this subscription (stage 5: never a
+     * brand-wide contact), and [neutralContact] means the service had none to give, so the neutral message is shown.
      */
     data class Support(
         val area: SupportArea,
@@ -156,6 +173,7 @@ sealed interface AskAiAnswer {
         val contact: SupportContact? = null,
         /** False: this provider has no help answers in Ask AI (switched off, or a build without the service). */
         val available: Boolean = true,
+        val neutralContact: Boolean = false,
     ) : AskAiAnswer
     data class NothingFound(val forRecent: RecentWindow? = null) : AskAiAnswer
     data class Unsupported(val reason: UnsupportedReason) : AskAiAnswer
@@ -167,9 +185,9 @@ sealed interface AskAiAnswer {
 }
 
 /**
- * A brand's support contact, as the owner entered it in the Ask AI dashboard: a display name and only the methods the
- * owner configured (phone also means SMS). Nothing is built into the APK: the service sends the contact of the
- * device's own brand with each support answer, so a change takes effect without an app update.
+ * An authorized support contact, as the owner entered it in the Reseller Intelligence dashboard: a display name, only
+ * the methods configured (phone also means SMS) and optional renewal instructions. Nothing is built into the APK: the
+ * service decides it for each answer after verifying who sold this subscription, so a change takes effect at once.
  */
 data class SupportContact(
     val label: String,
@@ -178,6 +196,8 @@ data class SupportContact(
     val email: String? = null,
     val telegram: String? = null,
     val website: String? = null,
+    /** How to renew, in the owner's (or reseller's) own words. */
+    val renewal: String? = null,
 ) {
     enum class Method { PHONE, WHATSAPP, EMAIL, TELEGRAM, WEBSITE }
 
@@ -192,8 +212,14 @@ data class SupportContact(
         )
 }
 
-/** The support service's reply: [steps] null means no help article fits (escalate). */
-data class AskAiSupportReply(val steps: String?, val contact: SupportContact?)
+/**
+ * The support service's reply: [steps] null means no help article fits (escalate). [neutralContact]: the answer needed
+ * a contact but ownership could not be verified (show the neutral message, never a guess).
+ */
+data class AskAiSupportReply(val steps: String?, val contact: SupportContact?, val neutralContact: Boolean = false)
+
+/** RI stage 5: the authorized contact for an ownership question answered on the device; null = neutral message. */
+data class AskAiContactReply(val contact: SupportContact?)
 
 /**
  * Non-identifying facts sent with a support question (contract §4.6): versions and category codes only, never URLs,

@@ -23,7 +23,11 @@ class AskAiHttpResponse(val status: Int, val body: String) {
 data class AskAiIdentity(val brand: String, val packageName: String, val installId: String)
 
 /** A live session: the service token and the Keystore key it is bound to. Kept in memory only. */
-class AskAiSessionState(val token: String, val sessionId: String, val tier: String, val expiresAtMs: Long, val key: AskAiSessionKey)
+class AskAiSessionState(
+    val token: String, val sessionId: String, val tier: String, val expiresAtMs: Long, val key: AskAiSessionKey,
+    /** The subscription the session was opened for (its pseudonymous digest): a playlist change means a new session. */
+    val subscriberRef: String? = null,
+)
 
 /**
  * Automatic Ask AI authorization (service contract v2 §2). No account, no code, nothing for the customer to type:
@@ -69,6 +73,21 @@ class AskAiAuthClient(
     /** Forgets the session (for example after a sign-out or a playlist change). */
     fun reset() {
         session = null
+    }
+
+    /**
+     * RI stage 5: the subscription report checked again now (live with the provider where possible), sent with
+     * questions that need ownership-specific support. If the customer has switched to another playlist since the
+     * session opened, the session is dropped here, so the request opens a new session for the new subscription and
+     * nothing of the previous subscription's support information can follow it.
+     */
+    suspend fun freshClaim(): SubscriptionClaim? {
+        val c = claim()
+        val s = session
+        if (s != null && s.subscriberRef != null && c?.subscriberRef != s.subscriberRef) {
+            mutex.withLock { if (session === s) session = null }
+        }
+        return c
     }
 
     private suspend fun signed(s: AskAiSessionState, method: String, path: String, body: ByteArray?): AskAiHttpResponse =
@@ -131,6 +150,7 @@ class AskAiAuthClient(
                 tier = o.getString("tier"),
                 expiresAtMs = java.time.Instant.parse(o.getString("expiresAt")).toEpochMilli(),
                 key = key,
+                subscriberRef = report.subscriberRef,
             ),
         )
     }

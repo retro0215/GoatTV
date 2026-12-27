@@ -120,6 +120,22 @@ class AskAiAuthTest {
     }
 
     @Test
+    fun aPlaylistChangeDropsTheSessionSoTheNextRequestOpensOneForTheNewSubscription() = runTest {
+        val service = FakeService { now }
+        var current = claim
+        val c = client(service) { current }
+        c.send("GET", "/v1/grant", null)
+        assertEquals(current, c.freshClaim())
+        c.send("GET", "/v1/grant", null)
+        assertEquals("same playlist: the same session", 1, service.sessionBodies.size)
+        current = claim.copy(subscriberRef = "c".repeat(64))
+        assertEquals(current, c.freshClaim())
+        assertEquals(200, c.send("POST", "/v1/support/contact", "{}".toByteArray()).status)
+        assertEquals(2, service.sessionBodies.size)
+        assertEquals("c".repeat(64), service.sessionBodies.last().getJSONObject("subscription").getString("subscriberRef"))
+    }
+
+    @Test
     fun anEndedSessionIsReopenedOnceThenReported() = runTest {
         val service = FakeService { now }
         val c = client(service)

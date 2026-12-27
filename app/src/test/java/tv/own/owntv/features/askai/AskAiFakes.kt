@@ -45,7 +45,17 @@ internal class FakeEngine(
     var supportReply: AskAiSupportReply = AskAiSupportReply(null, null),
     var supportFailure: AskAiEngineException? = null,
     var caps: Set<String> = emptySet(),
+    var contactReply: AskAiContactReply = AskAiContactReply(null),
+    var contactFailure: Exception? = null,
 ) : AskAiEngine {
+    val contacted = mutableListOf<SubscriptionTopic>()
+
+    override suspend fun supportContact(topic: SubscriptionTopic): AskAiContactReply {
+        contacted += topic
+        contactFailure?.let { throw it }
+        return contactReply
+    }
+
     val interpreted = mutableListOf<String>()
     val contexts = mutableListOf<List<AskAiContextTurn>>()
     /** What each interpret was: a Try again repeat (true) or a new question (false). */

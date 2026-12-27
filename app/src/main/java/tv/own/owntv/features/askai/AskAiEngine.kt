@@ -35,6 +35,13 @@ interface AskAiEngine {
      */
     suspend fun support(question: String, area: SupportArea, facts: AskAiDeviceFacts): AskAiSupportReply = AskAiSupportReply(null, null)
 
+    /**
+     * RI stage 5: the authorized support contact for "who do I contact", renewal and upgrade questions, decided by the
+     * service after a fresh ownership check (no AI question used). Without a service, or when anything cannot be
+     * verified, the contact is null and the screen shows the neutral message: never a remembered or brand-wide contact.
+     */
+    suspend fun supportContact(topic: SubscriptionTopic): AskAiContactReply = AskAiContactReply(null)
+
     companion object {
         const val MAX_QUESTION_CHARS = 300
         const val MAX_CANDIDATES = 40

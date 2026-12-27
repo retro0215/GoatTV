@@ -30,6 +30,8 @@ class AskAiViewModel(
     private val voiceStore: AskAiVoiceStore = InMemoryAskAiVoiceStore(),
     /** The brand's switched-on 2.0 capabilities (service grant); voice needs "voice". */
     private val capabilities: suspend () -> Set<String> = { emptySet() },
+    /** The playlist chosen in the top bar: a change starts the conversation over (RI stage 5, see init). */
+    activeSource: Flow<Long> = kotlinx.coroutines.flow.emptyFlow(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AskAiUiState())
@@ -43,6 +45,9 @@ class AskAiViewModel(
     init {
         // A profile change starts over: one profile never sees another's questions or picks.
         activeProfileId.distinctUntilChanged().drop(1).onEach { reset() }.launchIn(viewModelScope)
+        // RI stage 5: another playlist is another subscription, possibly sold by someone else. The conversation starts
+        // over so no answer or support contact of the previous subscription stays on screen.
+        activeSource.distinctUntilChanged().drop(1).onEach { reset() }.launchIn(viewModelScope)
         voiceStore.settings.onEach { v -> _state.value = _state.value.copy(voice = _state.value.voice.copy(settings = v)) }
             .launchIn(viewModelScope)
     }

@@ -138,6 +138,7 @@ val appModule = module {
             activeProfileId = get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId,
             voiceStore = get<tv.own.owntv.features.askai.AskAiVoiceStore>(),
             capabilities = session::capabilities,
+            activeSource = get<tv.own.owntv.features.settings.data.SettingsRepository>().defaultSourceId,
         )
     }
     viewModelOf(::FavoritesViewModel)

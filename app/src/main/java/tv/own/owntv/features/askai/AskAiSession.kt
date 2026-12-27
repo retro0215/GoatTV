@@ -1,5 +1,7 @@
 package tv.own.owntv.features.askai
 
+import kotlinx.coroutines.async
+
 /**
  * One question, end to end (contract §6), free of Android so it is tested directly:
  *
@@ -30,7 +32,7 @@ class AskAiSession(
         // "Something newer", "I've already seen that": answered on the device from the last picks, no assistant call.
         followUp(text, scope)?.let { return it }
         fastPath(text)?.let { return it }
-        AskAiLocalRouter.subscriptionTopic(text)?.let { return AskAiAnswer.Subscription(it, subscription.read(online)) }
+        AskAiLocalRouter.subscriptionTopic(text)?.let { return subscriptionAnswer(it, online) }
         // Plain commands ("pause", "subtitles off", "abre deportes") never reach the assistant (roadmap: local first).
         AskAiCommandRouter.parse(text)?.let { return action(it, scope, APP_CONTROL in engine.capabilities(), place) }
         return answer(engine.interpret(text, scope.isKids, context), scope, online, text, place)
@@ -103,7 +105,7 @@ class AskAiSession(
             val cards = catalog.recentlyAdded(intent.window, intent.mediaTypes, now(), RECENT_CARDS)
             if (cards.isEmpty()) AskAiAnswer.NothingFound(forRecent = intent.window) else AskAiAnswer.RecentlyAdded(intent.window, cards)
         }
-        is AskAiIntent.Subscription -> AskAiAnswer.Subscription(intent.topic, subscription.read(online))
+        is AskAiIntent.Subscription -> subscriptionAnswer(intent.topic, online)
         is AskAiIntent.Sports -> AskAiAnswer.Sports(intent.team ?: intent.league)
         is AskAiIntent.LiveNow -> liveNow(intent)
         is AskAiIntent.Support -> support(question, intent.area)
@@ -122,7 +124,28 @@ class AskAiSession(
             if (e.problem != AskAiProblem.SERVICE_UNAVAILABLE) throw e
             return AskAiAnswer.Support(area, available = false)
         }
-        return AskAiAnswer.Support(area, reply.steps?.take(SUPPORT_CHARS)?.ifBlank { null }, reply.contact)
+        return AskAiAnswer.Support(area, reply.steps?.take(SUPPORT_CHARS)?.ifBlank { null }, reply.contact, neutralContact = reply.neutralContact)
+    }
+
+    /**
+     * Expiry, days left and connections come from the customer's own provider (checked live when online). Renewal,
+     * upgrade and "who do I contact" also show the authorized support contact, which only the service decides after a
+     * fresh ownership check; when it cannot be verified (or the call fails) the neutral message is shown, never a
+     * remembered contact. A renewal answer shows the provider-checked subscription too (both checks run together).
+     */
+    private suspend fun subscriptionAnswer(topic: SubscriptionTopic, online: Boolean): AskAiAnswer {
+        if (!topic.needsContact) return AskAiAnswer.Subscription(topic, subscription.read(online))
+        return kotlinx.coroutines.coroutineScope {
+            val status = if (topic == SubscriptionTopic.RENEW) async { subscription.read(online) } else null
+            val contact = try {
+                engine.supportContact(topic).contact
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            AskAiAnswer.ContactInfo(topic, contact, status?.await())
+        }
     }
 
     /** Live now lands in the Guide for this milestone; a named channel is searched like a channel command. */

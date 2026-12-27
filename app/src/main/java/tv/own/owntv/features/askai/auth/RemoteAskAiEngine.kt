@@ -12,6 +12,7 @@ import tv.own.owntv.features.askai.AskAiEngineChoice
 import tv.own.owntv.features.askai.AskAiQuality
 import tv.own.owntv.features.askai.AskAiSection
 import tv.own.owntv.features.askai.AskAiVolume
+import tv.own.owntv.features.askai.AskAiContactReply
 import tv.own.owntv.features.askai.AskAiDeviceFacts
 import tv.own.owntv.features.askai.AskAiSupportReply
 import tv.own.owntv.features.askai.AskAiTitlePrefs
@@ -45,6 +46,10 @@ class RemoteAskAiEngine(
 
     @Volatile
     private var lastInterpret: Pair<AskAiIntent, String>? = null
+
+    /** RI stage 5: the verified contact the service attached to a renewal interpret, used once by [supportContact]. */
+    @Volatile
+    private var interpretContact: Pair<AskAiIntent, AskAiContactReply>? = null
     private var supportOff = false
 
     /** The last question sent (its content and requestId) and whether any call of it failed: what Try again repeats. */
@@ -87,6 +92,9 @@ class RemoteAskAiEngine(
         val available = o.optBoolean("available", true)
         val intent = if (available) parse { AskAiWire.intentOf(o.getJSONObject("intent")) }
         else runCatching { AskAiWire.intentOf(o.getJSONObject("intent")) }.getOrNull()
+        // A renewal question the assistant recognised already carries the verified contact (no second look-up).
+        interpretContact = o.optJSONObject("supportContact")?.takeIf { intent != null }
+            ?.let { sc -> intent!! to AskAiContactReply(sc.optJSONObject("contact")?.let { parsedContact(it) }) }
         // Support switched off for this brand: the question is still a support question, and the session shows the
         // general help message for it (found on the onn: the whole screen said "Ask AI isn't available").
         supportOff = !available && intent is AskAiIntent.Support
@@ -173,14 +181,53 @@ class RemoteAskAiEngine(
             .put("area", area.name.lowercase(Locale.ROOT))
             .put("locale", locale())
             .put("device", device)
+        // RI stage 5: support may need ownership-specific help, so the subscription is checked again now (and a
+        // playlist change opens a new session before this request).
+        freshSubscription()?.let { body.put("subscription", it) }
         val o = call(PATH_SUPPORT, body)
         return parse {
-            val c = o.optJSONObject("contact")
+            val c = o.optJSONObject("contact")?.let { parsedContact(it) }
             AskAiSupportReply(
                 steps = if (o.optBoolean("escalate", true) || o.isNull("answer")) null else o.optString("answer").takeIf { it.isNotBlank() },
-                contact = c?.let(::supportContact),
+                contact = c,
+                neutralContact = c == null && !o.isNull("contactText") && o.optString("contactText").isNotBlank(),
             )
         }
+    }
+
+    /**
+     * RI stage 5 (contract: POST /v1/support/contact): the authorized contact for "who do I contact", renewal and
+     * upgrade. No AI question is used. Any failure is the neutral message (null), never a remembered contact.
+     */
+    override suspend fun supportContact(topic: SubscriptionTopic): AskAiContactReply {
+        interpretContact?.let { (intent, reply) ->
+            interpretContact = null
+            if (intent == AskAiIntent.Subscription(topic)) return reply
+        }
+        val wire = when (topic) {
+            SubscriptionTopic.RENEW -> "renew"
+            SubscriptionTopic.UPGRADE -> "upgrade"
+            else -> "contact"
+        }
+        val body = JSONObject().put("requestId", UUID.randomUUID().toString()).put("topic", wire)
+        freshSubscription()?.let { body.put("subscription", it) }
+        return try {
+            val o = send(PATH_CONTACT, body)
+            AskAiContactReply(o.optJSONObject("contact")?.let { parsedContact(it) })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AskAiContactReply(null)
+        }
+    }
+
+    /** The subscription report checked now, as JSON; null when there is none (no playlist) or the check failed. */
+    private suspend fun freshSubscription(): JSONObject? = try {
+        auth.freshClaim()?.toJson()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /**
@@ -258,6 +305,7 @@ class RemoteAskAiEngine(
         const val PATH_INTERPRET = "/v1/interpret"
         const val PATH_RANK = "/v1/rank"
         const val PATH_SUPPORT = "/v1/support/answer"
+        const val PATH_CONTACT = "/v1/support/contact"
         const val PATH_GRANT = "/v1/grant"
         const val PATH_SPEAK = "/v1/speak"
         private val SPEECH_LANGUAGES = setOf("en", "es", "fr")
@@ -372,6 +420,9 @@ internal object AskAiWire {
         enumValues<E>().firstOrNull { it.name.equals(wire, ignoreCase = true) } ?: fallback
 }
 
+/** The class above has a supportContact(topic) member: this alias keeps the JSON parser unambiguous inside it. */
+private fun parsedContact(o: JSONObject): SupportContact? = supportContact(o)
+
 /**
  * The support contact the service sent, keeping only the methods it carries (each a non-blank string of at most 200
  * characters). No label or no method means no contact: the app then shows its general help text.
@@ -386,8 +437,10 @@ internal fun supportContact(o: JSONObject): SupportContact? {
         email = field("email"),
         telegram = field("telegram"),
         website = field("website")?.takeIf { it.startsWith("https://") },
+        renewal = o.optString("renewal").trim().takeIf { it.isNotEmpty() && it.length <= RENEWAL_CHARS && !o.isNull("renewal") },
     )
     return contact.takeIf { it.methods.isNotEmpty() }
 }
 
 private const val CONTACT_CHARS = 200
+private const val RENEWAL_CHARS = 600

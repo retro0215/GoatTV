@@ -38,6 +38,7 @@ class RemoteAskAiEngineTest {
     private var rankReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
     private var supportReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
     private var grantReply: () -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
+    private var contactReply: (JSONObject) -> AskAiHttpResponse = { AskAiHttpResponse(200, "{}") }
     private var now = 1_000_000L
 
     private val transport = AskAiTransport { _, path, body, _ ->
@@ -50,6 +51,7 @@ class RemoteAskAiEngineTest {
             RemoteAskAiEngine.PATH_RANK -> rankReply(o)
             RemoteAskAiEngine.PATH_SUPPORT -> supportReply(o)
             RemoteAskAiEngine.PATH_GRANT -> grantReply()
+            RemoteAskAiEngine.PATH_CONTACT -> contactReply(o)
             else -> AskAiHttpResponse(404, "{}")
         }
     }
@@ -62,6 +64,62 @@ class RemoteAskAiEngineTest {
     )
 
     private fun ok(o: JSONObject) = AskAiHttpResponse(200, o.toString())
+
+    @Test
+    fun riContactLookUpSendsTheTopicAndAFreshSubscription_andReadsTheRenewalInstructions() = runTest {
+        contactReply = {
+            ok(JSONObject().put("requestId", it.getString("requestId")).put("topic", it.getString("topic")).put(
+                "contact", JSONObject().put("label", "Alpha Streams").put("whatsapp", "+1 555 020 0003").put("renewal", "Message us on WhatsApp to renew."),
+            ).put("contactText", "For help with your subscription or renewal, contact Alpha Streams."))
+        }
+        val r = engine.supportContact(SubscriptionTopic.RENEW)
+        assertEquals(SupportContact(label = "Alpha Streams", whatsapp = "+1 555 020 0003", renewal = "Message us on WhatsApp to renew."), r.contact)
+        val sent = bodies.getValue(RemoteAskAiEngine.PATH_CONTACT).single()
+        assertEquals("renew", sent.getString("topic"))
+        assertEquals("a".repeat(64), sent.getJSONObject("subscription").getString("subscriberRef"))
+        assertEquals(SubscriptionTopic.UPGRADE.let { engine.supportContact(it); bodies.getValue(RemoteAskAiEngine.PATH_CONTACT).last().getString("topic") }, "upgrade")
+        assertEquals(SubscriptionTopic.CONTACT.let { engine.supportContact(it); bodies.getValue(RemoteAskAiEngine.PATH_CONTACT).last().getString("topic") }, "contact")
+        assertTrue("no AI call for a contact look-up", bodies[RemoteAskAiEngine.PATH_INTERPRET].isNullOrEmpty())
+    }
+
+    @Test
+    fun riAnyFailedOrNeutralLookUpIsNoContact() = runTest {
+        contactReply = { AskAiHttpResponse(429, """{"error":{"code":"RATE_LIMITED","retryAfterSec":60}}""") }
+        assertEquals(null, engine.supportContact(SubscriptionTopic.CONTACT).contact)
+        contactReply = { AskAiHttpResponse(200, """{"contact":null,"contactText":"For help with your subscription or renewal, please contact the provider you purchased your subscription from."}""") }
+        assertEquals(null, engine.supportContact(SubscriptionTopic.CONTACT).contact)
+        contactReply = { AskAiHttpResponse(200, "not json") }
+        assertEquals(null, engine.supportContact(SubscriptionTopic.CONTACT).contact)
+    }
+
+    @Test
+    fun riSupportQuestionsCarryAFreshSubscription_andANeutralAnswerIsFlagged() = runTest {
+        supportReply = { ok(JSONObject().put("answer", "1. Check your username.").put("escalate", false).put("contact", JSONObject.NULL)
+            .put("contactText", "For help with your subscription or renewal, please contact the provider you purchased your subscription from.")) }
+        val r = engine.support("I can't log in, who can help", SupportArea.LOGIN, AskAiDeviceFacts(appVersion = "4.6.7", androidSdk = 24))
+        assertEquals("1. Check your username.", r.steps)
+        assertEquals(null, r.contact)
+        assertTrue(r.neutralContact)
+        assertEquals("a".repeat(64), bodies.getValue(RemoteAskAiEngine.PATH_SUPPORT).single().getJSONObject("subscription").getString("subscriberRef"))
+        supportReply = { ok(JSONObject().put("answer", "Fixed.").put("escalate", false).put("contact", JSONObject.NULL).put("contactText", JSONObject.NULL)) }
+        assertFalse("no contact needed is not the neutral message", engine.support("x", SupportArea.FREEZING, AskAiDeviceFacts("", 0)).neutralContact)
+    }
+
+    @Test
+    fun riARenewalInterpretCarriesTheContact_soNoSecondLookUpIsMade() = runTest {
+        interpretReply = {
+            ok(JSONObject().put("requestId", it.getString("requestId")).put("available", true)
+                .put("intent", JSONObject().put("kind", "subscription").put("topic", "renew"))
+                .put("supportContact", JSONObject().put("contact", JSONObject().put("label", "Bravo TV").put("telegram", "@bravo_tv")).put("text", "x")))
+        }
+        val intent = engine.interpret("pay for another month", kidsProfile = false)
+        assertEquals(AskAiIntent.Subscription(SubscriptionTopic.RENEW), intent)
+        assertEquals(SupportContact(label = "Bravo TV", telegram = "@bravo_tv"), engine.supportContact(SubscriptionTopic.RENEW).contact)
+        assertTrue(bodies[RemoteAskAiEngine.PATH_CONTACT].isNullOrEmpty())
+        // used once: the next question asks again (nothing remembered)
+        engine.supportContact(SubscriptionTopic.RENEW)
+        assertEquals(1, bodies.getValue(RemoteAskAiEngine.PATH_CONTACT).size)
+    }
 
     @Test
     fun aFullLengthSpokenReplyFitsWhatTheTransportReads_textRepliesStaySmall() {

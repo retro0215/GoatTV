@@ -1456,7 +1456,10 @@
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many days|days (are |do i have |have i got )?left|days remaining)\\b
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(my|our|i|me)\\b
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(renew|renewal|extend|top ?up)\\b.*\\b(subscription|account|plan|service)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(trouble|problem|issue|not working|doesn'?t work|won'?t|can'?t|cannot|unable|error|buffer\\w*|freez\\w*|log ?in|logging in|sign ?in|password|crash\\w*)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(upgrade|more (screens|devices|connections)|add(ing)? (a |an |another |more )?(screens?|devices?|connections?)|change (my )?(plan|package|subscription)|bigger (plan|package))\\b
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(when (does|will|is) my (subscription|account|plan|service)|(subscription|account|plan|service) (end|ends|expire|expires|expiry|expiration)|my (subscription|account|plan) (status|date)|expir(e|es|y|ation) date)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(who (do|should|can|could) i (contact|call|message|text|email|talk to|speak to|reach)|who can help( me)?|contact (support|customer (service|support)|my (provider|reseller|seller))|(support|customer service) (number|contact|phone|email|whatsapp|details)|(customer|technical) (service|support))\\b
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\s+
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	subscription
 1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	\0
@@ -1497,6 +1500,7 @@
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	seen
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	shown
 3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiScreen.kt	\0
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiScreen.kt	.
 2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	\0
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	appControl
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	more like ${seed.title}
@@ -1779,6 +1783,7 @@
 1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/rank
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/speak
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/support/answer
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/support/contact
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	DISABLED
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	GET
 2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	POST
@@ -1796,7 +1801,8 @@
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	cached
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	candidates
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	channel
-1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	contact
+4	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	contact
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	contactText
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	conversation
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	device
 2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	discover
@@ -1838,16 +1844,19 @@
 2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	reason
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	recently_added
 2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	ref
-4	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	requestId
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	renew
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	renewal
+5	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	requestId
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	role
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	seconds
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	section
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	seedRef
 3	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	speed
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	sports
-1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	subscription
+3	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	subscription
 3	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	suggestedTitles
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	support
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	supportContact
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	target
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	team
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	telegram
@@ -1855,8 +1864,9 @@
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	tile
 3	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	title
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	title_lookup
-1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	topic
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	topic
 1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	unsupported
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	upgrade
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	user
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	voice
 1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	volume

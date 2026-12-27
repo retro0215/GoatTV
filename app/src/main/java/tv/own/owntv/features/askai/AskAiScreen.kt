@@ -564,13 +564,71 @@ private fun SupportPanel(a: AskAiAnswer.Support) {
         a.contact?.let { c ->
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.ask_ai_support_contact, c.label), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
-            // Only the methods the owner configured for this brand.
-            c.methods.forEach { (method, value) ->
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(contactMethodLabel(method), value), style = MaterialTheme.typography.bodyLarge, color = colors.primary)
-            }
+            ContactMethods(c)
+        }
+        // Help with this question needed the seller's contact, but who sold this subscription could not be verified.
+        if (a.contact == null && a.neutralContact && a.steps != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.ask_ai_contact_neutral), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
         }
     }
+}
+
+/**
+ * The verified contact's methods (only those configured, in a fixed order) and its renewal instructions. Display only:
+ * nothing here is focusable, so D-pad focus moves past the card (to the question field or the answer's buttons).
+ */
+@Composable
+private fun ContactMethods(c: SupportContact) {
+    val colors = OwnTVTheme.colors
+    c.methods.forEach { (method, value) ->
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(contactMethodLabel(method), value), style = MaterialTheme.typography.bodyLarge, color = colors.primary)
+    }
+    c.renewal?.let {
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(R.string.ask_ai_contact_renewal, it), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+    }
+}
+
+/**
+ * RI stage 5: who to contact, how to renew or upgrade. The contact is the one the service verified for this
+ * subscription; without one, the neutral message. A renewal answer also shows the provider-checked subscription.
+ */
+@Composable
+private fun ContactInfoPanel(a: AskAiAnswer.ContactInfo) {
+    val colors = OwnTVTheme.colors
+    val now = System.currentTimeMillis()
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Text(stringResource(contactTitle(a.topic)), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        a.status?.takeIf { it !is SubscriptionStatus.NoPlaylist }?.let { st ->
+            Text(subscriptionSentence(st, now), style = MaterialTheme.typography.titleLarge, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(14.dp))
+        }
+        val c = a.contact
+        if (c != null) {
+            Box(Modifier.clip(ChipCorner).background(colors.surfaceContainerHigh).padding(horizontal = 18.dp, vertical = 14.dp)) {
+                Column {
+                    Text(stringResource(R.string.ask_ai_contact_who, c.label), style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+                    ContactMethods(c)
+                }
+            }
+        } else {
+            Text(stringResource(R.string.ask_ai_contact_neutral), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            stringResource(if (a.topic == SubscriptionTopic.UPGRADE) R.string.ask_ai_contact_upgrade_note else R.string.ask_ai_contact_no_charge),
+            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+private fun contactTitle(topic: SubscriptionTopic): Int = when (topic) {
+    SubscriptionTopic.RENEW -> R.string.ask_ai_contact_title_renew
+    SubscriptionTopic.UPGRADE -> R.string.ask_ai_contact_title_upgrade
+    else -> R.string.ask_ai_contact_title_contact
 }
 
 /**
@@ -722,6 +780,7 @@ private fun ResultsPanel(
             )
             is AskAiStatus.Answered -> when (val a = s.answer) {
                 is AskAiAnswer.Subscription -> SubscriptionPanel(a.status)
+                is AskAiAnswer.ContactInfo -> ContactInfoPanel(a)
                 is AskAiAnswer.Sports -> Message(stringResource(R.string.ask_ai_sports), stringResource(R.string.ask_ai_open_sports) to actions.onOpenSports, primaryActionFocus)
                 AskAiAnswer.LiveGuide -> Message(stringResource(R.string.ask_ai_live_guide), stringResource(R.string.ask_ai_open_guide) to actions.onOpenGuide, primaryActionFocus)
                 is AskAiAnswer.Support -> SupportPanel(a)
@@ -1117,7 +1176,7 @@ internal fun spokenReply(status: AskAiStatus): String? = when (status) {
         // A command that simply worked is not spoken: the screen shows "Done" and the customer sees it happen. Support
         // steps stay on screen (a spoken reply is a sentence, not the article).
         if (a is AskAiAnswer.Action && (a.outcome == AskAiActionOutcome.DONE || a.outcome == AskAiActionOutcome.READY)) null
-        else AskAiSpeech.spokenText(answerSummary(a), titles)
+        else AskAiSpeech.spokenText(answerSummary(a), titles, details = spokenContact(a))
     }
     is AskAiStatus.Failed -> stringResource(problemText(status.problem))
     is AskAiStatus.Unavailable -> stringResource(problemText(status.problem))
@@ -1138,6 +1197,8 @@ internal fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
     )
     is AskAiAnswer.Channels -> stringResource(R.string.ask_ai_channels)
     is AskAiAnswer.Subscription -> subscriptionSentence(answer.status, System.currentTimeMillis())
+    is AskAiAnswer.ContactInfo -> answer.contact?.let { stringResource(R.string.ask_ai_contact_summary, it.label) }
+        ?: stringResource(R.string.ask_ai_contact_neutral)
     is AskAiAnswer.Sports -> stringResource(R.string.ask_ai_sports)
     AskAiAnswer.LiveGuide -> stringResource(R.string.ask_ai_live_guide)
     is AskAiAnswer.Support -> stringResource(
@@ -1168,6 +1229,23 @@ private fun problemText(p: AskAiProblem): Int = when (p) {
     AskAiProblem.DAILY_LIMIT -> R.string.ask_ai_error_limit
     AskAiProblem.TIMEOUT -> R.string.ask_ai_error_timeout
     AskAiProblem.FAILED -> R.string.ask_ai_error_failed
+}
+
+/**
+ * RI stage 5: the verified contact read aloud (Standard Voice, or premium where the brand allows it): its configured
+ * methods and renewal instructions, in the same fixed wording as on screen. Nothing when the answer has no contact.
+ */
+@Composable
+private fun spokenContact(a: AskAiAnswer): String? {
+    val c = when (a) {
+        is AskAiAnswer.ContactInfo -> a.contact
+        is AskAiAnswer.Support -> a.contact
+        else -> null
+    } ?: return null
+    val parts = c.methods.map { (method, value) -> stringResource(contactMethodLabel(method), value) }.toMutableList()
+    if (a is AskAiAnswer.Support) parts.add(0, stringResource(R.string.ask_ai_support_contact, c.label))
+    c.renewal?.let { parts += stringResource(R.string.ask_ai_contact_renewal, it) }
+    return parts.joinToString(". ") { it.trimEnd('.', ':') } + "."
 }
 
 private fun contactMethodLabel(method: SupportContact.Method): Int = when (method) {
