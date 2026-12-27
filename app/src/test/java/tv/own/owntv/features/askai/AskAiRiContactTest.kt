@@ -129,4 +129,29 @@ class AskAiRiContactTest {
         assertEquals("nothing of the previous subscription stays on screen", AskAiUiState(answerSeq = 1), vm.state.value)
         assertEquals("the service session of the previous subscription is dropped too", 1, engine.forgotSubscription)
     }
+
+    @Test
+    fun aProfileChangeDropsTheServiceSessionToo() = runTest(dispatcher) {
+        val engine = FakeEngine(contactReply = AskAiContactReply(alpha))
+        val catalog = FakeCatalog(library = emptyList())
+        val profile = MutableStateFlow(1L)
+        val vm = AskAiViewModel(AskAiSession(engine, catalog, FakeSubscription(verified)), catalog, { true }, profile, activeSource = MutableStateFlow(7L))
+        advanceUntilIdle()
+        vm.ask("Who do I contact for support?"); advanceUntilIdle()
+        assertTrue(vm.state.value.conversation.isNotEmpty())
+        profile.value = 2L; advanceUntilIdle()
+        assertTrue("nothing of the previous profile's conversation stays on screen", vm.state.value.conversation.isEmpty())
+        assertEquals("the next profile starts a new service session", 1, engine.forgotSubscription)
+    }
+
+    @Test
+    fun howManyDevicesLeadsWithTheScreenLimitNotTheEndDate() {
+        assertEquals(SubscriptionHeadline.Screens(2), SubscriptionHeadline.of(SubscriptionTopic.CONNECTIONS, verified))
+        assertEquals(SubscriptionHeadline.EndDate, SubscriptionHeadline.of(SubscriptionTopic.EXPIRY, verified))
+        assertEquals(SubscriptionHeadline.EndDate, SubscriptionHeadline.of(SubscriptionTopic.DAYS_LEFT, verified))
+        assertEquals(SubscriptionHeadline.ScreensUnknown, SubscriptionHeadline.of(SubscriptionTopic.CONNECTIONS, verified.copy(maxConnections = 0)))
+        val stale = SubscriptionStatus.NotRefreshed("Alpha", 1L, null, SubscriptionStatus.NotRefreshed.Reason.OFFLINE)
+        assertEquals("an unconfirmed limit is never stated", SubscriptionHeadline.ScreensUnknown, SubscriptionHeadline.of(SubscriptionTopic.CONNECTIONS, stale))
+        assertEquals(SubscriptionHeadline.EndDate, SubscriptionHeadline.of(SubscriptionTopic.CONNECTIONS, SubscriptionStatus.NoPlaylist))
+    }
 }

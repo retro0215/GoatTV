@@ -520,6 +520,8 @@
     <string name="ask_ai_contact_email">Email: %1$s</string>
     <string name="ask_ai_contact_telegram">Telegram: %1$s</string>
     <string name="ask_ai_contact_website">Website: %1$s</string>
+    <string name="ask_ai_sub_devices">Your %1$s subscription allows %2$s.</string>
+    <string name="ask_ai_sub_devices_unknown">Your provider didn’t report a screen limit for %1$s. Your provider can tell you how many screens you can use.</string>
     <string name="ask_ai_contact_title_contact">Your support contact</string>
     <string name="ask_ai_contact_title_renew">Renewing your subscription</string>
     <string name="ask_ai_contact_title_upgrade">Upgrading your subscription</string>

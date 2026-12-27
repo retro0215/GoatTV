@@ -44,7 +44,7 @@ class AskAiViewModel(
 
     init {
         // A profile change starts over: one profile never sees another's questions or picks.
-        activeProfileId.distinctUntilChanged().drop(1).onEach { reset() }.launchIn(viewModelScope)
+        activeProfileId.distinctUntilChanged().drop(1).onEach { reset(); session.forgetSubscription() }.launchIn(viewModelScope)
         // RI stage 5: another playlist is another subscription, possibly sold by someone else. The conversation starts
         // over so no answer or support contact of the previous subscription stays on screen.
         activeSource.distinctUntilChanged().drop(1).onEach { reset(); session.forgetSubscription() }.launchIn(viewModelScope)

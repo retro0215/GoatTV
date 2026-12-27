@@ -284,6 +284,8 @@
     <string name="ask_ai_contact_email">Correo electrónico: %1$s</string>
     <string name="ask_ai_contact_telegram">Telegram: %1$s</string>
     <string name="ask_ai_contact_website">Sitio web: %1$s</string>
+    <string name="ask_ai_sub_devices">Tu suscripción %1$s permite %2$s.</string>
+    <string name="ask_ai_sub_devices_unknown">Tu proveedor no indicó un límite de pantallas para %1$s. Tu proveedor puede decirte cuántas pantallas puedes usar.</string>
     <string name="ask_ai_contact_title_contact">Tu contacto de asistencia</string>
     <string name="ask_ai_contact_title_renew">Renovar tu suscripción</string>
     <string name="ask_ai_contact_title_upgrade">Mejorar tu suscripción</string>

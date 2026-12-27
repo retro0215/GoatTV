@@ -1451,17 +1451,30 @@
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	thriller=thriller,thrillers,suspense,suspenso;
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	war=war,guerra,guerre;
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	western=western,westerns,oeste;
-1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\0
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many (screens|devices|connections)|max(imum)? (screens|connections)|connections? (do|does|can) i)\\b
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many days|days (are |do i have |have i got )?left|days remaining)\\b
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(my|our|i|me)\\b
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(renew|renewal|extend|top ?up)\\b.*\\b(subscription|account|plan|service)\\b
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(trouble|problem|issue|not working|doesn'?t work|won'?t|can'?t|cannot|unable|error|buffer\\w*|freez\\w*|log ?in|logging in|sign ?in|password|crash\\w*)\\b
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(upgrade|more (screens|devices|connections)|add(ing)? (a |an |another |more )?(screens?|devices?|connections?)|change (my )?(plan|package|subscription)|bigger (plan|package))\\b
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(when (does|will|is) my (subscription|account|plan|service)|(subscription|account|plan|service) (end|ends|expire|expires|expiry|expiration)|my (subscription|account|plan) (status|date)|expir(e|es|y|ation) date)\\b
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(who (do|should|can|could) i (contact|call|message|text|email|talk to|speak to|reach)|who can help( me)?|contact (support|customer (service|support)|my (provider|reseller|seller))|(support|customer service) (number|contact|phone|email|whatsapp|details)|(customer|technical) (service|support))\\b
+2	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many (screens|devices|connections)|max(imum)? (screens|connections)|connections? (do|does|can) i
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many days|days (are |do i have |have i got )?left|days remaining
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(my|our|i|me|mi|mis|yo|puedo|tengo|quiero|mon|ma|mes|je|j|moi)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(renew|renewal|extend|top ?up|renovar|renuevo|renovacion|renouveler|renouvelle|renouvellement|prolonger)\\b.*
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(subscription|account|plan|service|suscripcion|cuenta|servicio|abonnement|compte|forfait)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(trouble|problem|issue|not working|doesn'?t work|won'?t|can'?t|cannot|unable|error|buffer\\w*|freez\\w*|log ?in|logging in|sign ?in|password|crash\\w*
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(upgrade|more (screens|devices|connections)|add(ing)? (a |an |another |more )?(screens?|devices?|connections?)|change (my )?(plan|package|subscription)|bigger (plan|package)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(when (does|will|is) my (subscription|account|plan|service)|(subscription|account|plan|service) (end|ends|expire|expires|expiry|expiration)|my (subscription|account|plan) (status|date)|expir(e|es|y|ation) date
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(who (do|should|can|could) i (contact|call|message|text|email|talk to|speak to|reach)|who can help( me)?|contact (support|customer (service|support)|my (provider|reseller|seller))|(support|customer service) (number|contact|phone|email|whatsapp|details)|(customer|technical) (service|support)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\p{Mn}+
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\s+
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	subscription
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|(a|con) quien (contacto|llamo|escribo|le escribo|hablo|me comunico|debo contactar|puedo contactar)|quien (me )?puede ayudar|contactar (a |al |con )?(soporte|mi proveedor|mi vendedor|mi revendedor)|(numero|contacto|telefono|correo|whatsapp) de soporte|(servicio|atencion) al cliente
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|combien (d'|de )(ecrans|appareils|connexions))\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|cuando (vence|termina|caduca|expira|se vence) mi (suscripcion|cuenta|plan|servicio)|fecha de (vencimiento|caducidad|expiracion)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|cuant(a|o)s (pantallas|dispositivos|conexiones|equipos)|maximo de (pantallas|dispositivos|conexiones)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|cuantos dias|dias (me )?quedan|dias restantes|combien de jours|jours restants)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|mas (pantallas|dispositivos|conexiones)|(agregar|anadir) (una |un |otra |otro |mas )?(pantallas?|dispositivos?|conexion(es)?)|cambiar (de |mi )?(plan|paquete)|mejorar (mi )?plan
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|plus d'(ecrans|appareils|connexions)|ajouter (un |une |des |d'autres )?(ecrans?|appareils?|connexions?)|changer (de |mon )?(forfait|abonnement|offre))\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|problemas?|no funciona|no puedo|no me deja|falla\\w*|congel\\w*|se traba|iniciar sesion|contrasena
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|probleme|ne (fonctionne|marche)|je ne peux|impossible|erreur|bloqu\\w*|gel\\w*|mot de passe|(me|se) connecter|n'arrive pas|identifiant)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|quand (expire|se termine|finit|prend fin) mon (abonnement|compte|forfait)|date d'(expiration|echeance))\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|qui (dois-je|puis-je|je dois|je peux|faut-il) (contacter|appeler|joindre)|a qui (dois-je|puis-je|je dois|je peux) (m'adresser|ecrire|parler)|qui peut m'aider|contacter (le |mon )?(support|service client|fournisseur|revendeur|vendeur)|service client|(numero|contact|telephone|courriel|e-mail|whatsapp) du support)\\b
 1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	\0
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	c
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	unknown

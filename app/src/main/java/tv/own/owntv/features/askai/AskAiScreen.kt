@@ -779,7 +779,7 @@ private fun ResultsPanel(
                 focus = primaryActionFocus,
             )
             is AskAiStatus.Answered -> when (val a = s.answer) {
-                is AskAiAnswer.Subscription -> SubscriptionPanel(a.status)
+                is AskAiAnswer.Subscription -> SubscriptionPanel(a.topic, a.status)
                 is AskAiAnswer.ContactInfo -> ContactInfoPanel(a)
                 is AskAiAnswer.Sports -> Message(stringResource(R.string.ask_ai_sports), stringResource(R.string.ask_ai_open_sports) to actions.onOpenSports, primaryActionFocus)
                 AskAiAnswer.LiveGuide -> Message(stringResource(R.string.ask_ai_live_guide), stringResource(R.string.ask_ai_open_guide) to actions.onOpenGuide, primaryActionFocus)
@@ -1088,14 +1088,14 @@ private fun cardStatus(card: AskAiCard): String {
 // ---------------------------------------------------------------- subscription
 
 @Composable
-private fun SubscriptionPanel(status: SubscriptionStatus) {
+private fun SubscriptionPanel(topic: SubscriptionTopic, status: SubscriptionStatus) {
     val colors = OwnTVTheme.colors
     val now = System.currentTimeMillis()
     val verified = status is SubscriptionStatus.Verified
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
         Text(stringResource(R.string.ask_ai_sub_title), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
-        Text(subscriptionSentence(status, now), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+        Text(subscriptionHeadline(topic, status, now), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         val note = subscriptionNote(status, now)
         if (note != null) {
@@ -1104,7 +1104,7 @@ private fun SubscriptionPanel(status: SubscriptionStatus) {
                 Text(note, style = MaterialTheme.typography.bodyLarge, color = if (verified) AvailableGreen else colors.onTertiaryContainer, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }
-        if (status is SubscriptionStatus.Verified && status.maxConnections > 0) {
+        if (status is SubscriptionStatus.Verified && status.maxConnections > 0 && topic != SubscriptionTopic.CONNECTIONS) {
             Spacer(Modifier.height(10.dp))
             Text(pluralStringResource(R.plurals.ask_ai_sub_connections, status.maxConnections, status.maxConnections), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
         }
@@ -1126,6 +1126,35 @@ private fun daysText(expiryMs: Long, now: Long): String {
     val days = daysLeft(expiryMs, now)
     return if (days <= 0) stringResource(R.string.ask_ai_sub_last_day)
     else pluralStringResource(R.plurals.ask_ai_sub_days_left, days.toInt(), days.toInt())
+}
+
+/**
+ * The answer's main sentence for its topic: "how many devices" states the provider's screen limit (Stage 6 fix: it
+ * used to repeat the expiry sentence); the other topics state the subscription's end date.
+ */
+@Composable
+internal fun subscriptionHeadline(topic: SubscriptionTopic, status: SubscriptionStatus, now: Long): String =
+    when (val h = SubscriptionHeadline.of(topic, status)) {
+        SubscriptionHeadline.EndDate -> subscriptionSentence(status, now)
+        is SubscriptionHeadline.Screens -> stringResource(
+            R.string.ask_ai_sub_devices, status.playlistName, pluralStringResource(R.plurals.ask_ai_sub_connections, h.count, h.count),
+        )
+        SubscriptionHeadline.ScreensUnknown -> stringResource(R.string.ask_ai_sub_devices_unknown, status.playlistName)
+    }
+
+/** Which sentence a subscription answer leads with (plain logic, unit-tested). */
+internal sealed interface SubscriptionHeadline {
+    data object EndDate : SubscriptionHeadline
+    data class Screens(val count: Int) : SubscriptionHeadline
+    data object ScreensUnknown : SubscriptionHeadline
+
+    companion object {
+        fun of(topic: SubscriptionTopic, status: SubscriptionStatus): SubscriptionHeadline = when {
+            topic != SubscriptionTopic.CONNECTIONS || status is SubscriptionStatus.NoPlaylist -> EndDate
+            status is SubscriptionStatus.Verified && status.maxConnections > 0 -> Screens(status.maxConnections)
+            else -> ScreensUnknown
+        }
+    }
 }
 
 @Composable
@@ -1196,7 +1225,7 @@ internal fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
         },
     )
     is AskAiAnswer.Channels -> stringResource(R.string.ask_ai_channels)
-    is AskAiAnswer.Subscription -> subscriptionSentence(answer.status, System.currentTimeMillis())
+    is AskAiAnswer.Subscription -> subscriptionHeadline(answer.topic, answer.status, System.currentTimeMillis())
     is AskAiAnswer.ContactInfo -> answer.contact?.let { stringResource(R.string.ask_ai_contact_summary, it.label) }
         ?: stringResource(R.string.ask_ai_contact_neutral)
     is AskAiAnswer.Sports -> stringResource(R.string.ask_ai_sports)
