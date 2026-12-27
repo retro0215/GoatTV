@@ -47,9 +47,6 @@ class RemoteAskAiEngine(
     @Volatile
     private var lastInterpret: Pair<AskAiIntent, String>? = null
 
-    /** RI stage 5: the verified contact the service attached to a renewal interpret, used once by [supportContact]. */
-    @Volatile
-    private var interpretContact: Pair<AskAiIntent, AskAiContactReply>? = null
     private var supportOff = false
 
     /** The last question sent (its content and requestId) and whether any call of it failed: what Try again repeats. */
@@ -57,6 +54,12 @@ class RemoteAskAiEngine(
     @Volatile private var lastAsked: Asked? = null
     @Volatile private var lastFailed = false
     @Volatile private var repeatArmed = false
+
+    /** RI stage 5: a playlist change ends the session; the next request opens one for the new subscription. */
+    override fun forgetSubscription() {
+        lastInterpret = null
+        auth.reset()
+    }
 
     override fun repeatLastFailed() {
         repeatArmed = true
@@ -92,9 +95,6 @@ class RemoteAskAiEngine(
         val available = o.optBoolean("available", true)
         val intent = if (available) parse { AskAiWire.intentOf(o.getJSONObject("intent")) }
         else runCatching { AskAiWire.intentOf(o.getJSONObject("intent")) }.getOrNull()
-        // A renewal question the assistant recognised already carries the verified contact (no second look-up).
-        interpretContact = o.optJSONObject("supportContact")?.takeIf { intent != null }
-            ?.let { sc -> intent!! to AskAiContactReply(sc.optJSONObject("contact")?.let { parsedContact(it) }) }
         // Support switched off for this brand: the question is still a support question, and the session shows the
         // general help message for it (found on the onn: the whole screen said "Ask AI isn't available").
         supportOff = !available && intent is AskAiIntent.Support
@@ -197,13 +197,10 @@ class RemoteAskAiEngine(
 
     /**
      * RI stage 5 (contract: POST /v1/support/contact): the authorized contact for "who do I contact", renewal and
-     * upgrade. No AI question is used. Any failure is the neutral message (null), never a remembered contact.
+     * upgrade, always asked with a fresh subscription check (a contact on an interpret answer is never reused). No AI
+     * question is used. Any failure is the neutral message (null), never a remembered contact.
      */
     override suspend fun supportContact(topic: SubscriptionTopic): AskAiContactReply {
-        interpretContact?.let { (intent, reply) ->
-            interpretContact = null
-            if (intent == AskAiIntent.Subscription(topic)) return reply
-        }
         val wire = when (topic) {
             SubscriptionTopic.RENEW -> "renew"
             SubscriptionTopic.UPGRADE -> "upgrade"

@@ -49,6 +49,11 @@ internal class FakeEngine(
     var contactFailure: Exception? = null,
 ) : AskAiEngine {
     val contacted = mutableListOf<SubscriptionTopic>()
+    var forgotSubscription = 0
+
+    override fun forgetSubscription() {
+        forgotSubscription++
+    }
 
     override suspend fun supportContact(topic: SubscriptionTopic): AskAiContactReply {
         contacted += topic

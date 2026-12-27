@@ -127,5 +127,6 @@ class AskAiRiContactTest {
         assertTrue(vm.state.value.conversation.isNotEmpty())
         source.value = 8L; advanceUntilIdle()
         assertEquals("nothing of the previous subscription stays on screen", AskAiUiState(answerSeq = 1), vm.state.value)
+        assertEquals("the service session of the previous subscription is dropped too", 1, engine.forgotSubscription)
     }
 }

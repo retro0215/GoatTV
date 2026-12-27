@@ -207,6 +207,12 @@ class AskAiSession(
         last = null
     }
 
+    /** RI stage 5: a playlist change; see [AskAiEngine.forgetSubscription]. */
+    fun forgetSubscription() {
+        last = null
+        engine.forgetSubscription()
+    }
+
     private suspend fun localPicks(wish: AskAiWish, suggested: List<AskAiCard>, scope: AskAiScope, exclude: Set<String>): AskAiAnswer? {
         val nowMs = now()
         val seed = nowMs / 60_000 + (++asked) * 7_919

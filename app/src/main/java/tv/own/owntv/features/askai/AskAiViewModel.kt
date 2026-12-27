@@ -47,7 +47,7 @@ class AskAiViewModel(
         activeProfileId.distinctUntilChanged().drop(1).onEach { reset() }.launchIn(viewModelScope)
         // RI stage 5: another playlist is another subscription, possibly sold by someone else. The conversation starts
         // over so no answer or support contact of the previous subscription stays on screen.
-        activeSource.distinctUntilChanged().drop(1).onEach { reset() }.launchIn(viewModelScope)
+        activeSource.distinctUntilChanged().drop(1).onEach { reset(); session.forgetSubscription() }.launchIn(viewModelScope)
         voiceStore.settings.onEach { v -> _state.value = _state.value.copy(voice = _state.value.voice.copy(settings = v)) }
             .launchIn(viewModelScope)
     }

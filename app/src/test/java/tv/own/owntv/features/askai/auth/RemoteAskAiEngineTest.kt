@@ -106,19 +106,24 @@ class RemoteAskAiEngineTest {
     }
 
     @Test
-    fun riARenewalInterpretCarriesTheContact_soNoSecondLookUpIsMade() = runTest {
+    fun riAContactOnAnInterpretAnswerIsNeverReused_theLookUpAlwaysAsksAgainWithAFreshCheck() = runTest {
         interpretReply = {
             ok(JSONObject().put("requestId", it.getString("requestId")).put("available", true)
                 .put("intent", JSONObject().put("kind", "subscription").put("topic", "renew"))
-                .put("supportContact", JSONObject().put("contact", JSONObject().put("label", "Bravo TV").put("telegram", "@bravo_tv")).put("text", "x")))
+                .put("supportContact", JSONObject().put("contact", JSONObject().put("label", "Old Seller").put("telegram", "@old_seller")).put("text", "x")))
         }
-        val intent = engine.interpret("pay for another month", kidsProfile = false)
-        assertEquals(AskAiIntent.Subscription(SubscriptionTopic.RENEW), intent)
+        contactReply = { ok(JSONObject().put("contact", JSONObject().put("label", "Bravo TV").put("telegram", "@bravo_tv"))) }
+        assertEquals(AskAiIntent.Subscription(SubscriptionTopic.RENEW), engine.interpret("pagar otro mes", kidsProfile = false))
         assertEquals(SupportContact(label = "Bravo TV", telegram = "@bravo_tv"), engine.supportContact(SubscriptionTopic.RENEW).contact)
-        assertTrue(bodies[RemoteAskAiEngine.PATH_CONTACT].isNullOrEmpty())
-        // used once: the next question asks again (nothing remembered)
-        engine.supportContact(SubscriptionTopic.RENEW)
-        assertEquals(1, bodies.getValue(RemoteAskAiEngine.PATH_CONTACT).size)
+        assertTrue(bodies.getValue(RemoteAskAiEngine.PATH_CONTACT).single().has("subscription"))
+    }
+
+    @Test
+    fun riAPlaylistChangeEndsTheSession() = runTest {
+        engine.supportContact(SubscriptionTopic.CONTACT)
+        engine.forgetSubscription()
+        engine.supportContact(SubscriptionTopic.CONTACT)
+        assertEquals("a new session for the new playlist", 2, bodies.getValue(AskAiAuthClient.PATH_SESSION).size)
     }
 
     @Test

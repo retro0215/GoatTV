@@ -16,6 +16,13 @@ interface AskAiEngine {
      */
     fun repeatLastFailed() = Unit
 
+    /**
+     * RI stage 5: the customer switched to another playlist (another subscription, maybe sold by someone else). The
+     * service session and anything remembered about the previous subscription are dropped, so the next request opens a
+     * session for the new one. Engines without a service ignore it.
+     */
+    fun forgetSubscription() = Unit
+
     /** Call 1 with the last turns of the conversation, so follow-ups ("the second one", "in Spanish") are understood. */
     suspend fun interpret(question: String, kidsProfile: Boolean, context: List<AskAiContextTurn>): AskAiIntent =
         interpret(question, kidsProfile)
