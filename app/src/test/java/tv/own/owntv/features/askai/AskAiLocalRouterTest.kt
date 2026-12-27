@@ -56,6 +56,10 @@ class AskAiLocalRouterTest {
         for (q in listOf("I want to watch Upgrade", "who can help me find a movie", "movies about customer service", "upgrade movie 2018", "quiero ver una pelicula, ¿quién me puede ayudar?")) {
             assertNull(q, AskAiLocalRouter.subscriptionTopic(q))
         }
+        // ...but screen-limit questions that mention watching are still answered on the device (no paid request)
+        for (q in listOf("how many devices can I watch on", "¿cuántas pantallas puedo ver?", "combien d’écrans pour regarder sur mon compte")) {
+            assertEquals(q, SubscriptionTopic.CONNECTIONS, AskAiLocalRouter.subscriptionTopic(q))
+        }
         for (q in listOf("something funny for tonight", "Expiry Date (movie)", "the renewal", "play ESPN", "how many days of summer", "my")) {
             assertNull(q, AskAiLocalRouter.subscriptionTopic(q))
         }

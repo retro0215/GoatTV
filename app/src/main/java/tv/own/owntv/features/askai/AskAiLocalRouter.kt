@@ -61,14 +61,15 @@ object AskAiLocalRouter {
         val q = marks.replace(Normalizer.normalize(question.lowercase(Locale.ROOT), Normalizer.Form.NFD), "")
             .replace('\u2019', '\'').replace(Regex("""\s+"""), " ").trim()
         if (q.length < 6 || !ownAccount.containsMatchIn(q) && !q.contains("subscription") && !contact.containsMatchIn(q)) return null
-        if (entertainment.containsMatchIn(q) && !q.contains("subscription") && !q.contains("suscripcion") && !q.contains("abonnement")) return null
+        // only the topics that start a contact look-up (and a panel check) are kept away from titles
+        val title = entertainment.containsMatchIn(q) && !q.contains("subscription") && !q.contains("suscripcion") && !q.contains("abonnement")
         return when {
-            upgrade.containsMatchIn(q) && !problem.containsMatchIn(q) -> SubscriptionTopic.UPGRADE
+            upgrade.containsMatchIn(q) && !problem.containsMatchIn(q) && !title -> SubscriptionTopic.UPGRADE
             connections.containsMatchIn(q) -> SubscriptionTopic.CONNECTIONS
             daysLeft.containsMatchIn(q) -> SubscriptionTopic.DAYS_LEFT
             renew.containsMatchIn(q) -> SubscriptionTopic.RENEW
             expiry.containsMatchIn(q) -> SubscriptionTopic.EXPIRY
-            contact.containsMatchIn(q) && !problem.containsMatchIn(q) -> SubscriptionTopic.CONTACT
+            contact.containsMatchIn(q) && !problem.containsMatchIn(q) && !title -> SubscriptionTopic.CONTACT
             else -> null
         }
     }
