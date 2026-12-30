@@ -42,7 +42,7 @@ class DeviceFixTest {
         assertEquals("the switch is for films and series", listOf(DeviceFix.RETRY_PLAYBACK), plan(CheckFinding.PLAYBACK_VIDEO_FAILED, live = true, screen = false).offers)
         assertEquals(listOf(DeviceFix.OPEN_PLAYER_SETTINGS, DeviceFix.RETRY_PLAYBACK), plan(CheckFinding.PLAYBACK_VIDEO_FAILED, live = true).offers)
         assertEquals("app control off for the brand", emptyList<DeviceFix>(), plan(CheckFinding.GUIDE_OLD, on = false).offers)
-        assertEquals("a cable or a router is not ours to fix", FixPlan(emptyList(), false), plan(CheckFinding.NO_INTERNET))
+        assertEquals("a cable or a router is not ours to fix: support, not a dead end", FixPlan(emptyList(), true), plan(CheckFinding.NO_INTERNET))
         assertEquals("nothing wrong, nothing offered", FixPlan(emptyList(), false), plan())
     }
 
@@ -78,7 +78,8 @@ class DeviceFixTest {
         assertEquals(null, log.pending())
     }
 
-    private fun verdict(fix: DeviceFix, f: CheckFinding, c: DeviceCheck, since: Long = 5_000) = DeviceFixRules.verdict(fix, f, c, since)
+    private val before = good.copy(playedMs = 0, playing = false)
+    private fun verdict(fix: DeviceFix, f: CheckFinding, c: DeviceCheck, since: Long = 5_000, was: PlaybackFact? = before) = DeviceFixRules.verdict(fix, f, c, since, was)
     private fun played(p: PlaybackFact) = healthy.copy(playback = v(p))
 
     @Test
@@ -96,7 +97,7 @@ class DeviceFixTest {
         assertEquals(FixVerdict.TOO_EARLY, verdict(DeviceFix.RETRY_PLAYBACK, f, healthy))
         assertEquals(FixVerdict.FIXED, verdict(DeviceFix.RETRY_PLAYBACK, f, healthy, DeviceFixRules.WATCH_MS))
         assertEquals("another cause is named now, the stops are the same", FixVerdict.NOT_FIXED,
-            verdict(DeviceFix.RETRY_PLAYBACK, f, played(good.copy(recentRebuffers = 5)).copy(wifiDbm = v(-85)), DeviceFixRules.WATCH_MS))
+            verdict(DeviceFix.RETRY_PLAYBACK, f, played(good.copy(recentRebuffers = 5, totalRebuffers = 5)).copy(wifiDbm = v(-85)), DeviceFixRules.WATCH_MS))
     }
 
     @Test
@@ -108,7 +109,7 @@ class DeviceFixTest {
         assertEquals(FixVerdict.NOT_FIXED, verdict(DeviceFix.SWITCH_PLAYER, f, played(failed.copy(startedAgoMs = 1)), 60_000))
         assertEquals(FixVerdict.FIXED, verdict(DeviceFix.SWITCH_PLAYER, f, played(good.copy(startedAgoMs = 1)), 60_000))
         val drops = CheckFinding.PICTURE_DROPS
-        assertEquals("no frame count is not a good picture", FixVerdict.CANNOT_TELL, verdict(DeviceFix.SWITCH_PLAYER, drops, played(good.copy(startedAgoMs = 1, droppedFrames = null)), 60_000))
+        assertEquals("no frame count is not a good picture", FixVerdict.CANNOT_TELL, verdict(DeviceFix.SWITCH_PLAYER, drops, played(good.copy(startedAgoMs = 1, droppedFrames = null)), DeviceFixRules.WATCH_MS))
     }
 
     @Test
@@ -119,5 +120,46 @@ class DeviceFixTest {
         assertEquals(FixVerdict.FIXED, verdict(DeviceFix.REFRESH_GUIDE, CheckFinding.GUIDE_OLD, healthy))
         assertEquals(FixVerdict.CANNOT_TELL, verdict(DeviceFix.CLEAR_IMAGES, CheckFinding.STORAGE_LOW, healthy.copy(device = none)))
         assertEquals("earlier warnings still count", FixVerdict.TOO_EARLY, verdict(DeviceFix.CLEAR_IMAGES, CheckFinding.MEMORY_LOW, healthy.copy(memory = v(MemoryFact(1, 4, false, 2)))))
+    }
+
+    // --- "fixed" only with proof (final review, M1)
+
+    @Test
+    fun whatHappenedBeforeTheStepOrOnAnotherChannelProvesNothing() {
+        val f = CheckFinding.UNSTABLE_STREAM
+        val long = good.copy(playedMs = 3_600_000, viewing = 1, item = 1)
+        val watch = DeviceFixRules.WATCH_MS
+        assertEquals("an hour of watching before the step, then it was closed", FixVerdict.TOO_EARLY,
+            verdict(DeviceFix.RETRY_PLAYBACK, f, played(long.copy(endedAgoMs = watch, playing = false)), watch, was = long))
+        assertEquals("the stops from before are not the new stream's", FixVerdict.FIXED,
+            verdict(DeviceFix.RETRY_PLAYBACK, f, played(long.copy(playedMs = 4_200_000, totalRebuffers = 9)), watch, was = long.copy(totalRebuffers = 9)))
+        for (x in listOf(f, CheckFinding.PLAYBACK_FAILED, CheckFinding.PICTURE_DROPS))
+            assertEquals("another channel: $x", FixVerdict.CANNOT_TELL, verdict(DeviceFix.RETRY_PLAYBACK, x, played(good.copy(viewing = 2, item = 2)), watch, was = long))
+        assertEquals("another film in the other player", FixVerdict.TOO_EARLY,
+            verdict(DeviceFix.SWITCH_PLAYER, CheckFinding.PLAYBACK_VIDEO_FAILED, played(good.copy(startedAgoMs = 1, viewing = 2, item = 2)), 60_000, was = long))
+        assertEquals("nothing known from before", FixVerdict.CANNOT_TELL, verdict(DeviceFix.RETRY_PLAYBACK, CheckFinding.PLAYBACK_FAILED, healthy, was = null))
+    }
+
+    @Test
+    fun aRefreshIsFixedOnlyWhenItsOwnReadingsSaySo() {
+        val guide = CheckFinding.GUIDE_OLD
+        for (c in listOf(healthy.copy(playlist = none), healthy.copy(guide = none), healthy.copy(guide = v(facts.epg!!.copy(sourceCount = 0)))))
+            assertFalse(verdict(DeviceFix.REFRESH_GUIDE, guide, c) == FixVerdict.FIXED)
+        val failed = CheckFinding.PLAYLIST_REFRESH_FAILED
+        for (sync in listOf(none, v(SyncOutcome.RUNNING), v(SyncOutcome.FAILED)))
+            assertFalse("$sync", verdict(DeviceFix.REFRESH_PLAYLIST, failed, healthy.copy(playlistSync = sync)) == FixVerdict.FIXED)
+        assertEquals(FixVerdict.CANNOT_TELL, verdict(DeviceFix.REFRESH_PLAYLIST, failed, healthy.copy(playlist = none)))
+        assertEquals("failed became empty", FixVerdict.NOT_FIXED,
+            verdict(DeviceFix.REFRESH_PLAYLIST, failed, healthy.copy(playlist = v(facts.playlist!!.copy(channels = 0, movies = 0, series = 0)))))
+        assertEquals(FixVerdict.FIXED, verdict(DeviceFix.REFRESH_PLAYLIST, failed, healthy))
+    }
+
+    @Test
+    fun whileAStepIsStillShowingItsEffectSupportIsNotPushed() {
+        log.started(DeviceFix.CLEAR_IMAGES, CheckFinding.MEMORY_LOW)
+        log.judged(FixReport(DeviceFix.CLEAR_IMAGES, CheckFinding.MEMORY_LOW, FixVerdict.TOO_EARLY))
+        assertFalse(plan(CheckFinding.MEMORY_LOW).contactSupport)
+        log.judged(FixReport(DeviceFix.CLEAR_IMAGES, CheckFinding.MEMORY_LOW, FixVerdict.CANNOT_TELL))
+        assertTrue(plan(CheckFinding.MEMORY_LOW).contactSupport)
     }
 }

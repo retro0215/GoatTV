@@ -110,4 +110,13 @@ class PlaybackHealthTest {
         assertEquals(2, f.readout!!.audioTracks)
         job.cancel()
     }
+
+    @Test
+    fun theSameItemOpenedAgainIsANewViewingOfTheSameItem() {
+        on("a"); val first = h.snapshot()!!
+        on("a", media = false); on("a"); val again = h.snapshot()!!
+        assertEquals(first.item, again.item); assertTrue(again.viewing != first.viewing)
+        on("a", holder = "player"); assertEquals("another engine takes the same item over", first.item, h.snapshot()!!.item)
+        on("b", holder = "player"); assertTrue(h.snapshot()!!.item != first.item)
+    }
 }

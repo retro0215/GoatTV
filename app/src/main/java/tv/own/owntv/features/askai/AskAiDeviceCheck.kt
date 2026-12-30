@@ -260,8 +260,8 @@ internal fun FixButtons(
         when {
             a.running != null -> Unit
             a.confirming != null -> {
-                ActionButton(stringResource(R.string.ask_ai_action_yes), primary = true, onClick = { onConfirm(true) }, modifier = Modifier.focusRequester(focus))
-                ActionButton(stringResource(R.string.ask_ai_action_no), primary = false, onClick = { onConfirm(false) })
+                ActionButton(stringResource(R.string.ask_ai_action_yes), primary = true, onClick = { onConfirm(true) })
+                ActionButton(stringResource(R.string.ask_ai_action_no), primary = false, onClick = { onConfirm(false) }, modifier = Modifier.focusRequester(focus)) // a hurried second OK changes nothing
             }
             else -> {
                 a.offers.forEachIndexed { i, f ->

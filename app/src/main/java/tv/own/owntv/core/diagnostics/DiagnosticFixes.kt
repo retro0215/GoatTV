@@ -102,8 +102,10 @@ class AskAiDeviceFixes(
     private val guard: ProfileManagementGuard,
     private val source: DeviceCheckSource,
 ) : DeviceFixActions {
+    override suspend fun allowed(): Boolean = guard.mayManage() == ProfileManagementGuard.Decision.Allowed
+
     override suspend fun apply(fix: DeviceFix): FixStart {
-        if (guard.mayManage() != ProfileManagementGuard.Decision.Allowed) return FixStart.NOT_ALLOWED
+        if (!allowed()) return FixStart.NOT_ALLOWED
         return when (fix) {
             DeviceFix.REFRESH_PLAYLIST -> {
                 val running = source.playlistSync() == SyncOutcome.RUNNING

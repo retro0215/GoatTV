@@ -121,9 +121,9 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
         settings.voices[locale.language]?.let { name ->
             engine.voices?.firstOrNull { it.name == name && !it.isNetworkConnectionRequired }?.let { engine.voice = it }
         }
-        if (settings.localOnly && engine.voice?.isNetworkConnectionRequired != false) {
+        if (settings.localOnly && !engine.voice.installed()) {
             val local = engine.voices.orEmpty()
-                .filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+                .filter { it.locale.language == locale.language && it.installed() }
                 .maxByOrNull { it.quality }
             if (local == null || engine.setVoice(local) != TextToSpeech.SUCCESS) {
                 SafeLog.i(TAG, "ask ai voice no_local_voice lang=${locale.language}")
@@ -139,6 +139,10 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
         SafeLog.i(TAG, "ask ai voice speak lang=${locale.language} chars=${text.length} rate=${settings.rate.wire}")
         return true
     }
+
+    /** On this TV and usable without a network. */
+    private fun android.speech.tts.Voice?.installed(): Boolean =
+        this != null && !isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in features.orEmpty()
 
     override fun stop() {
         pending = null

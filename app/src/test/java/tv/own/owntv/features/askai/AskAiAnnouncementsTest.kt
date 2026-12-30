@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -23,7 +25,8 @@ class AskAiAnnouncementsTest {
     private val hour = 3_600_000L
     private val now = 1_798_000_000_000L
     private fun data(scope: String = "brand", brand: String = "goat", id: String = "n1", more: String = "") =
-        """{"announcement":{"scope":"$scope","brand":"$brand","id":"$id"$more}}"""
+        """{"announcement":{"scope":"$scope","brand":"$brand","id":"$id"${if ("expires" in more) "" else DAY}$more}}"""
+    private val DAY get() = ",\"expires\":\"${java.time.Instant.ofEpochMilli(now + 24 * hour)}\""
     private fun parse(custom: String?, title: String? = "Maintenance", body: String? = "Tonight at 2.") =
         AskAiAnnouncementRules.parse(custom, title, body, "goat", now)
 
@@ -48,6 +51,9 @@ class AskAiAnnouncementsTest {
         assertNull(parse(data(), body = "x".repeat(601)))
         assertNull(parse(data(), title = "x".repeat(121)))
         assertNotNull(parse(data(), title = null))
+        assertNull("no end: it may be days old already", parse("""{"announcement":{"scope":"brand","brand":"goat","id":"n1","important":true}}"""))
+        assertNull("too big to be ours", parse(data(more = ""","x":"${"x".repeat(2_048)}"""")))
+        assertNull("deep nesting is not even read", parse("{\"announcement\":" + "[".repeat(100_000)))
         assertNull("expired", parse(data(more = ""","expires":"2020-01-01T00:00:00Z"""")))
         assertNull("malformed", parse(data(more = ""","expires":"tomorrow"""")))
         assertNull("malformed", parse(data(more = ""","expires":5""")))
@@ -68,6 +74,45 @@ class AskAiAnnouncementsTest {
         assertEquals("expired ones go", listOf("late"), s.items.value.map { it.id })
     }
 
+    @Test
+    fun anIdUsedAgainWithANewText_orAfterItEnded_isANewAnnouncement() {
+        val s = InMemoryAskAiAnnouncementStore()
+        val a = item("a"); val corrected = a.copy(body = "Tomorrow at 3.")
+        s.add(a); s.add(corrected)
+        assertEquals("the corrected text takes its place", listOf(corrected), s.items.value)
+        assertEquals("and is read, although the first was heard", "a", auto(s.items.value, heard = setOf(a.heardKey)))
+        val again = corrected.copy(receivedAt = now + 48 * hour, expiresAt = now + 72 * hour)
+        s.add(again)
+        assertEquals(listOf(again), s.items.value)
+    }
+
+    private class Voice(val starts: Boolean = true) : AskAiSpeaker {
+        override val speaking = MutableStateFlow(false)
+        var stops = 0
+        override fun speak(text: String, locale: Locale, settings: AskAiVoiceSettings): Boolean { if (starts) speaking.value = true; return true }
+        override fun stop() { stops++; speaking.value = false }
+        override suspend fun voices(language: String): List<AskAiVoiceOption> = emptyList()
+        override fun release() = Unit
+    }
+
+    @Test
+    fun aKeyEndsIt_alsoBeforeTheFirstWord() = runTest(dispatcher) {
+        for (starts in listOf(true, false)) {
+            val vm = vm(); val a = item("k$starts"); store.add(a)
+            val voice = Voice(starts); val now = AskAiAnnouncing(); val ducks = mutableListOf<Boolean>()
+            val reading = launch { announce(a, vm, voice, Locale.US, now) { ducks += it } }
+            advanceTimeBy(1_000)
+            assertTrue(now.active.value)
+            now.keyPressed(voice); advanceUntilIdle()
+            assertTrue(reading.isCompleted && !now.active.value && !voice.speaking.value)
+            assertEquals("the sound is back", false, ducks.last())
+            assertTrue("not read again", a.heardKey in store.heard(catalog.profile!!))
+            val stops = voice.stops
+            now.keyPressed(voice)
+            assertEquals("a key at any other time stops nothing", stops, voice.stops)
+        }
+    }
+
     // ------------------------------------------------------------ by itself
 
     private val on = AskAiProfileSettings(announcements = true, quietHours = AskAiQuietHours.LATE)
@@ -80,7 +125,7 @@ class AskAiAnnouncementsTest {
         assertFalse("off until the customer turns it on", AskAiProfileSettings().announcements)
         assertNull(auto(listOf(a), prefs = AskAiProfileSettings()))
         assertEquals("a", auto(listOf(a)))
-        assertNull(auto(listOf(a), heard = setOf("a")))
+        assertNull(auto(listOf(a), heard = setOf(a.heardKey)))
         assertNull(auto(listOf(item("a", important = false))))
         assertNull(auto(listOf(a), at = a.expiresAt))
         assertNull("a clock set back", auto(listOf(a), at = now - hour))
@@ -117,7 +162,7 @@ class AskAiAnnouncementsTest {
         assertTrue(engine.interpreted.isEmpty())
         assertFalse(vm.state.value.voice.active)
         assertTrue(vm.takeSpeakable(vm.state.value.answerSeq))
-        assertEquals(setOf("new"), store.heard(catalog.profile!!))
+        assertEquals(setOf((answer as AskAiAnswer.Announcement).item!!.heardKey), store.heard(catalog.profile!!))
         assertFalse("its words never reach the assistant", AskAiContext.summary(answer).orEmpty().contains("new", ignoreCase = true))
     }
 

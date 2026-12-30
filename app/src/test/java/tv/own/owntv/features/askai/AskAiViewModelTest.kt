@@ -112,6 +112,8 @@ class AskAiViewModelTest {
     private class Fixes(var start: tv.own.owntv.core.diagnostics.FixStart = tv.own.owntv.core.diagnostics.FixStart.DONE) : tv.own.owntv.core.diagnostics.DeviceFixActions {
         val applied = mutableListOf<tv.own.owntv.core.diagnostics.DeviceFix>()
         var endedAfter = 0
+        var allowed = true
+        override suspend fun allowed() = allowed
         override suspend fun apply(fix: tv.own.owntv.core.diagnostics.DeviceFix) = start.also { applied += fix }
         override suspend fun ended(fix: tv.own.owntv.core.diagnostics.DeviceFix) = endedAfter-- <= 0
     }
@@ -123,11 +125,12 @@ class AskAiViewModelTest {
     )
     private val checkAnswer get() = (fixVm.state.value.status as AskAiStatus.Answered).answer as AskAiAnswer.DeviceCheckResult
     private lateinit var fixVm: AskAiViewModel
+    private var pressedAt = 0L
     private var measured = offlineCheck
     private val adult = AskAiScope(1, isKids = false, hasMovies = true, hasSeries = true, hasLive = true)
 
     private fun fixing(fixes: Fixes, caps: Set<String> = setOf("appControl"), catalog: FakeCatalog = FakeCatalog(scope = adult), log: tv.own.owntv.core.diagnostics.FixLog = tv.own.owntv.core.diagnostics.FixLog { 0L }) {
-        fixVm = AskAiViewModel(AskAiSession(FakeEngine(caps = caps), catalog, FakeSubscription()), catalog, { online }, profile, deviceCheck = { measured }, fixes = fixes, fixLog = log)
+        fixVm = AskAiViewModel(AskAiSession(FakeEngine(caps = caps), catalog, FakeSubscription()), catalog, { online }, profile, deviceCheck = { measured }, fixes = fixes, fixLog = log, playbackNow = { null }, elapsedMs = { pressedAt })
     }
 
     @Test
@@ -185,11 +188,51 @@ class AskAiViewModelTest {
         fixVm.confirmFix(false); advanceUntilIdle()
         assertEquals(null, checkAnswer.confirming)
         assertEquals(0, retries)
-        fixVm.startFix(retry); fixVm.confirmFix(true)
+        fixVm.startFix(retry); fixVm.confirmFix(true); advanceUntilIdle()
+        assertEquals("the second press of a double click", 0, retries)
+        assertEquals(retry, checkAnswer.confirming)
+        pressedAt += 700; fixVm.confirmFix(true)
         measured = broken.copy(playback = tv.own.owntv.core.diagnostics.Measured.Value(failed.copy(failed = false, playing = true)))
         advanceUntilIdle()
         assertEquals(1, retries)
         assertEquals(tv.own.owntv.core.diagnostics.FixVerdict.FIXED, checkAnswer.report?.verdict)
+    }
+
+    @Test
+    fun aProfileThatCannotBeReadChangesNothing_alsoNotThePlayer() = runTest(dispatcher) {
+        var retries = 0
+        val fixes = Fixes()
+        fixing(fixes); fixVm.place = AskAiPlace.PLAYER
+        fixVm.fixPlayer = object : tv.own.owntv.core.diagnostics.FixPlayer {
+            override val audioTrackCount = 1
+            override fun retryPlayback(): Boolean { retries++; return true }
+            override fun otherAudioTrack() = false
+            override fun settled() = true
+        }
+        measured = offlineCheck.copy(internet = missing, playback = tv.own.owntv.core.diagnostics.Measured.Value(tv.own.owntv.player.PlaybackFact(
+            live = true, endedAgoMs = null, playing = false, buffering = false, playedMs = 0, recentRebuffers = 0, totalRebuffers = 0,
+            recentReconnects = 0, totalReconnects = 0, droppedFrames = null, failure = null, failed = true, readout = null,
+        )))
+        fixVm.checkDevice(); advanceUntilIdle()
+        fixes.allowed = false
+        fixVm.startFix(tv.own.owntv.core.diagnostics.DeviceFix.RETRY_PLAYBACK); pressedAt += 5_000; fixVm.confirmFix(true); advanceUntilIdle()
+        assertEquals(0, retries)
+        assertEquals(tv.own.owntv.core.diagnostics.FixVerdict.NOT_DONE, checkAnswer.report?.verdict)
+        fixVm.checkDevice(); advanceUntilIdle()
+        assertTrue("nor is it checked", (fixVm.state.value.status as AskAiStatus.Answered).answer is AskAiAnswer.Action)
+    }
+
+    @Test
+    fun aSlowServiceCostsTheSteps_neverTheReadings() = runTest(dispatcher) {
+        val catalog = FakeCatalog(scope = adult)
+        val slow = object : AskAiEngine by FakeEngine() {
+            override suspend fun capabilities(): Set<String> { kotlinx.coroutines.delay(30_000); return setOf("appControl") }
+        }
+        fixVm = AskAiViewModel(AskAiSession(slow, catalog, FakeSubscription()), catalog, { online }, profile,
+            deviceCheck = { kotlinx.coroutines.delay(tv.own.owntv.core.diagnostics.DeviceCheckRunner.TOTAL_LIMIT_MS - 1); guide(old = true) }, fixes = Fixes())
+        fixVm.checkDevice(); advanceUntilIdle()
+        assertEquals(listOf(tv.own.owntv.core.diagnostics.CheckFinding.GUIDE_EMPTY), checkAnswer.findings)
+        assertTrue(checkAnswer.offers.isEmpty())
     }
 
     @Test
@@ -286,7 +329,7 @@ class AskAiViewModelTest {
 
     /** As the in-player Ask AI will: every action can run (so the Yes/No step is exercised). */
     private fun vmAll(engine: FakeEngine, catalog: FakeCatalog = FakeCatalog()) =
-        AskAiViewModel(AskAiSession(engine, catalog, FakeSubscription(), runnable = AskAiActionKind.entries.toSet()), catalog, { online }, profile)
+        AskAiViewModel(AskAiSession(engine, catalog, FakeSubscription(), runnable = AskAiActionKind.entries.toSet()), catalog, { online }, profile, elapsedMs = { pressedAt })
 
     private fun lastAction(vm: AskAiViewModel) = (vm.state.value.status as AskAiStatus.Answered).answer as AskAiAnswer.Action
 
@@ -295,6 +338,9 @@ class AskAiViewModelTest {
         val vm = vmAll(FakeEngine(caps = setOf("appControl")))
         vm.ask("set a sleep timer for 45 minutes"); advanceUntilIdle()
         assertEquals(AskAiActionOutcome.CONFIRM, lastAction(vm).outcome)
+        vm.confirmAction(true)
+        assertEquals("the second press of a double click", AskAiActionOutcome.CONFIRM, lastAction(vm).outcome)
+        pressedAt += 700
         vm.confirmAction(true)
         assertEquals(AskAiActionOutcome.READY, lastAction(vm).outcome)
         vm.actionRan(true)

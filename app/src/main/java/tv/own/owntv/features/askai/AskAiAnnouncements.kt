@@ -3,9 +3,8 @@ package tv.own.owntv.features.askai
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -13,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -36,6 +36,8 @@ data class AskAiAnnouncement(
     val receivedAt: Long, val expiresAt: Long,
 ) {
     val text: String get() = listOf(title, body).filter { it.isNotBlank() }.joinToString("\n")
+    /** What a profile has heard is this text, not just this id: a corrected message with the same id is a new one. */
+    val heardKey: String get() = "$id.${Integer.toHexString(text.hashCode())}"
 }
 
 /** When automatic announcements stay silent (this TV's own time). */
@@ -53,7 +55,7 @@ object AskAiAnnouncementRules {
     const val MAX_KEPT = 5
     const val MAX_TITLE = 120
     const val MAX_BODY = 600
-    const val DEFAULT_LIFE_MS = 24 * 3_600_000L
+    const val MAX_DATA = 2_048
     const val MAX_LIFE_MS = 7 * 24 * 3_600_000L
     private val ID = Regex("[A-Za-z0-9_-]{1,64}")
 
@@ -63,12 +65,14 @@ object AskAiAnnouncementRules {
      *     {"announcement": {"scope": "brand", "brand": "goat", "id": "2027-01-maintenance",
      *                       "important": true, "expires": "2027-01-05T18:00:00Z", "lang": "en"}}
      *
+     * "expires" is required: a push can arrive days late, and old news must not be read as new.
      * A message for one customer or a reseller's customers, one of another brand, an expired one, or one with anything
      * missing or malformed is never kept, so it can never be read aloud.
      */
     fun parse(customData: String?, title: String?, body: String?, brand: String, now: Long): AskAiAnnouncement? {
+        if (customData == null || customData.length > MAX_DATA) return null
         val a = try {
-            JSONObject(customData.orEmpty()).optJSONObject("announcement")
+            JSONObject(customData).optJSONObject("announcement")
         } catch (e: org.json.JSONException) {
             null
         } ?: return null
@@ -78,7 +82,7 @@ object AskAiAnnouncementRules {
         val head = title?.trim().orEmpty()
         // Never cut: an announcement is read word for word or not at all.
         if (text.isEmpty() || text.length > MAX_BODY || head.length > MAX_TITLE) return null
-        val expires = if (!a.has("expires")) now + DEFAULT_LIFE_MS else try {
+        val expires = try {
             Instant.parse(a.opt("expires") as? String ?: return null).toEpochMilli()
         } catch (e: java.time.format.DateTimeParseException) {
             return null
@@ -97,7 +101,7 @@ object AskAiAnnouncementRules {
     /** What to read without being asked: the oldest important one this profile has not heard, outside its quiet hours. */
     fun automatic(items: List<AskAiAnnouncement>, heard: Set<String>, prefs: AskAiProfileSettings, now: Long, hour: Int): AskAiAnnouncement? =
         if (!prefs.announcements || prefs.quietHours.covers(hour)) null
-        else items.filter { it.important && valid(it, now) && it.id !in heard }.minByOrNull { it.receivedAt }
+        else items.filter { it.important && valid(it, now) && it.heardKey !in heard }.minByOrNull { it.receivedAt }
 
     fun latest(items: List<AskAiAnnouncement>, now: Long): AskAiAnnouncement? = items.filter { valid(it, now) }.maxByOrNull { it.receivedAt }
 
@@ -108,7 +112,8 @@ interface AskAiAnnouncementStore {
     val items: StateFlow<List<AskAiAnnouncement>>
     fun add(a: AskAiAnnouncement)
     fun heard(profile: AskAiProfileRef): Set<String>
-    fun markHeard(profile: AskAiProfileRef, id: String)
+    /** [key]: [AskAiAnnouncement.heardKey]. */
+    fun markHeard(profile: AskAiProfileRef, key: String)
 }
 
 class InMemoryAskAiAnnouncementStore : AskAiAnnouncementStore {
@@ -117,12 +122,13 @@ class InMemoryAskAiAnnouncementStore : AskAiAnnouncementStore {
     override val items: StateFlow<List<AskAiAnnouncement>> = state.asStateFlow()
     override fun add(a: AskAiAnnouncement) { state.value = kept(state.value, a) }
     override fun heard(profile: AskAiProfileRef) = heard[profile.key].orEmpty()
-    override fun markHeard(profile: AskAiProfileRef, id: String) { heard[profile.key] = heard(profile) + id }
+    override fun markHeard(profile: AskAiProfileRef, key: String) { heard[profile.key] = heard(profile) + key }
 
     companion object {
-        /** The same message delivered twice stays one, with its first arrival time (so it is not heard twice). */
+        /** The same message delivered twice stays one, with its first arrival time; a new text for the same id replaces it. */
         fun kept(all: List<AskAiAnnouncement>, a: AskAiAnnouncement): List<AskAiAnnouncement> =
-            if (all.any { it.id == a.id }) all else (all.filter { it.expiresAt > a.receivedAt } + a).takeLast(AskAiAnnouncementRules.MAX_KEPT)
+            if (all.any { it.heardKey == a.heardKey && it.expiresAt > a.receivedAt }) all
+            else (all.filter { it.expiresAt > a.receivedAt && it.id != a.id } + a).takeLast(AskAiAnnouncementRules.MAX_KEPT)
     }
 }
 
@@ -147,8 +153,8 @@ class PrefsAskAiAnnouncementStore private constructor(context: Context) : AskAiA
     @Synchronized override fun heard(profile: AskAiProfileRef): Set<String> =
         prefs.getString(HEARD + profile.key, null).orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
 
-    @Synchronized override fun markHeard(profile: AskAiProfileRef, id: String) {
-        val next = (heard(profile) - id).toList().takeLast(MAX_HEARD - 1) + id
+    @Synchronized override fun markHeard(profile: AskAiProfileRef, key: String) {
+        val next = (heard(profile) - key).toList().takeLast(MAX_HEARD - 1) + key
         prefs.edit().putString(HEARD + profile.key, next.joinToString(",")).apply()
     }
 
@@ -191,36 +197,56 @@ internal fun announcementVoice(s: AskAiVoiceSettings) = s.copy(mode = AskAiVoice
 internal fun announcementLocale(a: AskAiAnnouncement, app: Locale): Locale =
     a.language?.let { if (it == app.language) app else Locale(it) } ?: AskAiSpeech.localeFor(a.text, app)
 
+/** An automatic announcement that is starting or being read; any key ends it. */
+class AskAiAnnouncing {
+    private val on = MutableStateFlow(false)
+    val active: StateFlow<Boolean> = on.asStateFlow()
+    internal fun begin() { on.value = true }
+    internal fun end() { on.value = false }
+
+    /** A key was pressed (it still does its own job). */
+    fun keyPressed(speaker: AskAiSpeaker) {
+        if (!on.value) return
+        on.value = false
+        speaker.stop()
+    }
+}
+
 /**
  * Reads important announcements by itself, for a profile that turned this on: only while the app is on screen, never
- * while Ask AI is open ([busy]), once per profile. A muted TV stays silent and the announcement waits.
+ * while Ask AI or a dialog is open ([busy]; a dialog takes the keys that would end it), once per profile. A muted TV
+ * stays silent and the announcement waits.
  */
 @Composable
-internal fun AskAiAnnouncer(vm: AskAiViewModel, speaker: AskAiSpeaker, busy: Boolean, duck: (Boolean) -> Unit) {
+internal fun AskAiAnnouncer(vm: AskAiViewModel, speaker: AskAiSpeaker, busy: Boolean, announcing: AskAiAnnouncing, duck: (Boolean) -> Unit) {
     val owner = LocalLifecycleOwner.current
     val app = LocalConfiguration.current.locales[0]
-    val isBusy by rememberUpdatedState(busy)
-    LaunchedEffect(vm, busy) {
-        if (busy) return@LaunchedEffect
+    val quiet = busy || !LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(vm, quiet) {
+        if (quiet) return@LaunchedEffect
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             delay(SETTLE_MS) // the app, or the reply that just ended
             while (true) {
-                val a = if (isBusy || speaker.speaking.value) null else vm.nextAnnouncement()
-                if (a != null) announce(a, vm, speaker, app, duck)
+                val a = if (speaker.speaking.value) null else vm.nextAnnouncement()
+                if (a != null) announce(a, vm, speaker, app, announcing, duck)
                 withTimeoutOrNull(RECHECK_MS) { vm.announcementItems?.drop(1)?.first() ?: delay(RECHECK_MS) }
             }
         }
     }
 }
 
-private suspend fun announce(a: AskAiAnnouncement, vm: AskAiViewModel, speaker: AskAiSpeaker, app: Locale, duck: (Boolean) -> Unit) {
-    if (!speaker.speak(a.text, announcementLocale(a, app), announcementVoice(vm.state.value.voice.settings))) return
+internal suspend fun announce(a: AskAiAnnouncement, vm: AskAiViewModel, speaker: AskAiSpeaker, app: Locale, announcing: AskAiAnnouncing, duck: (Boolean) -> Unit) {
+    announcing.begin() // before the voice starts: a key pressed in that moment counts too
     try {
-        if (withTimeoutOrNull(START_LIMIT_MS) { speaker.speaking.first { it } } == null) return vm.announcementFailed(a)
+        if (!speaker.speak(a.text, announcementLocale(a, app), announcementVoice(vm.state.value.voice.settings))) return
+        val spoke = withTimeoutOrNull(START_LIMIT_MS) { combine(speaker.speaking, announcing.active) { s, on -> if (!on) false else if (s) true else null }.first { it != null } }
+        if (spoke == null) return vm.announcementFailed(a)
+        vm.announcementHeard(a) // also when a key ended it before the first word: the customer did not want it
+        if (!spoke) return
         duck(true)
-        vm.announcementHeard(a)
         speaker.speaking.first { !it }
     } finally {
+        announcing.end()
         duck(false)
         speaker.stop()
     }

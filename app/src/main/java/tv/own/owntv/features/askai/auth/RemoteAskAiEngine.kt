@@ -59,6 +59,7 @@ class RemoteAskAiEngine(
     override fun forgetSubscription() {
         lastInterpret = null
         lastAsked = null
+        generation.incrementAndGet()
         capabilityCache = null
         auth.reset()
     }
@@ -110,6 +111,9 @@ class RemoteAskAiEngine(
     @Volatile
     private var capabilityCache: Pair<Long, Set<String>>? = null
 
+    /** Counts the subscriptions: an answer asked for before a change of playlist is not kept for the new one. */
+    private val generation = java.util.concurrent.atomic.AtomicInteger()
+
     /**
      * The brand's switched-on features from the grant (free, no question used), kept for [CAPABILITY_TTL_MS].
      *
@@ -121,6 +125,7 @@ class RemoteAskAiEngine(
      */
     override suspend fun capabilities(): Set<String> {
         val now = clock()
+        val asked = generation.get()
         capabilityCache?.let { (at, set) -> if (now - at < CAPABILITY_TTL_MS) return set }
         fun stale(): Set<String> = capabilityCache?.takeIf { now - it.first < CAPABILITY_STALE_MS }?.second ?: emptySet()
         val set = try {
@@ -149,6 +154,7 @@ class RemoteAskAiEngine(
                 else -> emptySet() // an answer we do not understand: closed, but the last grant is not forgotten
             }
         }
+        if (generation.get() != asked) return emptySet() // another playlist by now: asked again for it
         capabilityCache = now to set
         return set
     }

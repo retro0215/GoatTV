@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,9 @@ class AskAiViewModel(
     /** One-click troubleshooting: runs a step of the closed list. Null: this build offers none. */
     private val fixes: DeviceFixActions? = null,
     private val fixLog: FixLog = FixLog(),
+    /** What plays at this moment, for judging a step later. */
+    private val playbackNow: () -> tv.own.owntv.player.PlaybackFact? = { tv.own.owntv.player.PlaybackHealth.instance?.snapshot() },
+    private val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Brand announcements kept on this TV; null: this build has none. */
     private val announcements: AskAiAnnouncementStore? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
@@ -93,7 +97,7 @@ class AskAiViewModel(
         when {
             scope == null || scope.isKids -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.READ_ANNOUNCEMENT), AskAiActionOutcome.NOT_ALLOWED)
             store == null || profile == null -> AskAiAnswer.Announcement(null)
-            else -> AskAiAnswer.Announcement(AskAiAnnouncementRules.latest(store.items.value, wallClock())?.also { store.markHeard(profile, it.id) })
+            else -> AskAiAnswer.Announcement(AskAiAnnouncementRules.latest(store.items.value, wallClock())?.also { store.markHeard(profile, it.heardKey) })
         }
     }
 
@@ -107,7 +111,7 @@ class AskAiViewModel(
         val prefs = profile?.let { catalog.preferences() }
         val a = if (store == null || profile == null || prefs == null || catalog.scope()?.isKids != false) null
         else AskAiAnnouncementRules.automatic(store.items.value, store.heard(profile), prefs, wallClock(), hourOfDay())
-        a?.takeIf { (announcementTries[it.id] ?: 0) < MAX_ANNOUNCEMENT_TRIES && AskAiSpeech.CAPABILITY in capabilities() }
+        a?.takeIf { (announcementTries[it.heardKey] ?: 0) < MAX_ANNOUNCEMENT_TRIES && AskAiSpeech.CAPABILITY in capabilities() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -116,13 +120,13 @@ class AskAiViewModel(
 
     /** It is being heard: never read by itself again for this profile. */
     suspend fun announcementHeard(a: AskAiAnnouncement) {
-        catalog.profile()?.let { announcements?.markHeard(it, a.id) }
+        catalog.profile()?.let { announcements?.markHeard(it, a.heardKey) }
         SafeLog.i(TAG, "announcement read")
     }
 
     /** The voice did not start: tried again later, a few times. */
     fun announcementFailed(a: AskAiAnnouncement) {
-        announcementTries[a.id] = (announcementTries[a.id] ?: 0) + 1
+        announcementTries[a.heardKey] = (announcementTries[a.heardKey] ?: 0) + 1
         SafeLog.w(TAG, "announcement voice did not start")
     }
 
@@ -231,10 +235,11 @@ class AskAiViewModel(
         runDeviceCheck()
     }
 
-    private fun runDeviceCheck() = run(needsService = false, timeoutMs = DeviceCheckRunner.TOTAL_LIMIT_MS) { scope ->
+    private fun runDeviceCheck() = run(needsService = false, timeoutMs = DeviceCheckRunner.TOTAL_LIMIT_MS + MAY_ACT_LIMIT_MS + 1_000) { scope ->
         val check = deviceCheck
         when {
-            scope?.isKids == true -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.CHECK_DEVICE), AskAiActionOutcome.NOT_ALLOWED)
+            // Kids, or a profile whose rules cannot be read
+            scope?.isKids == true || fixes?.allowed() == false -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.CHECK_DEVICE), AskAiActionOutcome.NOT_ALLOWED)
             check == null -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.CHECK_DEVICE), AskAiActionOutcome.UNAVAILABLE)
             else -> measured(check())
         }
@@ -245,20 +250,22 @@ class AskAiViewModel(
 
     /** The answer for a check: findings, what may be offered now, and the verdict on a step that was still open. */
     private suspend fun measured(check: tv.own.owntv.core.diagnostics.DeviceCheck, done: FixReport? = null): AskAiAnswer.DeviceCheckResult {
-        val report = done ?: fixLog.pending()?.let { (fix, finding, since) -> FixReport(fix, finding, DeviceFixRules.verdict(fix, finding, check, since)) }
+        val report = done ?: fixLog.pending()?.let { FixReport(it.fix, it.finding, DeviceFixRules.verdict(it.fix, it.finding, check, it.sinceMs, it.before)) }
         if (report != null && report.verdict != FixVerdict.NOT_DONE) fixLog.judged(report)
-        val fixesOn = fixes != null && try {
-            session.mayAct()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            false
-        }
+        val fixesOn = fixes != null && mayActSoon()
         val findings = DeviceCheckRules.findings(check)
         val player = fixPlayer
         val plan = DeviceFixRules.plan(findings, check, fixLog, fixesOn, player != null, player?.audioTrackCount ?: 0, screen = !place.playing)
         return AskAiAnswer.DeviceCheckResult(check, findings, plan.offers, plan.contactSupport, report = report)
     }
+
+    /** The brand's switch may need the service. A slow one costs the steps, never the readings: it goes on by itself. */
+    private suspend fun mayActSoon(): Boolean {
+        val asked = viewModelScope.async { try { session.mayAct() } catch (e: CancellationException) { throw e } catch (e: Exception) { false } }
+        return kotlinx.coroutines.withTimeoutOrNull(MAY_ACT_LIMIT_MS) { asked.await() } ?: false
+    }
+
+    private var confirmingSince = 0L
 
     private val checkShown: AskAiAnswer.DeviceCheckResult? get() = (_state.value.status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.DeviceCheckResult
 
@@ -272,26 +279,31 @@ class AskAiViewModel(
     fun startFix(fix: DeviceFix) {
         val a = checkShown ?: return
         if (a.running != null || fix !in a.offers || fix.opensSettings) return // Settings pages are opened by the screen
-        if (fix.confirm) showCheck(a, a.copy(confirming = fix)) else runFix(a, fix)
+        if (fix.confirm) { confirmingSince = elapsedMs(); showCheck(a, a.copy(confirming = fix)) } else runFix(a, fix)
     }
 
     fun confirmFix(yes: Boolean) {
         val a = checkShown ?: return
         val fix = a.confirming ?: return
+        // The second press of a double click is no answer to a question nobody has read yet.
+        if (yes && elapsedMs() - confirmingSince < CONFIRM_MIN_MS) return
         if (yes) runFix(a.copy(confirming = null).also { showCheck(a, it) }, fix) else showCheck(a, a.copy(confirming = null))
     }
 
     private fun runFix(from: AskAiAnswer.DeviceCheckResult, fix: DeviceFix) {
         val check = deviceCheck ?: return
         val finding = DeviceFixRules.findingFor(fix, from.findings, from.check.playback.orNull?.live, fixLog) ?: return
+        // The playback the problem was seen on, counted up to now: what it did before the step is no proof for the step.
+        val seen = from.check.playback.orNull
+        val before = playbackNow()?.takeIf { it.item == seen?.item } ?: seen
         val shown = from.copy(running = fix, report = null)
         showCheck(from, shown)
         job?.cancel()
         job = viewModelScope.launch {
             val next = try {
-                // The profile is read again: a step never runs on a Kids profile, whatever was on screen.
-                val start = if (catalog.scope()?.isKids == true) FixStart.NOT_ALLOWED else {
-                    fixLog.started(fix, finding)
+                // The profile is read again: a step never runs on a Kids profile or one that cannot be read, whatever was on screen.
+                val start = if (catalog.scope()?.isKids == true || fixes?.allowed() != true) FixStart.NOT_ALLOWED else {
+                    fixLog.started(fix, finding, before)
                     apply(fix)
                 }
                 SafeLog.i(TAG, "ask ai fix=$fix for=$finding start=$start")
@@ -302,7 +314,7 @@ class AskAiViewModel(
                     val began = System.nanoTime()
                     settle(fix)
                     val after = withTimeout(DeviceCheckRunner.TOTAL_LIMIT_MS) { check() }
-                    measured(after, FixReport(fix, finding, DeviceFixRules.verdict(fix, finding, after, (System.nanoTime() - began) / 1_000_000)))
+                    measured(after, FixReport(fix, finding, DeviceFixRules.verdict(fix, finding, after, (System.nanoTime() - began) / 1_000_000, before)))
                 }
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 shown.copy(running = null, report = FixReport(fix, finding, FixVerdict.CANNOT_TELL))
@@ -340,7 +352,10 @@ class AskAiViewModel(
     }
 
     /** The customer answered "Do it?" for an action that asks first. */
-    fun confirmAction(yes: Boolean) = setActionOutcome(if (yes) AskAiActionOutcome.READY else AskAiActionOutcome.CANCELLED)
+    fun confirmAction(yes: Boolean) {
+        if (yes && elapsedMs() - confirmingSince < CONFIRM_MIN_MS) return // as in confirmFix
+        setActionOutcome(if (yes) AskAiActionOutcome.READY else AskAiActionOutcome.CANCELLED)
+    }
 
     /** The screen handed a READY action to the app: [ran] false when the app cannot do it from here yet. */
     fun actionRan(ran: Boolean) = setActionOutcome(if (ran) AskAiActionOutcome.DONE else AskAiActionOutcome.UNAVAILABLE)
@@ -428,6 +443,7 @@ class AskAiViewModel(
                 SafeLog.w(TAG, "ask ai question failed", e)
                 AskAiStatus.Failed(AskAiProblem.FAILED, retryable = true)
             }
+            if (((status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Action)?.outcome == AskAiActionOutcome.CONFIRM) confirmingSince = elapsedMs()
             _state.value = _state.value.copy(status = status, answerSeq = _state.value.answerSeq + 1)
             SafeLog.i(TAG, "ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}")
             // On-device picks (no second assistant call): how many and why, never which titles.
@@ -497,6 +513,8 @@ class AskAiViewModel(
         const val MAX_TURNS = 12
         const val MAX_ANNOUNCEMENT_TRIES = 3
         const val FIX_POLL_MS = 2_000L
+        const val MAY_ACT_LIMIT_MS = 3_000L
+        const val CONFIRM_MIN_MS = 700L
         const val FIX_PLAYER_MIN_MS = 4_000L
         const val FIX_PLAYER_LIMIT_MS = 25_000L
         const val FIX_REFRESH_LIMIT_MS = 3 * 60_000L

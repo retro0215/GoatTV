@@ -46,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,6 +126,8 @@ fun AskAiPlayerOverlay(
         speaker.stop() // the microphone must not hear the reply
         mic.start(appLocale.toLanguageTag())
     }
+    // Home while listening: the microphone closes with the screen, and what it heard is not asked later.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { mic.cancel() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) listen() else { mic.start(appLocale.toLanguageTag()) } // reports NO_PERMISSION: typing is offered
     }

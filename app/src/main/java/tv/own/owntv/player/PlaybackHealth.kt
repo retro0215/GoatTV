@@ -62,6 +62,9 @@ data class PlaybackFact(
     val failure: PlayerFailureReason?,
     val failed: Boolean,
     val readout: PlaybackReadout?,
+    /** Numbers of this viewing and of what it plays (in memory only): the same item opened again is a new viewing. */
+    val viewing: Long = 0L,
+    val item: Long = 0L,
 )
 
 /**
@@ -74,7 +77,7 @@ class PlaybackHealth(
     private val sampling: () -> Boolean = { true },
     private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() },
 ) {
-    private class Viewing(val holder: String, val item: Any?, val live: Boolean, val startedAt: Long) {
+    private class Viewing(val holder: String, val item: Any?, val live: Boolean, val startedAt: Long, val number: Long, val itemNumber: Long) {
         var endedAt: Long? = null
         var lastSeenAt = 0L
         var playing = false
@@ -96,6 +99,8 @@ class PlaybackHealth(
 
     private val engines = LinkedHashMap<String, suspend () -> PlaybackReadout>()
     private var current: Viewing? = null
+    private var viewings = 0L
+    private var items = 0L
 
     /** The engine [holder] reports its state. [item] identifies what plays (any value that changes with it). */
     @Synchronized fun state(holder: String, item: Any?, live: Boolean, hasMedia: Boolean, playing: Boolean, buffering: Boolean, failed: Boolean, reason: PlayerFailureReason?) {
@@ -109,7 +114,9 @@ class PlaybackHealth(
             // Another engine that is only loaded, not playing, never replaces what is being watched.
             if (v != null && v.endedAt == null && v.holder != holder && !playing && !buffering) return
             v?.let { if (it.endedAt == null) end(it, t) }
-            v = Viewing(holder, item, live, t)
+            // Another engine may take over the same item; two unknown items are never taken for the same.
+            val same = v != null && v.item == item && (item != null || v.holder == holder)
+            v = Viewing(holder, item, live, t, ++viewings, if (same) items else ++items)
             current = v
         }
         if (playing && v.playingSince == null) v.playingSince = t
@@ -182,6 +189,8 @@ class PlaybackHealth(
             failure = v.failure,
             failed = v.failed,
             readout = v.readout,
+            viewing = v.number,
+            item = v.itemNumber,
         )
     }
 

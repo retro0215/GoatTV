@@ -425,6 +425,14 @@ class RemoteAskAiEngineTest {
     }
 
     @Test
+    fun anAnswerStillOnItsWayWhenThePlaylistChangesIsNotKeptForTheNewOne() = runTest {
+        grantReply = { engine.forgetSubscription(); ok(JSONObject("""{"enabled":true,"features":{"discover":true}}""")) }
+        assertEquals(emptySet<String>(), engine.capabilities())
+        grantReply = { ok(JSONObject("""{"enabled":true,"features":{"voice":true}}""")) }
+        assertEquals(setOf("voice"), engine.capabilities())
+    }
+
+    @Test
     fun anotherSubscriptionNeverInheritsThePreviousOnesFeatures() = runTest {
         grantReply = { ok(JSONObject("""{"enabled":true,"features":{"discover":true}}""")) }
         assertEquals(setOf("discover"), engine.capabilities())
