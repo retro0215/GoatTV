@@ -1199,6 +1199,7 @@
 3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	lang
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	off
 2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	received
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	revision
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	scope
 2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	title
 9	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\0

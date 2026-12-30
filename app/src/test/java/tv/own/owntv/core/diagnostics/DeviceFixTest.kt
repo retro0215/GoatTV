@@ -162,4 +162,14 @@ class DeviceFixTest {
         log.judged(FixReport(DeviceFix.CLEAR_IMAGES, CheckFinding.MEMORY_LOW, FixVerdict.CANNOT_TELL))
         assertTrue(plan(CheckFinding.MEMORY_LOW).contactSupport)
     }
+
+    @Test
+    fun aFewEarlyStopsNoLongerCountAfterTenCalmMinutes() {
+        val hour = 60 * 60_000L
+        val before = good.copy(playedMs = 0, totalRebuffers = 0)
+        val after = good.copy(playedMs = 46 * 60_000L, totalRebuffers = DeviceCheckRules.UNSTABLE_REBUFFERS, recentRebuffers = 0)
+        fun judge(calm: Long) = verdict(DeviceFix.RETRY_PLAYBACK, CheckFinding.UNSTABLE_STREAM, played(after.copy(calmMs = calm)), hour, was = before)
+        assertEquals(FixVerdict.FIXED, judge(45 * 60_000L))
+        assertEquals("not calm for long enough", FixVerdict.NOT_FIXED, judge(9 * 60_000L))
+    }
 }

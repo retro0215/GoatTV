@@ -106,7 +106,7 @@ class AskAiAnnouncementsTest {
             now.keyPressed(voice); advanceUntilIdle()
             assertTrue(reading.isCompleted && !now.active.value && !voice.speaking.value)
             assertEquals("the sound is back", false, ducks.last())
-            assertTrue("not read again", a.heardKey in store.heard(catalog.profile!!))
+            assertEquals("used up only once something was heard", starts, a.heardKey in store.heard(catalog.profile!!))
             val stops = voice.stops
             now.keyPressed(voice)
             assertEquals("a key at any other time stops nothing", stops, voice.stops)
@@ -210,5 +210,30 @@ class AskAiAnnouncementsTest {
             assertEquals(q, AskAiActionKind.READ_ANNOUNCEMENT, AskAiCommandRouter.parse(q)?.kind)
         for (q in listOf("the announcement movie", "play the notebook", "read the book thief", "show me the news", "find a murder is announced"))
             assertFalse(q, AskAiCommandRouter.parse(q)?.kind == AskAiActionKind.READ_ANNOUNCEMENT)
+    }
+
+    @Test
+    fun aKeyBeforeTheFirstWordDoesNotUseTheAnnouncementUp() = runTest(dispatcher) {
+        val a = item("a"); store.add(a)
+        val vm = vm(); val voice = Voice(starts = false); val now = AskAiAnnouncing()
+        val reading = launch { announce(a, vm, voice, Locale.US, now) { } }
+        advanceTimeBy(100); now.keyPressed(voice); advanceUntilIdle()
+        assertTrue(reading.isCompleted)
+        assertFalse(a.heardKey in store.heard(catalog.profile!!))
+        assertEquals("offered again", "a", vm.nextAnnouncement()?.id)
+        repeat(2) { vm.announcementFailed(a) }
+        assertNull("three times at most", vm.nextAnnouncement())
+    }
+
+    @Test
+    fun aLateCopyNeverReplacesACorrection_andANewEndCounts() {
+        val s = InMemoryAskAiAnnouncementStore(); val a = item("a"); val fixed = a.copy(body = "Corrected.", revision = 1)
+        s.add(a); s.add(fixed); s.add(a)
+        assertEquals(listOf("Corrected."), s.items.value.map { it.body })
+        s.add(fixed.copy(expiresAt = fixed.expiresAt + hour, revision = 2, receivedAt = now + 5))
+        assertEquals(fixed.expiresAt + hour, s.items.value.single().expiresAt)
+        assertEquals("the first arrival stays", now, s.items.value.single().receivedAt)
+        assertEquals(3, parse(data(more = ""","revision":3"""))!!.revision)
+        for (bad in listOf("-1", "\"2\"", "1.5")) assertNull(bad, parse(data(more = ""","revision":$bad""")))
     }
 }

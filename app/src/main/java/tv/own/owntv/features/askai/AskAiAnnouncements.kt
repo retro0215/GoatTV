@@ -34,6 +34,8 @@ data class AskAiAnnouncement(
     /** May be read without being asked, for customers who turned that on. */
     val important: Boolean,
     val receivedAt: Long, val expiresAt: Long,
+    /** Raised by the owner with each correction of the same id: an older one that arrives late never replaces it. */
+    val revision: Int = 0,
 ) {
     val text: String get() = listOf(title, body).filter { it.isNotBlank() }.joinToString("\n")
     /** What a profile has heard is this text, not just this id: a corrected message with the same id is a new one. */
@@ -63,9 +65,10 @@ object AskAiAnnouncementRules {
      * The announcement in a push message's custom data, or null. Only a message that says so itself is one:
      *
      *     {"announcement": {"scope": "brand", "brand": "goat", "id": "2027-01-maintenance",
-     *                       "important": true, "expires": "2027-01-05T18:00:00Z", "lang": "en"}}
+     *                       "important": true, "expires": "2027-01-05T18:00:00Z", "lang": "en", "revision": 1}}
      *
      * "expires" is required: a push can arrive days late, and old news must not be read as new.
+     * "revision" (0 when absent) counts corrections of the same id: raise it with every change.
      * A message for one customer or a reseller's customers, one of another brand, an expired one, or one with anything
      * missing or malformed is never kept, so it can never be read aloud.
      */
@@ -92,6 +95,7 @@ object AskAiAnnouncementRules {
             id = id, title = head, body = text,
             language = (a.opt("lang") as? String)?.takeIf { it in ASK_AI_VOICE_LANGUAGES },
             important = a.opt("important") == true, receivedAt = now, expiresAt = minOf(expires, now + MAX_LIFE_MS),
+            revision = when (val r = a.opt("revision")) { null -> 0; is Int -> r.takeIf { it >= 0 } ?: return null; else -> return null },
         )
     }
 
@@ -125,10 +129,16 @@ class InMemoryAskAiAnnouncementStore : AskAiAnnouncementStore {
     override fun markHeard(profile: AskAiProfileRef, key: String) { heard[profile.key] = heard(profile) + key }
 
     companion object {
-        /** The same message delivered twice stays one, with its first arrival time; a new text for the same id replaces it. */
-        fun kept(all: List<AskAiAnnouncement>, a: AskAiAnnouncement): List<AskAiAnnouncement> =
-            if (all.any { it.heardKey == a.heardKey && it.expiresAt > a.receivedAt }) all
-            else (all.filter { it.expiresAt > a.receivedAt && it.id != a.id } + a).takeLast(AskAiAnnouncementRules.MAX_KEPT)
+        /**
+         * One message per id. The same one delivered twice stays as it is, with its first arrival time; a higher
+         * revision, or another text or end of the same revision, replaces it; a lower revision never does.
+         */
+        fun kept(all: List<AskAiAnnouncement>, a: AskAiAnnouncement): List<AskAiAnnouncement> {
+            val old = all.firstOrNull { it.id == a.id && it.expiresAt > a.receivedAt }
+            if (old != null && (a.revision < old.revision || a.copy(receivedAt = old.receivedAt) == old)) return all
+            val next = if (old?.heardKey == a.heardKey) a.copy(receivedAt = old.receivedAt) else a
+            return (all.filter { it.expiresAt > a.receivedAt && it.id != a.id } + next).takeLast(AskAiAnnouncementRules.MAX_KEPT)
+        }
     }
 }
 
@@ -144,7 +154,7 @@ class PrefsAskAiAnnouncementStore private constructor(context: Context) : AskAiA
         val json = JSONArray()
         next.forEach {
             json.put(JSONObject().put("id", it.id).put("title", it.title).put("body", it.body).put("lang", it.language)
-                .put("important", it.important).put("received", it.receivedAt).put("expires", it.expiresAt))
+                .put("important", it.important).put("received", it.receivedAt).put("expires", it.expiresAt).put("revision", it.revision))
         }
         prefs.edit().putString(ITEMS, json.toString()).apply()
         state.value = next
@@ -162,7 +172,7 @@ class PrefsAskAiAnnouncementStore private constructor(context: Context) : AskAiA
         val json = JSONArray(prefs.getString(ITEMS, null) ?: "[]")
         (0 until json.length()).map { json.getJSONObject(it) }.map {
             AskAiAnnouncement(it.getString("id"), it.getString("title"), it.getString("body"), it.optString("lang").ifEmpty { null },
-                it.getBoolean("important"), it.getLong("received"), it.getLong("expires"))
+                it.getBoolean("important"), it.getLong("received"), it.getLong("expires"), it.optInt("revision"))
         }
     } catch (e: org.json.JSONException) {
         emptyList()
@@ -240,9 +250,9 @@ internal suspend fun announce(a: AskAiAnnouncement, vm: AskAiViewModel, speaker:
     try {
         if (!speaker.speak(a.text, announcementLocale(a, app), announcementVoice(vm.state.value.voice.settings))) return
         val spoke = withTimeoutOrNull(START_LIMIT_MS) { combine(speaker.speaking, announcing.active) { s, on -> if (!on) false else if (s) true else null }.first { it != null } }
-        if (spoke == null) return vm.announcementFailed(a)
-        vm.announcementHeard(a) // also when a key ended it before the first word: the customer did not want it
-        if (!spoke) return
+        // The voice did not start, or a key came before its first word: nobody heard anything, so it is tried again later.
+        if (spoke != true) return vm.announcementFailed(a)
+        vm.announcementHeard(a)
         duck(true)
         speaker.speaking.first { !it }
     } finally {

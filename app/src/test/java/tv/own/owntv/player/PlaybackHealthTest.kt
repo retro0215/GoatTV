@@ -119,4 +119,51 @@ class PlaybackHealthTest {
         on("a", holder = "player"); assertEquals("another engine takes the same item over", first.item, h.snapshot()!!.item)
         on("b", holder = "player"); assertTrue(h.snapshot()!!.item != first.item)
     }
+
+    @Test
+    fun mpvStillOpeningAnAddressIsNotPlaying() = runBlocking {
+        fun <T> flow(v: T) = kotlinx.coroutines.flow.MutableStateFlow(v)
+        val error = flow<PlaybackFailure?>(PlaybackFailure.Channel); val playing = flow(false); val started = flow(false)
+        val job = h.attach(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), "player", playing, flow(false), error, flow(null), flow(true), flow("x"), { true }, started) { PlaybackReadout() }
+        assertTrue(h.snapshot()!!.failed)
+        error.value = null; playing.value = true; t += 8_000 // the retry: "not paused", nothing received
+        assertFalse(h.snapshot()!!.playing); assertEquals(0L, h.snapshot()!!.playedMs)
+        assertTrue("the failure still stands", h.snapshot()!!.failed)
+        started.value = true; t += 3_000
+        assertTrue(h.snapshot()!!.playing); assertFalse(h.snapshot()!!.failed); assertEquals(3_000L, h.snapshot()!!.playedMs)
+        job.cancel()
+    }
+
+    @Test
+    fun aFilmSeenAgainAfterSomethingElseIsTheSameFilm_unknownItemsNeverAre() {
+        on("a"); val a = h.snapshot()!!.item
+        on("news"); on("a"); assertEquals(a, h.snapshot()!!.item)
+        fun unknown() { h.state("live", null, true, true, true, false, false, null) }
+        unknown(); val first = h.snapshot()!!.item
+        on(media = false); unknown(); assertTrue(h.snapshot()!!.item != first)
+    }
+
+    @Test
+    fun itemsWithoutAKeyAreToldApartByWhatDescribesThem() {
+        val show = MediaMeta(title = "CNN", rewindStartMs = 1_000)
+        assertTrue(PlaybackHealth.itemOf(show) != PlaybackHealth.itemOf(show.copy(rewindStartMs = 2_000)))
+        assertTrue(PlaybackHealth.itemOf(MediaMeta(title = "Show", episodeNumber = 1)) != PlaybackHealth.itemOf(MediaMeta(title = "Show", episodeNumber = 2)))
+        assertEquals("a changing programme title does not matter with a key", PlaybackHealth.itemOf(MediaMeta(title = "CNN", subtitle = "News", contentKey = "k")), PlaybackHealth.itemOf(MediaMeta(title = "CNN", subtitle = "Sport", contentKey = "k")))
+        assertNull(PlaybackHealth.itemOf(MediaMeta()))
+    }
+
+    @Test
+    fun withoutAVideoNoDecoderIsNamed() {
+        val decoder = StreamInfoRow(StreamInfoLabel.DECODER, StreamInfoValue.Decoder(DecoderKind.SOFTWARE))
+        assertNull(PlaybackReadout.of(listOf(decoder), 0).decoder)
+        assertEquals(DecoderKind.SOFTWARE, PlaybackReadout.of(listOf(decoder, StreamInfoRow(StreamInfoLabel.VIDEO, StreamInfoValue.Video("H264", 1920, 1080))), 1).decoder!!.kind)
+    }
+
+    @Test
+    fun calmIsWhatPlayedSinceTheLastStop() {
+        on(); t += 60_000; on(buffering = true); on(); t += 20_000
+        assertEquals(20_000L, h.snapshot()!!.calmMs)
+        h.reconnect("live"); t += 5_000
+        assertEquals(5_000L, h.snapshot()!!.calmMs)
+    }
 }

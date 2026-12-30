@@ -341,8 +341,13 @@ class AskAiViewModel(
         val ended: suspend () -> Boolean = if (fix.needsPlayer) ({ fixPlayer?.settled() ?: true }) else ({ fixes?.ended(fix) ?: true })
         if (!fix.needsPlayer && fix != DeviceFix.REFRESH_PLAYLIST && fix != DeviceFix.REFRESH_GUIDE) return
         kotlinx.coroutines.delay(if (fix.needsPlayer) FIX_PLAYER_MIN_MS else FIX_POLL_MS)
-        kotlinx.coroutines.withTimeoutOrNull(limit) { while (!ended()) kotlinx.coroutines.delay(FIX_POLL_MS) }
-        if (fix.needsPlayer) kotlinx.coroutines.delay(FIX_PLAYER_MIN_MS) // a start that fails again does so within seconds
+        kotlinx.coroutines.withTimeoutOrNull(limit) {
+            do {
+                while (!ended()) kotlinx.coroutines.delay(FIX_POLL_MS)
+                // A start that fails again does so within seconds, and after a failure the other player may take over.
+                if (fix.needsPlayer) kotlinx.coroutines.delay(FIX_PLAYER_MIN_MS)
+            } while (!ended())
+        }
     }
 
     /** The troubleshooting did not solve it: the authorized support contact (or the neutral message). */

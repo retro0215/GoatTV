@@ -55,6 +55,9 @@ class AskAiAuthClient(
     @Volatile
     private var session: AskAiSessionState? = null
 
+    /** Counts [reset]: a session that was still being opened for the previous subscription is never kept. */
+    private val generation = java.util.concurrent.atomic.AtomicInteger()
+
     /** The live session's tier ("verified" / "limited"), or null before the first use. */
     val tier: String? get() = session?.tier
 
@@ -74,6 +77,7 @@ class AskAiAuthClient(
 
     /** Forgets the session (for example after a sign-out or a playlist change). */
     fun reset() {
+        generation.incrementAndGet()
         session = null
     }
 
@@ -101,8 +105,14 @@ class AskAiAuthClient(
         // After a 401, another request may already have opened a new session: use it rather than open a third.
         if (usable && (!forceNew || current !== stale)) return@withLock current!!
         session = null
+        val asked = generation.get()
         val opened = openWithRetry()
         session = opened
+        // After the store, so that a reset at any moment is seen here or clears it itself.
+        if (generation.get() != asked) {
+            session = null
+            throw AskAiEngineException(AskAiProblem.FAILED, retryable = true)
+        }
         opened
     }
 

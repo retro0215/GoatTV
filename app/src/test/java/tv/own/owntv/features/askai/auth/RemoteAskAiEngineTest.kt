@@ -455,4 +455,19 @@ class RemoteAskAiEngineTest {
         assertEquals(listOf(AskAiAuthClient.PATH_CHALLENGE to """{"brand":"goat"}"""), sent)
         assertEquals(0, keys + claims)
     }
+
+    @Test
+    fun aSessionBeingOpenedForThePreviousSubscriptionIsNeverUsed() = runTest {
+        var who = "a"; var change: (() -> Unit)? = null; val sessions = mutableListOf<String>()
+        val watched = AskAiTransport { m, path, body, x ->
+            if (path == AskAiAuthClient.PATH_SESSION) { sessions += who; change?.invoke(); change = null }
+            transport.send(m, path, body, x)
+        }
+        val e = RemoteAskAiEngine(AskAiAuthClient(watched, { Key() }, { AskAiIdentity("goat", "tv.own.owntv", "installid0123456789") }, { claim.copy(subscriberRef = who.repeat(64)) }), locale = { "en-US" }, clock = { now })
+        grantReply = { ok(JSONObject("""{"enabled":true,"features":{"discover":true}}""")) }
+        change = { who = "b"; e.forgetSubscription() }
+        assertEquals(emptySet<String>(), e.capabilities())
+        assertEquals(setOf("discover"), e.capabilities())
+        assertEquals("the second subscription gets a session of its own", listOf("a", "b"), sessions)
+    }
 }

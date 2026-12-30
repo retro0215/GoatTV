@@ -40,7 +40,8 @@ val playerModule = module {
             get<tv.own.owntv.player.PlaybackKeepAwake>().attach("player", p.isPlaying, p.buffering, p.error, p.hasMedia, p.pausedByUser, p.position, failureMayHandOff = { p.isLiveContent }, stallIsBuffering = { p.isLiveContent })
             get<tv.own.owntv.player.PlaybackHealth>().attach(
                 kotlinx.coroutines.MainScope(), "player", p.isPlaying, p.buffering, p.error, p.errorInfo, p.hasMedia,
-                item = p.currentMeta.map { it.contentKey ?: it.title }, live = { p.isLiveContent },
+                item = p.currentMeta.map { tv.own.owntv.player.PlaybackHealth.itemOf(it) }, live = { p.isLiveContent },
+                started = kotlinx.coroutines.flow.combine(p.mediaStarted, p.exoActiveState) { mpv, exo -> mpv || exo },
                 read = { tv.own.owntv.player.PlaybackReadout.of(p.streamInfo(), p.audioCount.value) },
             )
             tv.own.owntv.player.PlaybackEngineInstances.created(p)
@@ -54,7 +55,7 @@ val playerModule = module {
             get<tv.own.owntv.player.PlaybackKeepAwake>().attach("live", e.isPlaying, e.buffering, e.error, e.hasMedia, e.pausedByUser, failureMayHandOff = { true }, stallIsBuffering = { true })
             get<tv.own.owntv.player.PlaybackHealth>().attach(
                 kotlinx.coroutines.MainScope(), "live", e.isPlaying, e.buffering, e.error, e.errorInfo, e.hasMedia,
-                item = e.currentMeta.map { it.contentKey ?: it.title }, live = { true },
+                item = e.currentMeta.map { tv.own.owntv.player.PlaybackHealth.itemOf(it) }, live = { true },
                 read = { tv.own.owntv.player.PlaybackReadout.of(e.streamInfo(), e.audioCount.value) },
             )
             tv.own.owntv.player.PlaybackEngineInstances.created(e)

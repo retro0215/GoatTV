@@ -26,6 +26,7 @@ class AskAiPlayerControl(
     private val channels: () -> AskAiChannelHooks,
     /** The HUD's own Retry for a channel whose link could not be had; null when that is not the problem. */
     private val retryTune: () -> (() -> Unit)? = { null },
+    private val health: () -> tv.own.owntv.player.PlaybackFact? = { tv.own.owntv.player.PlaybackHealth.instance?.snapshot() },
 ) : tv.own.owntv.core.diagnostics.FixPlayer {
     override val audioTrackCount: Int get() = engine()?.audioTracks()?.size ?: 0
 
@@ -47,7 +48,10 @@ class AskAiPlayerControl(
         return true
     }
 
-    override fun settled(): Boolean = engine()?.let { it.error.value != null || (it.isPlaying.value && !it.buffering.value) } ?: true
+    /** Failed, or really playing: mpv calls itself "playing" while it is still opening the address, so [health] decides. */
+    override fun settled(): Boolean = engine()?.let {
+        it.error.value != null || (it.isPlaying.value && !it.buffering.value && health()?.let { h -> h.playing && !h.buffering } != false)
+    } ?: true
 
     /** Whether a player is there to ask (false: nothing playing yet). */
     fun hasPlayer(): Boolean = engine() != null

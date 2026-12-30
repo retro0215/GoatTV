@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /** What the player engine said about the stream (typed; never a title, address or account detail). */
@@ -36,7 +37,8 @@ data class PlaybackReadout(
                     else -> r // the source address and technical text stay out
                 }
             }
-            return r
+            // The engine names a decoder also while nothing has been decoded: without a video that is not a measurement.
+            return if (r.video == null) r.copy(decoder = null) else r
         }
     }
 }
@@ -65,6 +67,8 @@ data class PlaybackFact(
     /** Numbers of this viewing and of what it plays (in memory only): the same item opened again is a new viewing. */
     val viewing: Long = 0L,
     val item: Long = 0L,
+    /** Time played since the last stop to load or reconnect of this viewing. */
+    val calmMs: Long = 0L,
 )
 
 /**
@@ -85,6 +89,8 @@ class PlaybackHealth(
         var everPlayed = false
         var playedMs = 0L
         var playingSince: Long? = null
+        var playedAtTrouble = 0L
+        fun played(t: Long): Long = playedMs + (playingSince?.let { t - it } ?: 0L)
         val rebuffers = ArrayDeque<Long>()
         val reconnects = ArrayDeque<Long>()
         var totalRebuffers = 0
@@ -100,7 +106,11 @@ class PlaybackHealth(
     private val engines = LinkedHashMap<String, suspend () -> PlaybackReadout>()
     private var current: Viewing? = null
     private var viewings = 0L
-    private var items = 0L
+    /** What played lately and its number, so that a film opened again after something else is still the same film. */
+    private val items = object : LinkedHashMap<Any, Long>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Any, Long>) = size > MAX_ITEMS
+    }
+    private var itemNumbers = 0L
 
     /** The engine [holder] reports its state. [item] identifies what plays (any value that changes with it). */
     @Synchronized fun state(holder: String, item: Any?, live: Boolean, hasMedia: Boolean, playing: Boolean, buffering: Boolean, failed: Boolean, reason: PlayerFailureReason?) {
@@ -114,9 +124,8 @@ class PlaybackHealth(
             // Another engine that is only loaded, not playing, never replaces what is being watched.
             if (v != null && v.endedAt == null && v.holder != holder && !playing && !buffering) return
             v?.let { if (it.endedAt == null) end(it, t) }
-            // Another engine may take over the same item; two unknown items are never taken for the same.
-            val same = v != null && v.item == item && (item != null || v.holder == holder)
-            v = Viewing(holder, item, live, t, ++viewings, if (same) items else ++items)
+            // The same item keeps its number, also on another engine; two unknown items are never taken for the same.
+            v = Viewing(holder, item, live, t, ++viewings, if (item == null) ++itemNumbers else items.getOrPut(item) { ++itemNumbers })
             current = v
         }
         if (playing && v.playingSince == null) v.playingSince = t
@@ -124,6 +133,7 @@ class PlaybackHealth(
         // Playing again after it started, unless the customer just moved to another point.
         if (buffering && !v.buffering && v.everPlayed && t >= v.seekUntil) {
             v.totalRebuffers++
+            v.playedAtTrouble = v.played(t)
             v.rebuffers.add(t, keep = MAX_EVENTS)
         }
         if (playing && !buffering) v.everPlayed = true
@@ -142,8 +152,10 @@ class PlaybackHealth(
     /** An automatic reconnect attempt of the engine [holder]. */
     @Synchronized fun reconnect(holder: String) {
         val v = current?.takeIf { it.holder == holder && it.endedAt == null } ?: return
+        val t = now()
         v.totalReconnects++
-        v.reconnects.add(now(), keep = MAX_EVENTS)
+        v.playedAtTrouble = v.played(t)
+        v.reconnects.add(t, keep = MAX_EVENTS)
     }
 
     /** The customer moved to another point: the loading that follows is expected. */
@@ -180,7 +192,7 @@ class PlaybackHealth(
             endedAgoMs = v.endedAt?.let { t - it },
             playing = v.playing && v.endedAt == null,
             buffering = v.buffering && v.endedAt == null,
-            playedMs = v.playedMs + (v.playingSince?.let { t - it } ?: 0L),
+            playedMs = v.played(t),
             recentRebuffers = recent(v.rebuffers),
             totalRebuffers = v.totalRebuffers,
             recentReconnects = recent(v.reconnects),
@@ -191,12 +203,14 @@ class PlaybackHealth(
             readout = v.readout,
             viewing = v.number,
             item = v.itemNumber,
+            calmMs = v.played(t) - v.playedAtTrouble,
         )
     }
 
     /** Another profile must not see what the previous one's playback was like. */
     @Synchronized fun forget() {
         current = null
+        items.clear()
     }
 
     private suspend fun sample(holder: String) {
@@ -212,7 +226,11 @@ class PlaybackHealth(
         readout(holder, item, r)
     }
 
-    /** Watches one app-wide engine for the life of the process. [scope] must run on the main thread (ExoPlayer needs it). */
+    /**
+     * Watches one app-wide engine for the life of the process. [scope] must run on the main thread (ExoPlayer needs it).
+     * [started]: this load has really begun to play. mpv says "playing" as soon as it is not paused, also while it is
+     * still trying to open a dead address, so without it a failed channel looked healthy (seen on the onn).
+     */
     fun attach(
         scope: CoroutineScope,
         holder: String,
@@ -223,12 +241,13 @@ class PlaybackHealth(
         hasMedia: StateFlow<Boolean>,
         item: Flow<Any?>,
         live: () -> Boolean,
+        started: Flow<Boolean> = flowOf(true),
         read: suspend () -> PlaybackReadout,
     ): Job {
         synchronized(this) { engines[holder] = read }
         return scope.launch {
             launch {
-                combine(isPlaying, buffering, combine(error, errorInfo) { e, i -> (e != null) to i?.reason }, hasMedia, item) { playing, buf, err, media, what ->
+                combine(combine(isPlaying, started) { p, s -> p && s }, buffering, combine(error, errorInfo) { e, i -> (e != null) to i?.reason }, hasMedia, item) { playing, buf, err, media, what ->
                     Seen(what, media, playing, buf, err.first, err.second)
                 }.distinctUntilChanged().collect { s ->
                     state(holder, s.item, live(), s.hasMedia, s.playing, s.buffering, s.failed, s.reason)
@@ -267,6 +286,16 @@ class PlaybackHealth(
         const val SEEK_GRACE_MS = 5_000L
         const val SAMPLE_MS = 20_000L
         private const val MAX_EVENTS = 200
+        private const val MAX_ITEMS = 50
+
+        /**
+         * What tells one item from another. Catch-up, live rewind and downloads have no key of their own: everything
+         * that describes them counts, and without any name the item is unknown (null). In memory only.
+         */
+        fun itemOf(m: MediaMeta): Any? = when {
+            m.contentKey == null && m.title.isNullOrBlank() -> null
+            else -> listOf(m.contentKey ?: m.title, m.subtitle.takeIf { m.contentKey == null }, m.seasonNumber, m.episodeNumber, m.rewindStartMs)
+        }
 
         /** Set by the DI module, for the engines' own reconnect paths; null in tests and tools. */
         @Volatile var instance: PlaybackHealth? = null

@@ -156,6 +156,8 @@ object DeviceFixRules {
         return when (finding) {
             // The cause may be named differently by now; the stops themselves are what counts.
             CheckFinding.UNSTABLE_STREAM, CheckFinding.UNSTABLE_CAUSE_UNKNOWN -> when {
+                // ten minutes watched without a stop since then: a few early ones no longer count
+                sinceMs >= WATCH_MS && minOf(p.calmMs, played) >= WATCH_MS -> FixVerdict.FIXED
                 rebuffers >= DeviceCheckRules.UNSTABLE_REBUFFERS || reconnects >= DeviceCheckRules.UNSTABLE_RECONNECTS -> FixVerdict.NOT_FIXED
                 // a stop or two in a short time could be the same trouble: that needs the full ten minutes
                 sinceMs < WATCH_MS || played < (if (rebuffers + reconnects == 0) MIN_PLAYED_MS else WATCH_MS) -> FixVerdict.TOO_EARLY

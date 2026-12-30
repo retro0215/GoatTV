@@ -503,11 +503,15 @@ fun PlayerHud(
                 }
                 if (e.type == KeyEventType.KeyDown && repeat == 0) {
                     swallowCenterUp = false // a release the shell's guard swallowed never reached us
-                    holdFromHidden = !controlsVisible
+                    // Also on the error screen, where the customer needs help most: a short press still means Retry.
+                    holdFromHidden = !controlsVisible || error != null
                     holdTimer[0]?.cancel()
                     if (holdFromHidden) {
                         holdTimer[0] = hudScope.launch {
                             delay(HOLD_OK_MS)
+                            // While the app is busy (a video opening) this timer can overtake a release that already waits: a
+                            // frame delivers it first, so that a short press never opens the microphone (seen on the onn).
+                            androidx.compose.runtime.withFrameNanos { }
                             // A quick press's release can land outside the controls while they take focus.
                             if (tv.own.owntv.features.versions.HeldConfirmKeyGuard.isHeld) openAskAi()
                         }
