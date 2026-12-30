@@ -182,6 +182,12 @@ sealed interface AskAiAnswer {
     /** Ask AI 2.0 app control: the action and what happened to it (the screen hands READY ones to the app). */
     data class Action(val action: AskAiAction, val outcome: AskAiActionOutcome) : AskAiAnswer
 
+    /** The device check (Smart Device Diagnostics): measured and shown on this device only, never sent to the assistant. */
+    data class DeviceCheckResult(
+        val check: tv.own.owntv.core.diagnostics.DeviceCheck,
+        val findings: List<tv.own.owntv.core.diagnostics.CheckFinding>,
+    ) : AskAiAnswer
+
     /** The verified cards of this answer (none for device-composed text answers). */
     val cards: List<AskAiCard> get() = emptyList()
 }

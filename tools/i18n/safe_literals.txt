@@ -659,6 +659,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	corruption marker not written
 1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	database repair pending
 1	technical	app/src/main/java/tv/own/owntv/core/database/recovery/StartupDatabaseProbe.kt	owntv-db-probe
+1	compiler	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDeviceCheckSource.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	Diagnostics
 1	compiler	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	InlinedApi
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	Range
@@ -1147,8 +1148,8 @@
 1	log	app/src/main/java/tv/own/owntv/core/weather/WeatherRepository.kt	HTTP ${response.code}
 1	file-path	app/src/main/java/tv/own/owntv/di/DataModule.kt	-wal
 1	technical	app/src/main/java/tv/own/owntv/di/DatabaseModule.kt	sqlite
-1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
-1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
+2	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
+2	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	${it.key}=${it.value}
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	;
 1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	AskAi
@@ -1181,6 +1182,7 @@
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(go back|rewind|skip back|jump back|back|regresa|retrocede|regresar|retroceder|atras|recule|reculer|reviens en arriere)( by| de| unos| por)? $AMOUNT
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(go to |switch to |change to |tune to |put on |turn to |watch |pon |ponme |cambia a |cambiar a |ve al |mets |passe sur |va sur )?(the |el |la )?(channel|canal|chaine) (.+)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(open|go to|take me to|show me|show|switch to|abre|abrir|ve a|ir a|llevame a|muestrame|ouvre|va a|aller a|affiche|montre moi)( the| la| el| los| las| le| les| l)?( section( de| des)?| seccion( de)?)?( )?($SECTION_WORDS)( section| tab| page| seccion)?
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(run |start |do )?(a |the |full |my )*(device check|diagnostics?|diagnostic check)|(check|diagnose|test) (my |this |the )(device|tv|tv box|box|app|player|streaming device)|what s wrong with (my |this |the )(device|tv|tv box|box|app)|(haz |ejecuta |inicia )?(un |el )?diagnostico|(revisa|revisar|comprueba|diagnostica) (mi |este |esta |el |la )(dispositivo|televisor|tv|tele|aplicacion|app)|(lance |fais |lancer |faire )?(un |le )?diagnostic|(verifie|verifier|teste|diagnostique) (mon |cet |cette |ma |l )(appareil|televiseur|tv|tele|application|appli)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(set )?(a )?sleep timer (for )?(.+)|(pon )?(un )?temporizador (de )?(.+)|(mets )?(un )?minuteur (de )?(.+)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(skip|skip ahead|skip forward|fast forward|forward|jump ahead|go forward|adelanta|avanza|adelantar|avanzar|salta|avance|avancer|saute)( by| de| unos| por)? $AMOUNT
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(stop|turn off|shut off|sleep|turn the tv off|stop playing|apaga|apagar|detener|para|arrete|eteins|coupe)( playing| playback| the tv| it| la tv| la reproduccion| la lecture| la tele)? (in|en|dans) (.+)
@@ -1216,6 +1218,7 @@
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	channel up|next channel|(go )?up (a|one) channel|canal siguiente|siguiente canal|el siguiente canal|sube (de |el )?canal|chaine suivante|la chaine suivante|chaine plus
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	channel_down
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	channel_up
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	check_device
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cinco
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cincuenta
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cinq
@@ -1302,7 +1305,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quinze
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	restart
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	restart|start over|start (it )?(again|over|from the beginning)|desde el principio|empieza de nuevo|reinicia|recommence|depuis le debut
-1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	run (a )?(speed test|diagnostics?|connection test)|test my (internet|connection)|speed test|prueba de velocidad|haz una prueba de velocidad|prueba mi conexion|test de vitesse|fais un test de vitesse|teste ma connexion
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	run (a )?(speed test|connection test)|test my (internet|connection)|speed test|prueba de velocidad|haz una prueba de velocidad|prueba mi conexion|test de vitesse|fais un test de vitesse|teste ma connexion
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	run_diagnostics
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	search
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	search|buscar|busqueda|recherche
@@ -1405,6 +1408,7 @@
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	^\\s*[A-Z]{2}\\s*\\|\\s*[^|]+\\|\\s*
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	ar,de,it,no,at,be,in
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	|
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiDeviceCheck.kt	·
 1	uri	app/src/main/java/tv/own/owntv/features/askai/AskAiEngine.kt	https://
 3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?!
@@ -3445,7 +3449,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio: restoring the customer's track ${target.index} on this channel
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoderName=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	encoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
-2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
+3	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_error status=${code ?: -1} type=$type dataType=$dataType canceled=$canceled uri=${HttpClient.redactUrl(uri)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	output=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
@@ -3601,6 +3605,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — handed to the fallback ladder
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	pending=${pendingUrl != null} pendingExo=$pendingExoStart token=${_surfaceResetToken.value}
+6	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	player
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prevHeight=$lastVideoHeightPx heavyHere=${heavySurface.heavyOnAttachedSurface()} gen=$loadGeneration
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	queue item resolve failed
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	reconnect budget exhausted (${VodReconnectBudget.MAX})

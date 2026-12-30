@@ -1858,6 +1858,7 @@ class OwnTVPlayer(
             }
             val waitMs = VodReconnect.delayMs(attempt, kind, retryAfterMs)
             val pos = _position.value
+            PlaybackHealth.instance?.reconnect("player")
             PlaybackSessionLog.event("VOD (ExoPlayer) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()}${if (retryAfterMs != null) ", Retry-After" else ""})")
             _buffering.value = true
             val gen = loadGeneration
@@ -3557,6 +3558,7 @@ class OwnTVPlayer(
                             continue
                         }
                         if (liveReconnects.tryConsume()) {
+                            PlaybackHealth.instance?.reconnect("player")
                             SafeLog.w(TAG, "live stall (mpv, Live) — no progress for ~${frozenMs}ms, reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                             _buffering.value = true // spinner while we re-fetch the live edge
                             // Re-fetch in place, preserving the decoder retry budget; reloadLive bumps the
@@ -3614,6 +3616,7 @@ class OwnTVPlayer(
                                 return@launch
                             }
                             if (liveReconnects.tryConsume()) {
+                                PlaybackHealth.instance?.reconnect("player")
                                 SafeLog.w(TAG, "no-video (mpv, Live) — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                                 _buffering.value = true
                                 val stalledUrl = currentUrl ?: return@launch
@@ -3735,6 +3738,7 @@ class OwnTVPlayer(
     }
 
     private fun applySeek(targetMs: Long) {
+        PlaybackHealth.instance?.seeking("player") // the loading that follows is expected
         if (exoActive) { exoEngine?.seekTo(targetMs); return }
         if (initialized) { MpvTiming.seek(); mpvAsync { command(arrayOf("seek", (targetMs / 1000.0).toString(), "absolute")) } }
     }
@@ -5451,6 +5455,7 @@ class OwnTVPlayer(
                         _error.value = PlaybackFailure.LostConnection
                     } else {
                         liveReconnects.tryConsume()
+                        PlaybackHealth.instance?.reconnect("player")
                         SafeLog.w(TAG, "live died mid-play — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                         _buffering.value = true
                         val gen = loadGeneration
@@ -5503,6 +5508,7 @@ class OwnTVPlayer(
                         if (attempt != null) {
                             val waitMs = VodReconnect.delayMs(attempt, kind)
                             SafeLog.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs}ms ($kind)")
+                            PlaybackHealth.instance?.reconnect("player")
                             PlaybackSessionLog.event("VOD (mpv) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()})")
                             _buffering.value = true
                             val gen = loadGeneration

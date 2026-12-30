@@ -236,6 +236,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
             runCatching { GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.player.OwnTVPlayer>()?.onTrimMemory() }
         }
+        tv.own.owntv.core.diagnostics.MemoryWarnings.onTrimMemory(level)
         // The off-screen Guide window, only at critical / background levels (see GuideMemoryPressure).
         tv.own.owntv.features.epg.GuideMemoryPressure.onTrimMemory(level)
         // Phase 10O Stage 6B-2: an open Multiscreen lowers its background tiles' quality on a critical warning.

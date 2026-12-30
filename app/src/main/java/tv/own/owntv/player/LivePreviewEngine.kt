@@ -1840,6 +1840,7 @@ class LivePreviewEngine(
             return
         }
         retryCount++
+        PlaybackHealth.instance?.reconnect("live")
         reconnectPending = true
         _error.value = null; _errorInfo.value = null; _state.value = State.LOADING; _buffering.value = true
         LiveDiagnosticsLog.event("reconnect attempt $retryCount/$MAX_RECONNECTS reason=$reason")

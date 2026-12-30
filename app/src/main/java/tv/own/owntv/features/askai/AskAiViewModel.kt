@@ -32,6 +32,8 @@ class AskAiViewModel(
     private val capabilities: suspend () -> Set<String> = { emptySet() },
     /** The playlist chosen in the top bar: a change starts the conversation over (RI stage 5, see init). */
     activeSource: Flow<Long> = kotlinx.coroutines.flow.emptyFlow(),
+    /** Smart Device Diagnostics: measures this device, on the device. Null: this build has none. */
+    private val deviceCheck: (suspend () -> tv.own.owntv.core.diagnostics.DeviceCheck)? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AskAiUiState())
@@ -144,7 +146,26 @@ class AskAiViewModel(
         val context = AskAiContext.of(_state.value.conversation)
         _state.value = _state.value.copy(conversation = turns, lastQuestion = q, lastSeed = null)
         val where = place
-        run { scope -> session.ask(q, scope, isOnline(), context, where) }
+        if (AskAiCommandRouter.parse(q)?.kind == AskAiActionKind.CHECK_DEVICE) runDeviceCheck()
+        else run { scope -> session.ask(q, scope, isOnline(), context, where) }
+    }
+
+    /**
+     * Checks this device and shows what was measured. Answered entirely on the device: no assistant, no service, and it
+     * works offline and without a playlist, which is when it is needed most. Changes nothing.
+     */
+    fun checkDevice() {
+        _state.value = _state.value.copy(lastQuestion = null, lastSeed = null)
+        runDeviceCheck()
+    }
+
+    private fun runDeviceCheck() = run(needsService = false, timeoutMs = tv.own.owntv.core.diagnostics.DeviceCheckRunner.TOTAL_LIMIT_MS) { scope ->
+        val check = deviceCheck
+        when {
+            scope?.isKids == true -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.CHECK_DEVICE), AskAiActionOutcome.NOT_ALLOWED)
+            check == null -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.CHECK_DEVICE), AskAiActionOutcome.UNAVAILABLE)
+            else -> check().let { AskAiAnswer.DeviceCheckResult(it, tv.own.owntv.core.diagnostics.DeviceCheckRules.findings(it)) }
+        }
     }
 
     /** The customer answered "Do it?" for an action that asks first. */
@@ -168,7 +189,8 @@ class AskAiViewModel(
     fun retry() {
         session.repeatLastFailed()
         _state.value.lastSeed?.let { seed -> run { scope -> session.moreLikeThis(seed, scope) }; return }
-        val q = _state.value.lastQuestion ?: return
+        val q = _state.value.lastQuestion ?: return checkDevice()
+        if (AskAiCommandRouter.parse(q)?.kind == AskAiActionKind.CHECK_DEVICE) { runDeviceCheck(); return }
         val context = AskAiContext.of(_state.value.conversation.dropLast(1))
         val where = place
         run { scope -> session.ask(q, scope, isOnline(), context, where) }
@@ -199,18 +221,21 @@ class AskAiViewModel(
         _state.value = AskAiUiState(voice = _state.value.voice, answerSeq = _state.value.answerSeq)
     }
 
-    private fun run(block: suspend (AskAiScope) -> AskAiAnswer) {
+    private fun run(block: suspend (AskAiScope) -> AskAiAnswer) =
+        run(needsService = true, timeoutMs = questionTimeoutMs) { scope -> block(scope ?: throw AskAiEngineException(AskAiProblem.NO_PLAYLIST, retryable = false)) }
+
+    private fun run(needsService: Boolean, timeoutMs: Long, block: suspend (AskAiScope?) -> AskAiAnswer) {
         job?.cancel()
         _state.value = _state.value.copy(status = AskAiStatus.Thinking)
         job = viewModelScope.launch {
             val started = System.nanoTime()
             val status = try {
-                val problem = availabilityProblem()
+                val problem = if (needsService) availabilityProblem() else null
                 if (problem != null) {
                     AskAiStatus.Unavailable(problem)
                 } else {
-                    val scope = catalog.scope() ?: throw AskAiEngineException(AskAiProblem.NO_PLAYLIST, retryable = false)
-                    val answer = withTimeout(questionTimeoutMs) { block(scope) }
+                    val scope = catalog.scope()
+                    val answer = withTimeout(timeoutMs) { block(scope) }
                     val turns = (_state.value.conversation + AskAiTurn(AskAiRole.ASSISTANT, answer = answer)).takeLast(MAX_TURNS)
                     _state.value = _state.value.copy(conversation = turns, cards = answer.cards)
                     AskAiStatus.Answered(answer)

@@ -298,6 +298,94 @@
     <string name="ask_ai_contact_upgrade_note">Les améliorations et les connexions supplémentaires sont gérées par votre fournisseur. Ask AI ne peut ni modifier votre forfait ni recevoir de paiement.</string>
     <string name="ask_ai_thinking_long">Je cherche encore…</string>
     <string name="ask_ai_unsupported_off_topic">Je peux vous aider pour les films, les séries, la TV en direct, le sport et votre abonnement.</string>
+    <string name="ask_ai_check_title">Vérification de l’appareil</string>
+    <string name="ask_ai_check_running">Vérification de cet appareil…</string>
+    <string name="ask_ai_check_button">Vérifier cet appareil</string>
+    <string name="ask_ai_check_again">Vérifier à nouveau</string>
+    <string name="ask_ai_check_speed_test">Test de vitesse</string>
+    <string name="ask_ai_check_local">Ces mesures restent sur cet appareil.</string>
+    <string name="ask_ai_check_clear">Rien de ce que j’ai pu mesurer ne semble anormal.</string>
+    <string name="ask_ai_check_readings">Ce que j’ai mesuré</string>
+    <string name="ask_ai_find_no_internet">Cet appareil n’a pas accès à Internet. Vérifiez le câble ou le Wi-Fi, puis redémarrez votre routeur.</string>
+    <string name="ask_ai_find_account_rejected">Votre service TV a refusé la connexion. Votre abonnement a peut-être pris fin, ou les identifiants sont incorrects.</string>
+    <string name="ask_ai_find_service_unreachable">Internet fonctionne, mais votre service TV n’a pas répondu. Réessayez dans quelques minutes.</string>
+    <string name="ask_ai_find_no_playlist">Il n’y a pas encore de playlist sur cet appareil. Ajoutez-en une dans les Paramètres.</string>
+    <string name="ask_ai_find_playback_refused">Votre service TV a refusé cette vidéo. Elle est peut-être déjà lue sur un autre appareil, ou votre abonnement ne l’inclut pas.</string>
+    <string name="ask_ai_find_playback_audio">Le son de cette vidéo n’a pas pu être lu ici. Essayez une autre piste audio.</string>
+    <string name="ask_ai_find_playback_video">Cet appareil a eu du mal avec le format de cette vidéo. Essayez l’autre lecteur vidéo.</string>
+    <string name="ask_ai_find_playback_failed">La dernière vidéo s’est arrêtée à cause d’une erreur. Essayez de la relancer.</string>
+    <string name="ask_ai_find_wifi_weak">Le signal Wi-Fi est faible ici. Rapprochez l’appareil du routeur ou utilisez un câble réseau.</string>
+    <string name="ask_ai_find_connection_slow">La connexion Internet est lente en ce moment. Mettez les autres téléchargements en pause ou redémarrez votre routeur.</string>
+    <string name="ask_ai_find_unstable_stream">La vidéo s’arrête souvent pour charger, mais votre connexion est bonne. Le problème vient peut-être de cette chaîne ou vidéo : essayez-en une autre ou relancez-la.</string>
+    <string name="ask_ai_find_unstable_unknown">La vidéo s’arrête souvent pour charger. Je n’ai pas pu mesurer assez d’éléments pour dire pourquoi. Un test de vitesse montrerait si c’est votre connexion.</string>
+    <string name="ask_ai_find_picture_drops">Cet appareil saute des images. Essayez l’autre lecteur vidéo.</string>
+    <string name="ask_ai_find_memory_low">Cet appareil manque de mémoire. Fermez les autres applications ou redémarrez l’appareil.</string>
+    <string name="ask_ai_find_storage_low">Cet appareil est presque plein. Videz le cache d’images ou supprimez les applications inutilisées.</string>
+    <string name="ask_ai_find_playlist_empty">Votre playlist est vide. Actualisez-la.</string>
+    <string name="ask_ai_find_playlist_failed">La dernière actualisation de la playlist n’a pas abouti. Relancez-la.</string>
+    <string name="ask_ai_find_guide_missing">Aucun guide TV n’est configuré sur cet appareil. Ajoutez-en un dans les Paramètres.</string>
+    <string name="ask_ai_find_guide_empty">Le guide TV ne contient aucun programme. Actualisez-le.</string>
+    <string name="ask_ai_find_guide_failed">La dernière actualisation du guide TV n’a pas abouti. Relancez-la.</string>
+    <string name="ask_ai_find_guide_old">Le guide TV n’a pas été actualisé depuis plusieurs jours. Actualisez-le.</string>
+    <string name="ask_ai_why_nothing_played">Rien n’a encore été lu</string>
+    <string name="ask_ai_why_not_reported">Non indiqué par cet appareil</string>
+    <string name="ask_ai_why_not_wifi">Pas en Wi-Fi</string>
+    <string name="ask_ai_why_not_run">Non effectué</string>
+    <string name="ask_ai_why_failed">Vérification impossible</string>
+    <string name="ask_ai_row_device">Appareil</string>
+    <string name="ask_ai_row_app">Version de l’app</string>
+    <string name="ask_ai_row_storage">Stockage</string>
+    <string name="ask_ai_row_cache">Cache d’images</string>
+    <string name="ask_ai_row_memory">Mémoire</string>
+    <string name="ask_ai_row_network">Réseau</string>
+    <string name="ask_ai_row_wifi">Signal Wi-Fi</string>
+    <string name="ask_ai_row_speed">Test de vitesse</string>
+    <string name="ask_ai_row_service">Service TV</string>
+    <string name="ask_ai_row_playlist">Playlist</string>
+    <string name="ask_ai_row_guide">Guide TV</string>
+    <string name="ask_ai_row_player">Lecteur vidéo</string>
+    <string name="ask_ai_row_video">Vidéo</string>
+    <string name="ask_ai_row_decoder">Décodeur vidéo</string>
+    <string name="ask_ai_row_dropped">Images sautées</string>
+    <string name="ask_ai_row_loading">Arrêts de chargement</string>
+    <string name="ask_ai_row_reconnects">Reconnexions</string>
+    <string name="ask_ai_row_error">Erreur de lecture</string>
+    <string name="ask_ai_row_audio">Audio</string>
+    <string name="ask_ai_row_audio_tracks">Pistes audio</string>
+    <string name="ask_ai_row_dolby">Audio Dolby</string>
+    <string name="ask_ai_val_device"><xliff:g id="value1">%1$s</xliff:g> <xliff:g id="value2">%2$s</xliff:g> · Android <xliff:g id="value3">%3$s</xliff:g></string>
+    <string name="ask_ai_val_free"><xliff:g id="value1">%1$s</xliff:g> libres sur <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_used"><xliff:g id="value1">%1$s</xliff:g> utilisés sur <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_network"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g> ms</string>
+    <string name="ask_ai_val_wifi_strong">Fort (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <string name="ask_ai_val_wifi_fair">Moyen (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <string name="ask_ai_val_wifi_weak">Faible (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <string name="ask_ai_val_speed"><xliff:g id="value1">%1$s</xliff:g> Mbit/s</string>
+    <string name="ask_ai_val_no_internet">Pas d’Internet</string>
+    <string name="ask_ai_val_ethernet">Ethernet</string>
+    <string name="ask_ai_val_wifi">Wi-Fi</string>
+    <string name="ask_ai_val_other">Autre réseau</string>
+    <string name="ask_ai_val_working">Fonctionne</string>
+    <string name="ask_ai_val_refused">Connexion refusée</string>
+    <string name="ask_ai_val_no_answer">Pas de réponse</string>
+    <string name="ask_ai_val_none">Aucune</string>
+    <string name="ask_ai_val_items"><xliff:g id="value1">%1$s</xliff:g> éléments · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_programmes"><xliff:g id="value1">%1$s</xliff:g> programmes · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_refresh_ok">dernière actualisation terminée</string>
+    <string name="ask_ai_val_refresh_failed">dernière actualisation échouée</string>
+    <string name="ask_ai_val_refresh_running">actualisation en cours</string>
+    <string name="ask_ai_val_refresh_unknown">dernière actualisation non enregistrée</string>
+    <string name="ask_ai_val_video_size"><xliff:g id="value1">%1$s</xliff:g> × <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_fps"><xliff:g id="value1">%1$s</xliff:g> i/s</string>
+    <string name="ask_ai_val_hardware">Matériel</string>
+    <string name="ask_ai_val_software">Logiciel</string>
+    <string name="ask_ai_val_counts"><xliff:g id="value1">%1$s</xliff:g> ces 10 dernières minutes, <xliff:g id="value2">%2$s</xliff:g> au total</string>
+    <string name="ask_ai_val_channels"><xliff:g id="value1">%1$s</xliff:g> canaux</string>
+    <string name="ask_ai_val_passthrough">décodé par le téléviseur ou l’ampli</string>
+    <string name="ask_ai_val_decoded">décodé sur cet appareil</string>
+    <string name="ask_ai_val_dolby_yes">Pris en charge</string>
+    <string name="ask_ai_val_dolby_no">Pas de décodeur sur cet appareil</string>
+    <string name="ask_ai_val_yes">Oui</string>
     <string name="ask_ai_action_working">C’est parti…</string>
     <string name="ask_ai_action_done">C’est fait.</string>
     <string name="ask_ai_action_cancelled">D’accord, je ne le fais pas.</string>

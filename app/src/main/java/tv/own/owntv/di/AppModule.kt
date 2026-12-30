@@ -123,6 +123,19 @@ val appModule = module {
             ) { profile, source, all -> Triple(profile, source, all.map { listOf(it.id, it.url, it.username) }) }, // an edited playlist is another account
         ).also { tv.own.owntv.features.askai.AskAiAccess.current = it }
     }
+    // Smart Device Diagnostics: the Diagnostic Center's probes plus what only this check measures. Read-only, local.
+    single {
+        val probes = get<tv.own.owntv.core.diagnostics.AndroidDiagnosticProbes>()
+        tv.own.owntv.core.diagnostics.DeviceCheckRunner(
+            app = tv.own.owntv.core.diagnostics.AppFact(
+                brandName = androidContext().getString(tv.own.owntv.R.string.app_name),
+                versionName = tv.own.owntv.BuildConfig.VERSION_NAME,
+                versionCode = tv.own.owntv.BuildConfig.VERSION_CODE.toLong(),
+            ),
+            probes = probes,
+            source = tv.own.owntv.core.diagnostics.AndroidDeviceCheckSource(androidContext(), probes::activeSources, get(), get()),
+        )
+    }
     viewModel {
         val catalog = tv.own.owntv.features.askai.RoomAskAiCatalog(
             settings = get(), profileDao = get(), sourceDao = get(), categoryDao = get(), movieDao = get(),
@@ -152,6 +165,7 @@ val appModule = module {
             voiceStore = get<tv.own.owntv.features.askai.AskAiVoiceStore>(),
             capabilities = session::capabilities,
             activeSource = get<tv.own.owntv.features.settings.data.SettingsRepository>().defaultSourceId,
+            deviceCheck = get<tv.own.owntv.core.diagnostics.DeviceCheckRunner>()::run,
         )
     }
     viewModelOf(::FavoritesViewModel)

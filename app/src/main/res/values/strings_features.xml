@@ -538,6 +538,183 @@
     <!-- Translators: Ask AI answer to a question about something other than TV. -->
     <string name="ask_ai_unsupported_off_topic">I can help with movies, shows, live TV, sports and your subscription.</string>
     <!-- Translators: Ask AI answer when it did not understand the question. -->
+    <!-- Smart Device Diagnostics (Ask AI): a check of this TV box, shown in the Ask AI answer panel. -->
+    <!-- Translators: Heading of the device check Ask AI ran on this TV box. -->
+    <string name="ask_ai_check_title">Device check</string>
+    <!-- Translators: Shown while the device check runs. -->
+    <string name="ask_ai_check_running">Checking this device…</string>
+    <!-- Translators: Button: check this TV box, its connection and the player. -->
+    <string name="ask_ai_check_button">Check this device</string>
+    <!-- Translators: Button: run the device check again. -->
+    <string name="ask_ai_check_again">Check again</string>
+    <!-- Translators: Button: opens the Diagnostic Center, where the customer can run a speed test. -->
+    <string name="ask_ai_check_speed_test">Speed test</string>
+    <!-- Translators: Privacy line under the device check. -->
+    <string name="ask_ai_check_local">These readings stay on this device.</string>
+    <!-- Translators: Result when nothing measured was out of order. Some readings may be missing. -->
+    <string name="ask_ai_check_clear">Nothing I could measure looks wrong.</string>
+    <!-- Translators: Heading above the list of measured values. -->
+    <string name="ask_ai_check_readings">What I measured</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_no_internet">This device can’t reach the internet. Check the cable or Wi-Fi, then restart your router.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_account_rejected">Your TV service refused the login. Your subscription may have ended or the login details may be wrong.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_service_unreachable">The internet works, but your TV service didn’t answer. Try again in a few minutes.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_no_playlist">There is no playlist on this device yet. Add one in Settings.</string>
+    <!-- Translators: Device check result: the provider refused the stream. -->
+    <string name="ask_ai_find_playback_refused">Your TV service refused this video. It may already be playing on another device, or your subscription may not include it.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playback_audio">The sound of this video couldn’t be played here. Try another audio track.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playback_video">This device had trouble with this video’s format. Try the other video player.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playback_failed">The last video stopped with an error. Try playing it again.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_wifi_weak">The Wi-Fi signal is weak here. Move the device closer to the router, or use a network cable.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_connection_slow">The internet connection is slow right now. Pause other downloads, or restart your router.</string>
+    <!-- Translators: Device check result: loading stops although the connection measured fine. -->
+    <string name="ask_ai_find_unstable_stream">The video keeps stopping to load, but your connection measured fine. The problem may be with this channel or video: try another one, or play it again.</string>
+    <!-- Translators: Device check result: loading stops and the cause was not measured. -->
+    <string name="ask_ai_find_unstable_unknown">The video keeps stopping to load. I couldn’t measure enough to say why. A speed test would show whether it is your connection.</string>
+    <!-- Translators: Device check result: many video frames were skipped. -->
+    <string name="ask_ai_find_picture_drops">This device is skipping parts of the picture. Try the other video player.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_memory_low">This device is low on memory. Close other apps, or restart the device.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_storage_low">This device is almost full. Clear the image cache, or remove apps you don’t use.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playlist_empty">Your playlist has nothing in it. Refresh it.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playlist_failed">The last playlist refresh didn’t finish. Refresh it again.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_missing">No TV Guide is set up on this device. Add one in Settings.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_empty">The TV Guide has no programmes. Refresh it.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_failed">The last TV Guide refresh didn’t finish. Refresh it again.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_old">The TV Guide hasn’t been refreshed for several days. Refresh it.</string>
+    <!-- Translators: Why a value is missing in the device check. -->
+    <string name="ask_ai_why_nothing_played">Nothing played yet</string>
+    <!-- Translators: Why a value is missing in the device check. -->
+    <string name="ask_ai_why_not_reported">Not reported by this device</string>
+    <!-- Translators: Why the Wi-Fi strength is missing. -->
+    <string name="ask_ai_why_not_wifi">Not on Wi-Fi</string>
+    <!-- Translators: Why the speed is missing: the customer has not run a test. -->
+    <string name="ask_ai_why_not_run">Not run</string>
+    <!-- Translators: Why a value is missing in the device check. -->
+    <string name="ask_ai_why_failed">Couldn’t be checked</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_device">Device</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_app">App version</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_storage">Storage</string>
+    <!-- Translators: Label in the device check: saved posters and logos. -->
+    <string name="ask_ai_row_cache">Image cache</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_memory">Memory</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_network">Network</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_wifi">Wi-Fi strength</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_speed">Speed test</string>
+    <!-- Translators: Label in the device check: the customer's TV provider. -->
+    <string name="ask_ai_row_service">TV service</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_playlist">Playlist</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_guide">TV Guide</string>
+    <!-- Translators: Label in the device check: the video player used. -->
+    <string name="ask_ai_row_player">Video player</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_video">Video</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_decoder">Video decoder</string>
+    <!-- Translators: Label in the device check: video frames that were skipped. -->
+    <string name="ask_ai_row_dropped">Skipped frames</string>
+    <!-- Translators: Label in the device check: how often the video stopped to load. -->
+    <string name="ask_ai_row_loading">Stops to load</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_reconnects">Reconnections</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_error">Playback error</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_audio">Audio</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_audio_tracks">Audio tracks</string>
+    <!-- Translators: Label in the device check: whether the device reports Dolby decoders. -->
+    <string name="ask_ai_row_dolby">Dolby audio</string>
+    <!-- Translators: %1$s = maker, %2$s = model, %3$s = Android version. -->
+    <string name="ask_ai_val_device"><xliff:g id="value1">%1$s</xliff:g> <xliff:g id="value2">%2$s</xliff:g> · Android <xliff:g id="value3">%3$s</xliff:g></string>
+    <!-- Translators: %1$s = free space, %2$s = total space. -->
+    <string name="ask_ai_val_free"><xliff:g id="value1">%1$s</xliff:g> free of <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = space used, %2$s = most it may use. -->
+    <string name="ask_ai_val_used"><xliff:g id="value1">%1$s</xliff:g> used of <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = Wi-Fi or Ethernet, %2$s = response time in milliseconds. -->
+    <string name="ask_ai_val_network"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g> ms</string>
+    <!-- Translators: %1$s = signal in dBm. -->
+    <string name="ask_ai_val_wifi_strong">Strong (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <!-- Translators: %1$s = signal in dBm. -->
+    <string name="ask_ai_val_wifi_fair">Fair (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <!-- Translators: %1$s = signal in dBm. -->
+    <string name="ask_ai_val_wifi_weak">Weak (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <!-- Translators: %1$s = download speed. -->
+    <string name="ask_ai_val_speed"><xliff:g id="value1">%1$s</xliff:g> Mbps</string>
+    <!-- Translators: Value in the device check. -->
+    <string name="ask_ai_val_no_internet">No internet</string>
+    <!-- Translators: Network type. -->
+    <string name="ask_ai_val_ethernet">Ethernet</string>
+    <!-- Translators: Network type. -->
+    <string name="ask_ai_val_wifi">Wi-Fi</string>
+    <!-- Translators: Network type. -->
+    <string name="ask_ai_val_other">Other network</string>
+    <!-- Translators: Value in the device check. -->
+    <string name="ask_ai_val_working">Working</string>
+    <!-- Translators: The TV service refused the login. -->
+    <string name="ask_ai_val_refused">Login refused</string>
+    <!-- Translators: The TV service did not answer. -->
+    <string name="ask_ai_val_no_answer">No answer</string>
+    <!-- Translators: Value in the device check. -->
+    <string name="ask_ai_val_none">None</string>
+    <!-- Translators: %1$s = number of channels, movies and series; %2$s = how the last refresh ended. -->
+    <string name="ask_ai_val_items"><xliff:g id="value1">%1$s</xliff:g> items · <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = number of programmes; %2$s = how the last refresh ended. -->
+    <string name="ask_ai_val_programmes"><xliff:g id="value1">%1$s</xliff:g> programmes · <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_ok">last refresh finished</string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_failed">last refresh failed</string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_running">refreshing now</string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_unknown">last refresh not recorded</string>
+    <!-- Translators: %1$s = width, %2$s = height in pixels. -->
+    <string name="ask_ai_val_video_size"><xliff:g id="value1">%1$s</xliff:g> × <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = frames per second. -->
+    <string name="ask_ai_val_fps"><xliff:g id="value1">%1$s</xliff:g> fps</string>
+    <!-- Translators: Video decoder kind. -->
+    <string name="ask_ai_val_hardware">Hardware</string>
+    <!-- Translators: Video decoder kind. -->
+    <string name="ask_ai_val_software">Software</string>
+    <!-- Translators: %1$s = in the last 10 minutes, %2$s = since this video started. -->
+    <string name="ask_ai_val_counts"><xliff:g id="value1">%1$s</xliff:g> in the last 10 minutes, <xliff:g id="value2">%2$s</xliff:g> in total</string>
+    <!-- Translators: %1$s = number of audio channels. -->
+    <string name="ask_ai_val_channels"><xliff:g id="value1">%1$s</xliff:g> channels</string>
+    <!-- Translators: The TV or receiver decodes the sound. -->
+    <string name="ask_ai_val_passthrough">decoded by the TV or receiver</string>
+    <!-- Translators: This device decodes the sound. -->
+    <string name="ask_ai_val_decoded">decoded on this device</string>
+    <!-- Translators: The device reports Dolby Digital decoders. -->
+    <string name="ask_ai_val_dolby_yes">Supported</string>
+    <!-- Translators: The device reports no Dolby Digital decoder; the TV or receiver may still play it. -->
+    <string name="ask_ai_val_dolby_no">No decoder on this device</string>
+    <!-- Translators: Value in the device check: there was a playback error. -->
+    <string name="ask_ai_val_yes">Yes</string>
     <!-- Ask AI 2.0 app control: what happened to a spoken or typed command ("open Sports", "set a sleep timer"). -->
     <string name="ask_ai_action_working">On it…</string>
     <string name="ask_ai_action_done">Done.</string>

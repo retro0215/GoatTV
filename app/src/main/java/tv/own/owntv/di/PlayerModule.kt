@@ -19,6 +19,14 @@ val playerModule = module {
             get<tv.own.owntv.core.profiles.ProfileTransitions>().onChange(null, clear = keepAwake::profileTransition)
         }
     }
+    // Smart Device Diagnostics: counts re-buffering and reconnects of what is watched, in memory only. The detailed
+    // readout is taken only while Ask AI is open to this customer. A profile change forgets it.
+    single {
+        tv.own.owntv.player.PlaybackHealth(sampling = { tv.own.owntv.features.askai.AskAiAccess.current?.open?.value == true }).also { health ->
+            tv.own.owntv.player.PlaybackHealth.instance = health
+            get<tv.own.owntv.core.profiles.ProfileTransitions>().onChange(null, clear = health::forget)
+        }
+    }
     // Per-item VOD engine pins made with the player's gear toggle (VOD counterpart of ForceMpvStore).
     single { tv.own.owntv.core.player.VodEngineStore(androidContext()) }
     // context, settings, connectivity, streamingHttp (ExoPlayer image-sub handoff), diagnostics,
@@ -30,6 +38,11 @@ val playerModule = module {
     single {
         OwnTVPlayer(androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), seriesAudio = get()).also { p ->
             get<tv.own.owntv.player.PlaybackKeepAwake>().attach("player", p.isPlaying, p.buffering, p.error, p.hasMedia, p.pausedByUser, p.position, failureMayHandOff = { p.isLiveContent }, stallIsBuffering = { p.isLiveContent })
+            get<tv.own.owntv.player.PlaybackHealth>().attach(
+                kotlinx.coroutines.MainScope(), "player", p.isPlaying, p.buffering, p.error, p.errorInfo, p.hasMedia,
+                item = p.currentMeta.map { it.contentKey ?: it.title }, live = { p.isLiveContent },
+                read = { tv.own.owntv.player.PlaybackReadout.of(p.streamInfo(), p.audioCount.value) },
+            )
             tv.own.owntv.player.PlaybackEngineInstances.created(p)
         }
     }
@@ -39,6 +52,11 @@ val playerModule = module {
     single {
         LivePreviewEngine(androidContext(), get(), get(), get(), get(), get()).also { e ->
             get<tv.own.owntv.player.PlaybackKeepAwake>().attach("live", e.isPlaying, e.buffering, e.error, e.hasMedia, e.pausedByUser, failureMayHandOff = { true }, stallIsBuffering = { true })
+            get<tv.own.owntv.player.PlaybackHealth>().attach(
+                kotlinx.coroutines.MainScope(), "live", e.isPlaying, e.buffering, e.error, e.errorInfo, e.hasMedia,
+                item = e.currentMeta.map { it.contentKey ?: it.title }, live = { true },
+                read = { tv.own.owntv.player.PlaybackReadout.of(e.streamInfo(), e.audioCount.value) },
+            )
             tv.own.owntv.player.PlaybackEngineInstances.created(e)
         }
     }

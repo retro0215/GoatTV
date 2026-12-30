@@ -291,6 +291,7 @@ fun AskAiScreen(
                 actions = actions,
                 onAsk = submit,
                 onRetry = vm::retry,
+                onCheckDevice = { speaker.stop(); vm.checkDevice() },
                 onMoreLikeThis = vm::moreLikeThis,
                 onFeedback = vm::feedback,
                 onConfirmAction = vm::confirmAction,
@@ -554,7 +555,7 @@ private const val SLOW_ANSWER_MS = 6_000L
  * not, it takes focus and up/down scroll it; at either end the key moves focus on, so the remote is never trapped.
  */
 @Composable
-private fun ScrollingAnswer(key: Any, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScrollingAnswer(key: Any, content: @Composable ColumnScope.() -> Unit) {
     val colors = OwnTVTheme.colors
     val scroll = remember(key) { ScrollState(0) }
     val scope = rememberCoroutineScope()
@@ -592,7 +593,16 @@ internal fun answerScrollStep(value: Int, max: Int, viewport: Int, down: Boolean
 
 /** Steps from the help articles, or the no-fix message, then the brand's support contact when there is one. */
 @Composable
-private fun SupportPanel(a: AskAiAnswer.Support) {
+private fun SupportPanel(a: AskAiAnswer.Support, onCheckDevice: () -> Unit, focus: FocusRequester) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) { SupportText(a) }
+        Spacer(Modifier.height(14.dp))
+        ActionButton(stringResource(R.string.ask_ai_check_button), primary = false, onClick = onCheckDevice, modifier = Modifier.focusRequester(focus))
+    }
+}
+
+@Composable
+private fun SupportText(a: AskAiAnswer.Support) {
     val colors = OwnTVTheme.colors
     ScrollingAnswer(a) {
         Sparkle(colors.primary, Modifier.size(32.dp))
@@ -804,6 +814,7 @@ private fun ResultsPanel(
     actions: AskAiActions,
     onAsk: (String) -> Unit,
     onRetry: () -> Unit,
+    onCheckDevice: () -> Unit,
     onMoreLikeThis: (AskAiCard) -> Unit,
     onFeedback: (AskAiCard, AskAiFeedback) -> Unit,
     onConfirmAction: (Boolean) -> Unit,
@@ -824,6 +835,8 @@ private fun ResultsPanel(
                 text = stringResource(problemText(s.problem)),
                 button = stringResource(R.string.ask_ai_open_search) to { actions.onOpenSearch(state.lastQuestion.orEmpty()) },
                 focus = primaryActionFocus,
+                // The check works without the assistant, the internet or a playlist.
+                second = stringResource(R.string.ask_ai_check_button) to onCheckDevice,
             )
             is AskAiStatus.Failed -> Message(
                 text = stringResource(problemText(s.problem)),
@@ -836,7 +849,10 @@ private fun ResultsPanel(
                 is AskAiAnswer.ContactInfo -> ContactInfoPanel(a)
                 is AskAiAnswer.Sports -> Message(stringResource(R.string.ask_ai_sports), stringResource(R.string.ask_ai_open_sports) to actions.onOpenSports, primaryActionFocus)
                 AskAiAnswer.LiveGuide -> Message(stringResource(R.string.ask_ai_live_guide), stringResource(R.string.ask_ai_open_guide) to actions.onOpenGuide, primaryActionFocus)
-                is AskAiAnswer.Support -> SupportPanel(a)
+                is AskAiAnswer.Support -> SupportPanel(a, onCheckDevice, primaryActionFocus)
+                is AskAiAnswer.DeviceCheckResult -> DeviceCheckPanel(
+                    a, onAgain = onCheckDevice, onSpeedTest = { actions.onAction(AskAiAction(AskAiActionKind.RUN_DIAGNOSTICS)) }, focus = primaryActionFocus,
+                )
                 is AskAiAnswer.Action -> ActionPanel(a, actions, onConfirmAction, onActionRan, primaryActionFocus)
                 is AskAiAnswer.NothingFound, is AskAiAnswer.Unsupported -> Message(
                     answerSummary(a),
@@ -950,7 +966,7 @@ private fun Welcome(onAsk: (String) -> Unit) {
 }
 
 @Composable
-private fun Message(text: String, button: Pair<String, () -> Unit>?, focus: FocusRequester) {
+private fun Message(text: String, button: Pair<String, () -> Unit>?, focus: FocusRequester, second: Pair<String, () -> Unit>? = null) {
     val colors = OwnTVTheme.colors
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
         Sparkle(colors.primary, Modifier.size(32.dp))
@@ -958,7 +974,10 @@ private fun Message(text: String, button: Pair<String, () -> Unit>?, focus: Focu
         Text(text, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
         if (button != null) {
             Spacer(Modifier.height(20.dp))
-            ActionButton(button.first, primary = true, onClick = button.second, modifier = Modifier.focusRequester(focus))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionButton(button.first, primary = true, onClick = button.second, modifier = Modifier.focusRequester(focus))
+                if (second != null) ActionButton(second.first, primary = false, onClick = second.second)
+            }
         }
     }
 }
@@ -1292,6 +1311,7 @@ internal fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
         },
     )
     is AskAiAnswer.Action -> actionSentence(answer)
+    is AskAiAnswer.DeviceCheckResult -> stringResource(answer.findings.firstOrNull()?.let(::findingText) ?: R.string.ask_ai_check_clear)
     is AskAiAnswer.NothingFound -> stringResource(if (answer.forRecent != null) R.string.ask_ai_nothing_recent else R.string.ask_ai_nothing_found)
     is AskAiAnswer.Unsupported -> stringResource(
         when (answer.reason) {

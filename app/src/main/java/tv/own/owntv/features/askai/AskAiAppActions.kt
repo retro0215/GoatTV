@@ -40,6 +40,8 @@ enum class AskAiActionKind(
     MULTISCREEN_CLEAR("multiscreen_clear", confirm = true),
     SLEEP_TIMER("sleep_timer", confirm = true),
     RUN_DIAGNOSTICS("run_diagnostics", kids = false),
+    /** The device check in the answer panel. Recognised on the device only ([AskAiViewModel.checkDevice]). */
+    CHECK_DEVICE("check_device", kids = false),
     /** Same as the remote's CH+ (the next channel in the current list), Live TV only. */
     CHANNEL_UP("channel_up", needsPlayback = true),
     CHANNEL_DOWN("channel_down", needsPlayback = true),
@@ -258,7 +260,8 @@ object AskAiCommandRouter {
     private val SLEEP_FOR = r("(set )?(a )?sleep timer (for )?(.+)|(pon )?(un )?temporizador (de )?(.+)|(mets )?(un )?minuteur (de )?(.+)")
     private val SLEEP_CANCEL = r("(cancel|turn off|stop|remove) (the )?sleep timer|(cancela|quita|desactiva) el temporizador|(annule|desactive) (le |la )?(minuteur|minuterie)( de mise en veille)?")
     private val CONTINUE = r("continue watching|resume watching|keep watching|keep watching what i was watching|pick up where i left off|sigue viendo|seguir viendo|continua viendo|continuar viendo|continuer a regarder|reprendre ma lecture|reprends ou j en etais")
-    private val DIAGNOSTICS = r("run (a )?(speed test|diagnostics?|connection test)|test my (internet|connection)|speed test|prueba de velocidad|haz una prueba de velocidad|prueba mi conexion|test de vitesse|fais un test de vitesse|teste ma connexion")
+    private val DIAGNOSTICS = r("run (a )?(speed test|connection test)|test my (internet|connection)|speed test|prueba de velocidad|haz una prueba de velocidad|prueba mi conexion|test de vitesse|fais un test de vitesse|teste ma connexion")
+    private val CHECK_DEVICE = r("(run |start |do )?(a |the |full |my )*(device check|diagnostics?|diagnostic check)|(check|diagnose|test) (my |this |the )(device|tv|tv box|box|app|player|streaming device)|what s wrong with (my |this |the )(device|tv|tv box|box|app)|(haz |ejecuta |inicia )?(un |el )?diagnostico|(revisa|revisar|comprueba|diagnostica) (mi |este |esta |el |la )(dispositivo|televisor|tv|tele|aplicacion|app)|(lance |fais |lancer |faire )?(un |le )?diagnostic|(verifie|verifier|teste|diagnostique) (mon |cet |cette |ma |l )(appareil|televiseur|tv|tele|application|appli)")
     private val CHANNEL_UP = r("channel up|next channel|(go )?up (a|one) channel|canal siguiente|siguiente canal|el siguiente canal|sube (de |el )?canal|chaine suivante|la chaine suivante|chaine plus")
     private val CHANNEL_DOWN = r("channel down|previous channel|(go )?down (a|one) channel|canal anterior|el canal anterior|baja (de |el )?canal|chaine precedente|la chaine precedente|chaine moins")
     private val TUNE = r("(go to |switch to |change to |tune to |put on |turn to |watch |pon |ponme |cambia a |cambiar a |ve al |mets |passe sur |va sur )?(the |el |la )?(channel|canal|chaine) (.+)")
@@ -298,6 +301,7 @@ object AskAiCommandRouter {
         }
         CONTINUE.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.CONTINUE_WATCHING) }
         DIAGNOSTICS.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.RUN_DIAGNOSTICS) }
+        CHECK_DEVICE.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.CHECK_DEVICE) }
         CHANNEL_UP.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.CHANNEL_UP) }
         CHANNEL_DOWN.matchEntire(s)?.let { return AskAiAction(AskAiActionKind.CHANNEL_DOWN) }
         TUNE.matchEntire(s)?.let { m ->

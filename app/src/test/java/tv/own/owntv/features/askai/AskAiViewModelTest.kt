@@ -76,6 +76,37 @@ class AskAiViewModelTest {
         assertEquals(listOf(false, true, false), engine.repeats)
     }
 
+    private val missing = tv.own.owntv.core.diagnostics.Measured.Unavailable(tv.own.owntv.core.diagnostics.WhyNot.NOT_REPORTED)
+    private val offlineCheck = tv.own.owntv.core.diagnostics.DeviceCheck(
+        tv.own.owntv.core.diagnostics.DiagnosticTestFacts.healthy.app, missing, missing, missing,
+        tv.own.owntv.core.diagnostics.Measured.Value(tv.own.owntv.core.diagnostics.InternetFact(false, tv.own.owntv.core.diagnostics.NetworkTransport.WIFI)),
+        missing, missing, missing, missing, missing, missing, missing, missing, missing,
+    )
+
+    @Test
+    fun theDeviceCheckNeedsNoServiceNoInternetAndNoPlaylist_andNothingIsSent() = runTest(dispatcher) {
+        online = false
+        val engine = FakeEngine()
+        val catalog = FakeCatalog(scope = AskAiScope(1, false, false, false, false))
+        val vm = AskAiViewModel(AskAiSession(engine, catalog, FakeSubscription()), catalog, { online }, profile, deviceCheck = { offlineCheck })
+        vm.ask("check my device"); advanceUntilIdle()
+        val a = (vm.state.value.status as AskAiStatus.Answered).answer as AskAiAnswer.DeviceCheckResult
+        assertEquals(listOf(tv.own.owntv.core.diagnostics.CheckFinding.NO_INTERNET), a.findings)
+        vm.checkDevice(); advanceUntilIdle()
+        assertTrue((vm.state.value.status as AskAiStatus.Answered).answer is AskAiAnswer.DeviceCheckResult)
+        assertTrue(engine.interpreted.isEmpty() && engine.contacted.isEmpty())
+    }
+
+    @Test
+    fun theDeviceCheckIsNotForKids() = runTest(dispatcher) {
+        var checks = 0
+        val catalog = FakeCatalog(scope = AskAiScope(1, isKids = true, hasMovies = true, hasSeries = true, hasLive = true))
+        val vm = AskAiViewModel(AskAiSession(FakeEngine(), catalog, FakeSubscription()), catalog, { online }, profile, deviceCheck = { checks++; offlineCheck })
+        vm.checkDevice(); advanceUntilIdle()
+        assertEquals(AskAiActionOutcome.NOT_ALLOWED, ((vm.state.value.status as AskAiStatus.Answered).answer as AskAiAnswer.Action).outcome)
+        assertEquals(0, checks)
+    }
+
     @Test
     fun aDailyLimitIsNotRetryable() = runTest(dispatcher) {
         val vm = vm(FakeEngine(failure = AskAiEngineException(AskAiProblem.DAILY_LIMIT, retryable = false)))

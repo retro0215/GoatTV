@@ -180,6 +180,7 @@ class DiagnosticCenterViewModel(
                 _speed.value = end
                 if (end is tv.own.owntv.core.diagnostics.SpeedTestState.Done) {
                     _speedAtMs.value = System.currentTimeMillis()
+                    tv.own.owntv.core.diagnostics.LastSpeedTest.set(end.result)
                     val s = _state.value
                     val facts = s.facts.copy(speed = end.result)
                     _state.value = s.copy(

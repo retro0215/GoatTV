@@ -43,6 +43,10 @@ class AskAiAppActionsTest {
         assertEquals(AskAiAction(AskAiActionKind.SLEEP_TIMER, minutes = 0), cmd("cancel the sleep timer"))
         assertEquals(AskAiActionKind.CONTINUE_WATCHING, cmd("continue watching")?.kind)
         assertEquals(AskAiActionKind.RUN_DIAGNOSTICS, cmd("run a speed test")?.kind)
+        for (q in listOf("check my device", "run diagnostics", "Run a full device check", "what's wrong with my TV?", "revisa mi dispositivo", "ejecuta un diagnóstico", "vérifie mon appareil")) {
+            assertEquals(q, AskAiActionKind.CHECK_DEVICE, cmd(q)?.kind)
+        }
+        for (q in listOf("what's wrong with my subscription", "check my favorites", "test my connection")) assertTrue(q, cmd(q)?.kind != AskAiActionKind.CHECK_DEVICE)
         assertEquals(AskAiActionKind.GO_BACK, cmd("go back")?.kind)
     }
 
