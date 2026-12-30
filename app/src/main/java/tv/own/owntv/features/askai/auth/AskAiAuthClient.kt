@@ -47,6 +47,8 @@ class AskAiAuthClient(
     /** The current subscription report, checked with the provider where possible; null = no playlist. */
     private val claim: suspend () -> SubscriptionClaim?,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Is there a playlist at all? Answered on the device only: without one the service is never contacted. */
+    private val hasPlaylist: suspend () -> Boolean = { claim() != null },
 ) {
     private val mutex = Mutex()
 
@@ -123,12 +125,15 @@ class AskAiAuthClient(
     }
 
     private suspend fun open(): Opened {
+        if (!hasPlaylist()) throw AskAiEngineException(AskAiProblem.NO_PLAYLIST, retryable = false)
         val me = identity()
-        val report = claim() ?: throw AskAiEngineException(AskAiProblem.NO_PLAYLIST, retryable = false)
+        // The challenge comes before the subscription check: while Ask AI is off for the brand the service refuses it, and nothing else happens
+        // (no key is made, the customer's provider is not asked, no device or account detail is sent).
         val c = transport.send("POST", PATH_CHALLENGE, JSONObject().put("brand", me.brand).toString().toByteArray(), JSON)
         if (c.status != 200) return Opened.Refused(c.status, c.errorCode)
         val challengeB64 = JSONObject(c.body).getString("challenge")
         val challenge = java.util.Base64.getUrlDecoder().decode(challengeB64)
+        val report = claim() ?: throw AskAiEngineException(AskAiProblem.NO_PLAYLIST, retryable = false)
         val key = keys.create(challenge)
         val body = JSONObject()
             .put("brand", me.brand)

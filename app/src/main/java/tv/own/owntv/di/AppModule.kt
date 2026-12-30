@@ -96,14 +96,33 @@ val appModule = module {
     viewModelOf(::SportsViewModel)
     viewModelOf(::SportsEventsViewModel)
     viewModelOf(::SearchViewModel)
-    // Ask AI (flag ASK_AI; GoatTV Test only). The assistant is the tutorialTest-only simulation until the Ask AI
-    // service is approved (no network, no key, no cost). Cards come only from this device's catalog (RoomAskAiCatalog).
+    // Ask AI. GoatTV Test: the simulation or a staging service. Customer apps: the production service, closed until it
+    // allows this customer (AskAiAccess). Cards come only from this device's catalog (RoomAskAiCatalog).
     // One voice setting for the Ask AI screen and Ask AI over the player: a change in one is seen by the other.
     single<tv.own.owntv.features.askai.AskAiProfileStore> { tv.own.owntv.features.askai.PrefsAskAiProfileStore(androidContext()) }
     single<tv.own.owntv.features.askai.AskAiVoiceStore> { tv.own.owntv.features.askai.PrefsAskAiVoiceStore(androidContext()) }
     // One speaker for the app: the device voice engine is created the first time Ask AI opens with spoken replies on
     // (never at app start) and then stays warm, so replies start in a fraction of a second.
     single<tv.own.owntv.features.askai.AskAiSpeaker> { tv.own.owntv.features.askai.AskAiVoicePlayer(androidContext()) }
+    single {
+        val xtream = get<tv.own.owntv.core.parser.XtreamClient>()
+        tv.own.owntv.features.askai.RoomAskAiSubscriptionReader(
+            settings = get(), profileDao = get(), sourceDao = get(),
+            accountCheck = { source -> xtream.fetchAccountDetails(source) },
+        )
+    }
+    single { tv.own.owntv.features.askai.AskAiRemoteDeps(androidContext(), get(), get<tv.own.owntv.features.askai.RoomAskAiSubscriptionReader>()::readWithSource) }
+    // Whether this customer sees Ask AI (customer apps: only while the service allows them).
+    single {
+        val settings = get<tv.own.owntv.features.settings.data.SettingsRepository>()
+        tv.own.owntv.features.askai.AskAiAccess(
+            always = tv.own.owntv.BuildConfig.ASK_AI,
+            engine = { tv.own.owntv.features.askai.AskAiEngines.customerClient(get()) },
+            subscription = kotlinx.coroutines.flow.combine(
+                settings.activeProfileId, settings.defaultSourceId, get<tv.own.owntv.core.database.dao.SourceDao>().observeAll(),
+            ) { profile, source, all -> Triple(profile, source, all.map { listOf(it.id, it.url, it.username) }) }, // an edited playlist is another account
+        ).also { tv.own.owntv.features.askai.AskAiAccess.current = it }
+    }
     viewModel {
         val catalog = tv.own.owntv.features.askai.RoomAskAiCatalog(
             settings = get(), profileDao = get(), sourceDao = get(), categoryDao = get(), movieDao = get(),
@@ -111,16 +130,10 @@ val appModule = module {
             profiles = get(),
             recommendDao = get(),
         )
-        val xtream = get<tv.own.owntv.core.parser.XtreamClient>()
-        val subscription = tv.own.owntv.features.askai.RoomAskAiSubscriptionReader(
-            settings = get(), profileDao = get(), sourceDao = get(),
-            accountCheck = { source -> xtream.fetchAccountDetails(source) },
-        )
+        val subscription = get<tv.own.owntv.features.askai.RoomAskAiSubscriptionReader>()
         val connectivity = get<tv.own.owntv.core.network.ConnectivityObserver>()
         val session = tv.own.owntv.features.askai.AskAiSession(
-                tv.own.owntv.features.askai.AskAiEngines.current(
-                    deps = tv.own.owntv.features.askai.AskAiRemoteDeps(androidContext(), get(), subscription::readWithSource),
-                ),
+                tv.own.owntv.features.askai.AskAiEngines.current(deps = get()),
                 catalog,
                 subscription,
                 deviceFacts = {

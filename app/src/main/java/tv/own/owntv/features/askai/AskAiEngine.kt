@@ -85,10 +85,27 @@ object AskAiEngines {
     var remote: ((AskAiRemoteDeps) -> AskAiEngine?)? = null
 
     @Volatile
+    private var customer: AskAiEngine? = null
+
+    /**
+     * The customer apps' client of the production service (flag ASK_AI_CLIENT): one per process, so there is one
+     * session. Null without a service address, and always in GoatTV Test.
+     */
+    @Synchronized
+    fun customerClient(
+        deps: AskAiRemoteDeps,
+        enabled: Boolean = tv.own.owntv.BuildConfig.ASK_AI_CLIENT && !tv.own.owntv.BuildConfig.ISOLATED_TEST_BUILD,
+        url: String = tv.own.owntv.BuildConfig.ASK_AI_SERVICE_URL,
+    ): AskAiEngine? {
+        if (!enabled || !url.startsWith("https://")) return null
+        return customer ?: tv.own.owntv.features.askai.auth.askAiServiceEngine(deps, url).also { customer = it }
+    }
+
+    @Volatile
     private var remoteActive = false
 
     fun current(gate: Boolean = tv.own.owntv.BuildConfig.ASK_AI, deps: AskAiRemoteDeps? = null): AskAiEngine {
-        if (!gate) return Unavailable
+        if (!gate) return deps?.let { customerClient(it) } ?: Unavailable
         val service = deps?.let { d -> remote?.invoke(d) }
         remoteActive = service != null
         return service ?: installed?.invoke() ?: Unavailable

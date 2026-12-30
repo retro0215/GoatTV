@@ -236,12 +236,14 @@ fun OwnTVShell(
     val movieVm = org.koin.androidx.compose.koinViewModel<MovieViewModel>()
     val seriesVm = org.koin.androidx.compose.koinViewModel<SeriesViewModel>()
     val searchVm = org.koin.androidx.compose.koinViewModel<SearchViewModel>()
-    // Ask AI (flag ASK_AI, GoatTV Test only for now): resolved only in builds that have it.
-    val askAiVm = if (MainSection.askAiEnabled) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>() else null
-    // Phase 3: Ask AI over the player has its own conversation (and runs player actions); same build flag.
-    val askAiPlayerVm = if (MainSection.askAiEnabled) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>(key = "askai-player") else null
+    // Ask AI: resolved only while this customer has it (always in GoatTV Test; AskAiAccess in the customer apps).
+    val askAiAccess = koinInject<tv.own.owntv.features.askai.AskAiAccess>()
+    val askAiOn by askAiAccess.open.collectAsStateWithLifecycle()
+    val askAiVm = if (askAiOn) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>() else null
+    // Phase 3: Ask AI over the player has its own conversation (and runs player actions).
+    val askAiPlayerVm = if (askAiOn) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>(key = "askai-player") else null
     // Ask AI's optional hold-OK shortcut during playback (customer setting, Ask AI → Voice).
-    val askAiHoldOk = if (MainSection.askAiEnabled) {
+    val askAiHoldOk = if (askAiOn) {
         org.koin.compose.koinInject<tv.own.owntv.features.askai.AskAiVoiceStore>().settings.collectAsStateWithLifecycle().value.holdOkShortcut
     } else {
         false
@@ -728,6 +730,16 @@ fun OwnTVShell(
         }
     }
     val shellLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(Unit) {
+        shellLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { askAiAccess.watch() }
+    }
+    // Ask AI was switched off for this customer: its screen and its panel over the player close.
+    LaunchedEffect(askAiOn) {
+        if (!askAiOn) {
+            askAiOverlay = null
+            if (selectedSection == MainSection.ASK_AI) closeAskAiToHome()
+        }
+    }
     LaunchedEffect(shellLifecycle) {
         shellLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             launch {
@@ -962,7 +974,7 @@ fun OwnTVShell(
                     weatherInfo = weatherInfo,
                     weatherFahrenheit = weatherFahrenheit,
                     searchVisible = focusedLayer == ShellLayer.SIDEBAR,
-                    askAiAvailable = MainSection.askAiEnabled,
+                    askAiAvailable = askAiOn,
                     onAskAiClick = { onSelectSection(MainSection.ASK_AI) },
                     askAiFocusRequester = askAiPillFocus,
                     playlistInteractive = playlists.size > 1,

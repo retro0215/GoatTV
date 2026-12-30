@@ -58,6 +58,8 @@ class RemoteAskAiEngine(
     /** RI stage 5: a playlist change ends the session; the next request opens one for the new subscription. */
     override fun forgetSubscription() {
         lastInterpret = null
+        lastAsked = null
+        capabilityCache = null
         auth.reset()
     }
 
@@ -89,9 +91,9 @@ class RemoteAskAiEngine(
         if (context.isNotEmpty()) {
             body.put("conversation", JSONArray(context.map { JSONObject().put("role", if (it.user) "user" else "assistant").put("text", it.text) }))
         }
-        val requestId = requestIdFor(body.toString())
-        body.put("requestId", requestId)
+        body.put("requestId", requestIdFor(body.toString()))
         val o = call(PATH_INTERPRET, body)
+        val requestId = body.getString("requestId")
         val available = o.optBoolean("available", true)
         val intent = if (available) parse { AskAiWire.intentOf(o.getJSONObject("intent")) }
         else runCatching { AskAiWire.intentOf(o.getJSONObject("intent")) }.getOrNull()
@@ -127,7 +129,11 @@ class RemoteAskAiEngine(
                 r.status == 200 -> {
                     val o = JSONObject(r.body)
                     val f = o.optJSONObject("features")
-                    if (!o.optBoolean("enabled", false) || f == null) emptySet() else f.keys().asSequence().filter { f.optBoolean(it, false) }.toSet()
+                    // Refused (expired, suspended, revoked): the next check opens a new session with a fresh subscription
+                    // report, so a renewal is noticed; the old session carries the old expiry date.
+                    val on = o.optBoolean("enabled", false)
+                    if (!on) auth.reset()
+                    if (!on || f == null) emptySet() else f.keys().asSequence().filter { f.optBoolean(it, false) }.toSet()
                 }
                 r.status == 429 || r.status >= 500 -> return stale()
                 else -> emptySet() // 401/403/404: the service says no
@@ -274,9 +280,19 @@ class RemoteAskAiEngine(
         }
     }
 
-    /** A question call; any failure marks the question as one Try again may repeat. */
+    /**
+     * A question call; any failure marks the question as one Try again may repeat. The service never pays twice for one
+     * requestId: when it says this one is spent (its answer was lost), the customer's Try again is a new question.
+     */
     private suspend fun call(path: String, body: JSONObject): JSONObject = try {
-        send(path, body)
+        try {
+            send(path, body)
+        } catch (e: RequestSpentException) {
+            val fresh = UUID.randomUUID().toString()
+            lastAsked = lastAsked?.let { Asked(it.content, fresh, clock()) }
+            body.put("requestId", fresh)
+            try { send(path, body) } catch (again: RequestSpentException) { throw AskAiEngineException(AskAiProblem.BUSY, retryable = true) }
+        }
     } catch (e: Exception) {
         lastFailed = true
         throw e
@@ -290,6 +306,8 @@ class RemoteAskAiEngine(
         } catch (e: JSONException) {
             throw AskAiEngineException(AskAiProblem.FAILED, retryable = true)
         }
+        if (r.errorCode == "REQUEST_SPENT") throw RequestSpentException()
+        if (r.errorCode == "DISABLED") capabilityCache = null // the next access check asks the service, not the cache
         if (r.status != 200) throw AskAiAuthClient.problemFor(r.errorCode, r.status)
         return parse { JSONObject(r.body) }
     }
@@ -299,6 +317,8 @@ class RemoteAskAiEngine(
     } catch (e: JSONException) {
         throw AskAiEngineException(AskAiProblem.FAILED, retryable = true)
     }
+
+    private class RequestSpentException : Exception()
 
     companion object {
         const val PATH_INTERPRET = "/v1/interpret"

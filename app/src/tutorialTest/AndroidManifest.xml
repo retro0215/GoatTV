@@ -11,15 +11,6 @@
 
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
-    <!-- Ask AI over the player (Phase 3, GoatTV Test only): the in-app speech recognizer, asked for the first time the
-         customer presses Speak. Never in a customer APK until the owner approves Ask AI for customers. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Android 11+: the app must be allowed to see the TV's speech recognition service to bind to it. -->
-    <queries>
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
-        </intent>
-    </queries>
 
     <application
         android:label="@string/isolated_test_app_name"

@@ -439,6 +439,15 @@ android {
         // Sports backend. Production value for every build; only GoatTV Test may override it (below).
         buildConfigField("String", "SPORTS_API_BASE_URL", "\"https://goattv-sports-lnc6f.ondigitalocean.app\"")
 
+        // Ask AI service of the customer apps (flag ASK_AI_CLIENT): not a secret, the same for all four brands. Unset =
+        // no address in the app: the client is never created, Ask AI never appears and no request is made. Staging and
+        // local addresses are refused here; GoatTV Test uses its own hook (src/tutorialTest) and never this value.
+        val askAiUrl = (System.getenv("ASK_AI_SERVICE_URL") ?: providers.gradleProperty("owntv.askAiServiceUrl").orNull ?: "").trim().trimEnd('/')
+        require(askAiUrl.isEmpty() || (Regex("^https://[a-z0-9-]+(\\.[a-z0-9-]+)+$").matches(askAiUrl) && !Regex("stag|test|local|\\d+\\.\\d+\\.\\d+\\.\\d+").containsMatchIn(askAiUrl))) {
+            "ASK_AI_SERVICE_URL must be the production https address (no staging, test or local host, no path)"
+        }
+        buildConfigField("String", "ASK_AI_SERVICE_URL", "\"$askAiUrl\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -631,6 +640,7 @@ android {
             // Fixture mode code and assets exist only in src/tutorialTest; default OFF (adb switch). The values come
             // from the "buildTypes": { "tutorialTest": ... } entries in brand-features.json.
             brandFeatureBuildTypeFlags("tutorialTest")
+            buildConfigField("String", "ASK_AI_SERVICE_URL", "\"\"") // never the production service from a test APK
             // Isolated device tests against a LOCAL Sports test backend (adb reverse): `-Powntv.sportsTestBaseUrl=
             // http://127.0.0.1:8787`. Loopback only; anything else fails the build. Unset = production backend.
             (findProperty("owntv.sportsTestBaseUrl") as String?)?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->

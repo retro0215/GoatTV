@@ -65,8 +65,9 @@ enum class MainSection(@param:androidx.annotation.StringRes val labelRes: Int) {
         /** Brand flag: Favorites in the rail (and, in later phases, the tabbed Search/Favorites screens). */
         val favoritesNavEnabled: Boolean get() = tv.own.owntv.BuildConfig.NAV_FAVORITES_SEARCH_TABS
 
-        /** Brand flag: Ask AI. Off in every customer build; on in the GoatTV Test build type only. */
-        val askAiEnabled: Boolean get() = tv.own.owntv.BuildConfig.ASK_AI
+        /** Ask AI: always in GoatTV Test; in a customer app only while the service allows this customer. */
+        val askAiEnabled: Boolean
+            get() = tv.own.owntv.BuildConfig.ASK_AI || tv.own.owntv.features.askai.AskAiAccess.current?.open?.value == true
 
         /** Where the app opens, and where it falls back to — never Favorites, even though it is listed first. */
         val LAUNCH: MainSection get() = HOME
@@ -394,7 +395,7 @@ class ShellViewModel(
     val selectedSection: StateFlow<MainSection> = _selectedSection.asStateFlow()
 
     fun selectSection(section: MainSection) {
-        // A build without Ask AI can never open it, whatever asks.
+        // Without Ask AI (this build, or this customer) nothing can open it, whatever asks.
         if (section == MainSection.ASK_AI && !MainSection.askAiEnabled) return
         _selectedSection.value = section
     }

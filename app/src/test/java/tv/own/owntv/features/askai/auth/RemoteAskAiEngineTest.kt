@@ -406,4 +406,45 @@ class RemoteAskAiEngineTest {
         assertEquals(null, supportContact(JSONObject("""{"email":"help@example.com"}""")))
         assertEquals(null, supportContact(JSONObject("""{"label":"Help desk","website":"http://plain.example.com"}""")))
     }
+
+    @Test
+    fun aSpentRequestIsAskedAgainAsANewQuestion_onceOnly() = runTest {
+        interpretReply = { ok(JSONObject("""{"available":true,"intent":{"kind":"channel","name":"ESPN"}}""")) }
+        val good = interpretReply
+        interpretReply = { AskAiHttpResponse(503, """{"error":{"code":"MODEL_UNAVAILABLE"}}""") }
+        try { engine.interpret("espn", false); fail() } catch (e: AskAiEngineException) { assertTrue(e.retryable) }
+        val first = bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET).single().getString("requestId")
+        engine.repeatLastFailed()
+        interpretReply = { if (it.getString("requestId") == first) AskAiHttpResponse(409, """{"error":{"code":"REQUEST_SPENT"}}""") else good(it) }
+        assertEquals(AskAiIntent.Channel("ESPN"), engine.interpret("espn", false))
+        assertEquals(3, bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET).size)
+        // A service that says "spent" to every id is asked twice, never in a loop.
+        interpretReply = { AskAiHttpResponse(409, """{"error":{"code":"REQUEST_SPENT"}}""") }
+        try { engine.interpret("espn", false); fail() } catch (e: AskAiEngineException) { assertEquals(AskAiProblem.BUSY, e.problem) }
+        assertEquals(5, bodies.getValue(RemoteAskAiEngine.PATH_INTERPRET).size)
+    }
+
+    @Test
+    fun anotherSubscriptionNeverInheritsThePreviousOnesFeatures() = runTest {
+        grantReply = { ok(JSONObject("""{"enabled":true,"features":{"discover":true}}""")) }
+        assertEquals(setOf("discover"), engine.capabilities())
+        engine.forgetSubscription()
+        grantReply = { ok(JSONObject("""{"enabled":false,"features":{"discover":true}}""")) }
+        assertEquals(emptySet<String>(), engine.capabilities())
+    }
+
+    @Test
+    fun whileTheBrandIsOffOnlyTheBrandIsSent_noKeyNoAccountCheck() = runTest {
+        var keys = 0; var claims = 0
+        val sent = mutableListOf<Pair<String, String>>()
+        val off = RemoteAskAiEngine(
+            AskAiAuthClient(
+                { _, path, body, headers -> sent += path to String(body!!); assertEquals(setOf("content-type"), headers.keys); AskAiHttpResponse(403, """{"error":{"code":"DISABLED"}}""") },
+                { keys++; Key() }, { AskAiIdentity("goat", "tv.own.owntv", "installid0123456789") }, { claims++; claim }, hasPlaylist = { true },
+            ),
+        )
+        assertEquals(emptySet<String>(), off.capabilities())
+        assertEquals(listOf(AskAiAuthClient.PATH_CHALLENGE to """{"brand":"goat"}"""), sent)
+        assertEquals(0, keys + claims)
+    }
 }
