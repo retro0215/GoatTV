@@ -24,7 +24,31 @@ class AskAiChannelHooks(
 class AskAiPlayerControl(
     private val engine: () -> PlaybackEngine?,
     private val channels: () -> AskAiChannelHooks,
-) {
+    /** The HUD's own Retry for a channel whose link could not be had; null when that is not the problem. */
+    private val retryTune: () -> (() -> Unit)? = { null },
+) : tv.own.owntv.core.diagnostics.FixPlayer {
+    override val audioTrackCount: Int get() = engine()?.audioTracks()?.size ?: 0
+
+    /** The HUD's Retry button. */
+    override fun retryPlayback(): Boolean {
+        retryTune()?.let { it(); return true }
+        (engine() ?: return false).retry()
+        return true
+    }
+
+    /** The next audio track of this video, as picked in the HUD; a video its sound had stopped is started again. */
+    override fun otherAudioTrack(): Boolean {
+        val e = engine() ?: return false
+        val tracks = e.audioTracks()
+        if (tracks.size < 2) return false
+        val at = tracks.indexOfFirst { it.selected }
+        e.selectAudio(tracks[(at + 1) % tracks.size].mpvId)
+        if (e.error.value != null) e.retry()
+        return true
+    }
+
+    override fun settled(): Boolean = engine()?.let { it.error.value != null || (it.isPlaying.value && !it.buffering.value) } ?: true
+
     /** Whether a player is there to ask (false: nothing playing yet). */
     fun hasPlayer(): Boolean = engine() != null
 

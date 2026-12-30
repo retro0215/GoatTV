@@ -3,6 +3,7 @@ package tv.own.owntv.di
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import tv.own.owntv.core.companion.CompanionController
 import tv.own.owntv.core.i18n.LocaleStore
@@ -23,6 +24,7 @@ import tv.own.owntv.features.sports.SportsViewModel
 import tv.own.owntv.features.sports.live.SportsEventsViewModel
 import tv.own.owntv.features.settings.BackupViewModel
 import tv.own.owntv.features.settings.DeleteSubtitlesViewModel
+import tv.own.owntv.core.diagnostics.DiagnosticFixes
 import tv.own.owntv.features.settings.DiagnosticCenterViewModel
 import tv.own.owntv.features.settings.EpgSourcesViewModel
 import tv.own.owntv.features.settings.HomeSettingsViewModel
@@ -123,17 +125,22 @@ val appModule = module {
             ) { profile, source, all -> Triple(profile, source, all.map { listOf(it.id, it.url, it.username) }) }, // an edited playlist is another account
         ).also { tv.own.owntv.features.askai.AskAiAccess.current = it }
     }
+    singleOf(::DiagnosticFixes)
+    single<tv.own.owntv.core.diagnostics.DeviceCheckSource> {
+        tv.own.owntv.core.diagnostics.AndroidDeviceCheckSource(androidContext(), get<tv.own.owntv.core.diagnostics.AndroidDiagnosticProbes>()::activeSources, get(), get())
+    }
+    single<tv.own.owntv.core.diagnostics.DeviceFixActions> { tv.own.owntv.core.diagnostics.AskAiDeviceFixes(get(), get(), get()) }
+    single { tv.own.owntv.core.diagnostics.FixLog().also { get<tv.own.owntv.core.profiles.ProfileTransitions>().onChange(null, clear = it::forget) } }
     // Smart Device Diagnostics: the Diagnostic Center's probes plus what only this check measures. Read-only, local.
     single {
-        val probes = get<tv.own.owntv.core.diagnostics.AndroidDiagnosticProbes>()
         tv.own.owntv.core.diagnostics.DeviceCheckRunner(
             app = tv.own.owntv.core.diagnostics.AppFact(
                 brandName = androidContext().getString(tv.own.owntv.R.string.app_name),
                 versionName = tv.own.owntv.BuildConfig.VERSION_NAME,
                 versionCode = tv.own.owntv.BuildConfig.VERSION_CODE.toLong(),
             ),
-            probes = probes,
-            source = tv.own.owntv.core.diagnostics.AndroidDeviceCheckSource(androidContext(), probes::activeSources, get(), get()),
+            probes = get<tv.own.owntv.core.diagnostics.AndroidDiagnosticProbes>(),
+            source = get(),
         )
     }
     viewModel {
@@ -166,6 +173,8 @@ val appModule = module {
             capabilities = session::capabilities,
             activeSource = get<tv.own.owntv.features.settings.data.SettingsRepository>().defaultSourceId,
             deviceCheck = get<tv.own.owntv.core.diagnostics.DeviceCheckRunner>()::run,
+            fixes = get(),
+            fixLog = get(),
         )
     }
     viewModelOf(::FavoritesViewModel)

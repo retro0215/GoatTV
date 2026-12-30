@@ -107,7 +107,9 @@ fun AskAiPlayerOverlay(
 
     DisposableEffect(Unit) {
         vm.place = AskAiPlace.PLAYER
+        vm.fixPlayer = control
         onDispose {
+            vm.fixPlayer = null
             mic.release()
             speaker.stop()
             duck(false)
@@ -195,6 +197,8 @@ fun AskAiPlayerOverlay(
         }
     }
     LaunchedEffect(status) {
+        val check = (status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.DeviceCheckResult
+        if (check != null && check.running == null && (check.confirming != null || check.offers.isNotEmpty() || check.contactSupport)) { delay(60); runCatching { actionFocus.requestFocus() } }
         if (status is AskAiStatus.Answered && status.answer.cards.isNotEmpty()) { delay(60); runCatching { actionFocus.requestFocus() } }
     }
 
@@ -309,6 +313,9 @@ fun AskAiPlayerOverlay(
                     ActionButton(stringResource(R.string.ask_ai_action_yes), primary = true, onClick = { vm.confirmAction(true) }, modifier = Modifier.focusRequester(actionFocus))
                     ActionButton(stringResource(R.string.ask_ai_action_no), primary = false, onClick = { vm.confirmAction(false) })
                 }
+            } else if (status is AskAiStatus.Answered && status.answer is AskAiAnswer.DeviceCheckResult) {
+                Spacer(Modifier.height(12.dp))
+                FixButtons(status.answer, actionFocus, onFix = { speaker.stop(); vm.startFix(it) }, onConfirm = vm::confirmFix, onContactSupport = { speaker.stop(); vm.contactSupport() })
             } else if (status is AskAiStatus.Answered && status.answer.cards.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

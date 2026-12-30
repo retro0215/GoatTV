@@ -107,6 +107,108 @@ class AskAiViewModelTest {
         assertEquals(0, checks)
     }
 
+    // --- one-click troubleshooting
+
+    private class Fixes(var start: tv.own.owntv.core.diagnostics.FixStart = tv.own.owntv.core.diagnostics.FixStart.DONE) : tv.own.owntv.core.diagnostics.DeviceFixActions {
+        val applied = mutableListOf<tv.own.owntv.core.diagnostics.DeviceFix>()
+        var endedAfter = 0
+        override suspend fun apply(fix: tv.own.owntv.core.diagnostics.DeviceFix) = start.also { applied += fix }
+        override suspend fun ended(fix: tv.own.owntv.core.diagnostics.DeviceFix) = endedAfter-- <= 0
+    }
+
+    private val facts = tv.own.owntv.core.diagnostics.DiagnosticTestFacts.healthy
+    private fun guide(old: Boolean) = offlineCheck.copy(
+        internet = missing, playlist = tv.own.owntv.core.diagnostics.Measured.Value(facts.playlist!!),
+        guide = tv.own.owntv.core.diagnostics.Measured.Value(facts.epg!!.copy(programmes = if (old) 0 else 500)),
+    )
+    private val checkAnswer get() = (fixVm.state.value.status as AskAiStatus.Answered).answer as AskAiAnswer.DeviceCheckResult
+    private lateinit var fixVm: AskAiViewModel
+    private var measured = offlineCheck
+    private val adult = AskAiScope(1, isKids = false, hasMovies = true, hasSeries = true, hasLive = true)
+
+    private fun fixing(fixes: Fixes, caps: Set<String> = setOf("appControl"), catalog: FakeCatalog = FakeCatalog(scope = adult), log: tv.own.owntv.core.diagnostics.FixLog = tv.own.owntv.core.diagnostics.FixLog { 0L }) {
+        fixVm = AskAiViewModel(AskAiSession(FakeEngine(caps = caps), catalog, FakeSubscription()), catalog, { online }, profile, deviceCheck = { measured }, fixes = fixes, fixLog = log)
+    }
+
+    @Test
+    fun aStepRunsThenTheDeviceIsMeasuredAgain() = runTest(dispatcher) {
+        val fixes = Fixes(tv.own.owntv.core.diagnostics.FixStart.STARTED).also { it.endedAfter = 3 }
+        fixing(fixes); measured = guide(old = true)
+        fixVm.checkDevice(); advanceUntilIdle()
+        assertEquals(listOf(tv.own.owntv.core.diagnostics.DeviceFix.REFRESH_GUIDE), checkAnswer.offers)
+        val seq = fixVm.state.value.answerSeq
+        fixVm.startFix(tv.own.owntv.core.diagnostics.DeviceFix.REFRESH_GUIDE)
+        assertEquals(tv.own.owntv.core.diagnostics.DeviceFix.REFRESH_GUIDE, checkAnswer.running)
+        fixVm.startFix(tv.own.owntv.core.diagnostics.DeviceFix.REFRESH_GUIDE) // a second press while it runs
+        measured = guide(old = false)
+        advanceUntilIdle()
+        assertEquals(1, fixes.applied.size)
+        assertEquals(tv.own.owntv.core.diagnostics.FixVerdict.FIXED, checkAnswer.report?.verdict)
+        assertEquals(null, checkAnswer.running)
+        assertEquals("the result is a new reply", seq + 1, fixVm.state.value.answerSeq)
+    }
+
+    @Test
+    fun aStepThatDidNotHelpIsSaidSo_andSupportComesNext() = runTest(dispatcher) {
+        fixing(Fixes(tv.own.owntv.core.diagnostics.FixStart.STARTED)); measured = guide(old = true)
+        fixVm.checkDevice(); advanceUntilIdle()
+        fixVm.startFix(tv.own.owntv.core.diagnostics.DeviceFix.REFRESH_GUIDE); advanceUntilIdle()
+        assertEquals(tv.own.owntv.core.diagnostics.FixVerdict.NOT_FIXED, checkAnswer.report?.verdict)
+        assertEquals(emptyList<tv.own.owntv.core.diagnostics.DeviceFix>(), checkAnswer.offers)
+        assertTrue(checkAnswer.contactSupport)
+        fixVm.contactSupport(); advanceUntilIdle()
+        assertTrue((fixVm.state.value.status as AskAiStatus.Answered).answer is AskAiAnswer.ContactInfo)
+    }
+
+    @Test
+    fun whatInterruptsPlaybackAsksFirst_andNoLeavesItAlone() = runTest(dispatcher) {
+        var retries = 0
+        fixing(Fixes()); fixVm.place = AskAiPlace.PLAYER
+        fixVm.fixPlayer = object : tv.own.owntv.core.diagnostics.FixPlayer {
+            override val audioTrackCount = 1
+            override fun retryPlayback(): Boolean { retries++; return true }
+            override fun otherAudioTrack() = false
+            override fun settled() = true
+        }
+        val failed = tv.own.owntv.player.PlaybackFact(
+            live = true, endedAgoMs = null, playing = false, buffering = false, playedMs = 0, recentRebuffers = 0, totalRebuffers = 0,
+            recentReconnects = 0, totalReconnects = 0, droppedFrames = null, failure = null, failed = true, readout = null,
+        )
+        val broken = offlineCheck.copy(internet = missing, playback = tv.own.owntv.core.diagnostics.Measured.Value(failed))
+        measured = broken
+        fixVm.checkDevice(); advanceUntilIdle()
+        val retry = tv.own.owntv.core.diagnostics.DeviceFix.RETRY_PLAYBACK
+        assertEquals(listOf(retry), checkAnswer.offers)
+        fixVm.startFix(retry); advanceUntilIdle()
+        assertEquals(retry, checkAnswer.confirming)
+        assertEquals(0, retries)
+        fixVm.confirmFix(false); advanceUntilIdle()
+        assertEquals(null, checkAnswer.confirming)
+        assertEquals(0, retries)
+        fixVm.startFix(retry); fixVm.confirmFix(true)
+        measured = broken.copy(playback = tv.own.owntv.core.diagnostics.Measured.Value(failed.copy(failed = false, playing = true)))
+        advanceUntilIdle()
+        assertEquals(1, retries)
+        assertEquals(tv.own.owntv.core.diagnostics.FixVerdict.FIXED, checkAnswer.report?.verdict)
+    }
+
+    @Test
+    fun onlyOfferedStepsRun_neverForKids_andNoneWithAppControlOff() = runTest(dispatcher) {
+        val fixes = Fixes()
+        val catalog = FakeCatalog(scope = adult)
+        fixing(fixes, catalog = catalog); measured = guide(old = true)
+        fixVm.checkDevice(); advanceUntilIdle()
+        fixVm.startFix(tv.own.owntv.core.diagnostics.DeviceFix.CLEAR_IMAGES); advanceUntilIdle()
+        assertTrue("not offered", fixes.applied.isEmpty())
+        catalog.scope = adult.copy(isKids = true) // the profile changed behind the answer
+        fixVm.startFix(tv.own.owntv.core.diagnostics.DeviceFix.REFRESH_GUIDE); advanceUntilIdle()
+        assertTrue(fixes.applied.isEmpty())
+        assertEquals(tv.own.owntv.core.diagnostics.FixVerdict.NOT_DONE, checkAnswer.report?.verdict)
+        fixing(fixes, caps = emptySet())
+        fixVm.checkDevice(); advanceUntilIdle()
+        assertTrue(checkAnswer.offers.isEmpty())
+    }
+
     @Test
     fun aDailyLimitIsNotRetryable() = runTest(dispatcher) {
         val vm = vm(FakeEngine(failure = AskAiEngineException(AskAiProblem.DAILY_LIMIT, retryable = false)))

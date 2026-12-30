@@ -41,6 +41,12 @@ class AskAiSession(
     /** Try again: the next question repeats the failed request (see [AskAiEngine.repeatLastFailed]). */
     fun repeatLastFailed() = engine.repeatLastFailed()
 
+    /** The authorized support contact, decided by the service (or the neutral message), as for "who do I contact?". */
+    suspend fun supportContact(online: Boolean): AskAiAnswer = subscriptionAnswer(SubscriptionTopic.CONTACT, online)
+
+    /** One-click steps follow the brand's app control switch, like every other action. */
+    suspend fun mayAct(): Boolean = APP_CONTROL in engine.capabilities()
+
     /** The Ask AI 2.0 capabilities the brand has switched on (cached by the engine). */
     suspend fun capabilities(): Set<String> = engine.capabilities()
 

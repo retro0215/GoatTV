@@ -186,6 +186,15 @@ sealed interface AskAiAnswer {
     data class DeviceCheckResult(
         val check: tv.own.owntv.core.diagnostics.DeviceCheck,
         val findings: List<tv.own.owntv.core.diagnostics.CheckFinding>,
+        /** The steps the customer may press now, from the closed list ([tv.own.owntv.core.diagnostics.DeviceFix]). */
+        val offers: List<tv.own.owntv.core.diagnostics.DeviceFix> = emptyList(),
+        val contactSupport: Boolean = false,
+        /** Waiting for the customer's OK for this step. */
+        val confirming: tv.own.owntv.core.diagnostics.DeviceFix? = null,
+        /** Running this step, then measuring again. */
+        val running: tv.own.owntv.core.diagnostics.DeviceFix? = null,
+        /** What the new measurements said about the last step. */
+        val report: tv.own.owntv.core.diagnostics.FixReport? = null,
     ) : AskAiAnswer
 
     /** The verified cards of this answer (none for device-composed text answers). */

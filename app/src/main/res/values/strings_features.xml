@@ -715,6 +715,49 @@
     <string name="ask_ai_val_dolby_no">No decoder on this device</string>
     <!-- Translators: Value in the device check: there was a playback error. -->
     <string name="ask_ai_val_yes">Yes</string>
+    <!-- One-click troubleshooting (Ask AI): steps offered after the device check. -->
+    <!-- Translators: Button: play this channel or video again. -->
+    <string name="ask_ai_fix_retry">Play it again</string>
+    <!-- Translators: Button: use another audio track of this video. -->
+    <string name="ask_ai_fix_audio">Try another audio track</string>
+    <!-- Translators: Button: use the other video player for movies and series. -->
+    <string name="ask_ai_fix_player">Use the other player</string>
+    <!-- Translators: Button. -->
+    <string name="ask_ai_fix_playlist">Refresh the playlist</string>
+    <!-- Translators: Button. -->
+    <string name="ask_ai_fix_guide">Refresh the TV Guide</string>
+    <!-- Translators: Button: deletes stored posters and logos only. -->
+    <string name="ask_ai_fix_images">Clear the image cache</string>
+    <!-- Translators: Button: opens Settings, Playlists. -->
+    <string name="ask_ai_fix_open_playlists">Open playlist settings</string>
+    <!-- Translators: Button: opens Settings, TV Guide sources. -->
+    <string name="ask_ai_fix_open_guides">Open TV Guide settings</string>
+    <!-- Translators: Button: opens Settings, Video Player. -->
+    <string name="ask_ai_fix_open_player">Open player settings</string>
+    <!-- Translators: Button: shows who to contact for help. -->
+    <string name="ask_ai_fix_contact">Contact support</string>
+    <!-- Translators: Question before restarting playback. -->
+    <string name="ask_ai_fix_ask_retry">This stops the video for a moment and starts it again. Continue?</string>
+    <!-- Translators: Question before changing the audio track. -->
+    <string name="ask_ai_fix_ask_audio">This changes the sound to another audio track. Continue?</string>
+    <!-- Translators: Question before changing the player setting. -->
+    <string name="ask_ai_fix_ask_player">This changes the player used for movies and series. You can change it back in Settings. Continue?</string>
+    <!-- Translators: Shown while a step runs and the device is measured again. -->
+    <string name="ask_ai_fix_working">Working on it, then I’ll check again…</string>
+    <!-- Translators: Result after a step, from new measurements. -->
+    <string name="ask_ai_fix_result_fixed">That helped. I checked again and the problem is gone.</string>
+    <!-- Translators: Result after a step, from new measurements. -->
+    <string name="ask_ai_fix_result_same">I checked again and the problem is still there.</string>
+    <!-- Translators: Result after a step that needs some watching first. -->
+    <string name="ask_ai_fix_result_early">Done. Keep watching for about 10 minutes, then check again to see if it helped.</string>
+    <!-- Translators: Result after changing the player setting. -->
+    <string name="ask_ai_fix_result_player">Done. The other player is used the next time you play a movie or series. Watch for a while, then check again.</string>
+    <!-- Translators: Result while a refresh goes on. -->
+    <string name="ask_ai_fix_result_running">It’s still refreshing. That goes on by itself; check again later.</string>
+    <!-- Translators: Result when it could not be measured. -->
+    <string name="ask_ai_fix_result_unknown">That’s done, but I couldn’t measure whether it helped. Check again in a moment.</string>
+    <!-- Translators: Result when a step could not be run. -->
+    <string name="ask_ai_fix_result_not_done">I couldn’t do that here. Nothing was changed.</string>
     <!-- Ask AI 2.0 app control: what happened to a spoken or typed command ("open Sports", "set a sleep timer"). -->
     <string name="ask_ai_action_working">On it…</string>
     <string name="ask_ai_action_done">Done.</string>

@@ -30,7 +30,10 @@ import tv.own.owntv.core.diagnostics.CheckFinding
 import tv.own.owntv.core.diagnostics.CodecSupport
 import tv.own.owntv.core.diagnostics.DeviceCheck
 import tv.own.owntv.core.diagnostics.DeviceCheckRules
+import tv.own.owntv.core.diagnostics.DeviceFix
 import tv.own.owntv.core.diagnostics.DiagCodec
+import tv.own.owntv.core.diagnostics.FixReport
+import tv.own.owntv.core.diagnostics.FixVerdict
 import tv.own.owntv.core.diagnostics.Measured
 import tv.own.owntv.core.diagnostics.NetworkTransport
 import tv.own.owntv.core.diagnostics.ServiceFact
@@ -206,9 +209,80 @@ internal class DeviceCheckRows(private val context: Context, locale: Locale) {
     )
 }
 
+internal fun fixLabel(f: DeviceFix): Int = when (f) {
+    DeviceFix.RETRY_PLAYBACK -> R.string.ask_ai_fix_retry
+    DeviceFix.OTHER_AUDIO_TRACK -> R.string.ask_ai_fix_audio
+    DeviceFix.SWITCH_PLAYER -> R.string.ask_ai_fix_player
+    DeviceFix.REFRESH_PLAYLIST -> R.string.ask_ai_fix_playlist
+    DeviceFix.REFRESH_GUIDE -> R.string.ask_ai_fix_guide
+    DeviceFix.CLEAR_IMAGES -> R.string.ask_ai_fix_images
+    DeviceFix.OPEN_PLAYLISTS -> R.string.ask_ai_fix_open_playlists
+    DeviceFix.OPEN_GUIDES -> R.string.ask_ai_fix_open_guides
+    DeviceFix.OPEN_PLAYER_SETTINGS -> R.string.ask_ai_fix_open_player
+}
+
+/** What the customer agrees to, in plain words. */
+private fun fixQuestion(f: DeviceFix): Int = when (f) {
+    DeviceFix.RETRY_PLAYBACK -> R.string.ask_ai_fix_ask_retry
+    DeviceFix.OTHER_AUDIO_TRACK -> R.string.ask_ai_fix_ask_audio
+    DeviceFix.SWITCH_PLAYER -> R.string.ask_ai_fix_ask_player
+    else -> R.string.ask_ai_action_confirm
+}
+
+private fun verdictText(r: FixReport): Int = when (r.verdict) {
+    FixVerdict.FIXED -> R.string.ask_ai_fix_result_fixed
+    FixVerdict.NOT_FIXED -> R.string.ask_ai_fix_result_same
+    FixVerdict.TOO_EARLY -> if (r.fix == DeviceFix.SWITCH_PLAYER) R.string.ask_ai_fix_result_player else R.string.ask_ai_fix_result_early
+    FixVerdict.STILL_RUNNING -> R.string.ask_ai_fix_result_running
+    FixVerdict.CANNOT_TELL -> R.string.ask_ai_fix_result_unknown
+    FixVerdict.NOT_DONE -> R.string.ask_ai_fix_result_not_done
+}
+
+/** The one sentence shown in the conversation and over the player, and spoken. */
+@Composable
+internal fun checkSummary(a: AskAiAnswer.DeviceCheckResult): String = stringResource(
+    when {
+        a.running != null -> R.string.ask_ai_fix_working
+        a.confirming != null -> fixQuestion(a.confirming)
+        a.report != null -> verdictText(a.report)
+        else -> a.findings.firstOrNull()?.let(::findingText) ?: R.string.ask_ai_check_clear
+    },
+)
+
+/** The steps as buttons, "Do it?" for one that asks first, or nothing while one runs. The first button takes [focus]. */
+@Composable
+internal fun FixButtons(
+    a: AskAiAnswer.DeviceCheckResult, focus: FocusRequester,
+    onFix: (DeviceFix) -> Unit, onConfirm: (Boolean) -> Unit, onContactSupport: () -> Unit,
+    rest: @Composable (firstTaken: Boolean) -> Unit = {},
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        when {
+            a.running != null -> Unit
+            a.confirming != null -> {
+                ActionButton(stringResource(R.string.ask_ai_action_yes), primary = true, onClick = { onConfirm(true) }, modifier = Modifier.focusRequester(focus))
+                ActionButton(stringResource(R.string.ask_ai_action_no), primary = false, onClick = { onConfirm(false) })
+            }
+            else -> {
+                a.offers.forEachIndexed { i, f ->
+                    ActionButton(stringResource(fixLabel(f)), primary = i == 0, onClick = { onFix(f) }, modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier)
+                }
+                if (a.contactSupport) {
+                    ActionButton(
+                        stringResource(R.string.ask_ai_fix_contact), primary = a.offers.isEmpty(), onClick = onContactSupport,
+                        modifier = if (a.offers.isEmpty()) Modifier.focusRequester(focus) else Modifier,
+                    )
+                }
+                rest(a.offers.isNotEmpty() || a.contactSupport)
+            }
+        }
+    }
+}
+
 /** The device check's answer: what was found, then everything that was measured (and what could not be). */
 @Composable
-internal fun DeviceCheckPanel(a: AskAiAnswer.DeviceCheckResult, onAgain: () -> Unit, onSpeedTest: () -> Unit, focus: FocusRequester) {
+internal fun DeviceCheckPanel(a: AskAiAnswer.DeviceCheckResult, onAgain: () -> Unit, onSpeedTest: () -> Unit, focus: FocusRequester,
+    onFix: (DeviceFix) -> Unit, onConfirm: (Boolean) -> Unit, onContactSupport: () -> Unit) {
     val colors = OwnTVTheme.colors
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -222,6 +296,10 @@ internal fun DeviceCheckPanel(a: AskAiAnswer.DeviceCheckResult, onAgain: () -> U
                     Text(stringResource(R.string.ask_ai_check_title), style = MaterialTheme.typography.titleLarge, color = colors.onSurface, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(12.dp))
+                if (a.running != null || a.confirming != null || a.report != null) {
+                    Text(checkSummary(a), style = MaterialTheme.typography.titleMedium, color = colors.primary)
+                    Spacer(Modifier.height(12.dp))
+                }
                 if (a.findings.isEmpty()) {
                     Text(stringResource(R.string.ask_ai_check_clear), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
                 } else {
@@ -243,8 +321,12 @@ internal fun DeviceCheckPanel(a: AskAiAnswer.DeviceCheckResult, onAgain: () -> U
             }
         }
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActionButton(stringResource(R.string.ask_ai_check_again), primary = true, onClick = onAgain, modifier = Modifier.focusRequester(focus))
+        // The buttons change under the remote (asking, running, done): the focus follows them.
+        androidx.compose.runtime.LaunchedEffect(a) {
+            if (a.running == null) { kotlinx.coroutines.delay(60); runCatching { focus.requestFocus() } }
+        }
+        FixButtons(a, focus, onFix, onConfirm, onContactSupport) { firstTaken ->
+            ActionButton(stringResource(R.string.ask_ai_check_again), primary = !firstTaken, onClick = onAgain, modifier = if (firstTaken) Modifier else Modifier.focusRequester(focus))
             ActionButton(stringResource(R.string.ask_ai_check_speed_test), primary = false, onClick = onSpeedTest)
         }
     }

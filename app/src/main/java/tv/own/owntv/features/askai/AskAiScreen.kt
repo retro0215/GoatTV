@@ -118,6 +118,8 @@ class AskAiActions(
      * this screen yet; the answer then says so.
      */
     val onAction: (AskAiAction) -> Boolean = { false },
+    /** Opens the Settings page a troubleshooting step names ([tv.own.owntv.core.diagnostics.DeviceFix.opensSettings]). */
+    val onOpenSettings: (tv.own.owntv.core.diagnostics.DeviceFix) -> Unit = {},
 )
 
 private val PanelCorner = RoundedCornerShape(20.dp)
@@ -292,6 +294,9 @@ fun AskAiScreen(
                 onAsk = submit,
                 onRetry = vm::retry,
                 onCheckDevice = { speaker.stop(); vm.checkDevice() },
+                onFix = { fix -> speaker.stop(); if (fix.opensSettings) actions.onOpenSettings(fix) else vm.startFix(fix) },
+                onConfirmFix = vm::confirmFix,
+                onContactSupport = { speaker.stop(); vm.contactSupport() },
                 onMoreLikeThis = vm::moreLikeThis,
                 onFeedback = vm::feedback,
                 onConfirmAction = vm::confirmAction,
@@ -815,6 +820,9 @@ private fun ResultsPanel(
     onAsk: (String) -> Unit,
     onRetry: () -> Unit,
     onCheckDevice: () -> Unit,
+    onFix: (tv.own.owntv.core.diagnostics.DeviceFix) -> Unit,
+    onConfirmFix: (Boolean) -> Unit,
+    onContactSupport: () -> Unit,
     onMoreLikeThis: (AskAiCard) -> Unit,
     onFeedback: (AskAiCard, AskAiFeedback) -> Unit,
     onConfirmAction: (Boolean) -> Unit,
@@ -852,6 +860,7 @@ private fun ResultsPanel(
                 is AskAiAnswer.Support -> SupportPanel(a, onCheckDevice, primaryActionFocus)
                 is AskAiAnswer.DeviceCheckResult -> DeviceCheckPanel(
                     a, onAgain = onCheckDevice, onSpeedTest = { actions.onAction(AskAiAction(AskAiActionKind.RUN_DIAGNOSTICS)) }, focus = primaryActionFocus,
+                    onFix = onFix, onConfirm = onConfirmFix, onContactSupport = onContactSupport,
                 )
                 is AskAiAnswer.Action -> ActionPanel(a, actions, onConfirmAction, onActionRan, primaryActionFocus)
                 is AskAiAnswer.NothingFound, is AskAiAnswer.Unsupported -> Message(
@@ -1311,7 +1320,7 @@ internal fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
         },
     )
     is AskAiAnswer.Action -> actionSentence(answer)
-    is AskAiAnswer.DeviceCheckResult -> stringResource(answer.findings.firstOrNull()?.let(::findingText) ?: R.string.ask_ai_check_clear)
+    is AskAiAnswer.DeviceCheckResult -> checkSummary(answer)
     is AskAiAnswer.NothingFound -> stringResource(if (answer.forRecent != null) R.string.ask_ai_nothing_recent else R.string.ask_ai_nothing_found)
     is AskAiAnswer.Unsupported -> stringResource(
         when (answer.reason) {

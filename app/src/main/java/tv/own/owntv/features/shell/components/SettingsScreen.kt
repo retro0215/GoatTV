@@ -175,6 +175,9 @@ fun SettingsScreen(
     /** Ask AI "run a speed test": open the Diagnostic Center directly. */
     openDiagnostics: Boolean = false,
     onDiagnosticsConsumed: () -> Unit = {},
+    /** A troubleshooting step of Ask AI's device check that opens a page here. */
+    openForFix: tv.own.owntv.core.diagnostics.DeviceFix? = null,
+    onOpenForFixConsumed: () -> Unit = {},
 ) {
     // A cross-script language change recreates the Activity so Android can apply the new script's
     // shaping and font fallback. Keep the open settings sub-screen across that configuration change
@@ -408,6 +411,15 @@ fun SettingsScreen(
     }
     LaunchedEffect(openDiagnostics) {
         if (openDiagnostics) { open(SettingsTab.DIAGNOSTICS); onDiagnosticsConsumed() }
+    }
+    LaunchedEffect(openForFix) {
+        val page = when (openForFix) {
+            tv.own.owntv.core.diagnostics.DeviceFix.OPEN_PLAYLISTS -> SettingsTab.SOURCES
+            tv.own.owntv.core.diagnostics.DeviceFix.OPEN_GUIDES -> SettingsTab.EPG
+            tv.own.owntv.core.diagnostics.DeviceFix.OPEN_PLAYER_SETTINGS -> SettingsTab.VIDEO
+            else -> null
+        }
+        if (page != null) { open(page); onOpenForFixConsumed() }
     }
 
     when (tab) {

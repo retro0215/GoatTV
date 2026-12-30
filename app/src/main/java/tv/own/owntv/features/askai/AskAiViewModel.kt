@@ -14,7 +14,18 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import tv.own.owntv.core.diagnostics.DeviceCheckRules
+import tv.own.owntv.core.diagnostics.DeviceCheckRunner
+import tv.own.owntv.core.diagnostics.DeviceFix
+import tv.own.owntv.core.diagnostics.DeviceFixActions
+import tv.own.owntv.core.diagnostics.DeviceFixRules
+import tv.own.owntv.core.diagnostics.FixLog
+import tv.own.owntv.core.diagnostics.FixPlayer
+import tv.own.owntv.core.diagnostics.FixReport
+import tv.own.owntv.core.diagnostics.FixStart
+import tv.own.owntv.core.diagnostics.FixVerdict
 import tv.own.owntv.core.diagnostics.SafeLog
+import tv.own.owntv.core.diagnostics.orNull
 
 /**
  * The Ask AI screen's state. The conversation exists only here, in memory: it is never written to disk or logged,
@@ -34,6 +45,9 @@ class AskAiViewModel(
     activeSource: Flow<Long> = kotlinx.coroutines.flow.emptyFlow(),
     /** Smart Device Diagnostics: measures this device, on the device. Null: this build has none. */
     private val deviceCheck: (suspend () -> tv.own.owntv.core.diagnostics.DeviceCheck)? = null,
+    /** One-click troubleshooting: runs a step of the closed list. Null: this build offers none. */
+    private val fixes: DeviceFixActions? = null,
+    private val fixLog: FixLog = FixLog(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AskAiUiState())
@@ -159,13 +173,112 @@ class AskAiViewModel(
         runDeviceCheck()
     }
 
-    private fun runDeviceCheck() = run(needsService = false, timeoutMs = tv.own.owntv.core.diagnostics.DeviceCheckRunner.TOTAL_LIMIT_MS) { scope ->
+    private fun runDeviceCheck() = run(needsService = false, timeoutMs = DeviceCheckRunner.TOTAL_LIMIT_MS) { scope ->
         val check = deviceCheck
         when {
             scope?.isKids == true -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.CHECK_DEVICE), AskAiActionOutcome.NOT_ALLOWED)
             check == null -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.CHECK_DEVICE), AskAiActionOutcome.UNAVAILABLE)
-            else -> check().let { AskAiAnswer.DeviceCheckResult(it, tv.own.owntv.core.diagnostics.DeviceCheckRules.findings(it)) }
+            else -> measured(check())
         }
+    }
+
+    /** The video Ask AI is open over, if any: the steps that need it are offered only then. */
+    var fixPlayer: FixPlayer? = null
+
+    /** The answer for a check: findings, what may be offered now, and the verdict on a step that was still open. */
+    private suspend fun measured(check: tv.own.owntv.core.diagnostics.DeviceCheck, done: FixReport? = null): AskAiAnswer.DeviceCheckResult {
+        val report = done ?: fixLog.pending()?.let { (fix, finding, since) -> FixReport(fix, finding, DeviceFixRules.verdict(fix, finding, check, since)) }
+        if (report != null && report.verdict != FixVerdict.NOT_DONE) fixLog.judged(report)
+        val fixesOn = fixes != null && try {
+            session.mayAct()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        val findings = DeviceCheckRules.findings(check)
+        val player = fixPlayer
+        val plan = DeviceFixRules.plan(findings, check, fixLog, fixesOn, player != null, player?.audioTrackCount ?: 0, screen = !place.playing)
+        return AskAiAnswer.DeviceCheckResult(check, findings, plan.offers, plan.contactSupport, report = report)
+    }
+
+    private val checkShown: AskAiAnswer.DeviceCheckResult? get() = (_state.value.status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.DeviceCheckResult
+
+    private fun showCheck(from: AskAiAnswer.DeviceCheckResult, to: AskAiAnswer.DeviceCheckResult, newReply: Boolean = false) {
+        val turns = _state.value.conversation.map { if (it.answer === from) it.copy(answer = to) else it }
+        val seq = _state.value.answerSeq + if (newReply) 1 else 0
+        _state.value = _state.value.copy(conversation = turns, status = AskAiStatus.Answered(to), answerSeq = seq)
+    }
+
+    /** The customer pressed a step. Only one that is offered now; one that interrupts or changes something asks first. */
+    fun startFix(fix: DeviceFix) {
+        val a = checkShown ?: return
+        if (a.running != null || fix !in a.offers || fix.opensSettings) return // Settings pages are opened by the screen
+        if (fix.confirm) showCheck(a, a.copy(confirming = fix)) else runFix(a, fix)
+    }
+
+    fun confirmFix(yes: Boolean) {
+        val a = checkShown ?: return
+        val fix = a.confirming ?: return
+        if (yes) runFix(a.copy(confirming = null).also { showCheck(a, it) }, fix) else showCheck(a, a.copy(confirming = null))
+    }
+
+    private fun runFix(from: AskAiAnswer.DeviceCheckResult, fix: DeviceFix) {
+        val check = deviceCheck ?: return
+        val finding = DeviceFixRules.findingFor(fix, from.findings, from.check.playback.orNull?.live, fixLog) ?: return
+        val shown = from.copy(running = fix, report = null)
+        showCheck(from, shown)
+        job?.cancel()
+        job = viewModelScope.launch {
+            val next = try {
+                // The profile is read again: a step never runs on a Kids profile, whatever was on screen.
+                val start = if (catalog.scope()?.isKids == true) FixStart.NOT_ALLOWED else {
+                    fixLog.started(fix, finding)
+                    apply(fix)
+                }
+                SafeLog.i(TAG, "ask ai fix=$fix for=$finding start=$start")
+                if (start == FixStart.NOT_ALLOWED || start == FixStart.NOTHING_TO_DO) {
+                    fixLog.notDone(fix, finding)
+                    shown.copy(running = null, report = FixReport(fix, finding, FixVerdict.NOT_DONE))
+                } else {
+                    val began = System.nanoTime()
+                    settle(fix)
+                    val after = withTimeout(DeviceCheckRunner.TOTAL_LIMIT_MS) { check() }
+                    measured(after, FixReport(fix, finding, DeviceFixRules.verdict(fix, finding, after, (System.nanoTime() - began) / 1_000_000)))
+                }
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                shown.copy(running = null, report = FixReport(fix, finding, FixVerdict.CANNOT_TELL))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SafeLog.w(TAG, "ask ai fix failed", e)
+                shown.copy(running = null, report = FixReport(fix, finding, FixVerdict.CANNOT_TELL))
+            }
+            SafeLog.i(TAG, "ask ai fix=$fix verdict=${next.report?.verdict}")
+            if (checkShown === shown) showCheck(shown, next, newReply = true)
+        }
+    }
+
+    private suspend fun apply(fix: DeviceFix): FixStart = when (fix) {
+        DeviceFix.RETRY_PLAYBACK -> if (fixPlayer?.retryPlayback() == true) FixStart.STARTED else FixStart.NOTHING_TO_DO
+        DeviceFix.OTHER_AUDIO_TRACK -> if (fixPlayer?.otherAudioTrack() == true) FixStart.STARTED else FixStart.NOTHING_TO_DO
+        else -> fixes?.apply(fix) ?: FixStart.NOTHING_TO_DO
+    }
+
+    /** Gives the step time to show its effect: the player to start (or fail) again, a refresh to end. Then it is measured. */
+    private suspend fun settle(fix: DeviceFix) {
+        val limit = if (fix.needsPlayer) FIX_PLAYER_LIMIT_MS else FIX_REFRESH_LIMIT_MS
+        val ended: suspend () -> Boolean = if (fix.needsPlayer) ({ fixPlayer?.settled() ?: true }) else ({ fixes?.ended(fix) ?: true })
+        if (!fix.needsPlayer && fix != DeviceFix.REFRESH_PLAYLIST && fix != DeviceFix.REFRESH_GUIDE) return
+        kotlinx.coroutines.delay(if (fix.needsPlayer) FIX_PLAYER_MIN_MS else FIX_POLL_MS)
+        kotlinx.coroutines.withTimeoutOrNull(limit) { while (!ended()) kotlinx.coroutines.delay(FIX_POLL_MS) }
+        if (fix.needsPlayer) kotlinx.coroutines.delay(FIX_PLAYER_MIN_MS) // a start that fails again does so within seconds
+    }
+
+    /** The troubleshooting did not solve it: the authorized support contact (or the neutral message). */
+    fun contactSupport() {
+        _state.value = _state.value.copy(lastQuestion = null, lastSeed = null)
+        run(needsService = false, timeoutMs = questionTimeoutMs) { session.supportContact(isOnline()) }
     }
 
     /** The customer answered "Do it?" for an action that asks first. */
@@ -211,6 +324,8 @@ class AskAiViewModel(
     fun cancel() {
         job?.cancel()
         if (_state.value.status is AskAiStatus.Thinking) _state.value = _state.value.copy(status = lastAnswerStatus())
+        // A step already started goes on by itself (a refresh belongs to the app); the next check tells how it went.
+        checkShown?.let { if (it.running != null || it.confirming != null) showCheck(it, it.copy(running = null, confirming = null)) }
     }
 
     fun reset() {
@@ -318,6 +433,10 @@ class AskAiViewModel(
     private companion object {
         const val TAG = "AskAi"
         const val MAX_TURNS = 12
+        const val FIX_POLL_MS = 2_000L
+        const val FIX_PLAYER_MIN_MS = 4_000L
+        const val FIX_PLAYER_LIMIT_MS = 25_000L
+        const val FIX_REFRESH_LIMIT_MS = 3 * 60_000L
 
         /** Problems that make Ask AI unusable until something outside it changes (no Try again). */
         val UNAVAILABLE = setOf(AskAiProblem.SERVICE_UNAVAILABLE, AskAiProblem.NO_PLAYLIST, AskAiProblem.SUBSCRIPTION_INACTIVE)

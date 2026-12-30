@@ -44,6 +44,7 @@ data class PlaybackReadout(
 /** One viewing, as measured on this device. Counts cover this viewing only; "recent" ones the last [PlaybackHealth.RECENT_MS]. */
 data class PlaybackFact(
     val live: Boolean,
+    val startedAgoMs: Long = 0L,
     /** Null while it is still open. */
     val endedAgoMs: Long?,
     val playing: Boolean,
@@ -73,7 +74,7 @@ class PlaybackHealth(
     private val sampling: () -> Boolean = { true },
     private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() },
 ) {
-    private class Viewing(val holder: String, val item: Any?, val live: Boolean) {
+    private class Viewing(val holder: String, val item: Any?, val live: Boolean, val startedAt: Long) {
         var endedAt: Long? = null
         var lastSeenAt = 0L
         var playing = false
@@ -108,7 +109,7 @@ class PlaybackHealth(
             // Another engine that is only loaded, not playing, never replaces what is being watched.
             if (v != null && v.endedAt == null && v.holder != holder && !playing && !buffering) return
             v?.let { if (it.endedAt == null) end(it, t) }
-            v = Viewing(holder, item, live)
+            v = Viewing(holder, item, live, t)
             current = v
         }
         if (playing && v.playingSince == null) v.playingSince = t
@@ -168,6 +169,7 @@ class PlaybackHealth(
         val recent = { q: ArrayDeque<Long> -> q.count { t - it <= RECENT_MS } }
         return PlaybackFact(
             live = v.live,
+            startedAgoMs = t - v.startedAt,
             endedAgoMs = v.endedAt?.let { t - it },
             playing = v.playing && v.endedAt == null,
             buffering = v.buffering && v.endedAt == null,

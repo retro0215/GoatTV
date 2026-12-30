@@ -3,9 +3,6 @@ package tv.own.owntv.features.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingWorkPolicy
-import coil3.SingletonImageLoader
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,21 +10,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.R
-import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.diagnostics.AndroidDiagnosticProbes
 import tv.own.owntv.core.diagnostics.AppFact
 import tv.own.owntv.core.diagnostics.CheckResult
 import tv.own.owntv.core.diagnostics.DiagnosticEvaluator
 import tv.own.owntv.core.diagnostics.DiagnosticFacts
+import tv.own.owntv.core.diagnostics.DiagnosticFixes
 import tv.own.owntv.core.diagnostics.DiagnosticProgress
 import tv.own.owntv.core.diagnostics.DiagnosticReport
 import tv.own.owntv.core.diagnostics.DiagnosticRunner
@@ -37,12 +32,8 @@ import tv.own.owntv.core.diagnostics.EpgResync
 import tv.own.owntv.core.diagnostics.Recommendation
 import tv.own.owntv.core.diagnostics.VodEngine
 import tv.own.owntv.core.epg.EpgSourceStore
-import tv.own.owntv.core.sync.ImportFinalizer
-import tv.own.owntv.core.sync.SyncContentTypes
-import tv.own.owntv.core.sync.work.CatalogSyncScheduler
 import tv.own.owntv.core.sync.work.EpgSyncScheduler
 import tv.own.owntv.features.settings.data.SettingsRepository
-import tv.own.owntv.player.EnginePreference
 
 /**
  * Settings → Diagnostic Center. Runs [DiagnosticRunner] over [AndroidDiagnosticProbes] and exposes the
@@ -58,11 +49,9 @@ class DiagnosticCenterViewModel(
     private val appContext: Context,
     private val probes: AndroidDiagnosticProbes,
     private val settings: SettingsRepository,
-    private val importFinalizer: ImportFinalizer,
-    private val catalogSyncScheduler: CatalogSyncScheduler,
+    private val fixes: DiagnosticFixes,
     private val epgSyncScheduler: EpgSyncScheduler,
     private val epgSources: EpgSourceStore,
-    private val epgDao: EpgDao,
     private val okHttp: okhttp3.OkHttpClient,
 ) : ViewModel() {
 
@@ -211,57 +200,27 @@ class DiagnosticCenterViewModel(
         cancelSpeedTest()
     }
 
-    /** Re-sync every active playlist through the normal (non-pruning) Settings → Playlists path. */
+    /** The quick fixes themselves are in [DiagnosticFixes], shared with Ask AI's device check. */
     fun resyncPlaylist() {
         viewModelScope.launch {
-            val sources = probes.activeSources()
-            if (sources.isEmpty()) { _notice.value = Notice.NO_PLAYLIST; return@launch }
-            for (s in sources) {
-                val counts = importFinalizer.contentCounts(s.id)
-                catalogSyncScheduler.enqueueSync(
-                    s.id,
-                    reason = RESYNC_REASON,
-                    contentTypes = SyncContentTypes.enabledOf(s),
-                    baseItemCount = counts.channels + counts.movies + counts.series,
-                    // A playlist sync already running (startup refresh, or an earlier press) is left alone.
-                    policy = ExistingWorkPolicy.KEEP,
-                )
-            }
-            _notice.value = Notice.PLAYLIST_RESYNC_STARTED
+            _notice.value = if (fixes.resyncPlaylists()) Notice.PLAYLIST_RESYNC_STARTED else Notice.NO_PLAYLIST
         }
     }
 
-    /**
-     * Re-sync every EPG source through the production EpgSyncWorker (Settings → EPG Sources → Re-sync).
-     * The work belongs to WorkManager, so it keeps running after this screen or the app is left. A sync
-     * that is already running is never started again: the button reports it instead, and KEEP makes
-     * WorkManager ignore a second request even if two presses race.
-     */
+    /** A guide sync that is already running is reported, never started again. */
     fun resyncEpg() {
         viewModelScope.launch {
-            val sources = epgSources.getAll()
-            val current = EpgResync.progressOf(sources.map { epgSyncScheduler.observeSync(it.id).first() })
-            when (EpgResync.decide(sources.size, current)) {
-                EpgResync.Decision.NO_SOURCES -> _notice.value = Notice.NO_EPG
-                EpgResync.Decision.ALREADY_RUNNING -> _notice.value = Notice.EPG_ALREADY_RUNNING
-                EpgResync.Decision.START -> {
-                    for (s in sources) {
-                        epgSyncScheduler.enqueueSync(s.id, RESYNC_REASON, epgDao.countForSources(listOf(s.id)), ExistingWorkPolicy.KEEP)
-                    }
-                    _notice.value = Notice.EPG_RESYNC_STARTED
-                }
+            _notice.value = when (fixes.resyncGuide()) {
+                EpgResync.Decision.NO_SOURCES -> Notice.NO_EPG
+                EpgResync.Decision.ALREADY_RUNNING -> Notice.EPG_ALREADY_RUNNING
+                EpgResync.Decision.START -> Notice.EPG_RESYNC_STARTED
             }
         }
     }
 
-    /**
-     * MPV ↔ ExoPlayer for Movies & Series. Moves to the other engine's "first" mode, so automatic
-     * fallback to the other engine stays on — the safest choice for a customer who is troubleshooting.
-     */
     fun switchVodPlayer() {
         viewModelScope.launch {
-            val target = DiagnosticEvaluator.switchTarget(vodEngine.value)
-            settings.setVodEnginePreference(if (target == VodEngine.MPV) EnginePreference.MPV_FIRST else EnginePreference.EXO_FIRST)
+            val target = fixes.switchVodPlayer(vodEngine.value)
             _notice.value = Notice.PLAYER_SWITCHED
             val s = _state.value
             if (s.facts.player != null) {
@@ -271,19 +230,9 @@ class DiagnosticCenterViewModel(
         }
     }
 
-    /**
-     * Clears only the poster/logo image cache (memory + disk) through the image loader's own API.
-     * Everything else in the app's cache directory is left alone on purpose: it also holds EPG import
-     * files and pending remote-import/backup files, which are not safe to delete underneath the app.
-     * Playlists, profiles, favorites, history, settings and databases live elsewhere and are untouched.
-     */
     fun clearImageCache() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                val loader = SingletonImageLoader.get(appContext)
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
+            fixes.clearImages()
             _notice.value = Notice.CACHE_CLEARED
         }
     }
@@ -304,7 +253,6 @@ class DiagnosticCenterViewModel(
     }
 
     private companion object {
-        const val RESYNC_REASON = "diagnostic_resync"
         const val SPEED_UI_INTERVAL_MS = 250L
     }
 }

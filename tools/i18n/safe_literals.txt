@@ -667,6 +667,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	codec list unavailable: ${it.javaClass.simpleName}
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	https://connectivitycheck.gstatic.com/generate_204
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	https://www.google.com/generate_204
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticFixes.kt	diagnostic_resync
 9	empty	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticReport.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticReport.kt	(?i)\\b(?:[0-9a-f]{2}[:\\-]){5}[0-9a-f]{2}\\b
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticReport.kt	(?i)\\b(?:[a-z0-9\\-]+\\.)+(?:com|net|org|tv|io|app|xyz|me|cc|co|info|live|online|site|pro|top|uk|us|ca)(?::\\d+)?(?:/\\S*)?
@@ -1672,6 +1673,9 @@
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	answer
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	any
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai action=${updated.action.kind.wire} outcome=$outcome
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai fix failed
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai fix=$fix for=$finding start=$start
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai fix=$fix verdict=${next.report?.verdict}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai pick feedback=${kind.name.lowercase(java.util.Locale.ROOT)} left=${updated.cards.size}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai picks local n=${c.size} why=${c.mapNotNull { it.why?.name?.lowercase(java.util.Locale.ROOT) }.joinToString(",")}
@@ -2068,7 +2072,6 @@
 4	empty	app/src/main/java/tv/own/owntv/features/settings/BackupScreen.kt	\0
 1	uri	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	package
 1	mime	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	text/plain
-1	log	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterViewModel.kt	diagnostic_resync
 2	empty	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	\0
 1	locale	app/src/main/java/tv/own/owntv/features/settings/ResourceDiagnosticText.kt	yMMMd
 1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide cleanup deferred

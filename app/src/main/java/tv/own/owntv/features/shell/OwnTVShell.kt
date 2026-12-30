@@ -175,6 +175,7 @@ fun OwnTVShell(
     var playerMode by remember { mutableStateOf(PlayerMode.NONE) }
     var openEpgAdd by remember { mutableStateOf(false) }
     var openDiagnostics by remember { mutableStateOf(false) }
+    var openForFix by remember { mutableStateOf<tv.own.owntv.core.diagnostics.DeviceFix?>(null) }
     var restoreFocus by remember { mutableStateOf(false) }
     var restoreTrendingSearchFocus by remember { mutableStateOf(false) }
     var trendingSearchActive by remember { mutableStateOf(false) }
@@ -900,6 +901,7 @@ fun OwnTVShell(
                           }
                       }
                   },
+                  onOpenSettings = { fix -> openForFix = fix; onSelectSection(MainSection.SETTINGS) },
                   // Ask AI 2.0 Phase 1: actions that need no playback. Playback actions arrive with the in-player
                   // Ask AI (Phase 3); anything not handled here answers "I can't do that from here yet".
                   onAction = { action ->
@@ -1050,6 +1052,7 @@ fun OwnTVShell(
                             fontCustomization = fontCustomization, onSetFontCustomization = onSetFontCustomization,
                             onOpenPlaylist = {}, openEpgAdd = openEpgAdd, onEpgAddConsumed = { openEpgAdd = false },
                             openDiagnostics = openDiagnostics, onDiagnosticsConsumed = { openDiagnostics = false },
+                            openForFix = openForFix, onOpenForFixConsumed = { openForFix = null },
                             modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }.focusGroup(),
                         )
                         selectedSection == MainSection.HOME -> HomeScreen(
@@ -1374,6 +1377,7 @@ fun OwnTVShell(
                     val control = tv.own.owntv.features.askai.AskAiPlayerControl(
                         engine = { if (liveOnExo) liveVm.previewEngine else mpvEngine },
                         channels = { tv.own.owntv.features.askai.AskAiChannelHooks(zap = zap, tuneByNumber = tuneHook) },
+                        retryTune = { if (isTunedLive && liveTuneStatus.failure != null && liveVm.previewEngine.error.value == null) liveVm::retryTune else null },
                     )
                     tv.own.owntv.features.askai.AskAiPlayerOverlay(
                         vm = askAiPlayerVm,
