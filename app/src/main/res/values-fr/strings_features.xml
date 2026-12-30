@@ -407,6 +407,12 @@
     <string name="ask_ai_fix_result_running">L’actualisation est encore en cours et continue toute seule. Vérifiez à nouveau plus tard.</string>
     <string name="ask_ai_fix_result_unknown">C’est fait, mais je n’ai pas pu mesurer si cela a aidé. Vérifiez à nouveau dans un instant.</string>
     <string name="ask_ai_fix_result_not_done">Je n’ai pas pu le faire ici. Rien n’a été modifié.</string>
+    <string name="ask_ai_announce_title">Annonces</string>
+    <string name="ask_ai_announce_body">Lire à voix haute les annonces importantes de votre service TV, une seule fois. Vous pouvez toujours demander « Lis la dernière annonce ».</string>
+    <string name="ask_ai_announce_quiet">Heures de silence</string>
+    <string name="ask_ai_announce_quiet_range">De <xliff:g id="value1">%1$s</xliff:g> à <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_announce_quiet_none">Aucune</string>
+    <string name="ask_ai_announce_none">Il n’y a aucune annonce en cours.</string>
     <string name="ask_ai_action_working">C’est parti…</string>
     <string name="ask_ai_action_done">C’est fait.</string>
     <string name="ask_ai_action_cancelled">D’accord, je ne le fais pas.</string>

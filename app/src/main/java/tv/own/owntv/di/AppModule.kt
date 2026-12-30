@@ -175,6 +175,7 @@ val appModule = module {
             deviceCheck = get<tv.own.owntv.core.diagnostics.DeviceCheckRunner>()::run,
             fixes = get(),
             fixLog = get(),
+            announcements = tv.own.owntv.features.askai.PrefsAskAiAnnouncementStore.get(androidContext()),
         )
     }
     viewModelOf(::FavoritesViewModel)

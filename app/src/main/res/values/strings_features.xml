@@ -758,6 +758,19 @@
     <string name="ask_ai_fix_result_unknown">That’s done, but I couldn’t measure whether it helped. Check again in a moment.</string>
     <!-- Translators: Result when a step could not be run. -->
     <string name="ask_ai_fix_result_not_done">I couldn’t do that here. Nothing was changed.</string>
+    <!-- Brand announcements (Ask AI): read on request, or by themselves when turned on. -->
+    <!-- Translators: Setting title: announcements read aloud. -->
+    <string name="ask_ai_announce_title">Announcements</string>
+    <!-- Translators: Explains the announcements setting. -->
+    <string name="ask_ai_announce_body">Read important announcements from your TV service aloud, once each. You can always ask “Read my latest announcement”.</string>
+    <!-- Translators: Setting title: hours without announcements. -->
+    <string name="ask_ai_announce_quiet">Quiet hours</string>
+    <!-- Translators: Quiet hours choice: from one time to another. -->
+    <string name="ask_ai_announce_quiet_range"><xliff:g id="value1">%1$s</xliff:g> to <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: Quiet hours choice: no quiet hours. -->
+    <string name="ask_ai_announce_quiet_none">None</string>
+    <!-- Translators: Reply when there is nothing to read. -->
+    <string name="ask_ai_announce_none">There’s no current announcement.</string>
     <!-- Ask AI 2.0 app control: what happened to a spoken or typed command ("open Sports", "set a sleep timer"). -->
     <string name="ask_ai_action_working">On it…</string>
     <string name="ask_ai_action_done">Done.</string>

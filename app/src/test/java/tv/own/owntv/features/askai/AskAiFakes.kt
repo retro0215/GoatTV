@@ -12,6 +12,10 @@ internal class FakeCatalog(
     var lastRecentWindow: RecentWindow? = null
 
     override suspend fun scope(): AskAiScope? = scope
+    var profile: AskAiProfileRef? = null
+    var settings: AskAiProfileSettings? = null
+    override suspend fun profile(): AskAiProfileRef? = profile
+    override suspend fun preferences(): AskAiProfileSettings? = settings
 
     override suspend fun findSuggested(
         suggested: List<SuggestedTitle>,

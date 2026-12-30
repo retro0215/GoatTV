@@ -48,6 +48,10 @@ class AskAiViewModel(
     /** One-click troubleshooting: runs a step of the closed list. Null: this build offers none. */
     private val fixes: DeviceFixActions? = null,
     private val fixLog: FixLog = FixLog(),
+    /** Brand announcements kept on this TV; null: this build has none. */
+    private val announcements: AskAiAnnouncementStore? = null,
+    private val wallClock: () -> Long = System::currentTimeMillis,
+    private val hourOfDay: () -> Int = { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AskAiUiState())
@@ -72,8 +76,59 @@ class AskAiViewModel(
     fun takeSpeakable(seq: Long): Boolean {
         if (seq <= spokenSeq) return false
         spokenSeq = seq // a reply that arrived with voice off is never spoken later
-        return _state.value.voice.active
+        // "Read my latest announcement" asks to hear it, also with spoken replies off; the brand's voice switch still counts.
+        val asked = (_state.value.status as? AskAiStatus.Answered)?.answer is AskAiAnswer.Announcement
+        return _state.value.voice.active || (asked && _state.value.voice.allowed)
     }
+
+    // ------------------------------------------------------------ brand announcements
+
+    val announcementItems: kotlinx.coroutines.flow.StateFlow<List<AskAiAnnouncement>>? get() = announcements?.items
+    private val announcementTries = HashMap<String, Int>()
+
+    /** Answered on the device: works offline, asks no assistant and costs nothing. */
+    private fun runReadAnnouncement() = run(needsService = false, timeoutMs = questionTimeoutMs) { scope ->
+        val store = announcements
+        val profile = catalog.profile()
+        when {
+            scope == null || scope.isKids -> AskAiAnswer.Action(AskAiAction(AskAiActionKind.READ_ANNOUNCEMENT), AskAiActionOutcome.NOT_ALLOWED)
+            store == null || profile == null -> AskAiAnswer.Announcement(null)
+            else -> AskAiAnswer.Announcement(AskAiAnnouncementRules.latest(store.items.value, wallClock())?.also { store.markHeard(profile, it.id) })
+        }
+    }
+
+    /**
+     * The announcement to read now without being asked, or null. Everything is read again each time: the profile (never
+     * Kids), its own switch and quiet hours, what it already heard, and the brand's voice switch.
+     */
+    suspend fun nextAnnouncement(): AskAiAnnouncement? = try {
+        val store = announcements
+        val profile = if (store == null || store.items.value.isEmpty()) null else catalog.profile()
+        val prefs = profile?.let { catalog.preferences() }
+        val a = if (store == null || profile == null || prefs == null || catalog.scope()?.isKids != false) null
+        else AskAiAnnouncementRules.automatic(store.items.value, store.heard(profile), prefs, wallClock(), hourOfDay())
+        a?.takeIf { (announcementTries[it.id] ?: 0) < MAX_ANNOUNCEMENT_TRIES && AskAiSpeech.CAPABILITY in capabilities() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    /** It is being heard: never read by itself again for this profile. */
+    suspend fun announcementHeard(a: AskAiAnnouncement) {
+        catalog.profile()?.let { announcements?.markHeard(it, a.id) }
+        SafeLog.i(TAG, "announcement read")
+    }
+
+    /** The voice did not start: tried again later, a few times. */
+    fun announcementFailed(a: AskAiAnnouncement) {
+        announcementTries[a.id] = (announcementTries[a.id] ?: 0) + 1
+        SafeLog.w(TAG, "announcement voice did not start")
+    }
+
+    fun setAnnouncements(on: Boolean) = changePrefs { it.copy(announcements = on) }
+
+    fun setQuietHours(q: AskAiQuietHours) = changePrefs { it.copy(quietHours = q) }
 
     /** Turning spoken replies on picks Standard Voice (free); Premium AI Voice is always the customer's own choice. */
     fun setVoiceEnabled(on: Boolean) = setVoiceMode(if (on) AskAiVoiceMode.STANDARD else AskAiVoiceMode.TEXT)
@@ -160,8 +215,11 @@ class AskAiViewModel(
         val context = AskAiContext.of(_state.value.conversation)
         _state.value = _state.value.copy(conversation = turns, lastQuestion = q, lastSeed = null)
         val where = place
-        if (AskAiCommandRouter.parse(q)?.kind == AskAiActionKind.CHECK_DEVICE) runDeviceCheck()
-        else run { scope -> session.ask(q, scope, isOnline(), context, where) }
+        when (AskAiCommandRouter.parse(q)?.kind) {
+            AskAiActionKind.CHECK_DEVICE -> runDeviceCheck()
+            AskAiActionKind.READ_ANNOUNCEMENT -> runReadAnnouncement()
+            else -> run { scope -> session.ask(q, scope, isOnline(), context, where) }
+        }
     }
 
     /**
@@ -303,7 +361,11 @@ class AskAiViewModel(
         session.repeatLastFailed()
         _state.value.lastSeed?.let { seed -> run { scope -> session.moreLikeThis(seed, scope) }; return }
         val q = _state.value.lastQuestion ?: return checkDevice()
-        if (AskAiCommandRouter.parse(q)?.kind == AskAiActionKind.CHECK_DEVICE) { runDeviceCheck(); return }
+        when (AskAiCommandRouter.parse(q)?.kind) {
+            AskAiActionKind.CHECK_DEVICE -> return runDeviceCheck()
+            AskAiActionKind.READ_ANNOUNCEMENT -> return runReadAnnouncement()
+            else -> Unit
+        }
         val context = AskAiContext.of(_state.value.conversation.dropLast(1))
         val where = place
         run { scope -> session.ask(q, scope, isOnline(), context, where) }
@@ -433,6 +495,7 @@ class AskAiViewModel(
     private companion object {
         const val TAG = "AskAi"
         const val MAX_TURNS = 12
+        const val MAX_ANNOUNCEMENT_TRIES = 3
         const val FIX_POLL_MS = 2_000L
         const val FIX_PLAYER_MIN_MS = 4_000L
         const val FIX_PLAYER_LIMIT_MS = 25_000L

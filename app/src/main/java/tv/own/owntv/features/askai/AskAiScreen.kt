@@ -164,7 +164,7 @@ fun AskAiScreen(
     val spoken = spokenReply(state.status)
     LaunchedEffect(state.answerSeq) {
         if (state.answerSeq > 0 && spoken != null && vm.takeSpeakable(state.answerSeq)) {
-            speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.effective, vm.premiumVoiceSource)
+            speakReply(vm, speaker, state, spoken, appLocale)
         }
     }
     BackHandler { if (speaker.speaking.value) speaker.stop() else { vm.cancel(); actions.onBack() } }
@@ -315,6 +315,8 @@ fun AskAiScreen(
             onRegion = vm::setChannelRegion,
             onPersonalized = vm::setPersonalized,
             onReset = vm::resetLearned,
+            onAnnouncements = vm::setAnnouncements,
+            onQuietHours = vm::setQuietHours,
             returnFocus = prefsButtonFocus,
             onDismiss = { prefsPanel = false },
         )
@@ -862,6 +864,7 @@ private fun ResultsPanel(
                     a, onAgain = onCheckDevice, onSpeedTest = { actions.onAction(AskAiAction(AskAiActionKind.RUN_DIAGNOSTICS)) }, focus = primaryActionFocus,
                     onFix = onFix, onConfirm = onConfirmFix, onContactSupport = onContactSupport,
                 )
+                is AskAiAnswer.Announcement -> Message(answerSummary(a), null, primaryActionFocus)
                 is AskAiAnswer.Action -> ActionPanel(a, actions, onConfirmAction, onActionRan, primaryActionFocus)
                 is AskAiAnswer.NothingFound, is AskAiAnswer.Unsupported -> Message(
                     answerSummary(a),
@@ -1274,6 +1277,13 @@ private fun subscriptionNote(status: SubscriptionStatus, now: Long): String? = w
 
 // ---------------------------------------------------------------- text for answers
 
+/** Reads a reply aloud. An announcement is read word for word with the TV's own installed voice, never a paid one. */
+internal fun speakReply(vm: AskAiViewModel, speaker: AskAiSpeaker, state: AskAiUiState, spoken: String, appLocale: java.util.Locale) {
+    val item = ((state.status as? AskAiStatus.Answered)?.answer as? AskAiAnswer.Announcement)?.item
+    if (item != null) speaker.speak(item.text, announcementLocale(item, appLocale), announcementVoice(state.voice.settings))
+    else speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.effective.let { if (it.enabled) it else it.copy(mode = AskAiVoiceMode.STANDARD) }, vm.premiumVoiceSource)
+}
+
 /** What is said aloud for the latest reply: the sentence on screen, the first titles, a support article's steps. */
 @Composable
 internal fun spokenReply(status: AskAiStatus): String? = when (status) {
@@ -1321,6 +1331,7 @@ internal fun answerSummary(answer: AskAiAnswer?): String = when (answer) {
     )
     is AskAiAnswer.Action -> actionSentence(answer)
     is AskAiAnswer.DeviceCheckResult -> checkSummary(answer)
+    is AskAiAnswer.Announcement -> answer.item?.text ?: stringResource(R.string.ask_ai_announce_none)
     is AskAiAnswer.NothingFound -> stringResource(if (answer.forRecent != null) R.string.ask_ai_nothing_recent else R.string.ask_ai_nothing_found)
     is AskAiAnswer.Unsupported -> stringResource(
         when (answer.reason) {

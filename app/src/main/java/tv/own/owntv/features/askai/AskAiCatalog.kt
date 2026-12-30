@@ -123,6 +123,8 @@ interface AskAiCatalog {
 
     /** The active profile's Ask AI settings, or null without a profile. */
     suspend fun preferences(): AskAiProfileSettings? = null
+    /** The active profile, for what is remembered per profile on this device. */
+    suspend fun profile(): AskAiProfileRef? = null
     suspend fun updatePreferences(change: (AskAiProfileSettings) -> AskAiProfileSettings) = Unit
 
     /** Forget the active profile's shown picks, likes and dislikes (viewing history is the app's, and stays). */
@@ -636,6 +638,8 @@ class RoomAskAiCatalog(
     }
 
     override suspend fun preferences(): AskAiProfileSettings? = ctx()?.settings
+
+    override suspend fun profile(): AskAiProfileRef? = ctx()?.profile
 
     override suspend fun updatePreferences(change: (AskAiProfileSettings) -> AskAiProfileSettings) {
         val c = ctx() ?: return

@@ -53,6 +53,8 @@ data class AskAiVoiceSettings(
     val premiumVoice: AskAiPremiumVoice = AskAiPremiumVoice.FEMALE,
     /** Holding OK during playback opens Ask AI listening (off unless the customer turns it on). */
     val holdOkShortcut: Boolean = false,
+    /** Speak only with a voice installed on this TV, else not at all. Set for one text, never stored. */
+    val localOnly: Boolean = false,
 ) {
     /** Spoken replies are on (Standard or Premium). */
     val enabled: Boolean get() = mode != AskAiVoiceMode.TEXT

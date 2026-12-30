@@ -121,6 +121,15 @@ class AndroidAskAiSpeaker(context: Context) : AskAiSpeaker {
         settings.voices[locale.language]?.let { name ->
             engine.voices?.firstOrNull { it.name == name && !it.isNetworkConnectionRequired }?.let { engine.voice = it }
         }
+        if (settings.localOnly && engine.voice?.isNetworkConnectionRequired != false) {
+            val local = engine.voices.orEmpty()
+                .filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+                .maxByOrNull { it.quality }
+            if (local == null || engine.setVoice(local) != TextToSpeech.SUCCESS) {
+                SafeLog.i(TAG, "ask ai voice no_local_voice lang=${locale.language}")
+                return false
+            }
+        }
         engine.setSpeechRate(settings.rate.factor)
         requestFocus()
         val id = "askai-${++utterance}"

@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 data class AskAiProfileSettings(
     val region: String? = AskAiChannelRegion.US,
     val personalized: Boolean = true,
+    /** Important brand announcements are read aloud by themselves. Off until this profile turns it on. */
+    val announcements: Boolean = false,
+    val quietHours: AskAiQuietHours = AskAiQuietHours.LATE,
 )
 
 /** A title Ask AI showed as a pick, so it is not offered again and again ([signature] as in [AskAiTitles.signature]). */
@@ -94,13 +97,16 @@ class PrefsAskAiProfileStore(context: Context) : AskAiProfileStore {
         return AskAiProfileSettings(
             region = when (region) { null -> AskAiChannelRegion.US; ANY -> null; else -> region },
             personalized = prefs.getBoolean("$k.$PERSONAL", true),
+            announcements = prefs.getBoolean("$k.$ANNOUNCE", false),
+            quietHours = AskAiQuietHours.of(prefs.getString("$k.$QUIET", null)),
         )
     }
 
     @Synchronized override fun updateSettings(profile: AskAiProfileRef, change: (AskAiProfileSettings) -> AskAiProfileSettings) {
         val next = change(settings(profile))
         val k = profile.key
-        prefs.edit().putString("$k.$REGION", next.region ?: ANY).putBoolean("$k.$PERSONAL", next.personalized).apply()
+        prefs.edit().putString("$k.$REGION", next.region ?: ANY).putBoolean("$k.$PERSONAL", next.personalized)
+            .putBoolean("$k.$ANNOUNCE", next.announcements).putString("$k.$QUIET", next.quietHours.wire).apply()
         _version.value++
     }
 
@@ -144,6 +150,8 @@ class PrefsAskAiProfileStore(context: Context) : AskAiProfileStore {
         const val REGION = "region"
         const val ANY = "any"
         const val PERSONAL = "personalized"
+        const val ANNOUNCE = "announcements"
+        const val QUIET = "quiet_hours"
         const val SHOWN = "shown"
         const val SEEN = "seen"
         const val LIKED = "liked"

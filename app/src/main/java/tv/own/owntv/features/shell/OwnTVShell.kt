@@ -734,6 +734,15 @@ fun OwnTVShell(
     LaunchedEffect(Unit) {
         shellLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { askAiAccess.watch() }
     }
+    // Important brand announcements, read aloud for profiles that turned it on (Ask AI → Preferences).
+    val announcer = if (askAiOn) koinInject<tv.own.owntv.features.askai.AskAiSpeaker>() else null
+    var announcing by remember { mutableStateOf(false) }
+    if (askAiVm != null && announcer != null) {
+        tv.own.owntv.features.askai.AskAiAnnouncer(
+            vm = askAiVm, speaker = announcer, busy = askAiOverlay != null || selectedSection == MainSection.ASK_AI || isMultiscreen,
+            duck = { on -> announcing = on; playbackSession.setAssistantDuck(on) },
+        )
+    }
     // Ask AI was switched off for this customer: its screen and its panel over the player close.
     LaunchedEffect(askAiOn) {
         if (!askAiOn) {
@@ -843,6 +852,7 @@ fun OwnTVShell(
             // Google TV, Shield and Fire TV microphone buttons go to the TV's own assistant instead). In the player
             // the key opens Ask AI over the video (PlayerHud); Multiscreen keeps its own keys until Ask AI arrives there.
             .onPreviewKeyEvent { e ->
+                if (announcing && e.type == KeyEventType.KeyDown) announcer?.stop() // any key ends an announcement and still does its own job
                 val askKey = e.key == Key.Search || e.key == Key.VoiceAssist
                 if (!askKey || askAiVm == null || playerMode == PlayerMode.FULLSCREEN || isMultiscreen) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyDown) {

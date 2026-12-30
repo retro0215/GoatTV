@@ -1163,6 +1163,7 @@
 1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice focus release failed
 1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice interrupted
 1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice no_language lang=${locale.language}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice no_local_voice lang=${locale.language}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice speak lang=${locale.language} chars=${text.length} rate=${settings.rate.wire}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice warm
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask_ai_voice
@@ -1176,6 +1177,29 @@
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	premium_voice
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	rate
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	voices
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	,
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	20-9
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	22-8
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	AskAi
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	[A-Za-z0-9_-]{1,64}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	[]
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	announcement
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	announcement kept important=${a.important}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	announcement not kept
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	ask_ai_announcements
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	body
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	brand
+4	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	expires
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	heard.
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	id
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	important
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	items
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	lang
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	off
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	received
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	scope
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	title
 9	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	($NUM) ($SEC|$MIN|$HOUR)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	($it)
@@ -1183,6 +1207,7 @@
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(go back|rewind|skip back|jump back|back|regresa|retrocede|regresar|retroceder|atras|recule|reculer|reviens en arriere)( by| de| unos| por)? $AMOUNT
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(go to |switch to |change to |tune to |put on |turn to |watch |pon |ponme |cambia a |cambiar a |ve al |mets |passe sur |va sur )?(the |el |la )?(channel|canal|chaine) (.+)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(open|go to|take me to|show me|show|switch to|abre|abrir|ve a|ir a|llevame a|muestrame|ouvre|va a|aller a|affiche|montre moi)( the| la| el| los| las| le| les| l)?( section( de| des)?| seccion( de)?)?( )?($SECTION_WORDS)( section| tab| page| seccion)?
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(read|play|tell me|show|show me|what s|what is|is there)( me)?( the| my| any| a)?( latest| last| newest| new| recent)? (announcement|notification|news from support|message from support)s?|(lee|leeme|dime|muestra|muestrame|cual es|hay)( el| la| mi| algun| alguna)?( ultimo| ultima| nuevo| nueva)? (anuncio|aviso|notificacion)s?( mas reciente| nuevo| nueva)?|(lis|lis moi|montre|montre moi|quelle est|quel est|y a t il)( l| la| le| ma| une| un)?( derniere| dernier| nouvelle)? ?(annonce|notification|avis)s?
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(run |start |do )?(a |the |full |my )*(device check|diagnostics?|diagnostic check)|(check|diagnose|test) (my |this |the )(device|tv|tv box|box|app|player|streaming device)|what s wrong with (my |this |the )(device|tv|tv box|box|app)|(haz |ejecuta |inicia )?(un |el )?diagnostico|(revisa|revisar|comprueba|diagnostica) (mi |este |esta |el |la )(dispositivo|televisor|tv|tele|aplicacion|app)|(lance |fais |lancer |faire )?(un |le )?diagnostic|(verifie|verifier|teste|diagnostique) (mon |cet |cette |ma |l )(appareil|televiseur|tv|tele|application|appli)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(set )?(a )?sleep timer (for )?(.+)|(pon )?(un )?temporizador (de )?(.+)|(mets )?(un )?minuteur (de )?(.+)
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(skip|skip ahead|skip forward|fast forward|forward|jump ahead|go forward|adelanta|avanza|adelantar|avanzar|salta|avance|avancer|saute)( by| de| unos| por)? $AMOUNT
@@ -1304,6 +1329,7 @@
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quieter|softer|volume down|turn (it )?down|turn down the volume|baja el volumen|menos volumen|bajale|baisse le son|moins fort|baisse le volume
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quince
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quinze
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	read_announcement
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	restart
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	restart|start over|start (it )?(again|over|from the beginning)|desde el principio|empieza de nuevo|reinicia|recommence|depuis le debut
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	run (a )?(speed test|connection test)|test my (internet|connection)|speed test|prueba de velocidad|haz una prueba de velocidad|prueba mi conexion|test de vitesse|fais un test de vitesse|teste ma connexion
@@ -1501,16 +1527,19 @@
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice premium play failed
 1	file-path	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	askai-voice.wav
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$id-$createdAt
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$ANNOUNCE
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$DISLIKED
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$DISLIKED_GENRES
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$LIKED
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$LIKED_GENRES
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$PERSONAL
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$QUIET
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$REGION
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$SEEN
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$SHOWN
 1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	${clean(it.signature)}@${it.atMs}
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	,
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	announcements
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	any
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	ask_ai_profiles
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	disliked
@@ -1518,6 +1547,7 @@
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	liked
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	liked_genres
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	personalized
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	quiet_hours
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	region
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	seen
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	shown
@@ -1670,6 +1700,8 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	zxx
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	,
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	AskAi
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	announcement read
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	announcement voice did not start
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	answer
 1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	any
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai action=${updated.action.kind.wire} outcome=$outcome

@@ -159,7 +159,7 @@ fun AskAiPlayerOverlay(
     val spoken = spokenReply(state.status)
     LaunchedEffect(state.answerSeq) {
         if (state.answerSeq > 0 && spoken != null && vm.takeSpeakable(state.answerSeq)) {
-            speaker.speak(spoken, AskAiSpeech.localeFor(spoken, appLocale), state.voice.effective, vm.premiumVoiceSource)
+            speakReply(vm, speaker, state, spoken, appLocale)
         }
     }
 

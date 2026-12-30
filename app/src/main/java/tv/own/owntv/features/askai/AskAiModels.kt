@@ -197,6 +197,9 @@ sealed interface AskAiAnswer {
         val report: tv.own.owntv.core.diagnostics.FixReport? = null,
     ) : AskAiAnswer
 
+    /** The latest brand announcement, word for word (null: there is none). Never part of what the assistant is sent. */
+    data class Announcement(val item: AskAiAnnouncement?) : AskAiAnswer
+
     /** The verified cards of this answer (none for device-composed text answers). */
     val cards: List<AskAiCard> get() = emptyList()
 }

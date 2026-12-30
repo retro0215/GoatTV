@@ -407,6 +407,12 @@
     <string name="ask_ai_fix_result_running">Todavía se está actualizando. Continúa solo; revisa otra vez más tarde.</string>
     <string name="ask_ai_fix_result_unknown">Ya está hecho, pero no pude medir si ayudó. Revisa otra vez en un momento.</string>
     <string name="ask_ai_fix_result_not_done">No pude hacerlo aquí. No se cambió nada.</string>
+    <string name="ask_ai_announce_title">Anuncios</string>
+    <string name="ask_ai_announce_body">Leer en voz alta los anuncios importantes de tu servicio de TV, una sola vez. Siempre puedes pedir «Lee el último anuncio».</string>
+    <string name="ask_ai_announce_quiet">Horas de silencio</string>
+    <string name="ask_ai_announce_quiet_range">De <xliff:g id="value1">%1$s</xliff:g> a <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_announce_quiet_none">Ninguna</string>
+    <string name="ask_ai_announce_none">No hay ningún anuncio vigente.</string>
     <string name="ask_ai_action_working">Voy…</string>
     <string name="ask_ai_action_done">Hecho.</string>
     <string name="ask_ai_action_cancelled">De acuerdo, no lo haré.</string>
