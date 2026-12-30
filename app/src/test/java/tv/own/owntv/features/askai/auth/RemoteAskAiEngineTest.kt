@@ -100,7 +100,12 @@ class RemoteAskAiEngineTest {
         assertEquals("1. Check your username.", r.steps)
         assertEquals(null, r.contact)
         assertTrue(r.neutralContact)
-        assertEquals("a".repeat(64), bodies.getValue(RemoteAskAiEngine.PATH_SUPPORT).single().getJSONObject("subscription").getString("subscriberRef"))
+        assertEquals("a".repeat(64), bodies.getValue(RemoteAskAiEngine.PATH_SUPPORT).first().getJSONObject("subscription").getString("subscriberRef"))
+        assertTrue("an older service does not say: technical", r.technicalContact)
+        for ((topic, technical) in listOf("technical" to true, "subscription" to false)) {
+            supportReply = { ok(JSONObject().put("answer", "1. Restart.").put("escalate", false).put("contact", JSONObject.NULL).put("contactText", "x").put("contactTopic", topic)) }
+            assertEquals(topic, technical, engine.support("x", SupportArea.OTHER, AskAiDeviceFacts("", 0)).technicalContact)
+        }
         supportReply = { ok(JSONObject().put("answer", "Fixed.").put("escalate", false).put("contact", JSONObject.NULL).put("contactText", JSONObject.NULL)) }
         assertFalse("no contact needed is not the neutral message", engine.support("x", SupportArea.FREEZING, AskAiDeviceFacts("", 0)).neutralContact)
     }

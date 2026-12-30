@@ -529,6 +529,8 @@
     <string name="ask_ai_contact_summary">For help with your subscription, contact %1$s.</string>
     <string name="ask_ai_contact_renewal">How to renew: %1$s</string>
     <string name="ask_ai_contact_neutral">For help with your subscription or renewal, please contact the provider you purchased your subscription from.</string>
+    <!-- Translators: Shown after troubleshooting steps when no specific support contact is known. About technical help, not renewal. -->
+    <string name="ask_ai_contact_neutral_technical">If you still need technical help, please contact the provider you purchased your subscription from.</string>
     <string name="ask_ai_contact_no_charge">Ask AI can’t renew your subscription or take payments.</string>
     <string name="ask_ai_contact_upgrade_note">Upgrades and extra connections are arranged by your provider. Ask AI can’t change your plan or take payments.</string>
     <!-- Translators: Shown under "Looking through your library…" when an answer takes longer than usual. -->

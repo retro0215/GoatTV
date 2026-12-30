@@ -9,21 +9,27 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +67,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
@@ -540,11 +549,52 @@ private fun ThinkingBubble() {
 
 private const val SLOW_ANSWER_MS = 6_000L
 
+/**
+ * A text answer that may be taller than the panel. When it fits it is centered and not focusable, as before. When it does
+ * not, it takes focus and up/down scroll it; at either end the key moves focus on, so the remote is never trapped.
+ */
+@Composable
+private fun ScrollingAnswer(key: Any, content: @Composable ColumnScope.() -> Unit) {
+    val colors = OwnTVTheme.colors
+    val scroll = remember(key) { ScrollState(0) }
+    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    val overflows = scroll.maxValue in 1 until Int.MAX_VALUE
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .then(if (focused && overflows) Modifier.border(2.dp, colors.primary, PanelCorner) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent {
+                val by = when (it.key) {
+                    Key.DirectionDown -> answerScrollStep(scroll.value, scroll.maxValue, scroll.viewportSize, down = true)
+                    Key.DirectionUp -> answerScrollStep(scroll.value, scroll.maxValue, scroll.viewportSize, down = false)
+                    else -> 0
+                }
+                if (by != 0 && it.type == KeyEventType.KeyDown) scope.launch { scroll.animateScrollBy(by.toFloat()) }
+                by != 0
+            }
+            .focusable(overflows),
+    ) {
+        val height = maxHeight
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = height).padding(if (overflows) 10.dp else 0.dp),
+            verticalArrangement = Arrangement.Center, content = content,
+        )
+    }
+}
+
+/** Pixels one key press scrolls a tall answer; 0 at the end of the text (or when all of it fits): the key moves focus on. */
+internal fun answerScrollStep(value: Int, max: Int, viewport: Int, down: Boolean): Int {
+    if (max !in 1 until Int.MAX_VALUE || viewport <= 0) return 0
+    val step = (viewport * 2 / 3).coerceAtLeast(1)
+    return if (down) step.coerceAtMost(max - value) else -step.coerceAtMost(value)
+}
+
 /** Steps from the help articles, or the no-fix message, then the brand's support contact when there is one. */
 @Composable
 private fun SupportPanel(a: AskAiAnswer.Support) {
     val colors = OwnTVTheme.colors
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+    ScrollingAnswer(a) {
         Sparkle(colors.primary, Modifier.size(32.dp))
         Spacer(Modifier.height(14.dp))
         if (a.steps != null) {
@@ -569,7 +619,10 @@ private fun SupportPanel(a: AskAiAnswer.Support) {
         // Help with this question needed the seller's contact, but who sold this subscription could not be verified.
         if (a.contact == null && a.neutralContact && a.steps != null) {
             Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.ask_ai_contact_neutral), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            Text(
+                stringResource(if (a.technicalContact) R.string.ask_ai_contact_neutral_technical else R.string.ask_ai_contact_neutral),
+                style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant,
+            )
         }
     }
 }

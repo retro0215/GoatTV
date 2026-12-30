@@ -11,7 +11,8 @@ import kotlinx.coroutines.delay
  * - [rank] keeps the device's candidate order and returns at most [AskAiEngine.MAX_PICKS] refs it was given.
  *
  * Test hooks (GoatTV Test only, where this engine is used): a question starting with "simulate " followed by
- * offline / busy / limit / timeout / error / unavailable fails the way the service would.
+ * offline / busy / limit / timeout / error / unavailable fails the way the service would. "simulate long help" answers
+ * with ten full-length steps (taller than the panel), "simulate short help" with two.
  */
 class SimulatedAskAiEngine(
     private val interpretDelayMs: Long = 700,
@@ -26,6 +27,16 @@ class SimulatedAskAiEngine(
         val q = normalize(question)
         simulatedFailure(q)?.let { throw it }
         return interpretText(q, kidsProfile)
+    }
+
+    override suspend fun support(question: String, area: SupportArea, facts: AskAiDeviceFacts): AskAiSupportReply {
+        delay(rankDelayMs)
+        val q = normalize(question)
+        return when {
+            "long help" in q -> AskAiSupportReply(LONG_HELP.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n"), null, neutralContact = true)
+            "short help" in q -> AskAiSupportReply("1. ${LONG_HELP[0]}\n2. ${LONG_HELP[9]}", null, neutralContact = true)
+            else -> super.support(question, area, facts)
+        }
     }
 
     override suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking {
@@ -45,6 +56,19 @@ class SimulatedAskAiEngine(
     }
 
     companion object {
+        private val LONG_HELP = listOf(
+            "Try another live channel, movie or series to determine whether the issue affects one stream or everything.",
+            "Open the GoatTV app and go to Settings → Diagnostic Center → Clear image cache.",
+            "If buffering continues, restart your internet router by unplugging it for 30 seconds before reconnecting it.",
+            "Use an Ethernet connection if available, or move your streaming device closer to your Wi-Fi router.",
+            "Try switching between MPV and ExoPlayer in the playback settings, then test the same channel again.",
+            "Press Home to return to the device's home screen.",
+            "Fire TV: open Settings → Applications → Manage Installed Applications → GoatTV → Force stop.",
+            "Android TV or Google TV (including onn): open Settings → Apps → GoatTV → Force stop. If GoatTV is not listed, choose See all apps first.",
+            "Do not select Clear data, Clear storage or Uninstall on that screen.",
+            "Restart the device, then reopen the GoatTV app.",
+        )
+
         fun normalize(text: String): String =
             text.lowercase().replace('’', '\'').replace(Regex("[^\\p{L}\\p{N}' ]+"), " ").replace(Regex("\\s+"), " ").trim()
 

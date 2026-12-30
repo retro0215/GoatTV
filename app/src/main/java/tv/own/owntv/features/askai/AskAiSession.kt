@@ -124,7 +124,7 @@ class AskAiSession(
             if (e.problem != AskAiProblem.SERVICE_UNAVAILABLE) throw e
             return AskAiAnswer.Support(area, available = false)
         }
-        return AskAiAnswer.Support(area, reply.steps?.take(SUPPORT_CHARS)?.ifBlank { null }, reply.contact, neutralContact = reply.neutralContact)
+        return AskAiAnswer.Support(area, reply.steps?.let(::wholeSteps), reply.contact, neutralContact = reply.neutralContact, technicalContact = reply.technicalContact)
     }
 
     /**
@@ -264,7 +264,12 @@ class AskAiSession(
         const val RECENT_CARDS = 12
         const val REASON_CHARS = 120
         const val MESSAGE_CHARS = 160
-        const val SUPPORT_CHARS = 900
+        /** Far above what the service sends (about 1,800): only a guard, and it never cuts inside a step. */
+        const val SUPPORT_CHARS = 6_000
+
+        /** The service's steps as sent. The panel scrolls, so a sequence and its safety warning are never cut short. */
+        fun wholeSteps(steps: String): String? =
+            (if (steps.length <= SUPPORT_CHARS) steps else steps.take(SUPPORT_CHARS).substringBeforeLast('\n')).ifBlank { null }
     }
 }
 

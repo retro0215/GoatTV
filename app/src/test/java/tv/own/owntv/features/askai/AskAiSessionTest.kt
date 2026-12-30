@@ -140,6 +140,29 @@ class AskAiSessionTest {
     }
 
     @Test
+    fun longSupportStepsAreNeverCutShort() = runTest {
+        // Found in the 30 Dec review: everything after 900 characters was dropped, a safety warning included.
+        val steps = (1..10).joinToString("\n") { "$it. " + "Open the settings of the device and look for the app. ".repeat(3) } + "\n11. Do not select Clear data."
+        assertTrue(steps.length > 1_600)
+        suspend fun shown(s: String) = (session(FakeEngine(intent = AskAiIntent.Support(SupportArea.OTHER), supportReply = AskAiSupportReply(s, null)), FakeCatalog())
+            .ask("it is broken", scope, true) as AskAiAnswer.Support).steps
+        assertEquals(steps, shown(steps))
+        val absurd = (1..200).joinToString("\n") { "$it. " + "x".repeat(60) }
+        assertTrue("only whole steps, even past the guard", absurd.startsWith(shown(absurd)!! + "\n"))
+    }
+
+    @Test
+    fun aTallAnswerScrollsToBothEndsAndThenLetsTheRemoteMoveOn() {
+        assertEquals("all of it fits", 0, answerScrollStep(0, 0, 600, down = true))
+        assertEquals("not measured yet", 0, answerScrollStep(0, Int.MAX_VALUE, 600, down = true))
+        assertEquals(400, answerScrollStep(0, 500, 600, down = true))
+        assertEquals("the last lines are reached", 100, answerScrollStep(400, 500, 600, down = true))
+        assertEquals(0, answerScrollStep(500, 500, 600, down = true))
+        assertEquals(-400, answerScrollStep(500, 500, 600, down = false))
+        assertEquals(0, answerScrollStep(0, 500, 600, down = false))
+    }
+
+    @Test
     fun supportSwitchedOffShowsTheGeneralHelpButOtherFailuresStillShow() = runTest {
         val engine = FakeEngine(
             intent = AskAiIntent.Support(SupportArea.AUDIO),

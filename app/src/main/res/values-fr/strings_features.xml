@@ -293,6 +293,7 @@
     <string name="ask_ai_contact_summary">Pour obtenir de l’aide sur votre abonnement, contactez %1$s.</string>
     <string name="ask_ai_contact_renewal">Comment renouveler : %1$s</string>
     <string name="ask_ai_contact_neutral">Pour obtenir de l’aide sur votre abonnement ou son renouvellement, contactez le fournisseur auprès duquel vous avez acheté votre abonnement.</string>
+    <string name="ask_ai_contact_neutral_technical">Si vous avez encore besoin d’aide technique, contactez le fournisseur auprès duquel vous avez acheté votre abonnement.</string>
     <string name="ask_ai_contact_no_charge">Ask AI ne peut ni renouveler votre abonnement ni recevoir de paiement.</string>
     <string name="ask_ai_contact_upgrade_note">Les améliorations et les connexions supplémentaires sont gérées par votre fournisseur. Ask AI ne peut ni modifier votre forfait ni recevoir de paiement.</string>
     <string name="ask_ai_thinking_long">Je cherche encore…</string>

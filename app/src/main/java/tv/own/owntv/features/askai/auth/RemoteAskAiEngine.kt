@@ -191,6 +191,8 @@ class RemoteAskAiEngine(
                 steps = if (o.optBoolean("escalate", true) || o.isNull("answer")) null else o.optString("answer").takeIf { it.isNotBlank() },
                 contact = c,
                 neutralContact = c == null && !o.isNull("contactText") && o.optString("contactText").isNotBlank(),
+                // An older service does not say: help questions are technical unless told otherwise.
+                technicalContact = o.optString("contactTopic") != "subscription",
             )
         }
     }

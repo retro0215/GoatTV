@@ -293,6 +293,7 @@
     <string name="ask_ai_contact_summary">Para ayuda con tu suscripción, contacta con %1$s.</string>
     <string name="ask_ai_contact_renewal">Cómo renovar: %1$s</string>
     <string name="ask_ai_contact_neutral">Para ayuda con tu suscripción o su renovación, contacta con el proveedor al que compraste la suscripción.</string>
+    <string name="ask_ai_contact_neutral_technical">Si aún necesitas ayuda técnica, contacta con el proveedor al que compraste la suscripción.</string>
     <string name="ask_ai_contact_no_charge">Ask AI no puede renovar tu suscripción ni recibir pagos.</string>
     <string name="ask_ai_contact_upgrade_note">Las mejoras y las conexiones adicionales las gestiona tu proveedor. Ask AI no puede cambiar tu plan ni recibir pagos.</string>
     <string name="ask_ai_thinking_long">Sigo trabajando en ello…</string>

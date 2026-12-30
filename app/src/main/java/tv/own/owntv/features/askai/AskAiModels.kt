@@ -174,6 +174,8 @@ sealed interface AskAiAnswer {
         /** False: this provider has no help answers in Ask AI (switched off, or a build without the service). */
         val available: Boolean = true,
         val neutralContact: Boolean = false,
+        /** The neutral message is about technical help (false: about the subscription or its renewal). */
+        val technicalContact: Boolean = true,
     ) : AskAiAnswer
     data class NothingFound(val forRecent: RecentWindow? = null) : AskAiAnswer
     data class Unsupported(val reason: UnsupportedReason) : AskAiAnswer
@@ -216,7 +218,7 @@ data class SupportContact(
  * The support service's reply: [steps] null means no help article fits (escalate). [neutralContact]: the answer needed
  * a contact but ownership could not be verified (show the neutral message, never a guess).
  */
-data class AskAiSupportReply(val steps: String?, val contact: SupportContact?, val neutralContact: Boolean = false)
+data class AskAiSupportReply(val steps: String?, val contact: SupportContact?, val neutralContact: Boolean = false, val technicalContact: Boolean = true)
 
 /** RI stage 5: the authorized contact for an ownership question answered on the device; null = neutral message. */
 data class AskAiContactReply(val contact: SupportContact?)
