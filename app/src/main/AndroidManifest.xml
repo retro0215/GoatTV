@@ -42,6 +42,12 @@
 
     <!-- TV-first app, but allow non-TV installs too: touchscreen optional, and leanback is NOT required
          (required=true blocked plain phones / non-TV armv7a boxes that don't report the leanback feature). -->
+    <!-- Ask AI: the in-app speech recognizer. Android asks the customer the first time they press Speak, which only
+         exists once Ask AI is switched on for them; never at start. No microphone is required to install or use the app. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
@@ -55,6 +61,14 @@
          per intent shape it tries: each MIME it offers, then the bare URI. Read-only visibility;
          nothing is installed or started by declaring these. -->
     <queries>
+        <!-- Ask AI (Android 11+): the TV's speech recognition service, to bind to it. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- Ask AI (Android 11+): the TV's text-to-speech service, for spoken replies and announcements. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="video/*" />

@@ -1,8 +1,8 @@
 package tv.own.owntv.features.sports.live
 
-import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * ESPN game summary (`…/<sport>/<league>/summary?event=<id>`) → the Game Center DTO the app already renders
@@ -415,7 +415,7 @@ internal object EspnSummary {
                     Pair(name, if (values.size == labels.size) values else emptyList<String?>())
                 }
                 // Shape only (group name and sizes), never names or values: why a group shows no lines.
-                if (unaligned > 0) Log.d(TAG, "box $groupKey labels=${labels.size} unaligned=$unaligned/${rows.size}")
+                if (unaligned > 0) SafeLog.d(TAG, "box $groupKey labels=${labels.size} unaligned=$unaligned/${rows.size}")
                 if (rows.isEmpty()) continue
                 val t = g.optJSONArray("totals")
                 val totals = (0 until (t?.length() ?: 0)).map { t!!.strAt(it, 12) }.takeIf { it.size == labels.size }

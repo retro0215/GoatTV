@@ -30,7 +30,7 @@ paging = "3.5.0"
 # Bumped to 1.11.0: AudioTrack init + HLS live timestamp/refresh fixes, TTML timing, MPEG-TS DTS-HD.
 # Two defaults changed here: playback now uses dynamic scheduling instead of a fixed interval, and
 # the default PCM buffer is a fixed 500ms — both are felt by the forced-stereo DefaultAudioSink path.
-media3 = "1.11.0"
+media3 = "1.11.1"
 # libmpv (FFmpeg-based) — full codec/track support for IPTV, caching, speed, etc.
 libmpv = "1.1.0"
 

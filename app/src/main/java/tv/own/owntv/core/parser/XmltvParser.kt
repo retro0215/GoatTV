@@ -1,7 +1,6 @@
 package tv.own.owntv.core.parser
 
 import android.os.SystemClock
-import android.util.Log
 import android.util.Xml
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -10,6 +9,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.PushbackInputStream
 import java.util.zip.GZIPInputStream
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Streaming XMLTV guide parser. XMLTV files are large (and often gzipped), so this pulls events with
@@ -53,7 +53,7 @@ object XmltvParser {
         // "END_TAG expected …" and aborting the whole sync over a single bad tag.
         runCatching { parser.setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true) }
         parser.setInput(stream, null)
-        Log.d(TAG, "parse start channelFilterSize=${normalizedFilter?.size ?: 0}")
+        SafeLog.d(TAG, "parse start channelFilterSize=${normalizedFilter?.size ?: 0}")
 
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -69,7 +69,7 @@ object XmltvParser {
                     val now = SystemClock.elapsedRealtime()
                     val parseOrReadDelta = metrics.parseOrReadMs - lastParseOrReadMs
                     val callbackDelta = metrics.callbackMs - lastCallbackMs
-                    Log.d(
+                    SafeLog.d(
                         TAG,
                         "parse progress items=$items channels=$channels programmes=$programmes skipped=${metrics.skippedProgrammes} " +
                             "duplicateChannelsSkipped=${metrics.duplicateChannelsSkipped} " +
@@ -92,7 +92,7 @@ object XmltvParser {
                 // A dropped connection or a cut gzip is not the end of the feed. Ending quietly here made a
                 // half guide look complete: EpgRepository then pruned everything after the cut and promoted
                 // the cut file to the 24 h cache. Thrown, it keeps the rows read so far and does neither.
-                Log.w(TAG, "parse read failed channels=$channels programmes=$programmes error=${e.javaClass.simpleName}")
+                SafeLog.w(TAG, "parse read failed channels=$channels programmes=$programmes error=${e.javaClass.simpleName}")
                 throw e
             } catch (_: Exception) {
                 break // malformed past recovery → stop, keep what we have
@@ -110,7 +110,7 @@ object XmltvParser {
         } finally {
             metrics.callbackMs += SystemClock.elapsedRealtime() - callbackStart
         }
-        Log.d(
+        SafeLog.d(
             TAG,
             "parse end channels=$channels programmes=$programmes skipped=${metrics.skippedProgrammes} " +
                 "stopInferred=${stopTimes.inferred} openEndedDropped=${stopTimes.dropped} " +
@@ -190,7 +190,7 @@ object XmltvParser {
         } catch (e: Exception) {
             if (trackedKey) seenChannelIds.remove(key)
             recoverElement(parser, startDepth)
-            Log.w(TAG, "Skipping malformed <channel> element", e)
+            SafeLog.w(TAG, "Skipping malformed <channel> element", e)
             metrics.parseOrReadMs += SystemClock.elapsedRealtime() - parseStart
             return false
         }
@@ -258,7 +258,7 @@ object XmltvParser {
             throw e // the stream failed, not this element — see parse()
         } catch (e: Exception) {
             recoverElement(parser, startDepth)
-            Log.w(TAG, "Skipping malformed <programme> element", e)
+            SafeLog.w(TAG, "Skipping malformed <programme> element", e)
             metrics.parseOrReadMs += SystemClock.elapsedRealtime() - parseStart
             return 0
         }

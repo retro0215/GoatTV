@@ -186,6 +186,25 @@ class SportsFastScoresTest {
         assertEquals(15, r.t.urls.map { leagueOf(it) to day(it) }.toSet().count { it.first in five })
     }
 
+    @Test fun afterAFullScreenGameTheLiveScoreOnScreenComesBeforeTheOverdueRest() = runTest {
+        var visible = true
+        val all = seven + setOf("epl", "laliga", "serie-a", "bundesliga", "ligue-1", "liga-mx")
+        val r = rig(focus = { setOf("nhl") }, active = null, visible = { visible }) { url -> if (url.contains("hockey/nhl") && day(url) == "20261208") liveBoard() else board() }
+        r.read(all)
+        start(r)
+        advanceTimeBy(3 * min); runCurrent()
+        visible = false // a game plays full screen: nothing is asked, everything else is overdue afterwards
+        advanceTimeBy(5 * min); runCurrent()
+        val before = r.t.urls.size
+        visible = true
+        advanceTimeBy(65 * sec); runCurrent()
+        val after = r.t.urls.drop(before).map { leagueOf(it) to day(it) }
+        assertTrue("$after", ("nhl" to "20261208") in after.take(2))
+        assertTrue("the score goes on refreshing: $after", after.count { it == "nhl" to "20261208" } >= 2)
+        assertTrue("the rest goes on too: $after", after.count { it.first != "nhl" } >= after.size / 2)
+        assertTrue("never two in a row", after.zipWithNext().none { (a, b) -> a == b })
+    }
+
     @Test fun nothingIsAskedWhileHiddenUngrantedOrInFixtureMode() = runTest {
         var visible = false; var allowed = true; var paused = false
         val r = rig(visible = { visible }, allowed = { allowed }, paused = { paused })
@@ -478,10 +497,19 @@ class SportsFastScoresTest {
     private fun src(rel: String) = listOf(File("src/main/java/tv/own/owntv/$rel"), File("app/src/main/java/tv/own/owntv/$rel")).first { it.exists() }.readText()
 
     @Test fun theSchedulerRunsOnlyWhileSportsIsVisibleAndOffTheMainThread() {
+        // 4.6.7: the screen's loop is the app-wide SportsLoader's one engine (Sports visible, or the background first fill).
         val vm = src("features/sports/live/SportsEventsViewModel.kt")
-        val visible = vm.substringAfter("suspend fun runWhileVisible()").substringBefore("} finally {")
-        assertTrue(visible.contains("launch { SportsFeedWiring.runScheduler() }"))
-        assertTrue(visible.contains("SportsFeedWiring.revisions().collect { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
+        assertTrue(vm.substringAfter("suspend fun runWhileVisible()").substringBefore("} finally {").contains("loader.runForeground()"))
+        val loader = src("features/sports/live/SportsLoader.kt")
+        val engine = loader.substringAfter("private suspend fun runEngine()").substringBefore("suspend fun retryNow()")
+        assertTrue(engine.contains("launch { runScheduler() }"))
+        assertTrue(loader.contains("private val runScheduler: suspend () -> Unit = SportsFeedWiring::runScheduler,"))
+        // 4.6.6 MATCH-LATENCY: score answers and channel-match answers share one paced apply (never two passes at once).
+        assertTrue(loader.contains("{ merge(SportsFeedWiring.revisions(), SportsFeedWiring.matchRevisions()) }"))
+        assertTrue(engine.contains(".collectPaced(DEVICE_APPLY_MIN_SPACING_MS) { if (store.applyDeviceUpdate()) wake.trySend(Unit) }"))
+        // The matching queue runs only while Sports is loading too, off the main thread.
+        assertTrue(engine.contains("launch(start = CoroutineStart.UNDISPATCHED) { runMatcher() }"))
+        assertTrue(src("features/sports/live/SportsMatchQueue.kt").contains("withContext(Dispatchers.Default) {"))
         val flags = src("features/sports/live/SportsFeedFlags.kt")
         assertTrue(flags.contains("scheduled = true"))
         assertTrue(flags.contains("paused = SportsFeedFlags::fixtures"))

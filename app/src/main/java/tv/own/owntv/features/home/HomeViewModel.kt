@@ -58,7 +58,7 @@ import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.player.HeroPreviewEngine
 import tv.own.owntv.core.trending.TrendingMatcher
 import tv.own.owntv.BuildConfig
-import android.util.Log
+import tv.own.owntv.core.diagnostics.SafeLog
 
 sealed interface HeroItem {
     val streamUrl: String
@@ -418,7 +418,7 @@ class HomeViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val list = promotionRepository.fetchEligiblePromotions()
             _promotions.value = list
-            Log.d("HomeViewModel", "HOME_PROMO: viewmodel_received=${list.size}")
+            SafeLog.d("HomeViewModel", "HOME_PROMO: viewmodel_received=${list.size}")
         }
     }
 
@@ -629,7 +629,7 @@ class HomeViewModel(
             runCatching { sourceDao.getById(hero.sourceId)?.userAgent }.getOrNull()
         }
         if (BuildConfig.DEBUG) {
-            Log.d("HomePreview", "player prepare: title=${(hero as? HeroItem.TrailerHero)?.title} url=${tv.own.owntv.core.network.HttpClient.redactUrl(hero.streamUrl)}")
+            SafeLog.d("HomePreview", "player prepare: title=${(hero as? HeroItem.TrailerHero)?.title} url=${tv.own.owntv.core.network.HttpClient.redactUrl(hero.streamUrl)}")
         }
         heroPreviewEngine.play(hero.streamUrl, hero.seekToMs, ua, hero.httpHeaders)
     }

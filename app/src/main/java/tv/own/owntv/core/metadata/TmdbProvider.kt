@@ -1,11 +1,11 @@
 package tv.own.owntv.core.metadata
 
-import android.util.Log
 import org.json.JSONObject
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.features.settings.data.SettingsRepository
 import java.net.URLEncoder
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * TMDB-backed [MetadataProvider]. All three access tiers run through this one class — [resolveEndpoint]
@@ -82,15 +82,15 @@ class TmdbProvider(
      */
     private suspend fun fetch(ep: Endpoint, url: String, label: String): String? {
         if (ep.metered && !budget.tryConsume()) {
-            Log.w(TAG, "metadata allowance spent, skipping $label")
+            SafeLog.w(TAG, "metadata allowance spent, skipping $label")
             return null
         }
         // Dev-only accounting: the allowance counter in Settings shows a total, not what spent it. This
         // is the single choke point every metered call passes through, so one line here answers "what
         // actually consumed my allowance". Compiled out of shipping builds.
-        if (BuildConfig.DEV_TOOLS && ep.metered) Log.i(SPEND_TAG, "spend: $label")
+        if (BuildConfig.DEV_TOOLS && ep.metered) SafeLog.i(SPEND_TAG, "spend: $label")
         return runCatching { http.getText(url, headers = ep.headers) }
-            .onFailure { Log.w(TAG, "TMDB $label failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "TMDB $label failed: ${it.message}") }
             .getOrNull()
     }
 
@@ -115,7 +115,7 @@ class TmdbProvider(
         val url = buildTrendingUrl(endpoint.baseUrl, endpoint.apiKey, endpoint.language, type, page)
         val body = fetch(endpoint, url, "Trending type=$type page=$page") ?: return null
         return TmdbTrendingParser.parsePage(type, page, body).also {
-            if (it == null) Log.w(TAG, "TMDB Trending parse failed type=$type page=$page")
+            if (it == null) SafeLog.w(TAG, "TMDB Trending parse failed type=$type page=$page")
         }
     }
 
@@ -150,12 +150,21 @@ class TmdbProvider(
         return parseResults(type, json, includeAdult)
     }
 
+    /**
+     * WP-D (OwnTV 5.2.3 audit, from OwnTV Core 2fb81d12): for a non-English app language the details also bundle
+     * TMDB's translations, so a title with no overview in that language falls back to the English one
+     * ([TmdbOverview.of]) instead of showing no plot. Nothing extra is requested for English.
+     */
+    private fun Endpoint.translationsParam(): String =
+        if (language.substringBefore('-').let { it.isNotBlank() && !it.equals("en", ignoreCase = true) }) ",translations" else ""
+
     override suspend fun movieDetails(tmdbId: Int): MovieDetails? {
         if (tmdbId <= 0) return null
         val ep = resolveEndpoint()
         val url = buildString {
             append(ep.baseUrl).append("/3/movie/").append(tmdbId)
             append("?append_to_response=credits,external_ids,videos,images")
+            append(ep.translationsParam())
             append(ep.imageLangParam())
             append(ep.langParam())
             ep.apiKey?.takeIf { it.isNotBlank() }?.let { append("&api_key=").append(enc(it)) }
@@ -170,6 +179,7 @@ class TmdbProvider(
         val url = buildString {
             append(ep.baseUrl).append("/3/tv/").append(tmdbId)
             append("?append_to_response=credits,external_ids,videos,images")
+            append(ep.translationsParam())
             append(ep.imageLangParam())
             append(ep.langParam())
             ep.apiKey?.takeIf { it.isNotBlank() }?.let { append("&api_key=").append(enc(it)) }
@@ -234,7 +244,7 @@ class TmdbProvider(
             imdbId = imdb,
             title = o.optString("name").ifBlank { "?" },
             year = o.optString("first_air_date").take(4).toIntOrNull(),
-            overview = o.optString("overview").takeIf { it.isNotBlank() },
+            overview = TmdbOverview.of(o),
             posterPath = o.optString("poster_path").takeIf { it.isNotBlank() && it != "null" },
             backdropPath = o.optString("backdrop_path").takeIf { it.isNotBlank() && it != "null" },
             rating = o.optDouble("vote_average", 0.0).takeIf { it > 0.0 },
@@ -260,7 +270,7 @@ class TmdbProvider(
             imdbId = imdb,
             title = o.optString("title").ifBlank { "?" },
             year = o.optString("release_date").take(4).toIntOrNull(),
-            overview = o.optString("overview").takeIf { it.isNotBlank() },
+            overview = TmdbOverview.of(o),
             posterPath = o.optString("poster_path").takeIf { it.isNotBlank() && it != "null" },
             backdropPath = o.optString("backdrop_path").takeIf { it.isNotBlank() && it != "null" },
             rating = o.optDouble("vote_average", 0.0).takeIf { it > 0.0 },
@@ -422,5 +432,24 @@ class TmdbProvider(
                     ?.let { append("&api_key=").append(URLEncoder.encode(it, "UTF-8")) }
             }
         }
+    }
+}
+
+/** WP-D: the overview a TMDB details payload gives, with the English fallback. Pure, for tests. */
+internal object TmdbOverview {
+    /** The localized overview, else the bundled English translation (en-US first, then any en). */
+    fun of(details: JSONObject): String? {
+        fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+        details.text("overview")?.let { return it }
+        val translations = details.optJSONObject("translations")?.optJSONArray("translations") ?: return null
+        var fallback: String? = null
+        for (i in 0 until translations.length()) {
+            val entry = translations.optJSONObject(i) ?: continue
+            if (!entry.optString("iso_639_1").equals("en", ignoreCase = true)) continue
+            val overview = entry.optJSONObject("data")?.text("overview") ?: continue
+            if (entry.optString("iso_3166_1").equals("US", ignoreCase = true)) return overview
+            if (fallback == null) fallback = overview
+        }
+        return fallback
     }
 }

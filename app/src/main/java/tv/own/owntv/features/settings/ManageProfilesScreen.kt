@@ -211,11 +211,15 @@ fun ManageProfilesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         )
     }
     editing?.let { p ->
+        // WP-D: the history switch is applied inside the same (single-use) authorization as the rest of the edit.
+        var historyChange by remember(p.id) { mutableStateOf<Boolean?>(null) }
         ProfileEditorDialog(
             initial = p,
-            onConfirm = { name, avatarId, isKids, pin -> vm.edit(p, name, avatarId, isKids, pin); editing = null },
+            onConfirm = { name, avatarId, isKids, pin -> vm.edit(p, name, avatarId, isKids, pin, saveHistory = historyChange); editing = null },
             onDismiss = { editing = null },
             takenNames = profiles.filter { it.id != p.id }.map { it.name.trim().lowercase() }.toSet(),
+            initialSaveHistory = vm.historyEnabled(p.id).collectAsStateWithLifecycle(initialValue = true).value,
+            onSaveHistory = { on -> historyChange = on },
         )
     }
     confirmDelete?.let { p ->

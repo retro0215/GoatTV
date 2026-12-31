@@ -64,8 +64,26 @@ object EpgMatcher {
 
     private val BRACKETS = Regex("[\\[(\\{][^\\])}]*[\\])}]")
     private val SEPARATORS = Regex("[._\\-:|/+]")
-    private val NON_ALNUM = Regex("[^a-z0-9 ]")
+    // F4 (OwnTV 5.2.3 audit, ported from OwnTV Core 8f515474): letters and digits of ANY script. The old a-z0-9 class
+    // erased Cyrillic, Greek, Arabic and CJK names entirely, and bestEpgMatch gives up on the empty result, so those
+    // channels could never be matched to a guide entry.
+    private val NON_ALNUM = Regex("[^\\p{L}\\p{N} ]")
     private val SPACES = Regex("\\s+")
+
+    // Arabic names (A7-ARABIC, 22 Dec 2026): harakat, Quranic marks and the tatweel stretch are not letters, so
+    // NON_ALNUM used to turn them into spaces and split one word in two ("الجَزيرة"); they are dropped first.
+    // Letters written several ways in channel lists and guides fold to one form (أ/إ/آ/ٱ -> ا, ى -> ي, ة -> ه,
+    // Persian ک/ی -> ك/ي). Comparison only: the stored and displayed names are never changed.
+    private val ARABIC_MARKS = Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]")
+    private val ARABIC_FOLD = mapOf(
+        'أ' to 'ا', 'إ' to 'ا', 'آ' to 'ا', 'ٱ' to 'ا',
+        'ى' to 'ي', 'ی' to 'ي', 'ک' to 'ك', 'ة' to 'ه', 'ۀ' to 'ه',
+    )
+
+    // The word "channel" in front of (or after) an Arabic channel name: "قناة الجزيرة" is the guide's "الجزيرة".
+    // Spelled with ة or ه (both fold to ه). Like a country tag, only dropped at an end and only when a wordy
+    // token remains, so "قناة ٢" keeps its name. The Latin "channel"/"tv" stay, as before.
+    private val CHANNEL_WORDS = setOf("قناه")
 
     /**
      * Reduce a raw channel/EPG name to a comparable token string: lowercase, bracketed tags removed,
@@ -95,7 +113,11 @@ object EpgMatcher {
     }
 
     private fun normalizeUncached(raw: String): String {
-        var s = raw.lowercase()
+        // NFKC first, so decorative compatibility spellings fold to plain letters ("ᴴᴰ" -> "HD", then dropped as NOISE)
+        // and halfwidth katakana returns to its normal form. Compose (NFKC), never decompose: NFKD would leave combining
+        // marks that NON_ALNUM turns into spaces, splitting "Чайка" in two. java.text.Normalizer exists on Android 7.
+        var s = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKC).lowercase()
+        s = foldScripts(s)
         s = s.replace(BRACKETS, " ")
         s = s.replace(SEPARATORS, " ")
         s = s.replace(NON_ALNUM, " ")
@@ -107,12 +129,37 @@ object EpgMatcher {
             tokens.filterIndexed { i, _ -> i != index }.any { t -> t.any { it.isLetter() } }
         if (canDropCountryAt(0)) tokens.removeAt(0)
         if (tokens.isNotEmpty() && canDropCountryAt(tokens.size - 1)) tokens.removeAt(tokens.size - 1)
+        fun canDropChannelWordAt(index: Int) = tokens.size > 1 && tokens[index] in CHANNEL_WORDS &&
+            tokens.filterIndexed { i, _ -> i != index }.any { t -> t.any { it.isLetter() } }
+        if (canDropChannelWordAt(0)) tokens.removeAt(0)
+        if (tokens.isNotEmpty() && canDropChannelWordAt(tokens.size - 1)) tokens.removeAt(tokens.size - 1)
         return tokens.joinToString(" ").trim()
+    }
+
+    /**
+     * Script folding before tokenising: Arabic marks dropped and letter variants unified (see [ARABIC_MARKS]),
+     * and decimal digits of every script written as ASCII digits ("٢" -> "2", "۳" -> "3"), so the channel-number
+     * guard compares numbers, not scripts. Plain loops, no ICU: runs on Android 7.
+     */
+    private fun foldScripts(s: String): String {
+        val noMarks = s.replace(ARABIC_MARKS, "")
+        val out = StringBuilder(noMarks.length)
+        for (c in noMarks) {
+            val folded = ARABIC_FOLD[c]
+            when {
+                folded != null -> out.append(folded)
+                c !in '0'..'9' && Character.isDigit(c) -> out.append(Character.digit(c, 10).let { if (it in 0..9) '0' + it else c })
+                else -> out.append(c)
+            }
+        }
+        return out.toString()
     }
 
     // ---- Combined similarity: Jaro-Winkler OR token overlap, guarded by channel numbers ----
 
-    private val DIGIT_RUN = Regex("\\d+")
+    // \p{N}, not \d: NON_ALNUM now keeps digits of every script, so the channel-number guard must read them too
+    // (Java's \d is ASCII-only, which would let "قناة ٢" and "قناة ٣" look like the same channel).
+    private val DIGIT_RUN = Regex("\\p{N}+")
 
     /** Different channel numbers ("MTV 2" vs "MTV 3") can never even reach review. */
     private const val DIGIT_MISMATCH_CAP = 0.60
@@ -148,9 +195,22 @@ object EpgMatcher {
         return 2.0 * inter / (ta.size + tb.size)
     }
 
-    /** Sorted digit runs with leading zeros dropped, so "MTV 02" and "mtv2" both yield ["2"]. */
+    /**
+     * Sorted digit runs with leading zeros dropped, so "MTV 02" and "mtv2" both yield ["2"]. Digits are read by
+     * numeric value, so a run written in another script equals its ASCII spelling ("MTV ٢" == "MTV 2").
+     */
     private fun digitRuns(s: String): List<String> =
-        DIGIT_RUN.findAll(s).map { it.value.trimStart('0').ifEmpty { "0" } }.toList().sorted()
+        DIGIT_RUN.findAll(s).map { run ->
+            val digits = run.value
+            // Fast path: nearly every run is ASCII, and this sits in the scoring loop.
+            val canonical = if (digits.all { it in '0'..'9' }) digits else buildString(digits.length) {
+                for (ch in digits) {
+                    val value = Character.digit(ch, 10)
+                    append(if (value >= 0) Character.forDigit(value, 10) else ch)
+                }
+            }
+            canonical.trimStart('0').ifEmpty { "0" }
+        }.toList().sorted()
 
     /**
      * Jaro–Winkler similarity (0..1) — tolerant of typos/transpositions and biased toward common

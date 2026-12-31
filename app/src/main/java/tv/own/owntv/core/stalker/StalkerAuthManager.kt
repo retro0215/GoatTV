@@ -1,10 +1,10 @@
 package tv.own.owntv.core.stalker
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * What a Stalker call needs to authenticate (plan §5.2). Phase B maps a `SourceEntity` to this
@@ -76,7 +76,7 @@ open class StalkerAuthManager(private val client: StalkerClient) {
         try {
             block(sessionFor(creds))
         } catch (e: StalkerClient.StalkerAuthException) {
-            Log.i(TAG, "auth expired sourceId=${creds.sourceId} (${e.message}) — re-handshaking once")
+            SafeLog.i(TAG, "auth expired sourceId=${creds.sourceId} (${e.message}) — re-handshaking once")
             invalidate(creds.sourceId)
             block(sessionFor(creds))
         }
@@ -96,7 +96,7 @@ open class StalkerAuthManager(private val client: StalkerClient) {
         val profile = client.getProfile(
             handshake.apiBase, creds.mac, handshake.token, creds.userAgent, creds.deviceIdentity,
         )
-        Log.i(
+        SafeLog.i(
             TAG,
             "session open sourceId=${creds.sourceId} apiBase=${handshake.apiBase} " +
                 "profileFields=${profile.size} status=${profile["status"] ?: "?"} " +

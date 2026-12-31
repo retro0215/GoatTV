@@ -19,8 +19,9 @@ object ProviderCatalogMetadataParser {
      * Version of the rules [parse] applies. Bump it whenever a change here (or in TitleNormalizer) would
      * give an existing row different derived fields: CatalogTitleBackfill then re-parses every movie and
      * series row once, writing only the rows whose result changed. Version 1 = the rules since schema v31.
+     * Version 2 (4.6.7) = TitleNormalizer reads more language and quality tags (WP-D).
      */
-    const val RULES_VERSION = 1
+    const val RULES_VERSION = 2
 
     fun parse(rawName: String, providerYear: Int?): ProviderCatalogMetadata {
         val normalized = TitleNormalizer.normalize(cleanForTitle(rawName))

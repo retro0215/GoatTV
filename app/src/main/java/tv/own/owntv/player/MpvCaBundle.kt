@@ -1,12 +1,12 @@
 package tv.own.owntv.player
 
 import android.content.Context
-import android.util.Log
 import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * The certificate authorities mpv verifies HTTPS servers against (`tls-ca-file`).
@@ -54,7 +54,7 @@ internal class MpvCaBundle(private val context: Context) {
             target.delete()
             check(tmp.renameTo(target)) { "rename failed" }
         }
-        Log.i(
+        SafeLog.i(
             TAG,
             "tls ca bundle: ${picked.accepted.size} certificates (system ${system.size}, bundled ${bundled.size}, " +
                 "duplicates ${picked.duplicates}, skipped ${picked.skipped.size} ${picked.skipped})",
@@ -62,7 +62,7 @@ internal class MpvCaBundle(private val context: Context) {
         target.absolutePath
     } catch (e: Exception) {
         // mpv keeps verification on regardless: without a bundle HTTPS on mpv fails closed, it is never trusted blindly.
-        Log.e(TAG, "tls ca bundle could not be built: ${e.javaClass.simpleName}")
+        SafeLog.e(TAG, "tls ca bundle could not be built: ${e.javaClass.simpleName}")
         null
     }
 

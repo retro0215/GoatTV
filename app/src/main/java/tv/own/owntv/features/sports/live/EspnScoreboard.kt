@@ -76,8 +76,11 @@ internal object EspnScoreboard {
         return start <= toMs && end > fromMs
     }
 
-    /** One scoreboard answer: its games and, for a league that lists its events ([eventDaysOf]), the days of those events. */
-    data class Board(val matches: List<NativeSportsMatch>, val eventDays: List<LocalDate>? = null)
+    /**
+     * One scoreboard answer: its games and, for a league that lists its events ([eventDaysOf]), the days of those events;
+     * for a soccer competition, the match days of its day calendar ([matchDaysOf]; SOC-LOOKAHEAD-001).
+     */
+    data class Board(val matches: List<NativeSportsMatch>, val eventDays: List<LocalDate>? = null, val matchDays: List<LocalDate>? = null)
 
     /** Parses one scoreboard body; malformed input → empty list (never throws). */
     fun parse(body: String, path: LeaguePath, fetchedAtMs: Long): List<NativeSportsMatch> = parseBoard(body, path, fetchedAtMs).matches
@@ -91,13 +94,15 @@ internal object EspnScoreboard {
         }
         // Only a fight league lists its events as cards; every other calendar is ignored whatever its shape.
         val eventDays = if (path.sportPath.startsWith("mma/")) runCatching { eventDaysOf(root) }.getOrNull() else null
-        val events = root.optJSONArray("events") ?: return Board(emptyList(), eventDays)
+        // Only a soccer competition's day calendar is read as match days (upcoming fixtures, SOC-LOOKAHEAD-001).
+        val matchDays = if (path.sportPath.startsWith("soccer/")) runCatching { matchDaysOf(root) }.getOrNull() else null
+        val events = root.optJSONArray("events") ?: return Board(emptyList(), eventDays, matchDays)
         val out = ArrayList<NativeSportsMatch>()
         for (i in 0 until minOf(events.length(), MAX_EVENTS)) {
             val e = events.optJSONObject(i) ?: continue
             runCatching { match(e, path, fetchedAtMs) }.getOrNull()?.let(out::add)
         }
-        return Board(out, eventDays)
+        return Board(out, eventDays, matchDays)
     }
 
     private const val MAX_CALENDAR = 400
@@ -124,6 +129,32 @@ internal object EspnScoreboard {
             // One odd entry (a multi-day series, a bad span) is skipped: it never costs the other cards their days.
             if (end - start !in 0..MAX_EVENT_SPAN_MS) continue
             days += espnDay(start)
+        }
+        return days.toList().takeIf { it.isNotEmpty() }
+    }
+
+    private const val MAX_MATCH_DAYS = 500
+    private val CALENDAR_DAY = Regex("^\\d{4}-\\d{2}-\\d{2}T")
+
+    /**
+     * The match days of a soccer competition (SOC-LOOKAHEAD-001): `leagues[0].calendar` when `calendarType` is "day" and
+     * the list names the days WITH matches (`calendarIsWhitelist` true; a missing flag counts as true, an explicit false
+     * -- the days WITHOUT games, as MLB sends it -- is not a match-day list). Every entry is one ESPN day as an ISO
+     * instant at that day's start ("2026-12-20T08:00Z", genuine eng.1 / por.1 / fifa.friendly captures in
+     * sports/espn/backend): its date part is the `dates=` day ESPN answers for. Entries that are not such strings are
+     * skipped. Season / stage calendars (`calendarType` "list": cups such as concacaf.champions) are not day lists: null.
+     * Sorted, distinct; null when there is no usable entry.
+     */
+    internal fun matchDaysOf(root: JSONObject): List<LocalDate>? {
+        val league = root.optJSONArray("leagues")?.optJSONObject(0) ?: return null
+        if (league.optString("calendarType") != "day") return null
+        if (league.opt("calendarIsWhitelist") == false) return null
+        val calendar = league.optJSONArray("calendar") ?: return null
+        val days = java.util.TreeSet<LocalDate>()
+        for (i in 0 until minOf(calendar.length(), MAX_MATCH_DAYS)) {
+            val raw = calendar.opt(i) as? String ?: continue
+            if (raw.length > 40 || !CALENDAR_DAY.containsMatchIn(raw) || parseTime(raw) == null) continue
+            runCatching { LocalDate.parse(raw.substring(0, 10)) }.getOrNull()?.let { days += it }
         }
         return days.toList().takeIf { it.isNotEmpty() }
     }

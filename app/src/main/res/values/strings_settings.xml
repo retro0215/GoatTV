@@ -460,9 +460,7 @@
     <!-- Translators: Description of the HDR output setting. 'HDR' is High Dynamic Range. -->
     <string name="settings_hdr_description">Use HDR output when the video &amp; TV support it</string>
     <!-- Translators: Setting label for auto frame rate matching. -->
-    <string name="settings_auto_frame_rate">Auto frame rate</string>
     <!-- Translators: Description of the auto frame rate setting. Explains when to turn it off. -->
-    <string name="settings_auto_frame_rate_description">Match the TV\'s refresh rate to the video (24/25/50/60 fps) in full screen, for Live TV and VOD, and restore it on exit. Turn off if your TV or receiver re-handshakes HDMI noisily on every channel change.</string>
     <!-- Translators: Extra warning appended to Auto frame rate on devices older than Android 12. -->
     <string name="settings_auto_frame_rate_warning_suffix">Not recommended on this TV: below Android 12 the rate can\'t be changed smoothly.</string>
     <!-- Translators: Title warning that Auto frame rate may blank the display on this older TV. -->
@@ -822,9 +820,7 @@
     <!-- Translators: Description of the hardware decoding setting. -->
     <string name="settings_hardware_decoding_description">Use the TV\'s hardware decoder. Turn off if some streams stutter or show artifacts.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">Deinterlacing</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">Smooth out the comb-like lines some old SD channels show on movement. Applies to the mpv engine while it renders the picture itself, so turn hardware decoding off if it makes no difference.</string>
     <!-- Translators: Video Player settings-row title for Movies & Series. -->
     <string name="settings_movies_series_player">Movies &amp; Series player</string>
     <!-- Translators: Video Player settings-row title for Live TV. -->
@@ -2141,4 +2137,67 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_reset_series_audio_description">Choosing an audio track in a series remembers its language for that series, on this profile and playlist. Reset to make every series follow your preferred audio language again.</string>
     <string name="settings_reset_series_audio_confirm">Forget remembered series audio?</string>
     <string name="settings_reset_series_audio_confirm_description">Every series on every profile goes back to your preferred audio language. The preferred audio language setting itself does not change.</string>
+    <string name="settings_skip_intro">Skip intros</string>
+    <string name="settings_skip_recap">Skip recaps</string>
+    <string name="settings_skip_credits">Skip credits</string>
+    <string name="settings_skip_preview">Skip previews</string>
+    <string name="settings_skip_description">Times from TheIntroDB, a community database (theintrodb.org). Films and series matched with TMDB only; the title, season, episode and length are sent from this TV.</string>
+    <string name="settings_skip_credits_description">At the end credits: a skip button, or the next episode starts by itself when Autoplay next is on.</string>
+    <string name="settings_skip_mode_off">Off</string>
+    <string name="settings_skip_mode_button">Button</string>
+    <string name="settings_skip_mode_auto">Automatic</string>
+    <string name="settings_skip_button_show">Skip button shows</string>
+    <string name="settings_skip_button_show_description">How long the skip button stays on screen. Press OK while it shows to skip.</string>
+    <string name="settings_skip_show_10">10 s</string>
+    <string name="settings_skip_show_30">30 s</string>
+    <string name="settings_skip_show_whole">Whole part</string>
+    <string name="settings_auto_frame_rate_films">Auto frame rate: films and series</string>
+    <string name="settings_auto_frame_rate_films_description">Match the TV\'s refresh rate to films and episodes (24/25/30 fps) in full screen, and restore it on exit. 25 fps plays at 50 Hz and 30 fps at 60 Hz when the TV offers them.</string>
+    <string name="settings_auto_frame_rate_live">Auto frame rate: Live TV</string>
+    <string name="settings_auto_frame_rate_live_description">The same for Live TV and catch-up (25/50/60 fps broadcast). Turn off if your TV or receiver re-handshakes HDMI noisily on every channel change.</string>
+    <string name="settings_remote_shortcuts">Remote shortcuts</string>
+    <string name="settings_remote_shortcuts_description">Give the extra buttons on your remote (Guide, Info, colored buttons…) a job of your own.</string>
+    <string name="settings_remote_shortcuts_none">None</string>
+    <plurals name="settings_remote_shortcuts_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> set</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> set</item>
+    </plurals>
+    <string name="settings_remote_shortcuts_add">Add a shortcut</string>
+    <string name="settings_remote_shortcuts_add_description">Press a button on the remote, then choose what it does.</string>
+    <string name="settings_remote_shortcuts_reset">Restore default shortcuts</string>
+    <string name="settings_remote_shortcuts_reset_description">Remove every shortcut; the remote works as it did originally.</string>
+    <string name="settings_remote_shortcuts_reset_confirm">Remove all your remote shortcuts?</string>
+    <string name="settings_remote_shortcuts_yours">Your shortcuts</string>
+    <string name="settings_remote_shortcuts_help">The arrows, OK, Back, Home, volume, channel, playback, number, Menu and voice buttons always keep their usual jobs, so they can\'t be assigned. Shortcuts don\'t act in Multiscreen or Ask AI, or while a panel is open over the video.</string>
+    <string name="settings_remote_shortcuts_press">Press the button to use</string>
+    <string name="settings_remote_shortcuts_press_hint">Back cancels.</string>
+    <!-- Translators: Shown when the pressed remote button cannot be assigned. "app_name" is the brand name. -->
+    <string name="settings_remote_shortcuts_reserved"><xliff:g id="app_name">%1$s</xliff:g> already uses this button. Try another one, such as Guide, Info or a colored button.</string>
+    <string name="settings_remote_shortcuts_when">When to act</string>
+    <string name="settings_remote_shortcuts_short">Press</string>
+    <string name="settings_remote_shortcuts_long">Hold</string>
+    <string name="settings_remote_shortcuts_action">What it does</string>
+    <string name="settings_remote_shortcuts_replace">Replace shortcut?</string>
+    <string name="settings_remote_shortcuts_replace_message"><xliff:g id="value1">%1$s</xliff:g> already does: <xliff:g id="value2">%2$s</xliff:g>. Replace it with: <xliff:g id="value3">%3$s</xliff:g>?</string>
+    <string name="settings_remote_shortcuts_replace_button">Replace</string>
+    <string name="settings_remote_shortcuts_remove">Remove this shortcut?</string>
+    <string name="settings_remote_shortcuts_remove_button">Remove</string>
+    <string name="settings_remote_shortcuts_item"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_open">Open <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_channel_list">Channel list (while watching TV)</string>
+    <string name="settings_remote_shortcuts_recent_channels">Recent channels (while watching TV)</string>
+    <string name="settings_remote_shortcuts_favorite">Add or remove Favorite (while watching)</string>
+    <string name="settings_remote_key_button">Button <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="settings_remote_key_guide">Guide button</string>
+    <string name="settings_remote_key_info">Info button</string>
+    <string name="settings_remote_key_captions">Subtitles button</string>
+    <string name="settings_remote_key_red">Red button</string>
+    <string name="settings_remote_key_green">Green button</string>
+    <string name="settings_remote_key_yellow">Yellow button</string>
+    <string name="settings_remote_key_blue">Blue button</string>
+    <string name="settings_remote_key_bookmark">Bookmark button</string>
+    <string name="settings_remote_key_last_channel">Last channel button</string>
+    <string name="settings_remote_key_tv">TV button</string>
+    <string name="settings_remote_key_dvr">Recordings button</string>
+    <string name="settings_search_keywords_remote">remote buttons keys shortcut guide info red green yellow blue</string>
 </resources>

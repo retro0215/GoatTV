@@ -7,7 +7,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
 import androidx.core.net.toUri
 import androidx.tvprovider.media.tv.PreviewChannel
 import androidx.tvprovider.media.tv.PreviewChannelHelper
@@ -43,6 +42,7 @@ import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.features.settings.data.SettingsRepository
 import java.security.MessageDigest
 import java.util.Locale
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Mirrors the app's continue-watching state into Android TV provider rows. */
 // androidx.tvprovider's PreviewChannel/PreviewProgram/WatchNextProgram builders are the documented,
@@ -76,11 +76,11 @@ class TvHomeRepository(
     }
 
     private fun logD(message: String) {
-        Log.d(TAG, message)
+        SafeLog.d(TAG, message)
     }
 
     private fun logW(message: String, tr: Throwable? = null) {
-        if (tr == null) Log.w(TAG, message) else Log.w(TAG, message, tr)
+        if (tr == null) SafeLog.w(TAG, message) else SafeLog.w(TAG, message, tr)
     }
 
     private fun TvProviderProgramEntity.describe(): String =

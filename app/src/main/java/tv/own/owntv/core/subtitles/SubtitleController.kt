@@ -15,6 +15,7 @@ import tv.own.owntv.core.database.entity.SeriesEntity
 import tv.own.owntv.core.metadata.TitleNormalizer
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.player.OwnTVPlayer
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * The bridge between "what movie/episode is playing right now" and the OpenSubtitles feature
@@ -46,6 +47,9 @@ class SubtitleController(
         val tmdbId: Long?,
         /** Local media file when playing an OwnTV download (§3.3) — enables the moviehash enhancer. */
         val localFilePath: String? = null,
+        /** P2-A: the metadata match key ([MetadataRepository.movieLocalKey] / [MetadataRepository.seriesLocalKey]) the
+         *  TMDB id came from, so skip times can check how sure that match is. */
+        val metadataKey: String? = null,
     ) {
         val mediaType: String get() = if (isEpisode) "SERIES" else "MOVIE"
 
@@ -108,6 +112,7 @@ class SubtitleController(
             episode = null,
             tmdbId = tmdbId,
             localFilePath = localFilePath,
+            metadataKey = tv.own.owntv.core.metadata.MetadataRepository.movieLocalKey(movie),
         )
     }
 
@@ -123,6 +128,7 @@ class SubtitleController(
             episode = episode.episodeNumber,
             tmdbId = parentTmdbId,
             localFilePath = localFilePath,
+            metadataKey = tv.own.owntv.core.metadata.MetadataRepository.seriesLocalKey(show),
         )
     }
 
@@ -195,7 +201,7 @@ class SubtitleController(
             repository.search(buildQuery(ctx, languages, useQuery, byTmdbId, moviehash))
         } catch (e: java.io.IOException) {
             if (!byTmdbId) throw e
-            android.util.Log.w("OpenSubtitles", "subtitle search by TMDB id failed — retrying by title", e)
+            SafeLog.w("OpenSubtitles", "subtitle search by TMDB id failed — retrying by title", e)
             null
         }
         if (first != null && (!byTmdbId || first.resultCount() > 0)) return first

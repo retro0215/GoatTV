@@ -1,9 +1,9 @@
 package tv.own.owntv.core.sync.work
 
-import android.util.Log
 import kotlinx.coroutines.sync.withLock
 import tv.own.owntv.core.database.dao.ReminderDao
 import tv.own.owntv.core.database.entity.ReminderEntity
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * What happens when a reminder's moment arrives: the 60-second warning, or the automatic tune at the start. One
@@ -57,12 +57,17 @@ class ReminderFiring(
     }
 
     private suspend fun fireOnce(type: Type, reminderId: Long, channelId: Long, programStartMs: Long): Outcome {
-        val reminder = reminderDao.getAll().find {
-            (reminderId > 0 && it.id == reminderId) || (it.channelId == channelId && it.programStartMs == programStartMs)
-        } ?: return Outcome.NOT_FOUND
+        // F3 (v40): one job per programme serves every profile's reminder for it. The reminder of the profile on screen
+        // is the one that warns and tunes; the others stay for their own profile (BUG-041 missed tunes).
+        val byId = if (reminderId > 0) reminderDao.getById(reminderId) else null
+        val slotChannel = byId?.channelId ?: channelId
+        val slotStart = byId?.programStartMs ?: programStartMs
+        val slot = reminderDao.forSlot(slotChannel, slotStart).ifEmpty { listOfNotNull(byId) }
+        if (slot.isEmpty()) return Outcome.NOT_FOUND
+        val reminder = slot.firstOrNull { runCatching { belongsToActiveProfile(it) }.getOrDefault(false) } ?: slot.first()
 
         if (now() > reminder.programStartMs + LATE_LIMIT_MS) {
-            reminderDao.delete(reminder.channelId, reminder.programStartMs)
+            slot.forEach { reminderDao.deleteById(it.id) }
             return Outcome.EXPIRED
         }
 
@@ -78,10 +83,10 @@ class ReminderFiring(
             }
             Type.AUTOTUNE -> {
                 if (deliverTune(reminder)) {
-                    reminderDao.delete(reminder.channelId, reminder.programStartMs)
+                    reminderDao.deleteById(reminder.id) // only the reminder that tuned; other profiles keep theirs
                     Outcome.TUNED
                 } else {
-                    Log.d(TAG, "REMINDER_AUTOTUNE_KEPT id=${reminder.id}")
+                    SafeLog.d(TAG, "REMINDER_AUTOTUNE_KEPT id=${reminder.id}")
                     Outcome.KEPT_FOR_LATER
                 }
             }

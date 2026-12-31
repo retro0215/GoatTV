@@ -69,6 +69,7 @@ import tv.own.owntv.ui.theme.supportsBackdropBlur
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Logcat tag for the background-image loader (top-level helper outside MainActivity). */
 private const val BG_TAG = "BgImage"
@@ -141,7 +142,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
-        Log.d(TAG, "onNewIntent deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
+        SafeLog.d(TAG, "onNewIntent deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
     }
 
     override fun onStop() {
@@ -212,7 +213,7 @@ class MainActivity : ComponentActivity() {
             Log.w(TAG, "database open still running; waiting for it")
         })
         val error = tv.own.owntv.core.database.recovery.StartupDatabaseProbe.errorOf(outcome)
-        error?.let { Log.e(TAG, "database probe failed: ${tv.own.owntv.core.database.recovery.DatabaseFailure.classify(it)}") }
+        error?.let { SafeLog.e(TAG, "database probe failed: ${tv.own.owntv.core.database.recovery.DatabaseFailure.classify(it)}") }
         return error
     }
 
@@ -227,10 +228,12 @@ class MainActivity : ComponentActivity() {
 
     /** BUG-027: the system's notification-permission dialog; the answer is only logged (a refusal changes nothing else). */
     private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        Log.d(TAG, "notification permission granted=$granted")
+        SafeLog.d(TAG, "notification permission granted=$granted")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // PERF-STARTUP-WORKER: a WorkManager job starting now waits for this screen's warm-up ([StartupGate]).
+        tv.own.owntv.core.startup.StartupGate.uiStarting()
         // ST3 — must be installed BEFORE super.onCreate() per the library's contract. It also applies
         // postSplashScreenTheme (Theme.OwnTV), so the activity ends up in the same theme as before.
         val splash = installSplashScreen()
@@ -238,7 +241,7 @@ class MainActivity : ComponentActivity() {
         val splashDeadline = SystemClock.uptimeMillis() + SPLASH_TIMEOUT_MS
         splash.setKeepOnScreenCondition { !contentReady && (probing || SystemClock.uptimeMillis() < splashDeadline) }
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
-        Log.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
+        SafeLog.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
         // BUG-027: the notification permission is asked for when a reminder is set (Android 13+, not yet granted).
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
@@ -338,9 +341,10 @@ class MainActivity : ComponentActivity() {
                 Log.w(TAG, "startup warm-up still running; the startup window waits for it")
             })
             Perf.stamp("warmup-done resolved=${r.resolved} failed=${r.failed.size} timedOut=${r.timedOut} took=${r.elapsedMs}ms")
-            if (r.failed.isNotEmpty()) Log.w(TAG, "startup warm-up could not resolve ${r.failed}; the first screen builds them")
+            if (r.failed.isNotEmpty()) SafeLog.w(TAG, "startup warm-up could not resolve ${r.failed}; the first screen builds them")
         }
         stampFirstFrame()
+        trackHeldConfirmKey()
         stampFirstKey()
         setContent {
             // First composition pass — splits "process start → Compose is running" from
@@ -667,6 +671,34 @@ class MainActivity : ComponentActivity() {
      * Activity) is wrapped only until that key and then put back; every call is passed through unchanged. (Overriding
      * the Activity's dispatchKeyEvent is a restricted AndroidX API.)
      */
+    /**
+     * Records whether the remote's OK is held, for Ask AI's hold-OK shortcut. Every key passes the window's callback,
+     * while a quick press's release can reach no Compose node at all when the player's controls are moving focus.
+     * A wrapper of the window callback, like [stampFirstKey]'s (installed first, so that one hands back to this),
+     * because overriding the Activity's dispatchKeyEvent is restricted AndroidX API.
+     */
+    private fun trackHeldConfirmKey() {
+        val original = window.callback ?: return
+        window.callback = object : android.view.Window.Callback by original {
+            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+                tv.own.owntv.features.versions.HeldConfirmKeyGuard.track(
+                    isConfirmKey = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                        event.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                        event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+                    isPress = event.action == android.view.KeyEvent.ACTION_DOWN,
+                    isRelease = event.action == android.view.KeyEvent.ACTION_UP,
+                )
+                // P2-D: the customer's remote shortcuts (none by default; only buttons GoatTV never handles).
+                if (tv.own.owntv.core.remote.RemoteShortcutDispatcher.dispatch(event)) return true
+                return original.dispatchKeyEvent(event)
+            }
+            override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>?, menu: android.view.Menu?, deviceId: Int) =
+                original.onProvideKeyboardShortcuts(data, menu, deviceId)
+            @androidx.annotation.RequiresApi(26) // the system calls it only from API 26
+            override fun onPointerCaptureChanged(hasCapture: Boolean) = original.onPointerCaptureChanged(hasCapture)
+        }
+    }
+
     private fun stampFirstKey() {
         val original = window.callback ?: return
         window.callback = object : android.view.Window.Callback by original {
@@ -721,8 +753,8 @@ private fun BackgroundLayer(path: String) {
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center,
             // Surface decode errors so a silent load failure is obvious in logcat (BgImage tag).
-            onError = { Log.w(BG_TAG, "background image load failed: ${it.result.throwable.message}") },
-            onSuccess = { Log.d(BG_TAG, "background image loaded: ${file.absolutePath} (${file.length()} bytes)") },
+            onError = { SafeLog.w(BG_TAG, "background image load failed: ${it.result.throwable.message}") },
+            onSuccess = { SafeLog.d(BG_TAG, "background image loaded: ${file.absolutePath} (${file.length()} bytes)") },
             modifier = Modifier.fillMaxSize(),
         )
         // Legibility scrim: a soft dark wash over the photo.
@@ -769,7 +801,7 @@ private suspend fun produceBlurredBackdrop(
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                Log.w(BG_TAG, "blur: bounds decode failed for $path")
+                SafeLog.w(BG_TAG, "blur: bounds decode failed for $path")
                 return@runCatching null
             }
             val sample = max(1, bounds.outWidth / targetW)
@@ -778,7 +810,7 @@ private suspend fun produceBlurredBackdrop(
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             val decoded = BitmapFactory.decodeFile(path, opts) ?: run {
-                Log.w(BG_TAG, "blur: decodeFile returned null for $path")
+                SafeLog.w(BG_TAG, "blur: decodeFile returned null for $path")
                 return@runCatching null
             }
 
@@ -832,11 +864,11 @@ private suspend fun produceBlurredBackdrop(
                     rootSizePx = rootSizePx,
                 )
             } catch (t: Throwable) {
-                Log.w(BG_TAG, "blur: crop/scale/blur threw ${t.javaClass.simpleName}: ${t.message}")
+                SafeLog.w(BG_TAG, "blur: crop/scale/blur threw ${t.javaClass.simpleName}: ${t.message}")
                 decoded.recycle()
                 null
             }
-        }.onFailure { Log.w(BG_TAG, "blur: produceState failed: ${it.javaClass.simpleName}: ${it.message}") }
+        }.onFailure { SafeLog.w(BG_TAG, "blur: produceState failed: ${it.javaClass.simpleName}: ${it.message}") }
             .getOrNull()
     }
 

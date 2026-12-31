@@ -4,7 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** One way of opening a video: an explicit app package (or any handler when null) and a URI. */
 internal data class YouTubeLaunchCandidate(val packageName: String?, val uri: String)
@@ -62,7 +62,7 @@ internal object YouTubeLauncher {
         } catch (e: ActivityNotFoundException) {
             false
         } catch (e: SecurityException) {
-            Log.w("VideoTutorials", "launch refused by ${candidate.packageName ?: "handler"}")
+            SafeLog.w("VideoTutorials", "launch refused by ${candidate.packageName ?: "handler"}")
             false
         }
     }

@@ -232,4 +232,340 @@
     <string name="update_not_this_app">Le fichier téléchargé n’est pas une mise à jour valide de cette application ; il n’a donc pas été installé.</string>
     <string name="update_rate_limited">Le serveur de mise à jour est occupé pour le moment. Réessayez plus tard.</string>
     <string name="update_untrusted_source">La mise à jour ne provenait pas du serveur officiel via une connexion sécurisée ; elle n’a donc pas été téléchargée.</string>
+    <!-- Ask AI -->
+    <string name="ask_ai_back_home">Accueil</string>
+    <string name="ask_ai_input_placeholder">Posez une question sur les films, séries ou sports…</string>
+    <string name="ask_ai_input_hint">Appuyez sur OK pour écrire · Sélectionnez le micro pour parler</string>
+    <string name="ask_ai_mic">Dites votre question</string>
+    <string name="ask_ai_send">Demander</string>
+    <string name="ask_ai_you">Vous</string>
+    <string name="ask_ai_welcome_title">Qu’aimeriez-vous regarder ?</string>
+    <string name="ask_ai_welcome_body">Posez votre question avec vos propres mots. Ask AI ne propose que ce qui se trouve dans votre bibliothèque <xliff:g id="app_name">%1$s</xliff:g>.</string>
+    <string name="ask_ai_example_action">Trouve-moi un film d’action avec une belle histoire</string>
+    <string name="ask_ai_example_new">Quoi de neuf cette semaine ?</string>
+    <string name="ask_ai_example_subscription">Quand mon abonnement expire-t-il ?</string>
+    <string name="ask_ai_example_funny">Quelque chose de drôle pour ce soir</string>
+    <string name="ask_ai_example_quoted">« <xliff:g id="question">%1$s</xliff:g> »</string>
+    <string name="ask_ai_card_meta"><xliff:g id="year">%1$s</xliff:g> · <xliff:g id="type">%2$s</xliff:g></string>
+    <string name="ask_ai_card_a11y"><xliff:g id="title">%1$s</xliff:g>, <xliff:g id="details">%2$s</xliff:g>, <xliff:g id="status">%3$s</xliff:g></string>
+    <string name="ask_ai_sub_note"><xliff:g id="status">%1$s</xliff:g> <xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="ask_ai_more_like_turn">Dans le même genre que <xliff:g id="title">%1$s</xliff:g></string>
+    <string name="ask_ai_thinking">Recherche dans votre bibliothèque…</string>
+    <string name="ask_ai_watch_now">Regarder</string>
+    <string name="ask_ai_open_series">Épisodes</string>
+    <string name="ask_ai_more_like_this">Dans le même genre</string>
+    <string name="ask_ai_available">Disponible</string>
+    <string name="ask_ai_card_added">Ajouté <xliff:g id="when">%1$s</xliff:g></string>
+    <string name="ask_ai_card_updated">Nouveau ou mis à jour <xliff:g id="when">%1$s</xliff:g></string>
+    <string name="ask_ai_card_channel">Chaîne en direct</string>
+    <string name="ask_ai_card_movie">Film</string>
+    <string name="ask_ai_card_series">Série</string>
+    <string name="ask_ai_title_matches">Voici ce que j’ai trouvé pour « <xliff:g id="query">%1$s</xliff:g> ».</string>
+    <string name="ask_ai_recent_today">Ajouté à votre bibliothèque aujourd’hui :</string>
+    <string name="ask_ai_recent_week">Ajouté à votre bibliothèque ces 7 derniers jours :</string>
+    <string name="ask_ai_recent_month">Ajouté à votre bibliothèque ces 30 derniers jours :</string>
+    <string name="ask_ai_recent_note">Les dates indiquent quand un titre est arrivé dans votre bibliothèque, pas sa date de sortie.</string>
+    <string name="ask_ai_nothing_found">Je n’ai rien trouvé dans votre bibliothèque. Essayez d’autres mots ou utilisez Rechercher.</string>
+    <string name="ask_ai_nothing_recent">Rien de nouveau n’a été ajouté à votre bibliothèque pendant cette période.</string>
+    <string name="ask_ai_channels">Ces chaînes sont dans votre liste :</string>
+    <string name="ask_ai_live_guide">Le Guide TV montre ce qui passe en ce moment sur vos chaînes.</string>
+    <string name="ask_ai_open_guide">Ouvrir le Guide TV</string>
+    <string name="ask_ai_sports">Les matchs en direct, les scores et les chaînes qui les diffusent se trouvent dans Sports.</string>
+    <string name="ask_ai_open_sports">Ouvrir Sports</string>
+    <string name="ask_ai_open_search">Rechercher</string>
+    <string name="ask_ai_support_soon">Je n’ai pas trouvé de solution dans nos articles d’aide. Veuillez contacter l’assistance de votre fournisseur.</string>
+    <string name="ask_ai_support_off">Je ne peux pas encore vous aider ici pour les problèmes d’application ou de lecture. Veuillez contacter l’assistance de votre fournisseur.</string>
+    <string name="ask_ai_support_off_more">Vous pouvez toujours me demander des films, des séries, des chaînes en direct, du sport ou la fin de votre abonnement.</string>
+    <string name="ask_ai_support_no_article">Je n’ai pas trouvé de solution dans nos articles d’aide.</string>
+    <string name="ask_ai_support_steps">Essayez ces étapes</string>
+    <string name="ask_ai_support_contact">Toujours un problème ? Contactez <xliff:g id="value1">%1$s</xliff:g> :</string>
+    <string name="ask_ai_contact_phone">Téléphone ou SMS : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_whatsapp">WhatsApp : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_email">E-mail : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_telegram">Telegram : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_website">Site web : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_sub_devices">Votre abonnement <xliff:g id="value1">%1$s</xliff:g> permet <xliff:g id="value2">%2$s</xliff:g>.</string>
+    <string name="ask_ai_sub_devices_unknown">Votre fournisseur n’a pas indiqué de limite d’écrans pour <xliff:g id="value1">%1$s</xliff:g>. Il peut vous dire combien d’écrans vous pouvez utiliser.</string>
+    <string name="ask_ai_contact_title_contact">Votre contact d’assistance</string>
+    <string name="ask_ai_contact_title_renew">Renouveler votre abonnement</string>
+    <string name="ask_ai_contact_title_upgrade">Améliorer votre abonnement</string>
+    <string name="ask_ai_contact_who">Contactez <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_summary">Pour obtenir de l’aide sur votre abonnement, contactez <xliff:g id="value1">%1$s</xliff:g>.</string>
+    <string name="ask_ai_contact_renewal">Comment renouveler : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_neutral">Pour obtenir de l’aide sur votre abonnement ou son renouvellement, contactez le fournisseur auprès duquel vous avez acheté votre abonnement.</string>
+    <string name="ask_ai_contact_neutral_technical">Si vous avez encore besoin d’aide technique, contactez le fournisseur auprès duquel vous avez acheté votre abonnement.</string>
+    <string name="ask_ai_contact_no_charge">Ask AI ne peut ni renouveler votre abonnement ni recevoir de paiement.</string>
+    <string name="ask_ai_contact_upgrade_note">Les améliorations et les connexions supplémentaires sont gérées par votre fournisseur. Ask AI ne peut ni modifier votre forfait ni recevoir de paiement.</string>
+    <string name="ask_ai_thinking_long">Je cherche encore…</string>
+    <string name="ask_ai_unsupported_off_topic">Je peux vous aider pour les films, les séries, la TV en direct, le sport et votre abonnement.</string>
+    <string name="ask_ai_check_title">Vérification de l’appareil</string>
+    <string name="ask_ai_check_running">Vérification de cet appareil…</string>
+    <string name="ask_ai_check_button">Vérifier cet appareil</string>
+    <string name="ask_ai_check_again">Vérifier à nouveau</string>
+    <string name="ask_ai_check_speed_test">Test de vitesse</string>
+    <string name="ask_ai_check_local">Ces mesures restent sur cet appareil.</string>
+    <string name="ask_ai_check_clear">Rien de ce que j’ai pu mesurer ne semble anormal.</string>
+    <string name="ask_ai_check_readings">Ce que j’ai mesuré</string>
+    <string name="ask_ai_find_no_internet">Cet appareil n’a pas accès à Internet. Vérifiez le câble ou le Wi-Fi, puis redémarrez votre routeur.</string>
+    <string name="ask_ai_find_account_rejected">Votre service TV a refusé la connexion. Votre abonnement a peut-être pris fin, ou les identifiants sont incorrects.</string>
+    <string name="ask_ai_find_service_unreachable">Internet fonctionne, mais votre service TV n’a pas répondu. Réessayez dans quelques minutes.</string>
+    <string name="ask_ai_find_no_playlist">Il n’y a pas encore de playlist sur cet appareil. Ajoutez-en une dans les Paramètres.</string>
+    <string name="ask_ai_find_playback_refused">Votre service TV a refusé cette vidéo. Elle est peut-être déjà lue sur un autre appareil, ou votre abonnement ne l’inclut pas.</string>
+    <string name="ask_ai_find_playback_audio">Le son de cette vidéo n’a pas pu être lu ici. Essayez une autre piste audio.</string>
+    <string name="ask_ai_find_playback_video">Cet appareil a eu du mal avec le format de cette vidéo. Essayez l’autre lecteur vidéo.</string>
+    <string name="ask_ai_find_playback_failed">La dernière vidéo s’est arrêtée à cause d’une erreur. Essayez de la relancer.</string>
+    <string name="ask_ai_find_wifi_weak">Le signal Wi-Fi est faible ici. Rapprochez l’appareil du routeur ou utilisez un câble réseau.</string>
+    <string name="ask_ai_find_connection_slow">La connexion Internet est lente en ce moment. Mettez les autres téléchargements en pause ou redémarrez votre routeur.</string>
+    <string name="ask_ai_find_unstable_stream">La vidéo s’arrête souvent pour charger, mais votre connexion est bonne. Le problème vient peut-être de cette chaîne ou vidéo : essayez-en une autre ou relancez-la.</string>
+    <string name="ask_ai_find_unstable_unknown">La vidéo s’arrête souvent pour charger. Je n’ai pas pu mesurer assez d’éléments pour dire pourquoi. Un test de vitesse montrerait si c’est votre connexion.</string>
+    <string name="ask_ai_find_picture_drops">Cet appareil saute des images. Essayez l’autre lecteur vidéo.</string>
+    <string name="ask_ai_find_memory_low">Cet appareil manque de mémoire. Fermez les autres applications ou redémarrez l’appareil.</string>
+    <string name="ask_ai_find_storage_low">Cet appareil est presque plein. Videz le cache d’images ou supprimez les applications inutilisées.</string>
+    <string name="ask_ai_find_playlist_empty">Votre playlist est vide. Actualisez-la.</string>
+    <string name="ask_ai_find_playlist_failed">La dernière actualisation de la playlist n’a pas abouti. Relancez-la.</string>
+    <string name="ask_ai_find_guide_missing">Aucun guide TV n’est configuré sur cet appareil. Ajoutez-en un dans les Paramètres.</string>
+    <string name="ask_ai_find_guide_empty">Le guide TV ne contient aucun programme. Actualisez-le.</string>
+    <string name="ask_ai_find_guide_failed">La dernière actualisation du guide TV n’a pas abouti. Relancez-la.</string>
+    <string name="ask_ai_find_guide_old">Le guide TV n’a pas été actualisé depuis plusieurs jours. Actualisez-le.</string>
+    <string name="ask_ai_why_nothing_played">Rien n’a encore été lu</string>
+    <string name="ask_ai_why_not_reported">Non indiqué par cet appareil</string>
+    <string name="ask_ai_why_not_wifi">Pas en Wi-Fi</string>
+    <string name="ask_ai_why_not_run">Non effectué</string>
+    <string name="ask_ai_why_failed">Vérification impossible</string>
+    <string name="ask_ai_row_device">Appareil</string>
+    <string name="ask_ai_row_app">Version de l’app</string>
+    <string name="ask_ai_row_storage">Stockage</string>
+    <string name="ask_ai_row_cache">Cache d’images</string>
+    <string name="ask_ai_row_memory">Mémoire</string>
+    <string name="ask_ai_row_network">Réseau</string>
+    <string name="ask_ai_row_wifi">Signal Wi-Fi</string>
+    <string name="ask_ai_row_speed">Test de vitesse</string>
+    <string name="ask_ai_row_service">Service TV</string>
+    <string name="ask_ai_row_playlist">Playlist</string>
+    <string name="ask_ai_row_guide">Guide TV</string>
+    <string name="ask_ai_row_player">Lecteur vidéo</string>
+    <string name="ask_ai_row_video">Vidéo</string>
+    <string name="ask_ai_row_decoder">Décodeur vidéo</string>
+    <string name="ask_ai_row_dropped">Images sautées</string>
+    <string name="ask_ai_row_loading">Arrêts de chargement</string>
+    <string name="ask_ai_row_reconnects">Reconnexions</string>
+    <string name="ask_ai_row_error">Erreur de lecture</string>
+    <string name="ask_ai_row_audio">Audio</string>
+    <string name="ask_ai_row_audio_tracks">Pistes audio</string>
+    <string name="ask_ai_row_dolby">Audio Dolby</string>
+    <string name="ask_ai_val_device"><xliff:g id="value1">%1$s</xliff:g> <xliff:g id="value2">%2$s</xliff:g> · Android <xliff:g id="value3">%3$s</xliff:g></string>
+    <string name="ask_ai_val_free"><xliff:g id="value1">%1$s</xliff:g> libres sur <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_used"><xliff:g id="value1">%1$s</xliff:g> utilisés sur <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_network"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g> ms</string>
+    <string name="ask_ai_val_wifi_strong">Fort (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <string name="ask_ai_val_wifi_fair">Moyen (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <string name="ask_ai_val_wifi_weak">Faible (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <string name="ask_ai_val_speed"><xliff:g id="value1">%1$s</xliff:g> Mbit/s</string>
+    <string name="ask_ai_val_no_internet">Pas d’Internet</string>
+    <string name="ask_ai_val_ethernet">Ethernet</string>
+    <string name="ask_ai_val_wifi">Wi-Fi</string>
+    <string name="ask_ai_val_other">Autre réseau</string>
+    <string name="ask_ai_val_working">Fonctionne</string>
+    <string name="ask_ai_val_refused">Connexion refusée</string>
+    <string name="ask_ai_val_no_answer">Pas de réponse</string>
+    <string name="ask_ai_val_none">Aucune</string>
+    <string name="ask_ai_val_items"><xliff:g id="value1">%1$s</xliff:g> éléments · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_programmes"><xliff:g id="value1">%1$s</xliff:g> programmes · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_refresh_ok">dernière actualisation terminée</string>
+    <string name="ask_ai_val_refresh_failed">dernière actualisation échouée</string>
+    <string name="ask_ai_val_refresh_running">actualisation en cours</string>
+    <string name="ask_ai_val_refresh_unknown">dernière actualisation non enregistrée</string>
+    <string name="ask_ai_val_video_size"><xliff:g id="value1">%1$s</xliff:g> × <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_val_fps"><xliff:g id="value1">%1$s</xliff:g> i/s</string>
+    <string name="ask_ai_val_hardware">Matériel</string>
+    <string name="ask_ai_val_software">Logiciel</string>
+    <string name="ask_ai_val_counts"><xliff:g id="value1">%1$s</xliff:g> ces 10 dernières minutes, <xliff:g id="value2">%2$s</xliff:g> au total</string>
+    <string name="ask_ai_val_channels"><xliff:g id="value1">%1$s</xliff:g> canaux</string>
+    <string name="ask_ai_val_passthrough">décodé par le téléviseur ou l’ampli</string>
+    <string name="ask_ai_val_decoded">décodé sur cet appareil</string>
+    <string name="ask_ai_val_dolby_yes">Pris en charge</string>
+    <string name="ask_ai_val_dolby_no">Pas de décodeur sur cet appareil</string>
+    <string name="ask_ai_val_yes">Oui</string>
+    <string name="ask_ai_fix_retry">Relancer la lecture</string>
+    <string name="ask_ai_fix_audio">Essayer une autre piste audio</string>
+    <string name="ask_ai_fix_player">Utiliser l’autre lecteur</string>
+    <string name="ask_ai_fix_playlist">Actualiser la playlist</string>
+    <string name="ask_ai_fix_guide">Actualiser le guide TV</string>
+    <string name="ask_ai_fix_images">Vider le cache d’images</string>
+    <string name="ask_ai_fix_open_playlists">Ouvrir les réglages des playlists</string>
+    <string name="ask_ai_fix_open_guides">Ouvrir les réglages du guide</string>
+    <string name="ask_ai_fix_open_player">Ouvrir les réglages du lecteur</string>
+    <string name="ask_ai_fix_contact">Contacter l’assistance</string>
+    <string name="ask_ai_fix_ask_retry">La vidéo s’arrête un instant puis redémarre. Continuer ?</string>
+    <string name="ask_ai_fix_ask_audio">Le son passera sur une autre piste audio. Continuer ?</string>
+    <string name="ask_ai_fix_ask_player">Cela change le lecteur utilisé pour les films et les séries. Vous pourrez revenir en arrière dans les Paramètres. Continuer ?</string>
+    <string name="ask_ai_fix_working">C’est en cours, puis je vérifie à nouveau…</string>
+    <string name="ask_ai_fix_result_fixed">Cela a aidé. J’ai vérifié à nouveau : le problème a disparu.</string>
+    <string name="ask_ai_fix_result_same">J’ai vérifié à nouveau : le problème est toujours là.</string>
+    <string name="ask_ai_fix_result_early">C’est fait. Regardez encore une dizaine de minutes, puis vérifiez à nouveau pour voir si cela a aidé.</string>
+    <string name="ask_ai_fix_result_player">C’est fait. L’autre lecteur sera utilisé à la prochaine lecture d’un film ou d’une série. Regardez un moment, puis vérifiez à nouveau.</string>
+    <string name="ask_ai_fix_result_running">L’actualisation est encore en cours et continue toute seule. Vérifiez à nouveau plus tard.</string>
+    <string name="ask_ai_fix_result_unknown">C’est fait, mais je n’ai pas pu mesurer si cela a aidé. Vérifiez à nouveau dans un instant.</string>
+    <string name="ask_ai_fix_result_not_done">Je n’ai pas pu le faire ici. Rien n’a été modifié.</string>
+    <string name="ask_ai_announce_title">Annonces</string>
+    <string name="ask_ai_announce_body">Lire à voix haute les annonces importantes de votre service TV, une seule fois. Vous pouvez toujours demander « Lis la dernière annonce ».</string>
+    <string name="ask_ai_announce_quiet">Heures de silence</string>
+    <string name="ask_ai_announce_quiet_range">De <xliff:g id="value1">%1$s</xliff:g> à <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="ask_ai_announce_quiet_none">Aucune</string>
+    <string name="ask_ai_announce_none">Il n’y a aucune annonce en cours.</string>
+    <string name="ask_ai_action_working">C’est parti…</string>
+    <string name="ask_ai_action_done">C’est fait.</string>
+    <string name="ask_ai_action_cancelled">D’accord, je ne le fais pas.</string>
+    <string name="ask_ai_action_not_allowed">Ce n’est pas disponible sur ce profil.</string>
+    <string name="ask_ai_action_needs_playback">Je peux le faire pendant une lecture. Lancez d’abord un film, une série ou une chaîne.</string>
+    <string name="ask_ai_action_unavailable">Je ne peux pas encore le faire d’ici. Utilisez la télécommande ou le menu.</string>
+    <string name="ask_ai_action_not_offered">Cette vidéo ne propose pas cette langue. Appuyez sur Retour et essayez-en une autre.</string>
+    <string name="ask_ai_action_confirm">Voulez-vous que je le fasse ?</string>
+    <string name="ask_ai_action_confirm_multiscreen_clear">Retirer toutes les chaînes du Multi-écran ?</string>
+    <string name="ask_ai_action_yes">Oui</string>
+    <string name="ask_ai_action_no">Non</string>
+    <string name="ask_ai_unsupported_unclear">Désolé, je n’ai pas compris. Essayez un titre, un genre ou un acteur.</string>
+    <string name="ask_ai_unsupported_unsafe">Je ne peux pas vous aider pour cela.</string>
+    <string name="ask_ai_sub_title">Votre abonnement</string>
+    <string name="ask_ai_sub_expires">Votre abonnement <xliff:g id="playlist">%1$s</xliff:g> expire le <xliff:g id="date">%2$s</xliff:g> (<xliff:g id="days">%3$s</xliff:g>).</string>
+    <string name="ask_ai_sub_last_day">se termine aujourd’hui</string>
+    <string name="ask_ai_sub_no_end">Votre abonnement <xliff:g id="playlist">%1$s</xliff:g> n’a pas de date de fin.</string>
+    <string name="ask_ai_sub_verified">Vérifié auprès de votre fournisseur à l’instant.</string>
+    <string name="ask_ai_sub_last_confirmed">Actualisation impossible. Dernière confirmation : <xliff:g id="when">%1$s</xliff:g>.</string>
+    <string name="ask_ai_sub_not_refreshed">Actualisation impossible. Voici la dernière date confirmée par l’application.</string>
+    <string name="ask_ai_sub_reason_offline">L’appareil est hors ligne.</string>
+    <string name="ask_ai_sub_reason_unreachable">Votre fournisseur n’a pas répondu.</string>
+    <string name="ask_ai_sub_reason_unsupported">Ce type de liste ne peut pas être vérifié en direct.</string>
+    <string name="ask_ai_sub_no_date">Aucune date d’expiration n’a encore été confirmée pour <xliff:g id="playlist">%1$s</xliff:g>.</string>
+    <string name="ask_ai_sub_expired">Votre abonnement <xliff:g id="playlist">%1$s</xliff:g> a pris fin le <xliff:g id="date">%2$s</xliff:g>.</string>
+    <string name="ask_ai_sub_expired_no_date">Votre fournisseur indique que l’abonnement <xliff:g id="playlist">%1$s</xliff:g> a pris fin.</string>
+    <string name="ask_ai_sub_no_info"><xliff:g id="playlist">%1$s</xliff:g> n’indique pas de date d’expiration. Votre fournisseur peut vous dire quand il se termine.</string>
+    <string name="ask_ai_sub_no_playlist">Ajoutez d’abord une liste, puis reposez la question.</string>
+    <string name="ask_ai_sub_renew">Pour renouveler, contactez le fournisseur ou le revendeur qui vous a vendu l’abonnement. Ask AI ne peut ni renouveler ni facturer.</string>
+    <string name="ask_ai_unavailable_offline">Ask AI a besoin d’une connexion internet. Rechercher fonctionne toujours hors ligne.</string>
+    <string name="ask_ai_unavailable_no_playlist">Ask AI a besoin d’une liste avec des films, des séries ou des chaînes.</string>
+    <string name="ask_ai_unavailable_subscription_inactive">Ask AI a besoin d’un abonnement actif. Pour renouveler, contactez le fournisseur ou le revendeur qui vous l’a vendu.</string>
+    <string name="ask_ai_unavailable_service">Ask AI n’est pas disponible pour le moment. Rechercher et tout le reste fonctionnent normalement.</string>
+    <string name="ask_ai_error_busy">Ask AI est occupé. Réessayez dans un instant.</string>
+    <string name="ask_ai_error_limit">Vous avez atteint la limite Ask AI du jour. Elle se réinitialise demain.</string>
+    <string name="ask_ai_error_timeout">Cela a pris trop de temps. Réessayez.</string>
+    <string name="ask_ai_error_failed">Un problème est survenu. Réessayez.</string>
+    <string name="ask_ai_try_again">Réessayer</string>
+    <string name="ask_ai_voice_unavailable">La saisie vocale n’est pas disponible sur cet appareil. Appuyez sur OK dans le champ de question pour écrire.</string>
+    <string name="ask_ai_voice_prompt">Posez une question sur les films, séries ou sports</string>
+    <plurals name="ask_ai_picks">
+        <item quantity="one">Voici <xliff:g id="count">%1$d</xliff:g> suggestion de votre bibliothèque.</item>
+        <item quantity="many">Voici <xliff:g id="count">%1$d</xliff:g> suggestions de votre bibliothèque.</item>
+        <item quantity="other">Voici <xliff:g id="count">%1$d</xliff:g> suggestions de votre bibliothèque.</item>
+    </plurals>
+    <plurals name="ask_ai_action_confirm_sleep">
+        <item quantity="one">Arrêter la lecture dans <xliff:g id="value1">%1$d</xliff:g> minute ?</item>
+        <item quantity="many">Arrêter la lecture dans <xliff:g id="value1">%1$d</xliff:g> minutes ?</item>
+        <item quantity="other">Arrêter la lecture dans <xliff:g id="value1">%1$d</xliff:g> minutes ?</item>
+    </plurals>
+    <plurals name="ask_ai_sub_days_left">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> jour restant</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> jours restants</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> jours restants</item>
+    </plurals>
+    <plurals name="ask_ai_sub_connections">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> écran à la fois</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> écrans à la fois</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> écrans à la fois</item>
+    </plurals>
+    <!-- Ask AI voice replies (2.0 Phase 2) -->
+    <string name="ask_ai_voice_title">Réponses vocales</string>
+    <string name="ask_ai_voice_body">Ask AI peut lire ses réponses à voix haute. Appuyez sur n’importe quel bouton pour arrêter la lecture.</string>
+    <string name="ask_ai_voice_on">Lire les réponses à voix haute</string>
+    <string name="ask_ai_voice_off">Texte uniquement</string>
+    <string name="ask_ai_voice_speed">Vitesse</string>
+    <string name="ask_ai_voice_slower">Plus lente</string>
+    <string name="ask_ai_voice_normal">Normale</string>
+    <string name="ask_ai_voice_faster">Plus rapide</string>
+    <string name="ask_ai_voice_language">Langue</string>
+    <string name="ask_ai_voice_choice">Voix</string>
+    <string name="ask_ai_voice_loading">Recherche des voix de ce téléviseur…</string>
+    <string name="ask_ai_voice_none">Ce téléviseur n’a pas de voix pour cette langue. Les réponses dans cette langue s’affichent en texte.</string>
+    <string name="ask_ai_voice_automatic">Automatique (voix par défaut du téléviseur)</string>
+    <string name="ask_ai_voice_option">Voix <xliff:g id="value1">%1$d</xliff:g></string>
+    <string name="ask_ai_voice_option_hq">Voix <xliff:g id="value1">%1$d</xliff:g> · haute qualité</string>
+    <string name="ask_ai_voice_done">Terminé</string>
+    <string name="ask_ai_voice_mode_standard">Voix standard</string>
+    <string name="ask_ai_voice_mode_premium">Voix IA premium</string>
+    <string name="ask_ai_voice_premium_note">Une voix naturelle de <xliff:g id="app_name">%1$s</xliff:g>. Quand elle n’est pas disponible, la voix standard répond à sa place.</string>
+    <string name="ask_ai_voice_premium_label">Voix premium</string>
+    <string name="ask_ai_voice_premium_female">Voix féminine</string>
+    <string name="ask_ai_voice_premium_male">Voix masculine</string>
+    <string name="ask_ai_shortcut_label">Raccourci de la télécommande</string>
+    <string name="ask_ai_shortcut_body">Le bouton micro de la télécommande ouvre l’assistant du téléviseur. À la place, maintenez OK pendant la lecture pour interroger Ask AI.</string>
+    <string name="ask_ai_shortcut_hold_ok">Maintenir OK pour demander</string>
+    <string name="ask_ai_shortcut_off">Désactivé</string>
+    <string name="ask_ai_card_channel_number">Chaîne <xliff:g id="value1">%1$d</xliff:g></string>
+    <string name="ask_ai_track_pick_audio">Cette vidéo n’indique pas la langue de chaque piste audio. Choisissez-en une :</string>
+    <string name="ask_ai_track_pick_subtitles">Cette vidéo n’indique pas la langue de chaque piste de sous-titres. Choisissez-en une :</string>
+    <string name="ask_ai_voice_sample">Bonjour ! Voici ma voix quand je réponds à vos questions.</string>
+    <string name="ask_ai_voice_speaking">Lecture · appuyez sur un bouton pour arrêter</string>
+    <string name="ask_ai_voice_chip_on">Voix activée</string>
+    <string name="ask_ai_voice_chip_off">Voix désactivée</string>
+    <string name="ask_ai_player_title">Ask AI</string>
+    <string name="ask_ai_player_ready">Prêt</string>
+    <string name="ask_ai_player_listening">J\'écoute…</string>
+    <string name="ask_ai_player_processing">Réflexion…</string>
+    <string name="ask_ai_player_responding">Réponse</string>
+    <string name="ask_ai_player_say">Allez-y, je vous écoute.</string>
+    <string name="ask_ai_player_hint">Dites ou tapez par exemple « pause », « chaîne 205 » ou « sous-titres en espagnol ».</string>
+    <string name="ask_ai_player_back_hint">Retour annule. La vidéo continue.</string>
+    <string name="ask_ai_player_no_recognizer">La voix n\'est pas disponible sur ce téléviseur. Tapez votre question.</string>
+    <string name="ask_ai_player_no_permission">Le micro est désactivé pour cette application. Tapez votre question ou autorisez le micro dans les paramètres du téléviseur.</string>
+    <string name="ask_ai_player_nothing_heard">Je n\'ai pas compris. Appuyez sur le micro pour réessayer ou tapez votre question.</string>
+    <string name="ask_ai_player_no_microphone">Aucun micro trouvé. Utilisez une télécommande vocale ou tapez votre question.</string>
+    <string name="ask_ai_player_busy">Le micro est occupé. Réessayez dans un instant.</string>
+    <string name="ask_ai_player_network">La voix a besoin d\'Internet. Vérifiez votre connexion ou tapez votre question.</string>
+    <string name="ask_ai_region_arabic">Arabe</string>
+    <string name="ask_ai_region_caribbean">Caraïbes</string>
+    <string name="ask_ai_region_africa">Afrique</string>
+    <string name="ask_ai_prefs_chip">Préférences</string>
+    <string name="ask_ai_prefs_title">Préférences d’Ask AI</string>
+    <string name="ask_ai_prefs_body">Pour ce profil uniquement. Enregistrées sur ce téléviseur.</string>
+    <string name="ask_ai_prefs_personal">Suggestions personnalisées</string>
+    <string name="ask_ai_prefs_personal_body">Les suggestions tiennent compte de ce que ce profil a regardé, de ses favoris et de ce que vous avez dit à Ask AI. Vos visionnages restent sur ce téléviseur.</string>
+    <string name="ask_ai_prefs_on">Activées</string>
+    <string name="ask_ai_prefs_off">Désactivées</string>
+    <string name="ask_ai_prefs_reset">Oublier ce qu’Ask AI a appris</string>
+    <string name="ask_ai_prefs_reset_done">Oublié. Ask AI repart de zéro pour ce profil.</string>
+    <string name="ask_ai_prefs_region">Chaînes de</string>
+    <string name="ask_ai_prefs_region_body">Quand vous demandez une chaîne, celles de ce pays passent en premier. Nommez un autre pays pour ses chaînes, par exemple « TSN canadienne ».</string>
+    <string name="ask_ai_prefs_region_any">Aucune préférence</string>
+    <string name="ask_ai_pick_seen">Déjà vu</string>
+    <string name="ask_ai_pick_not_for_me">Pas pour moi</string>
+    <string name="ask_ai_why_your_genre">Comme ce que vous regardez</string>
+    <string name="ask_ai_why_new_to_app">Nouveau dans l’app</string>
+    <string name="ask_ai_why_new_release">Sortie récente</string>
+    <string name="ask_ai_why_well_known">Un choix populaire</string>
+    <string name="ask_ai_why_matches">Correspond à votre demande</string>
+    <string name="ask_ai_privacy_title">Ask AI et votre vie privée</string>
+    <string name="ask_ai_privacy_intro">Ask AI utilise l’intelligence artificielle pour répondre à des questions sur <xliff:g id="app_name">%1$s</xliff:g>, votre bibliothèque et des problèmes techniques. Ses réponses peuvent contenir des erreurs. C’est vous qui décidez de lui poser une question ou non.</string>
+    <string name="ask_ai_privacy_connects_title">Quand l’application se connecte</string>
+    <string name="ask_ai_privacy_connects_body"><xliff:g id="app_name">%1$s</xliff:g> se connecte à notre service Ask AI peu après son démarrage et vérifie à nouveau tant qu’elle est ouverte, même si vous n’utilisez pas Ask AI ou s’il n’est pas disponible pour vous. Si Ask AI est désactivé pour votre service, seule la marque de l’application est envoyée. Sinon, l’application envoie un numéro aléatoire de l’application, une preuve que l’application et l’appareil sont authentiques, et des codes brouillés pour votre compte et votre service TV. Elle envoie aussi l’état, la date de fin et le nombre de connexions de votre abonnement. Votre identifiant et votre mot de passe ne sont pas envoyés.</string>
+    <string name="ask_ai_privacy_asking_title">Quand vous posez une question</string>
+    <string name="ask_ai_privacy_asking_body"><xliff:g id="app_name">%1$s</xliff:g> répond à certaines questions directement sur votre téléviseur. Les autres sont transmises à notre service Ask AI, puis à OpenAI. La langue de l’application, l’utilisation ou non d’un profil enfant et une courte partie de la même conversation sont envoyées avec la question, y compris les titres qui y ont été affichés. Une liste de titres correspondants de votre bibliothèque, avec l’année et la note, peut aussi être envoyée. Pour l’aide technique, nous envoyons la version de l’application, la version d’Android et le type de connexion, par exemple le Wi-Fi. Quand vous demandez une aide technique ou un contact d’assistance, ou posez une question sur le renouvellement ou l’évolution de votre abonnement, l’application envoie aussi de nouveau à notre service l’état, la date de fin et le nombre de connexions de votre abonnement, avec les codes brouillés. Ces données ne sont pas transmises à OpenAI. Nous n’ajoutons ni votre nom, ni votre identifiant, ni votre mot de passe, ni votre numéro de téléphone. Ne les dites pas et ne les écrivez pas dans une question.</string>
+    <string name="ask_ai_privacy_voice_title">Votre voix</string>
+    <string name="ask_ai_privacy_voice_body">Le micro est facultatif : vous pouvez aussi écrire. Il n’écoute que lorsque vous l’activez. Le service vocal de votre téléviseur transforme votre voix en texte ; ses propres règles de confidentialité s’appliquent et il peut traiter l’enregistrement en ligne. <xliff:g id="app_name">%1$s</xliff:g> ne reçoit pas l’enregistrement. Si vous activez les réponses vocales, elles sont lues par la voix de votre téléviseur ; selon le téléviseur, le texte peut être traité en ligne. Si vous choisissez la voix Premium, le texte de la réponse est envoyé à OpenAI pour être lu à voix haute.</string>
+    <string name="ask_ai_privacy_openai_title">Ce que conserve OpenAI</string>
+    <string name="ask_ai_privacy_openai_body">OpenAI n’utilise pas ces données pour entraîner ses modèles, sauf si nous choisissons de les partager à cette fin, ce que nous ne faisons pas. OpenAI peut conserver les questions et les réponses jusqu’à 30 jours pour prévenir les abus, ou plus longtemps si la loi l’exige ou si c’est nécessaire pour éviter un préjudice.</string>
+    <string name="ask_ai_privacy_keep_title">Ce que nous conservons</string>
+    <string name="ask_ai_privacy_keep_body">Nous n’enregistrons pas le texte de vos questions. La réponse est conservée chiffrée pendant une courte durée, en général moins de deux heures, pour qu’une demande répétée ne soit pas comptée deux fois. Une trace technique sans la question est supprimée après environ un jour. Pour vérifier votre abonnement et prévenir les abus, nous conservons des codes protégés pour votre application, votre abonnement et votre connexion internet, avec le numéro de l’abonnement, le numéro de compte du vendeur, l’indication d’un essai et la date de fin. Nous les supprimons environ 90 jours après la dernière connexion de votre application à notre service Ask AI. Si nous bloquons l’accès en raison d’un abus, le code concerné est conservé pendant la durée du blocage, puis 24 mois. L’état et le nombre de connexions signalés par l’application sont supprimés après environ deux jours. Les sauvegardes peuvent contenir ces données un peu plus longtemps. Les totaux d’utilisation et de coût, sans noms ni codes, sont conservés plus longtemps.</string>
+    <string name="ask_ai_privacy_subscription_title">Votre abonnement</string>
+    <string name="ask_ai_privacy_subscription_body">Pour vérifier qui peut utiliser Ask AI, notre service conserve une copie de la liste des abonnements, y compris pour les clients qui n’utilisent pas Ask AI. Elle contient le numéro de l’abonnement, le numéro de compte du vendeur, l’indication que l’abonnement est actif, bloqué ou à l’essai, sa date de fin, son nombre de connexions et un code protégé créé à partir du nom d’utilisateur. La copie est renouvelée environ toutes les 10 minutes. Si nous autorisons ou retirons votre accès individuellement, nous pouvons aussi enregistrer les quatre derniers chiffres de votre numéro de téléphone. L’historique de ces décisions est conservé 24 mois. La décision elle-même reste enregistrée afin de rester en vigueur.</string>
+    <string name="ask_ai_privacy_announcements_title">Annonces et notifications</string>
+    <string name="ask_ai_privacy_announcements_body"><xliff:g id="app_name">%1$s</xliff:g> reçoit des notifications par l’intermédiaire de Pushwoosh et de Google, même si vous n’utilisez pas Ask AI. Pour cela, tous deux reçoivent un numéro pour votre application et votre appareil. Pushwoosh reçoit aussi des informations comme le modèle de l’appareil, la version d’Android, la version de l’application, la langue et le fuseau horaire, ainsi que les moments où l’application est ouverte ou fermée. Il peut déduire votre pays et votre ville de votre adresse internet. Pushwoosh indique supprimer les appareils qui n’ont pas ouvert l’application depuis 90 jours et conserver l’historique des événements pendant un an. Ask AI peut lire des annonces à voix haute avec une voix installée sur votre téléviseur. Il ne le fait automatiquement que si vous l’activez. Le texte est conservé sur votre téléviseur, est utilisé pendant sept jours au maximum et n’est envoyé ni à notre service Ask AI ni à OpenAI.</string>
+    <string name="ask_ai_privacy_diagnostics_title">Diagnostic</string>
+    <string name="ask_ai_privacy_diagnostics_body">La vérification de l’appareil et le diagnostic des Paramètres s’exécutent sur votre téléviseur, et leurs résultats ne nous sont pas envoyés. Pour tester la connexion, <xliff:g id="app_name">%1$s</xliff:g> contacte votre service TV et une adresse de Google. Le diagnostic des Paramètres contacte aussi notre serveur de sports et GitHub, où sont publiées les mises à jour de l’application. Le test de débit ne démarre que lorsque vous le lancez et télécharge des données de test depuis notre serveur. Comme pour toute connexion, ces serveurs peuvent voir votre adresse internet.</string>
+    <string name="ask_ai_privacy_stays_title">Ce qui reste sur votre téléviseur</string>
+    <string name="ask_ai_privacy_stays_body">Ask AI ne nous envoie ni votre historique de visionnage, ni ce que vous aimez ou n’aimez pas.</string>
+    <string name="ask_ai_privacy_support_title">Aide et assistance</string>
+    <string name="ask_ai_privacy_support_body">Pour obtenir de l’aide concernant votre abonnement ou l’application, contactez le fournisseur de votre abonnement. Ask AI peut vous indiquer le contact d’assistance de votre abonnement.</string>
+    <string name="ask_ai_privacy_requests_title">Questions de confidentialité et suppression</string>
+    <string name="ask_ai_privacy_requests_body">Pour poser une question sur vos données Ask AI ou demander leur suppression, contactez aussi le fournisseur de votre abonnement. Il transmet votre demande à l’administrateur du service Ask AI. N’envoyez jamais votre mot de passe.</string>
+    <string name="ask_ai_privacy_hint">Appuyez sur haut ou bas pour tout lire.</string>
 </resources>

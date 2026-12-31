@@ -1,12 +1,12 @@
 package tv.own.owntv.core.sync.work
 
-import android.util.Log
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ReminderDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.ReminderEntity
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.sync.M3uSyncer
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Keeps reminders attached to their channel across a playlist refresh. Channel rows are rewritten on
@@ -59,11 +59,11 @@ class ReminderRelinker(
         val outcomes = LinkedHashMap<Long, Outcome>()
         for (snap in snapshots) {
             val outcome = runCatching { relinkOne(sourceId, sourceType, snap) }
-                .onFailure { Log.w(TAG, "reminder relink failed id=${snap.reminderId} sourceId=$sourceId", it) }
+                .onFailure { SafeLog.w(TAG, "reminder relink failed id=${snap.reminderId} sourceId=$sourceId", it) }
                 .getOrDefault(Outcome.MISSING)
             outcomes[snap.reminderId] = outcome
             if (outcome != Outcome.UNCHANGED) {
-                Log.i(TAG, "reminder relink id=${snap.reminderId} sourceId=$sourceId outcome=$outcome" +
+                SafeLog.i(TAG, "reminder relink id=${snap.reminderId} sourceId=$sourceId outcome=$outcome" +
                     (snap.unsafeReason?.let { " reason=$it" } ?: ""))
             }
         }
@@ -85,16 +85,19 @@ class ReminderRelinker(
         if (sourceType == SourceType.M3U && !isUniqueM3uKey(sourceId, key)) return Outcome.AMBIGUOUS
         val target = matches.single()
 
-        // The same programme already has a reminder on the new row (set again after the refresh):
-        // the unique (channelId, programStartMs) index forbids a second one, and that one already tunes.
-        if (reminderDao.exists(target.id, reminder.programStartMs)) return Outcome.CONFLICT
+        // The same profile already has a reminder for the programme on the new row (set again after the refresh):
+        // the unique (profileId, channelId, programStartMs) index forbids a second one, and that one already tunes.
+        if (reminderDao.exists(reminder.profileId, target.id, reminder.programStartMs)) return Outcome.CONFLICT
 
         reminderDao.updateChannelId(reminder.id, target.id)
         // Re-enqueue under the new channel's work names so a later cancel finds them. Once the start
         // has passed the pending jobs are left alone: ReminderWorker looks the row up by reminder id,
         // so it reads the new channel, and re-enqueueing would only repeat the 60-second notice.
         if (reminder.programStartMs > now()) {
-            jobs.cancel(reminder.channelId, reminder.programStartMs)
+            // The old programme's jobs may still serve another profile's reminder there (v40): keep them if so.
+            if (reminderDao.countForSlot(reminder.channelId, reminder.programStartMs) == 0) {
+                jobs.cancel(reminder.channelId, reminder.programStartMs)
+            }
             jobs.schedule(reminder.copy(channelId = target.id))
         }
         return Outcome.RELINKED
@@ -113,10 +116,10 @@ class ReminderRelinker(
     suspend fun safeTuneChannelId(event: ReminderEntity): Long? {
         val reminder = reminderDao.getById(event.id) ?: event
         val channel: ChannelEntity = channelDao.getById(reminder.channelId) ?: return null.also {
-            Log.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=channel missing")
+            SafeLog.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=channel missing")
         }
         if (channel.sourceId != reminder.sourceId) {
-            Log.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=other playlist")
+            SafeLog.i(TAG, "reminder tune skipped id=${reminder.id} sourceId=${reminder.sourceId} reason=other playlist")
             return null
         }
         return channel.id
@@ -129,7 +132,7 @@ class ReminderRelinker(
             if (reminder.programStartMs <= now) {
                 // BUG-041: a tune missed in the background while its programme is still on is kept, for the profile
                 // that set it (ProgramReminders.takeMissedTunes); one whose programme ended is removed, as before.
-                if (reminder.programEndMs <= now) reminderDao.delete(reminder.channelId, reminder.programStartMs)
+                if (reminder.programEndMs <= now) reminderDao.deleteById(reminder.id)
             } else {
                 jobs.schedule(reminder)
             }

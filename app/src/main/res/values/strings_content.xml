@@ -629,10 +629,13 @@
          trailing spaces, which ran the facts together ("NOW·12:00 PM"). -->
     <string name="content_epg_details_separator">" · "</string>
     <string name="content_epg_options_title">Guide options</string>
-    <string name="content_epg_show_all_channels">Show all channels</string>
-    <string name="content_epg_hide_empty_channels">Hide channels without guide data</string>
+    <!-- Guide options toggle (A7-SHOWALL, 22 Dec 2026). It only brings back guide channels with no programmes in
+         the loaded period; playlist channels without a guide match never appear in the Guide, so "Show all
+         channels" promised more than it did. -->
+    <string name="content_epg_show_all_channels">Show channels with no listings</string>
+    <string name="content_epg_hide_empty_channels">Hide channels with no listings</string>
     <string name="content_epg_search_channels">Search channels</string>
-    <string name="content_epg_empty_hidden">Channels without guide data are hidden</string>
+    <string name="content_epg_empty_hidden">Channels with no listings are hidden</string>
     <string name="content_epg_no_guide_rows">None of these channels has guide data right now.</string>
     <string name="content_epg_controls_hint">Back for guide menu · Hold OK for channel options</string>
     <string name="content_epg_jump_now">Jump to Now</string>
@@ -762,4 +765,8 @@
     <string name="content_episode_other_versions">Other versions</string>
     <!-- Translators: Message shown after switching a series to another version when that version's episodes could not be loaded; the previous version stays open. -->
     <string name="content_version_switch_failed">Couldn\'t load that version. Try again later.</string>
+    <string name="multiscreen_performance_on">Performance Mode: On</string>
+    <string name="multiscreen_performance_off">Performance Mode: Off</string>
+    <string name="multiscreen_performance_original">Back to the original version</string>
+    <string name="multiscreen_performance_hint">Some screens are dropping frames. Performance Mode (in a screen\'s menu) can play lower-resolution versions of the same channels.</string>
 </resources>

@@ -15,6 +15,7 @@ import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.features.live.LiveKey
 import tv.own.owntv.features.live.LiveRailItem
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.core.diagnostics.SafeLog
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 class MultiscreenViewModel(
@@ -53,7 +54,7 @@ class MultiscreenViewModel(
                 )
             }.catch { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                android.util.Log.w("Multiscreen", "profile playlists unavailable — Multiscreen stays empty", e)
+                SafeLog.w("Multiscreen", "profile playlists unavailable — Multiscreen stays empty", e)
                 emit(Ctx(pid, null))
             }
         }
@@ -108,7 +109,7 @@ class MultiscreenViewModel(
                 )
             }.catch { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                android.util.Log.w("Multiscreen", "profile rules unavailable — Multiscreen stays empty", e)
+                SafeLog.w("Multiscreen", "profile rules unavailable — Multiscreen stays empty", e)
                 emit(null)
             }
         }
@@ -133,6 +134,7 @@ class MultiscreenViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val audioFocusIndex: StateFlow<Int> = store.audioFocusIndex
+    internal val performance get() = store.performance
 
     /** The device's tile limit — the same value the store enforces, so the UI can never disagree. */
     val maxTiles: Int = store.maxTiles
@@ -198,6 +200,29 @@ class MultiscreenViewModel(
         return if (MultiscreenConnections.wouldExceed(tiles, channel, old, ::connectionLimitOf)) MultiscreenAddResult.CONNECTION_LIMIT
         else MultiscreenAddResult.ADDED
     }
+
+    // ---- P2-E: Performance Mode ----
+
+    val performanceMode: StateFlow<Boolean> = settings.multiscreenPerformance
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    fun setPerformanceMode(enabled: Boolean) {
+        viewModelScope.launch { settings.setMultiscreenPerformance(enabled) }
+    }
+
+    /**
+     * Other versions of [channel] this profile may show (see [PerformanceSiblings]); empty for a channel without a guide
+     * id. Read from the database once per channel and app run.
+     */
+    suspend fun siblingsOf(channel: ChannelEntity): List<ChannelEntity> {
+        siblingCache[channel.id]?.let { return it.filter(::mayShow) }
+        val id = channel.epgChannelId?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val found = runCatching { PerformanceSiblings.of(channel, channelDao.findByEpgChannelId(id)) }.getOrDefault(emptyList())
+        siblingCache[channel.id] = found
+        return found.filter(::mayShow)
+    }
+
+    private val siblingCache = java.util.concurrent.ConcurrentHashMap<Long, List<ChannelEntity>>()
 
     fun removeChannel(channelId: Long) {
         store.removeChannel(channelId)

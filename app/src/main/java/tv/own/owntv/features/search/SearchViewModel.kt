@@ -3,7 +3,6 @@
 package tv.own.owntv.features.search
 
 import tv.own.owntv.core.epg.displayLogoUrl
-import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -53,6 +52,7 @@ import tv.own.owntv.core.profiles.whileProfileShown
 import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.player.OwnTVPlayer
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Combined results of a global query (each list bounded). */
 @Immutable
@@ -476,7 +476,7 @@ class SearchViewModel(
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = type, itemId = itemId))
             }.onFailure { t ->
-                Log.w(TAG, "record history failed profile=$pid type=$type itemId=$itemId", t)
+                SafeLog.w(TAG, "record history failed profile=$pid type=$type itemId=$itemId", t)
             }
         }
     }

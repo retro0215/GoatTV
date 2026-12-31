@@ -8,6 +8,7 @@ import org.json.JSONObject
 import tv.own.owntv.core.network.StreamHeaders
 import java.io.BufferedReader
 import java.io.InputStream
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** A single entry parsed from an M3U playlist — can be a live channel or a VOD movie/series. */
 data class M3uEntry(
@@ -175,7 +176,7 @@ class M3uParser {
                     val now = SystemClock.elapsedRealtime()
                     val parseOrReadDelta = metrics.parseOrReadMs - lastParseOrReadMs
                     val callbackDelta = metrics.callbackMs - lastCallbackMs
-                    Log.d(
+                    SafeLog.d(
                         TAG,
                         "parse progress entries=$entries deltaMs=${now - lastLogAt} " +
                             "parseOrReadMs=$parseOrReadDelta callbackMs=$callbackDelta " +
@@ -188,7 +189,7 @@ class M3uParser {
                 }
             }
         }
-        Log.i(TAG, "parse end entries=$entries totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+        SafeLog.i(TAG, "parse end entries=$entries totalMs=${SystemClock.elapsedRealtime() - startedAt}")
         return header
     }
 

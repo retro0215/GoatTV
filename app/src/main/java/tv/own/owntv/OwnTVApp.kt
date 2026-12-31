@@ -86,7 +86,16 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         tv.own.owntv.core.diagnostics.RedactingMedia3Logger.install()
         // If a redaction rule can't compile on this device's regex engine, diagnostics are withheld (never raw).
         tv.own.owntv.core.diagnostics.SensitiveText.unavailableRule?.let {
+            // Raw Log on purpose: SafeLog would withhold this very line when the rules don't compile.
             android.util.Log.e("SensitiveText", "redaction rule $it does not compile here; diagnostic text is withheld")
+        }
+        // 4.6.6: diagnostics older builds stored (on customer devices too) can hold a CDN session token the old rules
+        // missed. Re-redact them once, on a low-priority background thread a few seconds after start.
+        tv.own.owntv.core.diagnostics.StoredDiagnosticsSanitizer.startOnce(this)
+        // F2 (OwnTV 5.2.3 audit): on Android 7.x the API-26 libmpv may not load. Try it once now, off the main thread, so
+        // the first tune is already routed to ExoPlayer there instead of crashing. Newer Android loads mpv lazily as before.
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            Thread({ tv.own.owntv.player.MpvRuntime.probeEarlyIfOldAndroid(android.os.Build.VERSION.SDK_INT) }, "mpv-probe").start()
         }
 
         // Pushwoosh initialization (flavor-isolated via source sets). Never in the isolated test APK,
@@ -109,6 +118,11 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
                 tv.own.owntv.player.LiveDiagnosticsLog.enabled =
                     on || BuildConfig.DEBUG || BuildConfig.DIAGNOSTIC_BUILD
             }
+        }
+        // WP-D: keep the per-profile "Save watch history" switches where every History writer checks them.
+        appScope.launch {
+            GlobalContext.get().get<tv.own.owntv.features.settings.data.SettingsRepository>().historyDisabledProfiles
+                .collect { tv.own.owntv.core.history.WatchHistoryPolicy.historyOff = it }
         }
         // Phase 10N: the safety net for a profile id that changed without being announced.
         appScope.launch {
@@ -222,6 +236,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
             runCatching { GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.player.OwnTVPlayer>()?.onTrimMemory() }
         }
+        tv.own.owntv.core.diagnostics.MemoryWarnings.onTrimMemory(level)
         // The off-screen Guide window, only at critical / background levels (see GuideMemoryPressure).
         tv.own.owntv.features.epg.GuideMemoryPressure.onTrimMemory(level)
         // Phase 10O Stage 6B-2: an open Multiscreen lowers its background tiles' quality on a critical warning.

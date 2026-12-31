@@ -34,6 +34,7 @@ import kotlinx.serialization.json.put
 import tv.own.owntv.player.RoomSyncStamp
 import tv.own.owntv.player.SyncedRoomMessage
 import tv.own.owntv.player.SyncedRoomReaction
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class SupabaseRoomRepository(
     private val clientProvider: () -> io.github.jan.supabase.SupabaseClient = { SupabaseClientProvider.client },
@@ -173,9 +174,9 @@ class SupabaseRoomRepository(
             val parsedEnds = parseTimestamp(ends_at)
             val nowMs = System.currentTimeMillis()
             val computedState = RoomAccessPolicy.evaluate(status, parsedStarts, parsedEnds, nowMs)
-            Log.d("RoomRepo", "ROOM_TIME_RAW: status=$status, starts_at=$starts_at, ends_at=$ends_at")
-            Log.d("RoomRepo", "ROOM_TIME_PARSED: startsAtEpochMs=$parsedStarts, endsAtEpochMs=$parsedEnds, nowEpochMs=$nowMs")
-            Log.d("RoomRepo", "ROOM_TIME_STATE: computed RoomAccessState=$computedState")
+            SafeLog.d("RoomRepo", "ROOM_TIME_RAW: status=$status, starts_at=$starts_at, ends_at=$ends_at")
+            SafeLog.d("RoomRepo", "ROOM_TIME_PARSED: startsAtEpochMs=$parsedStarts, endsAtEpochMs=$parsedEnds, nowEpochMs=$nowMs")
+            SafeLog.d("RoomRepo", "ROOM_TIME_STATE: computed RoomAccessState=$computedState")
 
             val channelRef = if (!channel_name.isNullOrBlank() || !remote_id.isNullOrBlank() || !epg_channel_id.isNullOrBlank()) {
                 RoomChannelReference(
@@ -198,14 +199,14 @@ class SupabaseRoomRepository(
     }
 
     override suspend fun fetchRoomsForBrand(brandId: String): RoomResult<List<SocialRoom>> {
-        Log.d("RoomRepo", "ROOM_AUTH_START: brand=$brandId")
+        SafeLog.d("RoomRepo", "ROOM_AUTH_START: brand=$brandId")
         val authResult = runCatching { socialAuthRepository.ensureTvAuthenticated().getOrThrow() }
         if (authResult.isFailure) {
             val e = authResult.exceptionOrNull()
             tv.own.owntv.core.diagnostics.SafeLog.e("RoomRepo", "ROOM_AUTH_ERROR: brand=$brandId message=${e?.message}", e)
             return RoomResult.Error("Authentication failure: ${e?.message}", e)
         }
-        Log.d("RoomRepo", "ROOM_AUTH_READY: brand=$brandId")
+        SafeLog.d("RoomRepo", "ROOM_AUTH_READY: brand=$brandId")
 
         return runCatching {
             val dtos = client.postgrest.rpc(

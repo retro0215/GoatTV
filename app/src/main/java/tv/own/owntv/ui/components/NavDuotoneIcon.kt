@@ -118,6 +118,14 @@ fun NavDuotoneIcon(
                 dot(25f, 32f, 3f, fill)
             }
 
+            // ---- Ask AI — four-point sparkle + small companion spark -------------
+            MainSection.ASK_AI -> {
+                val spark = polyC(50f,14f, 58f,42f, 86f,50f, 58f,58f, 50f,86f, 42f,58f, 14f,50f, 42f,42f)
+                drawPath(spark, soft)
+                drawPath(spark, fill, style = stroke)
+                dot(78f, 22f, 5f, fill)
+            }
+
             // ---- Search — magnifier + corner brackets + dash ---------------------
             MainSection.SEARCH -> {
                 drawCircle(fill, radius = 24f * s, center = o(45f, 45f), style = stroke)

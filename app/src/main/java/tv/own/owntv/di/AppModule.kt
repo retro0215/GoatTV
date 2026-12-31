@@ -3,6 +3,7 @@ package tv.own.owntv.di
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import tv.own.owntv.core.companion.CompanionController
 import tv.own.owntv.core.i18n.LocaleStore
@@ -23,6 +24,7 @@ import tv.own.owntv.features.sports.SportsViewModel
 import tv.own.owntv.features.sports.live.SportsEventsViewModel
 import tv.own.owntv.features.settings.BackupViewModel
 import tv.own.owntv.features.settings.DeleteSubtitlesViewModel
+import tv.own.owntv.core.diagnostics.DiagnosticFixes
 import tv.own.owntv.features.settings.DiagnosticCenterViewModel
 import tv.own.owntv.features.settings.EpgSourcesViewModel
 import tv.own.owntv.features.settings.HomeSettingsViewModel
@@ -60,8 +62,18 @@ val appModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::SetupViewModel)
     viewModelOf(::MultiscreenViewModel)
-    // Takes a Context first; Koin resolves it from androidContext().
-    viewModelOf(::LiveViewModel)
+    // 23 constructor parameters since PLAY-KEEPAWAKE-001 (the keep-awake owner, told about fallback handoffs): past
+    // the highest arity Koin's `*Of` DSL generates (22), so explicit and by name, like Movies, Series and Settings.
+    viewModel {
+        LiveViewModel(
+            appContext = androidContext(), channelDao = get(), categoryDao = get(), favoriteDao = get(), historyDao = get(),
+            profileDao = get(), sourceDao = get(), settings = get(), xtreamClient = get(), customize = get(),
+            launcherIntegrationRepository = get(), epgDao = get(), epgSourceStore = get(), player = get(),
+            previewEngine = get(), forceMpvStore = get(), contentOrderDao = get(), customCategoryDao = get(),
+            streamUrlResolver = get(), epgRepository = get(), externalPlayerLauncher = get(), transitions = get(),
+            keepAwake = get(),
+        )
+    }
     // 23 and 24 constructor parameters since Phase 10N, so both are explicit; see SettingsViewModel below.
     viewModel {
         MovieViewModel(
@@ -86,6 +98,86 @@ val appModule = module {
     viewModelOf(::SportsViewModel)
     viewModelOf(::SportsEventsViewModel)
     viewModelOf(::SearchViewModel)
+    // Ask AI. GoatTV Test: the simulation or a staging service. Customer apps: the production service, closed until it
+    // allows this customer (AskAiAccess). Cards come only from this device's catalog (RoomAskAiCatalog).
+    // One voice setting for the Ask AI screen and Ask AI over the player: a change in one is seen by the other.
+    single<tv.own.owntv.features.askai.AskAiProfileStore> { tv.own.owntv.features.askai.PrefsAskAiProfileStore(androidContext()) }
+    single<tv.own.owntv.features.askai.AskAiVoiceStore> { tv.own.owntv.features.askai.PrefsAskAiVoiceStore(androidContext()) }
+    // One speaker for the app: the device voice engine is created the first time Ask AI opens with spoken replies on
+    // (never at app start) and then stays warm, so replies start in a fraction of a second.
+    single<tv.own.owntv.features.askai.AskAiSpeaker> { tv.own.owntv.features.askai.AskAiVoicePlayer(androidContext()) }
+    single {
+        val xtream = get<tv.own.owntv.core.parser.XtreamClient>()
+        tv.own.owntv.features.askai.RoomAskAiSubscriptionReader(
+            settings = get(), profileDao = get(), sourceDao = get(),
+            accountCheck = { source -> xtream.fetchAccountDetails(source) },
+        )
+    }
+    single { tv.own.owntv.features.askai.AskAiRemoteDeps(androidContext(), get(), get<tv.own.owntv.features.askai.RoomAskAiSubscriptionReader>()::readWithSource) }
+    // Whether this customer sees Ask AI (customer apps: only while the service allows them).
+    single {
+        val settings = get<tv.own.owntv.features.settings.data.SettingsRepository>()
+        tv.own.owntv.features.askai.AskAiAccess(
+            always = tv.own.owntv.BuildConfig.ASK_AI,
+            engine = { tv.own.owntv.features.askai.AskAiEngines.customerClient(get()) },
+            subscription = kotlinx.coroutines.flow.combine(
+                settings.activeProfileId, settings.defaultSourceId, get<tv.own.owntv.core.database.dao.SourceDao>().observeAll(),
+            ) { profile, source, all -> Triple(profile, source, all.map { listOf(it.id, it.url, it.username, it.mac) }) }, // an edited playlist is another account
+        ).also { tv.own.owntv.features.askai.AskAiAccess.current = it }
+    }
+    singleOf(::DiagnosticFixes)
+    single<tv.own.owntv.core.diagnostics.DeviceCheckSource> {
+        tv.own.owntv.core.diagnostics.AndroidDeviceCheckSource(androidContext(), get<tv.own.owntv.core.diagnostics.AndroidDiagnosticProbes>()::activeSources, get(), get())
+    }
+    single<tv.own.owntv.core.diagnostics.DeviceFixActions> { tv.own.owntv.core.diagnostics.AskAiDeviceFixes(get(), get(), get()) }
+    single { tv.own.owntv.core.diagnostics.FixLog().also { get<tv.own.owntv.core.profiles.ProfileTransitions>().onChange(null, clear = it::forget) } }
+    // Smart Device Diagnostics: the Diagnostic Center's probes plus what only this check measures. Read-only, local.
+    single {
+        tv.own.owntv.core.diagnostics.DeviceCheckRunner(
+            app = tv.own.owntv.core.diagnostics.AppFact(
+                brandName = androidContext().getString(tv.own.owntv.R.string.app_name),
+                versionName = tv.own.owntv.BuildConfig.VERSION_NAME,
+                versionCode = tv.own.owntv.BuildConfig.VERSION_CODE.toLong(),
+            ),
+            probes = get<tv.own.owntv.core.diagnostics.AndroidDiagnosticProbes>(),
+            source = get(),
+        )
+    }
+    viewModel {
+        val catalog = tv.own.owntv.features.askai.RoomAskAiCatalog(
+            settings = get(), profileDao = get(), sourceDao = get(), categoryDao = get(), movieDao = get(),
+            seriesDao = get(), channelDao = get(), customize = get(),
+            profiles = get(),
+            recommendDao = get(),
+        )
+        val subscription = get<tv.own.owntv.features.askai.RoomAskAiSubscriptionReader>()
+        val connectivity = get<tv.own.owntv.core.network.ConnectivityObserver>()
+        val session = tv.own.owntv.features.askai.AskAiSession(
+                tv.own.owntv.features.askai.AskAiEngines.current(deps = get()),
+                catalog,
+                subscription,
+                deviceFacts = {
+                    tv.own.owntv.features.askai.AskAiDeviceFacts(
+                        appVersion = tv.own.owntv.BuildConfig.VERSION_NAME.substringBefore('-'),
+                        androidSdk = android.os.Build.VERSION.SDK_INT,
+                        network = connectivity.networkKind(),
+                    )
+                },
+            )
+        tv.own.owntv.features.askai.AskAiViewModel(
+            session = session,
+            catalog = catalog,
+            isOnline = connectivity::isOnlineNow,
+            activeProfileId = get<tv.own.owntv.features.settings.data.SettingsRepository>().activeProfileId,
+            voiceStore = get<tv.own.owntv.features.askai.AskAiVoiceStore>(),
+            capabilities = session::capabilities,
+            activeSource = get<tv.own.owntv.features.settings.data.SettingsRepository>().defaultSourceId,
+            deviceCheck = get<tv.own.owntv.core.diagnostics.DeviceCheckRunner>()::run,
+            fixes = get(),
+            fixLog = get(),
+            announcements = tv.own.owntv.features.askai.PrefsAskAiAnnouncementStore.get(androidContext()),
+        )
+    }
     viewModelOf(::FavoritesViewModel)
     viewModelOf(::ProfilesViewModel)
     // Activity-scoped session state for the profile gate (configuration-only retention, no saved

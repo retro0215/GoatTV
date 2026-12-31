@@ -263,4 +263,15 @@
     <string name="player_audio_remembered">Mémorisé pour cette série</string>
     <string name="player_audio_use_default">Utiliser la langue par défaut</string>
     <string name="player_audio_use_default_detail">Réglages : <xliff:g id="language">%1$s</xliff:g></string>
+    <string name="player_skip_intro">Passer l’intro</string>
+    <string name="player_skip_recap">Passer le résumé</string>
+    <string name="player_skip_credits">Passer le générique</string>
+    <string name="player_skip_preview">Passer l’aperçu</string>
+    <string name="player_skip_next_episode">Épisode suivant</string>
+    <string name="player_skip_press_ok">OK</string>
+    <string name="player_skipped_intro">Intro passée</string>
+    <string name="player_skipped_recap">Résumé passé</string>
+    <string name="player_skipped_credits">Générique passé</string>
+    <string name="player_skipped_preview">Aperçu passé</string>
+    <string name="player_next_episode_starting">Épisode suivant : <xliff:g id="title">%1$s</xliff:g></string>
 </resources>

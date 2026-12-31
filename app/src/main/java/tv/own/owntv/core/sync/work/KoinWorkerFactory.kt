@@ -13,6 +13,8 @@ class KoinWorkerFactory : WorkerFactory() {
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? {
+        // PERF-STARTUP-WORKER: while the UI starts, build nothing under Koin's lock before the first screen's warm-up has.
+        tv.own.owntv.core.startup.StartupGate.awaitForWorker()
         val koin = GlobalContext.get()
         return when (workerClassName) {
             EpgSyncWorker::class.java.name -> EpgSyncWorker(

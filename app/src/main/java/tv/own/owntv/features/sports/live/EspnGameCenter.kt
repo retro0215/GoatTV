@@ -1,10 +1,10 @@
 package tv.own.owntv.features.sports.live
 
-import android.util.Log
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Which ESPN game each on-screen GoatTV event is (backend `evt_…` events paired by the overlay, device-discovered
@@ -147,7 +147,7 @@ internal class EspnSummaryClient(
             Entry(converted, now, since, confirmed = cached?.finalSinceMs != null && now - since >= FINAL_CONFIRM_MS)
         }
         synchronized(cache) { cache[key] = entry }
-        Log.d(TAG, "summary ${ref.leagueId} ${converted.phase} (requests=$requests)")
+        SafeLog.d(TAG, "summary ${ref.leagueId} ${converted.phase} (requests=$requests)")
         Result.Got(hinted(converted, entry, now), now)
     }
 
@@ -209,7 +209,7 @@ internal class EspnSummaryClient(
     }
 
     /** Counts and status codes only: never the game or its data. */
-    private fun miss(ref: SportsEspnRefs.Ref, reason: String) = Log.d(TAG, "summary ${ref.leagueId} none: $reason (requests=$requests)")
+    private fun miss(ref: SportsEspnRefs.Ref, reason: String) = SafeLog.d(TAG, "summary ${ref.leagueId} none: $reason (requests=$requests)")
 
     private fun reusable(e: Entry, knownRank: Int, now: Long): Boolean {
         val phase = e.summary.phase

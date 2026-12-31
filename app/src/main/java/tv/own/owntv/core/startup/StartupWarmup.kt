@@ -49,7 +49,7 @@ class StartupWarmup(
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     /** No warm-up for this start (a recovery screen is the destination): anything waiting for [ready] goes ahead. */
-    fun markReady() { _ready.value = true }
+    fun markReady() { _ready.value = true; StartupGate.warmupFinished() }
 
     /**
      * Resolves every target once, in order, on [dispatcher]. Call once per Activity instance.
@@ -76,6 +76,7 @@ class StartupWarmup(
             return Report(resolved.get(), failed.toList(), nowMs() - start, timedOut = finished == null)
         } finally {
             _ready.value = true
+            StartupGate.warmupFinished() // PERF-STARTUP-WORKER: workers held for the warm-up go ahead
         }
     }
 

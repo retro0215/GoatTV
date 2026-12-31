@@ -82,8 +82,14 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import tv.own.owntv.ui.theme.Dimens
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.*
+import tv.own.owntv.core.diagnostics.SafeLog
 
 enum class MultiscreenModal { NONE, ACTION_MENU, CHANNEL_PICKER, FULLSCREEN_HUD }
+
+/** P2-E: Performance Mode looks at the grid this often; its hint shows this long, once per app run. */
+private const val PERFORMANCE_TICK_MS = 5_000L
+private const val PERFORMANCE_HINT_MS = 12_000L
+private var performanceHintShown = false
 
 private class FocusRestoreGate {
     var lastModal: MultiscreenModal = MultiscreenModal.NONE
@@ -95,7 +101,7 @@ private fun buildMultiscreenLoadControl(context: Context): DefaultLoadControl {
     // PERF-002: the constrained buffers follow the device's memory class, not only the onn's model name.
     val b = MultiscreenBufferPolicy.forDevice(context)
 
-    android.util.Log.d("MultiscreenDiag", "Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}")
+    SafeLog.d("MultiscreenDiag", "Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}")
 
     return DefaultLoadControl.Builder()
         .setBufferDurationsMs(
@@ -234,6 +240,8 @@ fun MultiscreenScreen(
     modifier: Modifier = Modifier,
     vm: MultiscreenViewModel = koinViewModel()
 ) {
+    // 4.6.7: background work (Sports' first fill) waits while Multiscreen is open.
+    tv.own.owntv.player.PlaybackActivityHold()
     val context = LocalContext.current
     val streamingHttp = koinInject<StreamingHttpClient>()
     val settings = koinInject<SettingsRepository>()
@@ -269,6 +277,64 @@ fun MultiscreenScreen(
     var originalChannels by remember { mutableStateOf<List<ChannelEntity>>(emptyList()) }
     // Set while the picker is open to replace this tile's channel rather than add a tile.
     var replaceTargetId by remember { mutableStateOf<Long?>(null) }
+
+    // ---- P2-E: Performance Mode (prototype). Off unless the customer turns it on in a tile's menu. ----
+    val performanceOn by vm.performanceMode.collectAsStateWithLifecycle()
+    val performance = remember { vm.performance.also { it.reopened(android.os.SystemClock.elapsedRealtime()) } }
+    var performanceSwapped by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var performanceHint by remember { mutableStateOf(false) }
+    /** Stop the tile's stream first, then put [to] in its place (never two streams for one tile). */
+    fun performanceReplace(index: Int, fromId: Long, to: ChannelEntity): Boolean {
+        if (channels.getOrNull(index)?.id != fromId || channels.any { it.id == to.id }) return false
+        if (vm.replaceResult(index, to) != MultiscreenAddResult.ADDED) return false
+        msState.release(fromId)
+        if (!vm.replaceChannel(index, to)) return false
+        if (fullscreenChannelId == fromId) fullscreenChannelId = to.id
+        if (actionMenuChannelId == fromId) actionMenuChannelId = to.id
+        return true
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(PERFORMANCE_TICK_MS)
+            val tiles = channels
+            if (tiles.isEmpty()) continue
+            val at = android.os.SystemClock.elapsedRealtime()
+            val gridShown = fullscreenChannelId == null && activeModal == MultiscreenModal.NONE && moveModeIndex == null
+            val dropping = msState.droppingIds().any { id -> tiles.any { it.id == id } }
+            if (dropping && gridShown && !performanceOn && !performanceHintShown) {
+                performanceHintShown = true
+                performanceHint = true
+            }
+            val siblings = if (performanceOn) tiles.associate { it.id to vm.siblingsOf(it) } else emptyMap()
+            val action = performance.tick(
+                atMs = at,
+                enabled = performanceOn,
+                gridShown = gridShown,
+                dropping = dropping,
+                tiles = tiles.mapIndexed { i, ch ->
+                    PerformancePlanner.Tile(i, ch, msState.measuredHeight(ch.id), audible = i == audioFocusIndex || ch.id == msState.audibleId.value, fullscreen = ch.id == fullscreenChannelId)
+                },
+                siblingsOf = { siblings[it.id].orEmpty() },
+                heightOf = msState::measuredHeight,
+            )
+            when (action) {
+                null -> Unit
+                is PerformanceMode.Action.Apply -> {
+                    val sw = action.swap
+                    if (performanceReplace(sw.index, sw.from.id, sw.to)) performance.applied(sw, at) else performance.refused(sw)
+                    SafeLog.i("MultiscreenDiag", "PERF_SWAP from=${sw.from.id} to=${sw.to.id} fromHeight=${sw.fromHeight} toHeight=${sw.toHeight}")
+                }
+                is PerformanceMode.Action.Restore -> {
+                    val ok = performanceReplace(action.index, action.current.id, action.original)
+                    SafeLog.i("MultiscreenDiag", "PERF_RESTORE from=${action.current.id} to=${action.original.id} why=${action.why} done=$ok")
+                }
+            }
+            performanceSwapped = performance.swapped.keys.toSet()
+        }
+    }
+    LaunchedEffect(performanceHint) {
+        if (performanceHint) { kotlinx.coroutines.delay(PERFORMANCE_HINT_MS); performanceHint = false }
+    }
 
     // Top control strip. Only composed while shown, so a hidden control can never hold focus.
     var stripVisible by remember { mutableStateOf(true) }
@@ -395,7 +461,9 @@ fun MultiscreenScreen(
     }
     // AUDIO-013: the audible tile is the app's playback session (audio focus, ducking, media keys), like every other
     // engine; it outranks the shell's choice while Multiscreen is open and is handed back when Multiscreen closes.
-    val audibleEngine = focusedId?.takeIf { it in playerIds }?.let { msState.engineFor(it) }
+    // WP-C: the audible tile is the focused one, or a playing tile while the focused one has failed.
+    val audibleTileId = msState.audibleId.value
+    val audibleEngine = audibleTileId?.takeIf { it in playerIds }?.let { msState.engineFor(it) }
     DisposableEffect(audibleEngine) {
         playbackSession.attachOverlay(audibleEngine)
         onDispose { playbackSession.attachOverlay(null) }
@@ -403,8 +471,24 @@ fun MultiscreenScreen(
     // Playback reliability: Multiscreen used to hold nothing, so a quiet remote let the TV sleep under the tiles.
     // The audible tile keeps the screen on, through its own buffering and recoveries; leaving releases it.
     val keepAwake = koinInject<tv.own.owntv.player.PlaybackKeepAwake>()
-    LaunchedEffect(audibleEngine) {
-        val engine = audibleEngine
+    // PLAY-KEEPAWAKE-001: with every tile muted nothing is audible, and Multiscreen held nothing at all. Then the first
+    // playing tile (screen order) keeps the screen on instead; switching between tiles keeps the same holder.
+    val tileEngines = remember(channels, playerIds) { channels.filter { it.id in playerIds }.mapNotNull { msState.engineFor(it.id) } }
+    val keepAwakeEngine by produceState<MultiscreenExoEngine?>(audibleEngine, audibleEngine, tileEngines) {
+        if (audibleEngine != null || tileEngines.isEmpty()) {
+            value = audibleEngine
+            return@produceState
+        }
+        kotlinx.coroutines.flow.combine(tileEngines.map { e ->
+            kotlinx.coroutines.flow.combine(e.isPlaying, e.buffering, e.error) { playing, buf, err ->
+                tv.own.owntv.player.PlaybackKeepAwake.TileActivity(playing, buf, err != null)
+            }
+        }) { tiles -> tv.own.owntv.player.PlaybackKeepAwake.keepAwakeTile(tiles.toList()) }
+            .distinctUntilChanged()
+            .collect { index -> value = index?.let(tileEngines::getOrNull) }
+    }
+    LaunchedEffect(keepAwakeEngine) {
+        val engine = keepAwakeEngine
         if (engine == null) {
             keepAwake.report("multiscreen", tv.own.owntv.player.PlaybackKeepAwake.Activity.STOPPED)
             return@LaunchedEffect
@@ -568,7 +652,7 @@ fun MultiscreenScreen(
                     msState = msState,
                     surroundMode = surroundMode,
                     hwDecoding = hwDecoding,
-                    audibleId = focusedId,
+                    audibleId = audibleTileId,
                     fullscreenId = shownFullscreenId,
                     moveModeIndex = moveModeIndex,
                     moveTargetIndex = moveTargetIndex,
@@ -638,11 +722,38 @@ fun MultiscreenScreen(
             }
         }
 
+        if (performanceHint && fullscreenChannelId == null) {
+            Box(Modifier.fillMaxSize().padding(bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
+                Text(
+                    stringResource(R.string.multiscreen_performance_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White,
+                    modifier = Modifier
+                        .background(Color.Black.copy(alpha = 0.72f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                )
+            }
+        }
+
         if (activeModal == MultiscreenModal.ACTION_MENU && actionMenuChannelId != null) {
             val idx = channels.indexOfFirst { it.id == actionMenuChannelId }
             if (idx >= 0) {
+                val tileId = channels[idx].id
                 MultiscreenActionMenu(
                     channelName = channels[idx].name,
+                    performanceOn = performanceOn,
+                    onTogglePerformance = { vm.setPerformanceMode(!performanceOn); activeModal = MultiscreenModal.NONE },
+                    onOriginal = if (tileId in performanceSwapped) {
+                        {
+                            performance.keepOriginal(tileId)?.let { original ->
+                                val i = channels.indexOfFirst { it.id == tileId }
+                                val ok = i >= 0 && performanceReplace(i, tileId, original)
+                                SafeLog.i("MultiscreenDiag", "PERF_RESTORE from=$tileId to=${original.id} why=CUSTOMER done=$ok")
+                            }
+                            performanceSwapped = performance.swapped.keys.toSet()
+                            activeModal = MultiscreenModal.NONE
+                        }
+                    } else null,
                     onRemove = { vm.removeChannel(channels[idx].id); activeModal = MultiscreenModal.NONE },
                     onMove = { originalChannels = channels; moveModeIndex = idx; moveTargetIndex = idx; activeModal = MultiscreenModal.NONE },
                     onFullscreen = { enterFullscreen(channels[idx].id); activeModal = MultiscreenModal.NONE },
@@ -832,7 +943,7 @@ private fun MultiscreenTile(
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
                     val format = player.videoFormat
-                    android.util.Log.d("MultiscreenDiag", "TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}")
+                    SafeLog.d("MultiscreenDiag", "TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}")
                 }
             }
         }
@@ -844,7 +955,7 @@ private fun MultiscreenTile(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long
             ) {
-                android.util.Log.d("MultiscreenDiag", "TILE_DECODER channelId=${channel.id} name=${channel.name} decoder=$decoderName")
+                SafeLog.d("MultiscreenDiag", "TILE_DECODER channelId=${channel.id} name=${channel.name} decoder=$decoderName")
             }
 
             override fun onDroppedVideoFrames(
@@ -853,7 +964,7 @@ private fun MultiscreenTile(
                 elapsedMs: Long
             ) {
                 if (droppedFrames > 5) {
-                    android.util.Log.w("MultiscreenDiag", "TILE_DROPPED channelId=${channel.id} name=${channel.name} dropped=$droppedFrames over ${elapsedMs}ms")
+                    SafeLog.w("MultiscreenDiag", "TILE_DROPPED channelId=${channel.id} name=${channel.name} dropped=$droppedFrames over ${elapsedMs}ms")
                 }
             }
         }
@@ -1130,6 +1241,10 @@ private fun Modifier.multiscreenDialogBackdrop(onDismiss: () -> Unit): Modifier 
 @Composable
 private fun MultiscreenActionMenu(
     channelName: String,
+    performanceOn: Boolean,
+    onTogglePerformance: () -> Unit,
+    // P2-E: non-null when the tile plays a lower version Performance Mode chose.
+    onOriginal: (() -> Unit)?,
     onRemove: () -> Unit,
     onMove: () -> Unit,
     onFullscreen: () -> Unit,
@@ -1175,6 +1290,13 @@ private fun MultiscreenActionMenu(
                 OwnTVButton(label = stringResource(R.string.content_multiscreen_add_channel), onClick = onAdd, icon = OwnTVIcon.ADD, modifier = Modifier.fillMaxWidth())
             }
             OwnTVButton(label = stringResource(R.string.content_move), onClick = onMove, icon = OwnTVIcon.SWAP, modifier = Modifier.fillMaxWidth())
+            if (onOriginal != null) {
+                OwnTVButton(label = stringResource(R.string.multiscreen_performance_original), onClick = onOriginal, icon = OwnTVIcon.EXPAND, modifier = Modifier.fillMaxWidth())
+            }
+            OwnTVButton(
+                label = stringResource(if (performanceOn) R.string.multiscreen_performance_on else R.string.multiscreen_performance_off),
+                onClick = onTogglePerformance, icon = OwnTVIcon.ZOOM, modifier = Modifier.fillMaxWidth(), style = OwnTVButtonStyle.SECONDARY,
+            )
             OwnTVButton(label = stringResource(R.string.content_multiscreen_remove), onClick = onRemove, icon = OwnTVIcon.CLOSE, modifier = Modifier.fillMaxWidth(), style = OwnTVButtonStyle.SECONDARY)
             OwnTVButton(label = stringResource(R.string.common_cancel), onClick = onDismiss, icon = OwnTVIcon.BACK, modifier = Modifier.fillMaxWidth(), style = OwnTVButtonStyle.SECONDARY)
         }

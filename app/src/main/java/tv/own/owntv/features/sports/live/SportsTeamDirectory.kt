@@ -23,12 +23,25 @@ data class SportsDirectoryTeam(val leagueId: String, val team: SportsTeam)
 class SportsTeamDirectory internal constructor(
     private val fetch: suspend (league: String, q: String?) -> SportsApiResult<List<SportsDirectoryTeam>>,
 ) {
-    private class LeagueList(val atMs: Long, val teams: List<SportsTeam>, val truncated: Boolean)
+    private class LeagueList(val atMs: Long, val teams: List<SportsTeam>, val truncated: Boolean) {
+        /** [teams] indexed for [match] (built once per answer). */
+        val index by lazy(LazyThreadSafetyMode.NONE) { TeamIndex(teams) }
+    }
     private class Lookup(val atMs: Long, val teams: List<SportsTeam>)
 
     private val leagues = HashMap<String, LeagueList>()
     private val leagueAttempts = HashMap<String, Long>()
     private val lookups = LinkedHashMap<String, Lookup>()
+
+    /**
+     * 4.6.6 perf: the candidate pool of each league (its list plus the name look-ups still valid), indexed, with every
+     * team's answer (found or not) cached. Valid while [version] is unchanged and the same look-ups are valid; any
+     * change to the directory builds it again. Without it every pass scanned the whole directory per unresolved team.
+     */
+    private class Pool(val version: Long, val lookupKeys: List<String>, val index: TeamIndex)
+    private val pools = HashMap<String, Pool>()
+    /** Bumped whenever a league list or a look-up answer is stored or dropped. */
+    private var version = 0L
 
     /** Requests sent (tests, diagnostics). */
     @Volatile var requests: Int = 0
@@ -39,7 +52,10 @@ class SportsTeamDirectory internal constructor(
         val targets = events.filter { SportsHybridDiscovery.isDeviceEventId(it.id) && needs(it) }
         if (targets.isEmpty()) return events
         if (askBackend) load(targets, nowMs)
-        return events.map { e -> if (e in targets) attach(e, nowMs) else e }
+        // By identity: a content-equal event is a target too, so this is the same set as `e in targets` without the
+        // deep comparison of every event with every target.
+        val targetSet = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<SportsEvent, Boolean>()).apply { addAll(targets) }
+        return events.map { e -> if (e in targetSet) attach(e, nowMs) else e }
     }
 
     private fun needs(e: SportsEvent): Boolean = (e.home != null && e.home.id == null) || (e.away != null && e.away.id == null)
@@ -57,6 +73,7 @@ class SportsTeamDirectory internal constructor(
                 if (r is SportsApiResult.Success) {
                     val teams = r.value.filter { it.leagueId == league }.map { it.team }
                     leagues[league] = LeagueList(nowMs, teams, truncated = r.value.size >= LEAGUE_PAGE_LIMIT)
+                    version++
                 }
             }
         }
@@ -65,7 +82,7 @@ class SportsTeamDirectory internal constructor(
             if (lookupsLeft <= 0) return
             if (t.id != null) continue
             val list = leagues[e.leagueId] ?: continue
-            if (match(t, list.teams) != null || !list.truncated) continue
+            if (!list.truncated || list.index.match(t) != null) continue
             val q = query(t) ?: continue
             val key = e.leagueId + "|" + q
             val held = lookups[key]
@@ -75,20 +92,31 @@ class SportsTeamDirectory internal constructor(
             val r = fetch(e.leagueId, q)
             lookups[key] = Lookup(nowMs, (r as? SportsApiResult.Success)?.value.orEmpty().filter { it.leagueId == e.leagueId }.map { it.team })
             if (lookups.size > MAX_LOOKUPS_HELD) lookups.keys.take(lookups.size - MAX_LOOKUPS_HELD).forEach(lookups::remove)
+            version++
         }
     }
 
     private fun attach(e: SportsEvent, nowMs: Long): SportsEvent {
-        val candidates = leagues[e.leagueId]?.teams.orEmpty() +
-            lookups.filterKeys { it.startsWith(e.leagueId + "|") }.values.filter { nowMs - it.atMs in 0 until LOOKUP_TTL_MS }.flatMap { it.teams }
-        if (candidates.isEmpty()) return e
-        val pool = candidates.distinctBy { it.id ?: it.name }
+        val pool = pool(e.leagueId, nowMs) ?: return e
         return e.copy(home = e.home?.let { withIdentity(it, pool) }, away = e.away?.let { withIdentity(it, pool) })
     }
 
-    private fun withIdentity(t: SportsTeam, pool: List<SportsTeam>): SportsTeam {
+    /** The league's indexed candidate pool at [nowMs] (same teams, same order as before), or null when it has none. */
+    private fun pool(leagueId: String, nowMs: Long): TeamIndex? {
+        val prefix = leagueId + "|"
+        val valid = lookups.entries.filter { (k, l) -> k.startsWith(prefix) && nowMs - l.atMs in 0 until LOOKUP_TTL_MS }
+        val keys = valid.map { it.key }
+        val held = pools[leagueId]
+        val index = if (held != null && held.version == version && held.lookupKeys == keys) held.index else {
+            val candidates = leagues[leagueId]?.teams.orEmpty() + valid.flatMap { it.value.teams }
+            TeamIndex(candidates.distinctBy { it.id ?: it.name }).also { pools[leagueId] = Pool(version, keys, it) }
+        }
+        return index.takeIf { it.teams.isNotEmpty() }
+    }
+
+    private fun withIdentity(t: SportsTeam, pool: TeamIndex): SportsTeam {
         if (t.id != null) return t
-        val d = match(t, pool) ?: return t
+        val d = pool.match(t) ?: return t
         // The backend record's identity and artwork; the device keeps its own names and live score.
         return t.copy(id = d.id, abbreviation = t.abbreviation ?: d.abbreviation, logoUrl = d.logoUrl ?: t.logoUrl, logoApproved = d.logoApproved, paletteIndex = d.paletteIndex, artAbbreviation = d.artAbbreviation ?: d.abbreviation)
     }
@@ -102,7 +130,7 @@ class SportsTeamDirectory internal constructor(
         /** The backend returns at most 100 teams for a league-only query (sports_api_teams). */
         const val LEAGUE_PAGE_LIMIT = 100
 
-        /** The single directory team with the SAME identity as [t], or null (none, or ambiguous). */
+        /** The single directory team with the SAME identity as [t], or null (none, or ambiguous). [TeamIndex.match] gives the same answer faster. */
         fun match(t: SportsTeam, directory: List<SportsTeam>): SportsTeam? =
             directory.filter {
                 it.id != null && SportsStatusOverlay.teamIdentity(t.name, t.shortName, t.abbreviation, it.name, it.shortName, it.abbreviation) == TeamIdentity.SAME
@@ -111,5 +139,56 @@ class SportsTeamDirectory internal constructor(
         /** The `q` sent for a name look-up: the full team name, cleaned to the backend's 2-40 character rule. */
         fun query(t: SportsTeam): String? =
             t.name.replace(Regex("[%_\\\\]"), " ").replace(Regex("\\s+"), " ").trim().take(40).trim().takeIf { it.length >= 2 }
+    }
+}
+
+/**
+ * [SportsTeamDirectory.match] over a fixed [teams] list, indexed by normalised full name and by (abbreviation, short name),
+ * with each team's answer (found or not) remembered. Same rule, same answer: SAME identity means equal non-empty
+ * normalised full names, or equal non-empty normalised abbreviations AND short names ([SportsStatusOverlay.teamIdentity]);
+ * exactly one directory id among those, else null.
+ */
+internal class TeamIndex(val teams: List<SportsTeam>) {
+    private val byName = HashMap<String, MutableList<Int>>()
+    private val byAbbrShort = HashMap<String, MutableList<Int>>()
+    private val answers = HashMap<String, Answer>()
+
+    private class Answer(val team: SportsTeam?)
+
+    init {
+        teams.forEachIndexed { i, d ->
+            if (d.id == null) return@forEachIndexed // never a match
+            SportsStatusOverlay.norm(d.name).takeIf { it.isNotEmpty() }?.let { byName.getOrPut(it) { ArrayList(1) }.add(i) }
+            abbrShortKey(d.abbreviation, d.shortName)?.let { byAbbrShort.getOrPut(it) { ArrayList(1) }.add(i) }
+        }
+    }
+
+    fun match(t: SportsTeam): SportsTeam? {
+        val name = SportsStatusOverlay.norm(t.name)
+        val abbrShort = abbrShortKey(t.abbreviation, t.shortName)
+        val key = name + SEP + abbrShort.orEmpty()
+        answers[key]?.let { return it.team }
+        val hits = java.util.TreeSet<Int>()
+        if (name.isNotEmpty()) byName[name]?.let(hits::addAll)
+        if (abbrShort != null) byAbbrShort[abbrShort]?.let(hits::addAll)
+        // Directory order, distinct ids: exactly one id is a match (the first team with it, as in the list scan).
+        var found: SportsTeam? = null
+        for (i in hits) {
+            val d = teams[i]
+            if (found == null) found = d
+            else if (d.id != found.id) { found = null; break }
+        }
+        answers[key] = Answer(found)
+        return found
+    }
+
+    private fun abbrShortKey(abbr: String?, short: String?): String? {
+        val a = SportsStatusOverlay.norm(abbr)
+        val s = SportsStatusOverlay.norm(short)
+        return if (a.isEmpty() || s.isEmpty()) null else a + SEP + s
+    }
+
+    private companion object {
+        const val SEP = '\u0001'
     }
 }

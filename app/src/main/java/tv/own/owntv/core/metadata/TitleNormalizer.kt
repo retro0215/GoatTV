@@ -1,26 +1,34 @@
 package tv.own.owntv.core.metadata
 
 /**
- * Cleans messy IPTV VOD titles into a searchable query + an extracted year (plan §3). Providers ship
+ * Cleans messy IPTV VOD titles into a searchable query + an extracted year. Providers ship
  * titles like `EN| The Movie Name (2021) [HD] (MULTI-SUB)` — prefixes, quality tags, country flags and
  * embedded years all confuse a TMDB search. This strips the noise; the shared matcher then searches TMDB.
  *
- * Pure and stateless so it's trivially unit-testable and reused by Trakt later (cloud-backup-plan §9.4).
+ * Pure and stateless so it's trivially unit-testable.
+ *
+ * WP-D (OwnTV 5.2.3 audit): ported from OwnTV Core 7642e902, d95a888b, a766073f, 5eaaf42d and 2a814502 (release
+ * tags after a dash, hyphenated provider tags, en/em-dash prefixes, no-break spaces, a trailing translation in
+ * another script). Also used by version grouping: its tests run with this change.
  */
 object TitleNormalizer {
 
     data class Normalized(val query: String, val year: Int?)
 
-    // Leading provider/language tag ending in a pipe or colon, e.g. "EN|", "4K|", "AR:", "VIP:".
+    // Leading provider/language tag ending in a pipe or colon, e.g. "EN|", "4K|", "AR:", "VIP:",
+    // or hyphenated compound tags like "AR-ST:", "AR-EG:", "4K-AR:" (see [stripPipeTag]).
     // Applied repeatedly to peel stacked tags ("EN| 4K| Movie" → "Movie").
-    private val PIPE_TAG = Regex("""^\s*[A-Z0-9+]{1,8}\s*[|:]\s*""")
+    private val PIPE_TAG = Regex("""^\s*([A-Z0-9+]{1,8}(?:-[A-Z0-9+]{1,8}){0,2})\s*[|:]\s*""")
+
+    // Upper-case words a compound tag is made of besides two-letter codes and anything with a digit.
+    private val TAG_WORDS = "HD SD FHD UHD HEVC VIP MULTI SUB DUB LAT".split(' ').toSet()
 
     // Leading provider/quality prefix that ends at a " - " separator, e.g. "4K-OSN+ - Title",
     // "VIP - 4K - Title", "OSN - Title". The captured prefix is all uppercase/digits/+/-, so a normal
     // Title-Case title ("Gangs of London", "Mission: Impossible") is never matched. To avoid eating a
     // genuinely upper-case multi-word title ("MAD MAX - Fury Road"), we only strip when the prefix looks
     // provider-ish: it contains a digit or '+', OR it is a single token (see [stripDashPrefix]).
-    private val DASH_PREFIX = Regex("""^\s*([0-9A-Z][0-9A-Z+\-]*(?:\s+[0-9A-Z+\-]+)*)\s+-\s+""")
+    private val DASH_PREFIX = Regex("""^\s*([0-9A-Z][0-9A-Z+\-]*(?:\s+[0-9A-Z+\-]+)*)\s+[-–—]\s+""")
 
     // Bracketed / parenthesised tags: [HD], (MULTI-SUB), {1080p}. Years in parens are handled separately.
     private val BRACKET_TAG = Regex("""[\[{(][^\[\]{}()]*[\]})]""")
@@ -48,6 +56,11 @@ object TitleNormalizer {
     // real-word codes (IT, US) are deliberately excluded.
     private val TRAILING_LANG_TAG = Regex("""\s+(?:FR|EN|DE|ES|PT|NL|PL|TR|AR|RU|LAT|SUB|DUB|MULTI)$""")
 
+    // Trailing upper-case cinema-recording tag after a dash ("Tum Mere Ho - CAM", "Film - HDTS"): a bare
+    // "CAM" is not a QUALITY_MARKER because it is a real word ("Cam", "Cam Girl"), so only the
+    // dash-separated, upper-case form at the very end is treated as a tag.
+    private val TRAILING_RELEASE_TAG = Regex("""\s+[-–—]\s+(?:CAM|TS|HDTS|TC|PRE-?DVD)$""")
+
     // A 4-digit year, optionally in parens/brackets: (2021), [1999], 2015.
     private val YEAR = Regex("""[\[(]?\b(19\d{2}|20\d{2})\b[\])]?""")
 
@@ -58,7 +71,8 @@ object TitleNormalizer {
 
     fun normalize(raw: String): Normalized {
         if (raw.isBlank()) return Normalized("", null)
-        var s = raw
+        // A no-break space is not `\s` to these patterns, and some panels put one after "FR -".
+        var s = if (raw.indexOfAny(ODD_SPACES) < 0) raw else raw.map { if (it in ODD_SPACES) ' ' else it }.joinToString("")
 
         // 1. Extract a year (prefer the last 4-digit year — series often carry a leading channel number).
         val year = YEAR.findAll(s).mapNotNull { it.groupValues[1].toIntOrNull() }
@@ -67,7 +81,7 @@ object TitleNormalizer {
         // 2. Strip leading provider/language tags repeatedly: pipe/colon tags first ("EN| 4K| Movie"),
         //    then provider prefixes that end at a " - " separator ("4K-OSN+ - Gangs of London").
         var prev: String
-        do { prev = s; s = s.replace(PIPE_TAG, ""); s = stripDashPrefix(s) } while (s != prev)
+        do { prev = s; s = stripPipeTag(s); s = stripDashPrefix(s) } while (s != prev)
 
         // 3. Remove bracketed tags, quality markers, flags, and any remaining year token.
         s = s.replace(BRACKET_TAG, " ")
@@ -78,8 +92,16 @@ object TitleNormalizer {
         // 3b. Peel trailing season/episode tails and language tags (repeatedly — "Show S01 FR"),
         //     but never down to an empty query (a title that IS just "S01E01" stays as-is).
         val beforeTails = s
-        do { prev = s; s = s.trimEnd().replace(SEASON_EPISODE_TAIL, "").replace(TRAILING_LANG_TAG, "") } while (s != prev)
+        do {
+            prev = s
+            s = stripReleaseTag(s.trimEnd().replace(SEASON_EPISODE_TAIL, "").replace(TRAILING_LANG_TAG, ""))
+        } while (s != prev)
         if (s.isBlank()) s = beforeTails
+
+        // 3c. A translation after a Latin-script title ("Red Sonja سونیای سرخ") is not part of the
+        //     title TMDB knows, and sent along it matches nothing. A title with no Latin letter at all
+        //     is left whole.
+        s = stripTrailingOtherScript(s)
 
         // 4. Collapse separators/whitespace and trim edge junk.
         s = s.replace('_', ' ').replace('.', ' ')
@@ -88,6 +110,42 @@ object TitleNormalizer {
             .trim()
 
         return Normalized(s, year)
+    }
+
+    /**
+     * The release-tag pattern needs a dash, and most titles have none. This runs for every
+     * title a sync writes (through the catalogue parser), and every regex call is a trip into ICU, so
+     * the cheap scan decides first.
+     */
+    private fun stripReleaseTag(s: String): String =
+        if (s.indexOfAny(DASHES) < 0) s else s.replace(TRAILING_RELEASE_TAG, "")
+
+    private val DASHES = charArrayOf('-', '–', '—')
+
+    /** Cuts what follows the last Latin-script word when that tail holds letters of another script. */
+    private fun stripTrailingOtherScript(s: String): String {
+        val last = s.indexOfLast { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
+        if (last < 0) return s
+        var end = last + 1
+        while (end < s.length && !s[end].isWhitespace()) end++
+        val other = s.substring(end).indexOfFirst { it.isLetter() }
+        return if (other < 0) s else s.substring(0, end + other).trimEnd()
+    }
+
+    private val ODD_SPACES = charArrayOf('\u00A0', '\u2007', '\u202F')
+
+    /**
+     * Strip one leading "TAG|" or "TAG:". A tag joined by hyphens ("AR-ST:", "4K-OSN+:") counts only
+     * when every part looks like a tag — a two-letter code, a quality word, or something with a digit
+     * or '+' — so an upper-case title such as "X-MEN: Apocalypse" keeps its name.
+     */
+    private fun stripPipeTag(s: String): String {
+        val m = PIPE_TAG.find(s) ?: return s
+        val parts = m.groupValues[1].split('-')
+        val tag = parts.size == 1 || parts.all { part ->
+            part.length == 2 || part in TAG_WORDS || part.any { it.isDigit() || it == '+' }
+        }
+        return if (tag) s.substring(m.value.length) else s
     }
 
     /**

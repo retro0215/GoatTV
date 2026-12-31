@@ -130,7 +130,10 @@ class SportsEmptyLeagueAccessTest {
         assertTrue(strings.contains("<string name=\"sports_league_unavailable\">Schedule temporarily unavailable. Retrying automatically.</string>"))
         assertTrue(strings.contains("<string name=\"sports_league_partly_unavailable\">"))
         // The screen derives the reason from the app's own staleness, and still omits empty rows while searching.
-        assertTrue(screen.contains("SportsSlateLogic.emptyReason(section, appStale = state.stale)"))
-        assertTrue(screen.contains("includeEmptyLeagues = query.isBlank()"))
+        // 4.6.5: plus the device feed's per-league progress (Loading / stale), see SportsLoadingImprovementsTest.
+        assertTrue(screen.contains("SportsSlateLogic.emptyReason(it, appStale = state.stale, feed = feedStatus)"))
+        assertTrue(row.contains("SportsEmptyReason.LOADING -> R.string.sports_events_loading"))
+        // 4.6.6: the rows are built by SportsSectionsPipeline (the view model, off the main thread), same call.
+        assertTrue(java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsSectionsPipeline.kt").readText().contains("includeEmptyLeagues = query.isBlank()"))
     }
 }

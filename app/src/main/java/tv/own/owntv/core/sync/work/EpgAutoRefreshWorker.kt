@@ -2,7 +2,6 @@ package tv.own.owntv.core.sync.work
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
@@ -12,6 +11,7 @@ import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.epg.EpgAutoRefreshPolicy
 import tv.own.owntv.core.epg.EpgSourceStore
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Enqueues an EPG sync for every guide source whose auto-refresh is due. One instance per process, shared by
@@ -38,7 +38,7 @@ class EpgAutoRefreshCheck(
             elapsedMs = SystemClock.elapsedRealtime(),
         )
         for (id in due) {
-            Log.d(TAG, "epg auto-refresh due sourceId=$id trigger=$trigger — enqueuing")
+            SafeLog.d(TAG, "epg auto-refresh due sourceId=$id trigger=$trigger — enqueuing")
             scheduler.enqueueSync(
                 id,
                 reason = "auto_refresh",
@@ -70,7 +70,7 @@ class EpgAutoRefreshWorker(
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Log.w("EpgAutoRefresh", "periodic check failed", e)
+            SafeLog.w("EpgAutoRefresh", "periodic check failed", e)
         }
         return Result.success()
     }

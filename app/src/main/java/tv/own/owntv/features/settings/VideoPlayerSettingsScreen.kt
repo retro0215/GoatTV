@@ -134,7 +134,6 @@ fun VideoPlayerSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
     val savedSeriesAudio by vm.savedSeriesAudioCount.collectAsStateWithLifecycle()
     val seekStep by vm.seekStepSec.collectAsStateWithLifecycle()
     val liveRewindStep by vm.liveRewindStepSec.collectAsStateWithLifecycle()
-    val deinterlace by vm.deinterlace.collectAsStateWithLifecycle()
     val measuredStats by vm.measuredStreamStats.collectAsStateWithLifecycle()
     val detailedDiagnostics by vm.detailedDiagnostics.collectAsStateWithLifecycle()
     val directTune by vm.directTune.collectAsStateWithLifecycle()
@@ -253,13 +252,6 @@ fun VideoPlayerSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
             chip = if (hw) stringResource(R.string.common_on) else stringResource(R.string.common_off), primaryChip = hw,
             modifier = Modifier.focusRequester(firstFocus),
             onClick = { vm.setHwDecoding(!hw) },
-        )
-        Row2(
-            icon = OwnTVIcon.VIDEO, title = stringResource(R.string.settings_deinterlace),
-            desc = stringResource(R.string.settings_deinterlace_description),
-            chip = if (deinterlace) stringResource(R.string.settings_auto) else stringResource(R.string.common_off),
-            primaryChip = deinterlace,
-            onClick = { vm.setDeinterlace(!deinterlace) },
         )
         Row2(
             icon = OwnTVIcon.PLAY, title = stringResource(R.string.settings_live_tv_player),

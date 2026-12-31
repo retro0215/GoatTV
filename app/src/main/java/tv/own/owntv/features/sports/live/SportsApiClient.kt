@@ -1,6 +1,5 @@
 package tv.own.owntv.features.sports.live
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -14,6 +13,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.cancellation.CancellationException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Narrow client for the public, read-only GoatTV Sports API on DigitalOcean. No credentials: the API
@@ -92,7 +92,7 @@ class SportsApiClient(
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 if (!cont.isActive) return // cancelled by us: nothing to report
-                Log.w(TAG, "GET ${path.substringBefore('?')} failed: ${e.javaClass.simpleName}")
+                SafeLog.w(TAG, "GET ${path.substringBefore('?')} failed: ${e.javaClass.simpleName}")
                 cont.resume(SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK))
             }
 
@@ -106,7 +106,7 @@ class SportsApiClient(
                 } catch (e: RuntimeException) {
                     SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
                 }
-                if (result !is SportsApiResult.Success) Log.w(TAG, "GET ${path.substringBefore('?')} → ${result.describe()}")
+                if (result !is SportsApiResult.Success) SafeLog.w(TAG, "GET ${path.substringBefore('?')} → ${result.describe()}")
                 if (cont.isActive) cont.resume(result)
             }
         })
@@ -125,17 +125,17 @@ class SportsApiClient(
                     retryAfter = response.header("Retry-After"),
                     body = body,
                     parse = parse,
-                ).also { if (it !is SportsApiResult.Success) Log.w(TAG, "GET ${path.substringBefore('?')} → ${it.describe()}") }
+                ).also { if (it !is SportsApiResult.Success) SafeLog.w(TAG, "GET ${path.substringBefore('?')} → ${it.describe()}") }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            Log.w(TAG, "GET ${path.substringBefore('?')} failed: ${e.javaClass.simpleName}")
+            SafeLog.w(TAG, "GET ${path.substringBefore('?')} failed: ${e.javaClass.simpleName}")
             SportsTiming.backend(path, null, 0, System.currentTimeMillis() - startMs)
             SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
         } catch (e: RuntimeException) {
             // Never let an unexpected client error escape into the refresh loop / UI.
-            Log.w(TAG, "GET ${path.substringBefore('?')} error: ${e.javaClass.simpleName}")
+            SafeLog.w(TAG, "GET ${path.substringBefore('?')} error: ${e.javaClass.simpleName}")
             SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
         }
     }
@@ -164,9 +164,14 @@ class SportsApiClient(
         )
 
         /** Appends `brand=<id>` (validated brand ids only); unbranded paths are unchanged. */
+        /** Capability token for the backend's device-feed config gate (`SPORTS_DEVICE_FEED_CONFIG`, batch 2 item 6). */
+        internal const val FEED_CONFIG_CAP = "feedcfg2"
+
         internal fun withBrand(path: String, brand: String?): String {
             val b = SportsChannelFeature.brandOrNull(brand) ?: return path
-            return path + (if ('?' in path) "&" else "?") + "brand=" + b
+            // Declares this client understands the 4.6.6 device-feed config (look-ahead fields, new league ids); the
+            // backend sends 4.6.5-safe config to clients without it. Ignored by backends that predate it.
+            return path + (if ('?' in path) "&" else "?") + "brand=" + b + "&cap=" + FEED_CONFIG_CAP
         }
 
         /** Epoch millis → `yyyy-MM-ddTHH:mm:ssZ` (UTC, second precision; no java.time on minSdk 24). */

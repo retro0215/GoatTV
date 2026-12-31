@@ -1,7 +1,6 @@
 package tv.own.owntv.core.sync
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,6 +17,7 @@ import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.parser.M3uParser
 import tv.own.owntv.core.parser.XtreamClient
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Imports a source into the database — a thin dispatcher over the per-source-type syncers
@@ -75,7 +75,7 @@ class SyncManager(
             // trackedContentTypes source-type switch). A stale enqueue can't revive an Off section.
             val effective = contentTypes.effectiveFor(source)
             val target = SyncContentTypes.enabledFor(source)
-            Log.i(
+            SafeLog.i(
                 TAG,
                 "sync start sourceId=${source.id} name=${source.name} type=${source.type} " +
                     "requestedContentTypes=$contentTypes effective=$effective target=$target forcePrune=$forcePrune",
@@ -90,7 +90,7 @@ class SyncManager(
                 if (!effective.hasAny) {
                     // Empty effective (e.g. Movies-later remainder after Movies turned Off): clean
                     // no-op — do not stamp lastSyncAt (scope edit enqueues a reconcile resync).
-                    Log.i(TAG, "sync no-op empty effective sourceId=${source.id}")
+                    SafeLog.i(TAG, "sync no-op empty effective sourceId=${source.id}")
                     progress.completeAll()
                     result = SyncResult.Success()
                 } else {
@@ -112,7 +112,7 @@ class SyncManager(
                     if (effective.isCompleteFor(target)) {
                         val markStartedAt = SystemClock.elapsedRealtime()
                         sourceDao.markSynced(source.id, System.currentTimeMillis())
-                        Log.d(TAG, "markSynced sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - markStartedAt}")
+                        SafeLog.d(TAG, "markSynced sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - markStartedAt}")
                     }
                     progress.completeAll()
                     result = SyncResult.Success(
@@ -131,7 +131,7 @@ class SyncManager(
             }
             val runStats = stats.build(result)
             lastSyncStats[source.id] = runStats
-            Log.i(TAG, "sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}")
+            SafeLog.i(TAG, "sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}")
             logStats(runStats)
             result to runStats
         }
@@ -146,16 +146,16 @@ class SyncManager(
             SyncResult.Cancelled -> "Cancelled"
             is SyncResult.Failed -> "Failed: ${stats.result.message}"
         }
-        android.util.Log.i(tag, "── Sync stats for source ${stats.sourceId} ──")
-        android.util.Log.i(tag, "Result: $result | Duration: ${duration}ms | Fallback: ${stats.usedFallback}")
+        SafeLog.i(tag, "── Sync stats for source ${stats.sourceId} ──")
+        SafeLog.i(tag, "Result: $result | Duration: ${duration}ms | Fallback: ${stats.usedFallback}")
         if (stats.phaseTiming.isNotEmpty()) {
-            android.util.Log.i(tag, "Phases: ${stats.phaseTiming.entries.joinToString { "${it.key}=${it.value}ms" }}")
+            SafeLog.i(tag, "Phases: ${stats.phaseTiming.entries.joinToString { "${it.key}=${it.value}ms" }}")
         }
         if (stats.processedCounts.isNotEmpty()) {
-            android.util.Log.i(tag, "Counts: ${stats.processedCounts.entries.joinToString { "${it.key}=${it.value}" }}")
+            SafeLog.i(tag, "Counts: ${stats.processedCounts.entries.joinToString { "${it.key}=${it.value}" }}")
         }
         if (stats.phaseErrors.isNotEmpty()) {
-            android.util.Log.w(tag, "Phase errors: ${stats.phaseErrors.entries.joinToString { "${it.key}=${it.value}" }}")
+            SafeLog.w(tag, "Phase errors: ${stats.phaseErrors.entries.joinToString { "${it.key}=${it.value}" }}")
         }
     }
 

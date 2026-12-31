@@ -337,6 +337,7 @@ internal fun BottomBar(
     favorite: Boolean = false, onToggleFavorite: (() -> Unit)? = null,
     onOpenDialog: (HudDialog) -> Unit, onPip: (() -> Unit)?, onAudioMode: (() -> Unit)?, onOpenGuide: (() -> Unit)? = null, guideFocus: FocusRequester? = null, onBack: () -> Unit, modifier: Modifier = Modifier,
     onOpenFullGuide: (() -> Unit)? = null,
+    onAskAi: (() -> Unit)? = null,
 ) {
     val seekStep by player.seekStepMs.collectAsStateWithLifecycle() // Settings -> Seek step
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
@@ -359,6 +360,7 @@ internal fun BottomBar(
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().focusGroup()) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onAskAi != null) CtrlButton(OwnTVIcon.SPARKLE) { onAskAi() }
                 CtrlButton(volumeIcon(volume)) { onOpenDialog(HudDialog.VOLUME) }
                 SpeedButton(label = speedLabel, active = speedLabel != stringResource(R.string.player_speed_normal_short)) { onOpenDialog(HudDialog.SPEED) }
                 CtrlButton(OwnTVIcon.SUBTITLE, badge = subCount.takeIf { it > 0 }) { onOpenDialog(HudDialog.SUBS) }
@@ -459,4 +461,53 @@ internal fun NextEpisodeCard(
             )
         }
     }
+}
+
+/**
+ * P2-A skip button. Not focusable on purpose: it shows only while the controls are hidden, and a short OK press skips
+ * (handled in the HUD's key filter), so the controls' focus order and every other key stay as they were.
+ */
+@Composable
+internal fun SkipPill(action: SkipAction, modifier: Modifier = Modifier) {
+    val label = when (action) {
+        SkipAction.SKIP_INTRO -> stringResource(R.string.player_skip_intro)
+        SkipAction.SKIP_RECAP -> stringResource(R.string.player_skip_recap)
+        SkipAction.SKIP_CREDITS -> stringResource(R.string.player_skip_credits)
+        SkipAction.SKIP_PREVIEW -> stringResource(R.string.player_skip_preview)
+        SkipAction.NEXT_EPISODE -> stringResource(R.string.player_skip_next_episode)
+    }
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.Black.copy(alpha = 0.78f))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            stringResource(R.string.player_skip_press_ok),
+            style = MaterialTheme.typography.labelMedium,
+            color = OwnTVTheme.colors.primary,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** P2-A: the short "Next episode" notice an automatic end-credits skip shows before moving on. */
+@Composable
+internal fun SkipNotice(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = Color.White,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier
+            .widthIn(max = 420.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.7f))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }

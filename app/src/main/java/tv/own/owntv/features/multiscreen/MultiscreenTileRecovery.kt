@@ -21,7 +21,10 @@ import tv.own.owntv.player.LiveStreamQuirks
  *    from the live edge after 2, 4 and 8 seconds. The budget is BUG-008's [tv.own.owntv.player.LiveReconnectBudget]:
  *    it is forgiven only after a minute of healthy playback, so a stream that connects and drops again at once is
  *    reloaded at most [MAX_TRANSIENT_RETRIES] times, not forever (Phase 10F review);
- *  - a decoder failure is reported at once (another reload would fight the other tiles for the same decoder).
+ *  - a decoder failure (WP-C, OwnTV 5.2.3 audit, from OwnTV Core 456339ac): when the device says it is out of decoder
+ *    instances or codec resources ([isDecoderExhausted]) the tile shows [Failure.CAPACITY] at once (another reload
+ *    would fight the other tiles for the same decoder); any other decoder failure gets ONE restart on a fresh decoder
+ *    ([Step.Reload.restart]) before [Failure.DECODER], so a passing glitch comes back without a manual Retry.
  * A refusal (403, 429 and the session statuses) never triggers the format swap: a different extension cannot
  * answer the account. A manual Retry (OK on the failed tile, or the HUD) starts the ladder again.
  *
@@ -78,6 +81,8 @@ class MultiscreenTileRecovery(
     private var pictureTrouble = false
     /** 6B-1: start of the current run of polls that drew frames; null while not healthy. */
     private var drawingSinceMs: Long? = null
+    /** WP-C: the one fresh-decoder restart a (non-exhausted) decoder failure gets. */
+    private var decoderRetryDone = false
 
     /**
      * The tile plays. Nothing is refilled yet: the budget and the session wait are forgiven only once it has played
@@ -114,6 +119,7 @@ class MultiscreenTileRecovery(
         transientBudget.noteProgress(atMs, pictureOk = true)
         if (atMs - since >= tv.own.owntv.player.LiveReconnectBudget.HEALTHY_MS) {
             restartDone = false
+            decoderRetryDone = false
             pictureTrouble = false
             sessionWaitDone = false
         }
@@ -148,15 +154,23 @@ class MultiscreenTileRecovery(
         transientBudget.reset()
         playingSinceMs = null
         restartDone = false
+        decoderRetryDone = false
         pictureTrouble = false
         drawingSinceMs = null
         return reload(0)
     }
 
     /** The next step after an error. */
-    fun onError(errorCode: Int, httpStatus: Int?): Step {
+    fun onError(errorCode: Int, httpStatus: Int?, decoderExhausted: Boolean = false): Step {
         settleHealth()
-        if (errorCode in DECODER_ERRORS) return Step.Fail(Failure.DECODER)
+        if (errorCode in DECODER_ERRORS) {
+            if (decoderExhausted) return Step.Fail(Failure.CAPACITY)
+            if (!decoderRetryDone) {
+                decoderRetryDone = true
+                return reload(0, restart = true)
+            }
+            return Step.Fail(Failure.DECODER)
+        }
         if (httpStatus != null && (LiveStreamQuirks.isSessionLimit(httpStatus) || httpStatus == HTTP_BANDWIDTH_LIMIT)) {
             if (!sessionWaitDone) {
                 sessionWaitDone = true
@@ -235,8 +249,46 @@ class MultiscreenTileRecovery(
         private val DECODER_ERRORS = setOf(
             PlaybackException.ERROR_CODE_DECODING_FAILED,
             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
             PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
         )
+
+        /** How far down a cause chain to read when deciding a decoder-init failure's real reason. */
+        private const val MAX_CAUSE_DEPTH = 6
+
+        /** Vendor phrases (MediaCodec diagnostic info / messages) for "no decoder instance or codec memory left". */
+        private const val PHRASE_INSUFFICIENT = "insufficient resource"
+        private const val PHRASE_RECLAIM = "reclaim"
+        internal val DECODER_EXHAUSTED_PHRASES = listOf("no more instances", PHRASE_INSUFFICIENT, "error 0xfffffff4", PHRASE_RECLAIM)
+
+        /**
+         * WP-C: the decoder could not be created because the device has none left (every instance or its codec memory is
+         * held by the other tiles), as opposed to a decoder that merely broke. Only init/query failures qualify; the
+         * texts are each cause's MediaCodec diagnostic info or message, nearest first.
+         */
+        internal fun isDecoderExhausted(errorCode: Int, causeTexts: List<String>): Boolean {
+            if (errorCode != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
+                errorCode != PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED
+            ) return false
+            val text = causeTexts.take(MAX_CAUSE_DEPTH).joinToString(" ").lowercase().replace('_', ' ')
+            return DECODER_EXHAUSTED_PHRASES.any { it in text }
+        }
+
+        /** The cause texts [isDecoderExhausted] reads, from a real error (never logged: they can name the device's codecs). */
+        internal fun causeTextsOf(error: PlaybackException): List<String> =
+            generateSequence(error.cause) { it.cause }.take(MAX_CAUSE_DEPTH).mapNotNull { cause ->
+                val codec = cause as? android.media.MediaCodec.CodecException
+                // MediaCodec's own codes (API 23): out of resources (1100) or reclaimed by the resource manager (1101).
+                when (codec?.errorCode) {
+                    CODEC_ERROR_INSUFFICIENT_RESOURCE -> PHRASE_INSUFFICIENT
+                    CODEC_ERROR_RECLAIMED -> PHRASE_RECLAIM
+                    else -> codec?.diagnosticInfo ?: cause.message
+                }
+            }.toList()
+
+        /** [android.media.MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE] / [ERROR_RECLAIMED], as values (API 23). */
+        private const val CODEC_ERROR_INSUFFICIENT_RESOURCE = 1100
+        private const val CODEC_ERROR_RECLAIMED = 1101
     }
 }
 

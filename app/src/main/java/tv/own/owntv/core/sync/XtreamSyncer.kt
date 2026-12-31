@@ -1,7 +1,6 @@
 package tv.own.owntv.core.sync
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -20,6 +19,7 @@ import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.parser.XtCategory
 import tv.own.owntv.core.parser.XtreamClient
 import kotlin.coroutines.CoroutineContext
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * The Xtream import flow (split out of SyncManager, Phase 0 of the Stalker plan): re-syncs preserve
@@ -62,10 +62,10 @@ internal class XtreamSyncer(
         val lapsed = lapsedWithoutStatus(details, nowMs)
         if (lapsed) {
             stats.holdPrune = true
-            Log.w(TAG, "Xtream account expiry passed with no status sourceId=${s.id} — pruning held, empty lists will fail the sync")
+            SafeLog.w(TAG, "Xtream account expiry passed with no status sourceId=${s.id} — pruning held, empty lists will fail the sync")
         }
         val semaphore = Semaphore(2)
-        Log.i(TAG, "Xtream sync scheduling sourceId=${s.id} contentTypes=$contentTypes concurrency=2 hlsSupported=${details?.hlsSupported} maxConnections=${details?.maxConnections}")
+        SafeLog.i(TAG, "Xtream sync scheduling sourceId=${s.id} contentTypes=$contentTypes concurrency=2 hlsSupported=${details?.hlsSupported} maxConnections=${details?.maxConnections}")
         coroutineScope {
             if (contentTypes.live) async { semaphore.withPermit { syncLive(s, progress, stats) } }
             if (contentTypes.movies) async { semaphore.withPermit { syncMovies(s, progress, stats) } }
@@ -231,15 +231,15 @@ internal class XtreamSyncer(
         val phaseStart = System.currentTimeMillis()
         val elapsedStart = SystemClock.elapsedRealtime()
         val label = p.phase.name
-        Log.i(TAG, "$label phase start sourceId=${s.id} fresh=$freshSource")
+        SafeLog.i(TAG, "$label phase start sourceId=${s.id} fresh=$freshSource")
         progress.update(p.phase, 0)
         val hashDeferred = if (!freshSource) support.asyncHashLoad(this, label, s.id) { p.adapter.loadHashes(s.id) } else null
         val categoriesStart = SystemClock.elapsedRealtime()
         val cats = p.fetchCategories(SyncSupport.IgnoreByteProgress)
-        Log.d(TAG, "$label categories fetched sourceId=${s.id} count=${cats.size} ms=${SystemClock.elapsedRealtime() - categoriesStart}")
+        SafeLog.d(TAG, "$label categories fetched sourceId=${s.id} count=${cats.size} ms=${SystemClock.elapsedRealtime() - categoriesStart}")
         val refreshStart = SystemClock.elapsedRealtime()
         val categories = support.refreshCategories(s, p.type, cats, stats)
-        Log.d(TAG, "$label categories refreshed sourceId=${s.id} mapped=${categories.idsByRemoteId.size} ms=${SystemClock.elapsedRealtime() - refreshStart}")
+        SafeLog.d(TAG, "$label categories refreshed sourceId=${s.id} mapped=${categories.idsByRemoteId.size} ms=${SystemClock.elapsedRealtime() - refreshStart}")
         val streams = p.makeStreams(categories.idsByRemoteId)
         // Phase 10O: positions are planned once the whole list is known, not rewritten chunk by chunk (see PositionPlanner).
         val planner = if (freshSource) null else support.positionPlanner(label, p.adapter)
@@ -258,30 +258,30 @@ internal class XtreamSyncer(
             ftsOnly = true,
         ) {
             val bulkStart = SystemClock.elapsedRealtime()
-            Log.i(TAG, "$label bulk start sourceId=${s.id}")
+            SafeLog.i(TAG, "$label bulk start sourceId=${s.id}")
             val chunkSize = if (freshSource) BulkInsertHelper.CHUNK_FRESH else BulkInsertHelper.CHUNK
             done = bulkOrFallback(label) {
                 support.chunked<T, Boolean>(ctx, p.phase, label, progress, insertFn, total, remoteIds, p.adapter.remoteIdOf, chunkSize) { add ->
                     streams.bulk(add)
                 }
             }
-            Log.i(TAG, "$label bulk end sourceId=${s.id} complete=$done unique=${total[0]} ms=${SystemClock.elapsedRealtime() - bulkStart}")
+            SafeLog.i(TAG, "$label bulk end sourceId=${s.id} complete=$done unique=${total[0]} ms=${SystemClock.elapsedRealtime() - bulkStart}")
             if (planner != null && done) support.applyPositions(planner, s.id, p.adapter)
             if (!freshSource && done) {
                 support.pruneRemoteIds(label, s.id, remoteIds!!, stats, p.adapter.remoteIdsForSource, p.adapter.deleteByRemoteIds)
                 support.pruneCategories(s.id, p.type, categories.seenRemoteIds, label, stats)
             } else if (!freshSource) {
-                Log.i(TAG, "$label prune skipped sourceId=${s.id} reason=incomplete_bulk")
+                SafeLog.i(TAG, "$label prune skipped sourceId=${s.id} reason=incomplete_bulk")
             }
         }
         if (!done) {
             stats.usedFallback = true
             val fallbackStart = SystemClock.elapsedRealtime()
-            Log.i(TAG, "$label fallback start sourceId=${s.id} categories=${cats.size} bulkPartial=${total[0]}")
+            SafeLog.i(TAG, "$label fallback start sourceId=${s.id} categories=${cats.size} bulkPartial=${total[0]}")
             val outcome: FallbackOutcome = sliceByCategory(ctx, p.phase, label, progress, cats, insertFn, total, total[0], remoteIds, p.adapter.remoteIdOf) { cat, add ->
                 streams.byCategory(cat, add)
             }
-            Log.i(TAG, "$label fallback end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - fallbackStart}")
+            SafeLog.i(TAG, "$label fallback end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - fallbackStart}")
             if (!freshSource) pruneAfterFallback(s, p, label, categories, outcome, remoteIds!!, stats)
             // The fallback wrote outside the bulk span; the position pass gets its own, so open grids refresh once.
             if (planner != null) {
@@ -293,7 +293,7 @@ internal class XtreamSyncer(
         progress.update(p.phase, total[0])
         p.timingKey?.let { stats.phaseTiming[it] = System.currentTimeMillis() - phaseStart }
         stats.processedCounts[p.countsKey] = total[0]
-        Log.i(TAG, "$label phase end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - elapsedStart}")
+        SafeLog.i(TAG, "$label phase end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - elapsedStart}")
     }
 
     /**
@@ -320,14 +320,14 @@ internal class XtreamSyncer(
         val inCategories = p.adapter.remoteIdsInCategories
         val categoryIds = outcome.pruneScope(categories.idsByRemoteId)
         if (inCategories == null || categoryIds.isEmpty()) {
-            Log.i(
+            SafeLog.i(
                 TAG,
                 "$label prune skipped sourceId=${s.id} reason=fallback_no_complete_category " +
                     "succeeded=${outcome.succeededCategoryRemoteIds.size} aborted=${outcome.aborted} stoppedEarly=${outcome.stoppedEarly}",
             )
             return
         }
-        Log.i(TAG, "$label fallback prune scope sourceId=${s.id} categories=${categoryIds.size}/${outcome.attempted} complete=${outcome.complete}")
+        SafeLog.i(TAG, "$label fallback prune scope sourceId=${s.id} categories=${categoryIds.size}/${outcome.attempted} complete=${outcome.complete}")
         support.pruneRemoteIds(
             label = "$label fallback",
             sourceId = s.id,
@@ -349,7 +349,7 @@ internal class XtreamSyncer(
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            android.util.Log.w("SyncManager", "$phase import failed — keeping the rest of the import", e)
+            SafeLog.w("SyncManager", "$phase import failed — keeping the rest of the import", e)
             stats.phaseErrors[phase] = e.message ?: "unknown"
         } finally {
             stats.phaseTiming[phase] = System.currentTimeMillis() - start
@@ -368,7 +368,7 @@ internal class XtreamSyncer(
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            android.util.Log.w("SyncManager", "$label bulk fetch failed (${e.message}) — falling back to per-category requests", e)
+            SafeLog.w("SyncManager", "$label bulk fetch failed (${e.message}) — falling back to per-category requests", e)
             false
         }
 
@@ -400,7 +400,7 @@ internal class XtreamSyncer(
         val succeeded = ArrayList<String>(categories.size)
         var aborted = false
         var stoppedEarly = false
-        Log.i(TAG, "$label fallback categories begin count=${categories.size} bulkPartial=$bulkPartial currentUnique=${total[0]}")
+        SafeLog.i(TAG, "$label fallback categories begin count=${categories.size} bulkPartial=$bulkPartial currentUnique=${total[0]}")
         categories.forEachIndexed loop@{ index, cat ->
             if (aborted || stoppedEarly) return@loop
             ctx.ensureActive()
@@ -409,7 +409,7 @@ internal class XtreamSyncer(
             if (index > 0) delay(SyncSupport.CATEGORY_REQUEST_DELAY_MS)
             val categoryStart = SystemClock.elapsedRealtime()
             val before = total[0]
-            Log.d(TAG, "$label fallback category start index=${index + 1}/${categories.size} id=${cat.id} name=${cat.name} beforeUnique=$before")
+            SafeLog.d(TAG, "$label fallback category start index=${index + 1}/${categories.size} id=${cat.id} name=${cat.name} beforeUnique=$before")
             // A single failing category (e.g. it 512s/429s) is skipped — keep importing the other categories
             // rather than losing the whole section.
             val complete = try {
@@ -422,12 +422,12 @@ internal class XtreamSyncer(
                 // unreachable — abort the entire fallback so we don't spin for minutes retrying every
                 // category against a dead server.
                 val isServerError = e.message?.startsWith("HTTP") == true
-                android.util.Log.w("SyncManager", "$label: category ${cat.id} failed (${e.message}) — ${if (isServerError) "skipping category" else "ABORTING fallback"}", e)
+                SafeLog.w("SyncManager", "$label: category ${cat.id} failed (${e.message}) — ${if (isServerError) "skipping category" else "ABORTING fallback"}", e)
                 if (!isServerError) aborted = true
                 return@loop
             }
             val delta = total[0] - before
-            Log.d(
+            SafeLog.d(
                 TAG,
                 "$label fallback category end index=${index + 1}/${categories.size} id=${cat.id} " +
                     "complete=$complete newUnique=$delta totalUnique=${total[0]} ms=${SystemClock.elapsedRealtime() - categoryStart}",
@@ -437,7 +437,7 @@ internal class XtreamSyncer(
             } else {
                 truncations++
                 if ((bulkPartial > 0 && delta >= bulkPartial) || truncations >= 3) {
-                    android.util.Log.w(
+                    SafeLog.w(
                         "SyncManager",
                         "$label: per-category fetch still truncating (panel likely ignores category_id) — stopping fallback after ${total[0]} items",
                     )
@@ -445,7 +445,7 @@ internal class XtreamSyncer(
                 }
             }
         }
-        Log.i(
+        SafeLog.i(
             TAG,
             "$label fallback categories end totalUnique=${total[0]} truncations=$truncations " +
                 "succeeded=${succeeded.size}/${categories.size} aborted=$aborted stoppedEarly=$stoppedEarly",

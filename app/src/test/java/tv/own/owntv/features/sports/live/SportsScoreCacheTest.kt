@@ -37,15 +37,15 @@ class SportsScoreCacheTest {
     private val hour = 60 * min
     private fun ms(iso: String) = java.time.Instant.parse(iso).toEpochMilli()
 
-    // ---- disabled until authorization -------------------------------------------------------------------------
+    // ---- enabled for all four brands (owner 14 Dec 2026, 4.6.5) --------------------------------------------------
 
-    @Test fun theBuildGateIsOffInEveryBuildWithNoOverride() {
-        assertFalse(BuildConfig.SPORTS_FEED_PERSIST)
+    @Test fun theBuildGateIsOnInEveryBuildWithNoOverride() {
+        assertTrue(BuildConfig.SPORTS_FEED_PERSIST)
         val gradle = listOf(File("build.gradle.kts"), File("app/build.gradle.kts")).first { it.exists() && it.readText().contains("android {") }.readText()
-        // Declared once in app/brand-features.json: shared, false, with no brand or build-type override.
+        // Declared once in app/brand-features.json: shared, true, with no brand or build-type override.
         val persist = BrandFeatureManifest.feature("SPORTS_FEED_PERSIST")
         assertEquals("shared", persist.status)
-        assertFalse(persist.default)
+        assertTrue(persist.default)
         assertTrue(persist.brands.isEmpty() && persist.buildTypes.isEmpty())
         BrandFeatureManifest.assertNotHandWritten("SPORTS_FEED_PERSIST")
         val main = File(gradle.let { if (File("src/main").exists()) "src" else "app/src" })
@@ -60,12 +60,13 @@ class SportsScoreCacheTest {
         assertTrue(flags.contains("SportsDeviceFeedRemote.onDenied { c.clear() }"))
     }
 
-    @Test fun remoteCacheSettingsAreOffByDefaultAndCanOnlyShortenAges() {
-        assertFalse(SportsFeedConfig.DEFAULT.cacheEnabled)
+    @Test fun theCacheIsOnByDefaultTheGrantCanSwitchItOffAndOnlyShortenAges() {
+        assertTrue(SportsFeedConfig.DEFAULT.cacheEnabled)
+        assertFalse(SportsFeedConfig.parse(JSONObject("""{"version":1,"cacheEnabled":false}""")).cacheEnabled) // remote off
         val on = SportsFeedConfig.parse(JSONObject("""{"version":1,"cacheEnabled":true,"cacheLiveMaxAgeMs":600000,"cacheMaxAgeMs":7200000}"""))
         assertTrue(on.cacheEnabled); assertEquals(10 * min, on.cacheLiveMaxAgeMs); assertEquals(2 * hour, on.cacheMaxAgeMs)
         val longer = SportsFeedConfig.parse(JSONObject("""{"version":1,"cacheEnabled":"yes","cacheLiveMaxAgeMs":7200000,"cacheMaxAgeMs":360000000}"""))
-        assertFalse(longer.cacheEnabled)
+        assertTrue(longer.cacheEnabled) // an invalid value keeps the default
         assertEquals(SportsFeedConfig.CACHE_LIVE_MAX_AGE_MS, longer.cacheLiveMaxAgeMs)
         assertEquals(SportsFeedConfig.CACHE_MAX_AGE_MS, longer.cacheMaxAgeMs)
     }
@@ -77,8 +78,8 @@ class SportsScoreCacheTest {
         SportsDeviceFeedRemote.onDenied { cleared++ }
         SportsDeviceFeedRemote.update(SportsDeviceFeedGrant(60_000, SportsFeedConfig(cacheEnabled = true)))
         assertTrue(SportsDeviceFeedRemote.config().cacheEnabled)
-        now = 120_000 // expired, no backend answer: config falls back (cache hidden), nothing deleted
-        assertFalse(SportsDeviceFeedRemote.config().cacheEnabled)
+        now = 120_000 // expired, no backend answer: no grant (the persist rule needs one: cache hidden), nothing deleted
+        assertFalse(SportsDeviceFeedRemote.allowed())
         assertEquals(0, cleared)
         SportsDeviceFeedRemote.update(null) // the backend answered without a grant
         assertEquals(1, cleared)
@@ -92,17 +93,17 @@ class SportsScoreCacheTest {
         updatedAtMs = 1L, broadcasts = listOf(NativeBroadcast("ESPN", "national")),
     )
 
-    @Test fun theFileHoldsOnlyMinimalFieldsAndReadsBackMarkedAsCached() {
+    @Test fun theFileHoldsTheCardFieldsAndReadsBackMarkedAsCached() {
         val f = FileSportsScoreCache(File(tmp.root, FileSportsScoreCache.FILE_NAME))
         val at = ms("2026-12-08T15:00:00Z")
         f.save(listOf(SportsScoreCacheDay("nba", "2026-12-08", at, listOf(match("1", NativeMatchState.IN, at - hour)))))
         val text = File(tmp.root, FileSportsScoreCache.FILE_NAME).readText()
-        assertFalse(text.contains("ESPN")) // no broadcasts
-        assertFalse(text.contains("national"))
+        assertTrue(text.contains("national")) // v2 (4.6.5): broadcasts kept, so a restored game links like a fresh one
+        listOf("summary\":{", "boxscore", "device", "account").forEach { assertFalse(it, text.contains(it)) }
         val back = f.load().single()
         assertEquals("nba", back.league); assertEquals(at, back.atMs)
         val m = back.matches.single()
-        assertEquals(at, m.cachedAtMs); assertEquals(at, m.updatedAtMs); assertTrue(m.broadcasts.isEmpty())
+        assertEquals(at, m.cachedAtMs); assertEquals(at, m.updatedAtMs); assertEquals(listOf(NativeBroadcast("ESPN", "national")), m.broadcasts)
         assertEquals("7", m.home.score); assertEquals("HOM", m.home.abbreviation); assertNull(m.away.abbreviation)
         assertFalse(File(tmp.root, FileSportsScoreCache.FILE_NAME + ".tmp").exists())
     }
@@ -255,7 +256,7 @@ class SportsScoreCacheTest {
         assertTrue(r.read().isEmpty())
     }
 
-    @Test fun aCachedLiveScoreCarriesAsOfOnScreenButNeverDiscoversGames() {
+    @Test fun aCachedLiveScoreCarriesAsOfOnScreenAndDiscoversGamesAfterARestart() {
         val e = SportsEvent(
             id = "evt", leagueId = "nba", title = null, away = SportsTeam("a", "Away 1", null, null, null, null),
             home = SportsTeam("h", "Home 1", null, null, null, null), startTimeMs = base - 30 * min, status = SportsEventStatus.SCHEDULED,
@@ -269,6 +270,11 @@ class SportsScoreCacheTest {
         assertNull(fresh.scoreAsOfMs)
         val src = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }
         val overlay = File(src, "tv/own/owntv/features/sports/live/SportsStatusOverlay.kt").readText()
-        assertTrue(overlay.contains("feedMatches(now, emptyList())?.filter { m ->\n            m.cachedAtMs == null &&"))
+        // 4.6.5: cached games (v2, with broadcasts) are discovered, so the screen fills at once after a restart.
+        assertFalse(overlay.contains("m.cachedAtMs == null &&"))
+        val device = SportsHybridDiscovery.toEvent(m, "nba")!!
+        assertEquals(SportsEventStatus.LIVE, device.status)
+        assertEquals(base - 2 * min, device.scoreAsOfMs) // a discovered cached live score says how old it is
+        assertNull(SportsHybridDiscovery.toEvent(m.copy(cachedAtMs = null), "nba")!!.scoreAsOfMs)
     }
 }

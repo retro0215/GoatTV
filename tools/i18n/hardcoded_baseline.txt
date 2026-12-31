@@ -14,27 +14,6 @@
 1	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	2.0 Audio
 1	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	5.1 Audio
 1	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	7.1 Audio
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/channel-catalog-ingest
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Authorization
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Bearer $accessToken
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Catalog ingestion error code $code: $respBody
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	M3U
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Network error submitting catalog batch ${index + 1}: ${e.message}
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Rate limited (429). Stopping remaining batches for this sync.
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	STALKER
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Skipping unsupported source type: ${source.type}
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	X-OwnTV-Client
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	XTREAM
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	apikey
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	application/json; charset=utf-8
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	categoryName
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	channelName
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	channels
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	claimedBrand
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	epgChannelId
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	logoUrl
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	remoteId
-1	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	sourceType
 2	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	\0
 1	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	Failed to save uploaded playlist
 1	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	Saved uploaded playlist (${file.length()} bytes) → ${file.name}
@@ -323,11 +302,9 @@
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_categoryId_sortOrder_name` ON `channels` (`categoryId`, `sortOrder`, `name`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_categoryId` ON `channels` (`categoryId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_epgChannelId` ON `channels` (`epgChannelId`)
-1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_name` ON `channels` (`name`)
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_sourceId_name` ON `channels` (`sourceId`, `name`)
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_sourceId_number` ON `channels` (`sourceId`, `number`)
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_sourceId_sortOrder_name` ON `channels` (`sourceId`, `sortOrder`, `name`)
-1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_sourceId` ON `channels` (`sourceId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_content_order_profileId_mediaType_contextKey` ON `content_order` (`profileId`, `mediaType`, `contextKey`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_content_order_profileId` ON `content_order` (`profileId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_custom_category_members_profileId_mediaType_contextKey` ON `custom_category_members` (`profileId`, `mediaType`, `contextKey`)
@@ -351,7 +328,6 @@
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_movies_sourceId_rating_name` ON `movies` (`sourceId`, `rating`, `name`)
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_movies_sourceId_sortOrder_name` ON `movies` (`sourceId`, `sortOrder`, `name`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_movies_sourceId_titleSignature_parsedYear` ON `movies` (`sourceId`, `titleSignature`, `parsedYear`)
-1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_movies_sourceId` ON `movies` (`sourceId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_playback_prefs_profileId` ON `playback_prefs` (`profileId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_reminders_profileId` ON `reminders` (`profileId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_reminders_triggerAtMs` ON `reminders` (`triggerAtMs`)
@@ -367,7 +343,6 @@
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_series_sourceId_rating_name` ON `series` (`sourceId`, `rating`, `name`)
 2	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_series_sourceId_sortOrder_name` ON `series` (`sourceId`, `sortOrder`, `name`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_series_sourceId_titleSignature_parsedYear` ON `series` (`sourceId`, `titleSignature`, `parsedYear`)
-1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_series_sourceId` ON `series` (`sourceId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_subtitle_cache_lastUsedAt` ON `subtitle_cache` (`lastUsedAt`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_subtitle_link_cacheId` ON `subtitle_link` (`cacheId`)
 1	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_subtitle_link_profileId_mediaType` ON `subtitle_link` (`profileId`, `mediaType`)
@@ -954,12 +929,10 @@
 1	app/src/main/java/tv/own/owntv/core/database/dao/ProviderMetadataDao.kt	DELETE FROM provider_metadata_cache
 1	app/src/main/java/tv/own/owntv/core/database/dao/ProviderMetadataDao.kt	DELETE FROM provider_metadata_cache WHERE sourceId = :sourceId
 1	app/src/main/java/tv/own/owntv/core/database/dao/ProviderMetadataDao.kt	SELECT * FROM provider_metadata_cache WHERE key = :key LIMIT 1
-1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	DELETE FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	DELETE FROM reminders WHERE id = :id
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE profileId = :profileId
 1	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE triggerAtMs <= :currentTimeMs
-2	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT EXISTS(SELECT 1 FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs)
 1	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	(SELECT rowid FROM series_fts WHERE series_fts MATCH :ftsQuery)
 1	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND (categoryId IS NULL OR categoryId NOT IN (:excludedCategoryIds))
 1	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND id IN (SELECT rowid FROM series_fts WHERE series_fts MATCH :ftsQuery) ORDER BY name ASC LIMIT :limit
@@ -1119,7 +1092,7 @@
 10	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	id
 2	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	mediaType
 1	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	movies
-20	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	name
+19	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	name
 1	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	number
 2	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	parsedYear
 4	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	rating
@@ -1129,7 +1102,7 @@
 1	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	series
 5	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	seriesId
 10	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	sortOrder
-26	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	sourceId
+23	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	sourceId
 2	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	titleSignature
 1	app/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	0
 3	app/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	epgChannelId
@@ -1156,7 +1129,6 @@
 1	app/src/main/java/tv/own/owntv/core/database/entity/ProfileEntities.kt	type
 1	app/src/main/java/tv/own/owntv/core/database/entity/ProviderMetadataEntity.kt	provider_metadata_cache
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	channelId
-1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	profileId
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	programStartMs
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	reminders
 1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	triggerAtMs
@@ -1303,8 +1275,6 @@
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	9
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[._\\-:|/+]
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[\\[(\\{][^\\])}]*[\\])}]
-1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[^a-z0-9 ]
-1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\\d+
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\\s+
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	ae
 1	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	alt
@@ -1532,7 +1502,6 @@
 1	app/src/main/java/tv/own/owntv/core/metadata/OwnTVClientId.kt	client_id
 1	app/src/main/java/tv/own/owntv/core/metadata/OwnTVClientId.kt	owntv_client_id
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleMatchScorer.kt	\\s+
-10	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	\0
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	(?:\\s*(?:e|ep|episode|x)\\s*\\d{1,4})?\\s*$
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	(?i)[\\s\\-–—:._]*(?:(?:season|saison|temporada|staffel)\\s*\\d{1,2}|s\\d{1,2})
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	(?i)\\b(4k|uhd|fhd|hd|sd|hevc|h\\.?265|h\\.?264|x265|x264|hdr10?\\+?|dolby|atmos|
@@ -1543,12 +1512,9 @@
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	\\s+(?:FR|EN|DE|ES|PT|NL|PL|TR|AR|RU|LAT|SUB|DUB|MULTI)$
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	\\s{2,}
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	^[\\s\\-–—|:._]+|[\\s\\-–—|:._]+$
-1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	^\\s*([0-9A-Z][0-9A-Z+\\-]*(?:\\s+[0-9A-Z+\\-]+)*)\\s+-\\s+
-1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	^\\s*[A-Z0-9+]{1,8}\\s*[|:]\\s*
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	imax|extended|uncut|remastered|vip|
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	multi[- ]?sub|multisub|dual[- ]?audio|remux|web[- ]?dl|webrip|bluray|bdrip|dvdrip|hdrip|
 1	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	vostfr|vost|vf|subbed|dubbed|dublado|legendado|castellano|truefrench|hdlight|
-3	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	\0
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	$base,en,null
 5	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	&api_key=
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	&first_air_date_year=$year
@@ -1583,7 +1549,6 @@
 2	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	backdrop_path
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	cast
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	credits
-3	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	en
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	en,null
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	episode_number
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	episodes
@@ -1598,7 +1563,6 @@
 3	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	id
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	images
 3	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	imdb_id
-1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	iso_639_1
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	key
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	logos
 1	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	metadata allowance spent, skipping $label
@@ -2291,7 +2255,6 @@
 1	app/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	OS
 1	app/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	·
 1	app/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	…
-1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	Channel catalog ingestion failed (best-effort): ${e.message}
 1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	ImportFinalizer
 1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	Metadata eviction: cache=$cache matches=$matches
 1	app/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	categories
@@ -2806,8 +2769,6 @@
 1	app/src/main/java/tv/own/owntv/features/customize/BulkRenameDialogs.kt	✕
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	↑
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	↓
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	⤒
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	⤓
 3	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	\0
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable
 2	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsViewModel.kt	EPISODE not applicable to category items
@@ -2820,8 +2781,6 @@
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	hid:${entry.key}
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	↑
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	↓
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	⤒
-1	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	⤓
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeViewModel.kt	\0
 1	app/src/main/java/tv/own/owntv/features/customize/CustomizeViewModel.kt	Custom
 1	app/src/main/java/tv/own/owntv/features/customize/MoveToCategoryDialog.kt	new
@@ -3095,8 +3054,6 @@
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	Rebuild Now Trending
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	↑
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	↓
-1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	⤒
-1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	⤓
 1	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsViewModel.kt	no VOD content
 1	app/src/main/java/tv/own/owntv/features/settings/LanguageSettingsScreen.kt	\0
 1	app/src/main/java/tv/own/owntv/features/settings/ManageProfilesScreen.kt	•
@@ -3254,7 +3211,6 @@
 2	app/src/main/java/tv/own/owntv/features/settings/VideoPlayerSettingsScreen.kt	tur
 2	app/src/main/java/tv/own/owntv/features/settings/VideoPlayerSettingsScreen.kt	zho
 2	app/src/main/java/tv/own/owntv/features/settings/VideoPlayerSettingsScreen.kt	–
-28	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	\0
 1	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	ALL
 1	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	CUSTOM:
 1	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	FAV
@@ -3826,7 +3782,6 @@
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	channelId=${_currentMeta.value.contentKey ?: "null"}
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	codecs=${format?.codecs ?: "null"}
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	connection pool evict failed: ${it.javaClass.simpleName}
-1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	dataType=${mediaLoadData.dataType} canceled=$wasCanceled
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failed before first frame (${error.errorCodeName}) — rebuilding the decoder and retrying once
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failure before first frame — rebuild + retry once
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder rebuild failed: ${it.message}
@@ -3869,7 +3824,6 @@
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	liveOffsetMs=${p.currentLiveOffset.takeUnless { it == C.TIME_UNSET } ?: -1}
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live_buffer preroll=${effectivePrerollSecs()}s start=${lc.bufferForPlaybackMs}ms
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_control min=${lc.minBufferMs} max=${lc.maxBufferMs} start=${lc.bufferForPlaybackMs}
-1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_error status=${code ?: -1} type=${error.javaClass.simpleName}
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	matroska
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source inferred=${if (isHls) "hls" else "progressive"} knownHlsHost=$knownHlsHost
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	min=${lc.minBufferMs}ms max=${lc.maxBufferMs}ms latency=${liveBufferSecs ?: -1}
@@ -3958,7 +3912,6 @@
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	type=${response.header("Content-Type").orEmpty()}
 2	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	und
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	unknown
-1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	uri=${HttpClient.redactUrl(loadEventInfo.uri.toString())}
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	url=${HttpClient.redactUrl(finalUrl)}$via$body
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	url=${HttpClient.redactUrl(request.url.toString())}
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	url=${HttpClient.redactUrl(url)}
@@ -3982,7 +3935,6 @@
 2	app/src/main/java/tv/own/owntv/player/MpvVideoSurface.kt	DEPRECATION
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	#00000000
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	#FFFFFFFF
-1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$STREAM_RECONNECT_OPTIONS,reconnect_at_eof=1
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$reason — archive rescue: reopening mid-GOP catch-up in software decode
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$reason — rescue rung 1: hwdec=mediacodec-copy (GL compositing)
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$reason — rescue rung 2: software decode
@@ -4070,7 +4022,6 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	archive didn't start on hardware
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	attachSurface
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-bitrate
-2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-channels
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-codec-name
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-delay
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-format
@@ -4083,7 +4034,6 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio/true-hd
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio/vnd.dts
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audiotrack
-1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	auto-safe
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	av1
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	avc
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	c2.android
@@ -4105,7 +4055,6 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	decoder-drops=${getPropertyString("decoder-frame-drop-count")}
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	decoder-frame-drop-count
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	default
-1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	deinterlace
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-cache-duration
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-lavf-analyzeduration
@@ -4219,7 +4168,7 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv_open hls=$effectiveHls live=$isLiveContent probe=trimmed tolerant=$tolerant
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	msg-level
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mute
-24	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no
+23	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — audio progressing but no video frame after ~${elapsedMs}ms
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — reconnect budget exhausted, surfacing error
@@ -4266,7 +4215,6 @@
 2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	slang
 3	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	speed
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	stereo
-2	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	stop
 3	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	stream-lavf-o
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	streamLavfO="${streamLavfOptionsFor(url, isLiveContent, effectiveHls)}"
 5	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sub
@@ -4341,7 +4289,7 @@
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	watchdog: archive loaded but produced no video
 4	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	width
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	xsub
-22	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
+21	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
 1	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	ytdl
 6	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	\0
 2	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	$relativePath$EXPORT_NAME
@@ -4573,13 +4521,10 @@
 1	app/src/main/java/tv/own/owntv/rooms/RoomRepository.kt	user_id
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	\0
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	429
-2	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Authentication rate limited. Cooldown active for ${remainingSec}s.
+1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Authentication rate limited. Cooldown active for ${remainingSec}s.
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Failed to sign in anonymously
-1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_ERROR: anonymous sign-in failed: $msg
-1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_RATE_LIMITED: hit rate limit (429), set cooldown 60s: $msg
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_RATE_LIMITED: in cooldown for ${remainingSec}s
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_START: attempting anonymous sign-in
-7	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	SocialAuth
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	id
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	over_email_send_rate_limit
 1	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	over_request_rate_limit

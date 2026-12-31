@@ -1,12 +1,12 @@
 package tv.own.owntv.features.home
 
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Trailer Stage 1: when a Home card's automatic preview may start, and how its trailer is looked up.
@@ -297,7 +297,7 @@ internal object HomeTrailerTrace {
     }
 
     private fun log(what: String) {
-        runCatching { Log.d(TAG, "t=$token +${monotonicMs() - focusAt}ms $what") }
+        runCatching { SafeLog.d(TAG, "t=$token +${monotonicMs() - focusAt}ms $what") }
     }
 }
 

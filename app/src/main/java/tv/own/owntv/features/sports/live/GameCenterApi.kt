@@ -1,9 +1,9 @@
 package tv.own.owntv.features.sports.live
 
-import android.util.Log
 import org.json.JSONArray
 import tv.own.owntv.R
 import org.json.JSONObject
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * GoatTV Game Center over the public Sports API: `GET /sports/events/{evt_id}/game-center`.
@@ -354,7 +354,7 @@ class GameCenterApiSource internal constructor(
         }
         return when (val r = request(eventId)) {
             is SportsApiResult.Success -> GameCenterFetch.Loaded(GameCenterApi.toDomain(r.value)).also {
-                Log.d(TAG, "game-center $eventId ${it.detail.availability} stale=${it.detail.stale}")
+                SafeLog.d(TAG, "game-center $eventId ${it.detail.availability} stale=${it.detail.stale}")
             }
             // Gone / invalid for the API: nothing to show and nothing to retry.
             is SportsApiResult.Rejected -> GameCenterFetch.Loaded(GameCenterDetail(eventId, GameCenterAvailability.UNAVAILABLE))

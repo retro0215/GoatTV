@@ -54,7 +54,7 @@ class ReminderChildSafetyTest {
     private val stored = mutableListOf<ReminderEntity>()
     private val reminderDao = mockk<ReminderDao>(relaxed = true).also { dao ->
         coEvery { dao.getById(any()) } answers { stored.find { it.id == firstArg<Long>() } }
-        coEvery { dao.getFor(any(), any()) } answers { stored.find { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() } }
+        coEvery { dao.getFor(any(), any(), any()) } answers { stored.find { it.profileId == firstArg<Long>() && it.channelId == secondArg<Long>() && it.programStartMs == thirdArg<Long>() } }
         coEvery { dao.insert(any()) } answers { val r = firstArg<ReminderEntity>().copy(id = 900L + stored.size); stored += r; r.id }
     }
     private val channelDao = mockk<ChannelDao>().also { dao ->
@@ -82,7 +82,6 @@ class ReminderChildSafetyTest {
 
     private fun assertNothingDeleted() {
         coVerify(exactly = 0) { reminderDao.deleteById(any()) }
-        coVerify(exactly = 0) { reminderDao.delete(any(), any()) }
     }
 
     // ---- Automatic tune / Watch ----

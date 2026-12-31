@@ -1,7 +1,6 @@
 package tv.own.owntv.core.repository
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -13,6 +12,7 @@ import tv.own.owntv.core.sync.ImportStage
 import tv.own.owntv.core.sync.SyncContentTypes
 import tv.own.owntv.core.sync.SyncManager
 import tv.own.owntv.core.sync.SyncResult
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Adds/links sources to a profile and runs imports. The setup wizard (Phase 6) and playlist screen
@@ -107,17 +107,17 @@ class SourceRepository(
         forcePrune: Boolean = false,
     ): SyncResult {
         val startedAt = SystemClock.elapsedRealtime()
-        Log.i(TAG, "sync wrapper start sourceId=${source.id} type=${source.type} contentTypes=$contentTypes")
+        SafeLog.i(TAG, "sync wrapper start sourceId=${source.id} type=${source.type} contentTypes=$contentTypes")
         // Snapshot favorites/history/resume with stable keys BEFORE the sync clears content (their ids
         // change on every refresh, so they'd otherwise orphan — count badge set, list empty).
         val snapshotStartedAt = SystemClock.elapsedRealtime()
         val snapshot = runCatching { userData.exportForSource(source.id) }
-            .onSuccess { Log.i(TAG, "userData export sourceId=${source.id} rows=${it.length()} ${it.typeCounts()} ms=${SystemClock.elapsedRealtime() - snapshotStartedAt}") }
-            .onFailure { Log.w(TAG, "userData export failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - snapshotStartedAt}", it) }
+            .onSuccess { SafeLog.i(TAG, "userData export sourceId=${source.id} rows=${it.length()} ${it.typeCounts()} ms=${SystemClock.elapsedRealtime() - snapshotStartedAt}") }
+            .onFailure { SafeLog.w(TAG, "userData export failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - snapshotStartedAt}", it) }
             .getOrNull()
         // Reminders hold a channel id too; capture each one's provider id while the old rows exist.
         val reminderSnapshot = runCatching { reminderRelinker.snapshot(source.id, source.type) }
-            .onFailure { Log.w(TAG, "reminder snapshot failed sourceId=${source.id}", it) }
+            .onFailure { SafeLog.w(TAG, "reminder snapshot failed sourceId=${source.id}", it) }
             .getOrNull()
         val coreStartedAt = SystemClock.elapsedRealtime()
         // Serialized: parallel source syncs (startup refresh runs every source at once) must not
@@ -126,12 +126,12 @@ class SourceRepository(
             val relinkStartedAt = SystemClock.elapsedRealtime()
             relinkMutex.withLock {
                 runCatching { userData.relinkAfterSync(snapshot ?: org.json.JSONArray(), purge = purge) }
-                    .onSuccess { Log.i(TAG, "userData relink sourceId=${source.id} rows=${snapshot?.length() ?: 0} purge=$purge ms=${SystemClock.elapsedRealtime() - relinkStartedAt}") }
-                    .onFailure { Log.w(TAG, "userData relink failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - relinkStartedAt}", it) }
+                    .onSuccess { SafeLog.i(TAG, "userData relink sourceId=${source.id} rows=${snapshot?.length() ?: 0} purge=$purge ms=${SystemClock.elapsedRealtime() - relinkStartedAt}") }
+                    .onFailure { SafeLog.w(TAG, "userData relink failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - relinkStartedAt}", it) }
                 if (!reminderSnapshot.isNullOrEmpty()) {
                     runCatching { reminderRelinker.relink(source.id, source.type, reminderSnapshot) }
-                        .onSuccess { Log.i(TAG, "reminder relink sourceId=${source.id} ${it.values.groupingBy { o -> o }.eachCount()}") }
-                        .onFailure { Log.w(TAG, "reminder relink failed sourceId=${source.id}", it) }
+                        .onSuccess { SafeLog.i(TAG, "reminder relink sourceId=${source.id} ${it.values.groupingBy { o -> o }.eachCount()}") }
+                        .onFailure { SafeLog.w(TAG, "reminder relink failed sourceId=${source.id}", it) }
                 }
             }
         }
@@ -143,7 +143,7 @@ class SourceRepository(
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { relink(purge = false) }
             throw e
         }
-        Log.i(TAG, "core sync sourceId=${source.id} result=${result.name()} ms=${SystemClock.elapsedRealtime() - coreStartedAt}")
+        SafeLog.i(TAG, "core sync sourceId=${source.id} result=${result.name()} ms=${SystemClock.elapsedRealtime() - coreStartedAt}")
         // Always re-attach the snapshot to the new ids — a failed/cancelled sync can still have
         // rewritten some rows (M3U is clear-then-insert; Xtream REPLACE-upserts renumber ids), and
         // without a relink those favorites/history/resume entries turn invisible until a later
@@ -159,9 +159,9 @@ class SourceRepository(
         // and one show at a time — no episode fetch storm across a 46k-series catalog.
         if (result is SyncResult.Success && effective.series) {
             runCatching { seriesDao.invalidateEpisodeCaches(source.id) }
-                .onFailure { Log.w(TAG, "episode cache invalidate failed sourceId=${source.id}", it) }
+                .onFailure { SafeLog.w(TAG, "episode cache invalidate failed sourceId=${source.id}", it) }
         }
-        Log.i(TAG, "sync wrapper end sourceId=${source.id} result=${result.name()} totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+        SafeLog.i(TAG, "sync wrapper end sourceId=${source.id} result=${result.name()} totalMs=${SystemClock.elapsedRealtime() - startedAt}")
         return result
     }
 

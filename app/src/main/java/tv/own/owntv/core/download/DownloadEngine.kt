@@ -22,6 +22,7 @@ import tv.own.owntv.core.stalker.StreamUrlResolver
 import java.io.File
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** What the foreground notification shows about the transfer currently running. */
 data class DownloadProgress(val title: String, val downloadedBytes: Long, val totalBytes: Long)
@@ -111,7 +112,7 @@ class DownloadEngine(
         // A download folder on removable storage can simply be gone (card pulled, USB unplugged).
         // Fail loudly rather than silently re-homing gigabytes onto internal storage.
         if (file == null || !ensureWritable(file)) {
-            android.util.Log.w(TAG, "download target unavailable id=$id path=${d.filePath}")
+            SafeLog.w(TAG, "download target unavailable id=$id path=${d.filePath}")
             markFailed(id, 0, d.totalBytes)
             return
         }
@@ -152,7 +153,7 @@ class DownloadEngine(
                 // BUG-044: a full volume is not a network error: retrying only writes into it again.
                 if (DownloadSpaceGuard.isDiskFull(e)) Attempt.NO_SPACE
                 else {
-                    android.util.Log.w(TAG, "download attempt $attempt/$MAX_ATTEMPTS failed id=$id: ${e.message}")
+                    SafeLog.w(TAG, "download attempt $attempt/$MAX_ATTEMPTS failed id=$id: ${e.message}")
                     Attempt.RETRY
                 }
             }
@@ -202,7 +203,7 @@ class DownloadEngine(
             if (append) {
                 val start = DownloadResume.rangeStart(resp.header("Content-Range"))
                 if (start != null && start != existing) {
-                    android.util.Log.w(TAG, "download range mismatch id=$id asked=$existing got=$start")
+                    SafeLog.w(TAG, "download range mismatch id=$id asked=$existing got=$start")
                     return Attempt.RETRY
                 }
             }
@@ -249,7 +250,7 @@ class DownloadEngine(
             // BUG-044: a body that ended before its declared length is not a finished file (it was being shown as
             // complete): the next attempt resumes from the bytes on disk. Without a length there is nothing to compare.
             if (total > 0 && size < total) {
-                android.util.Log.w(TAG, "download ended short id=$id bytes=$size of $total")
+                SafeLog.w(TAG, "download ended short id=$id bytes=$size of $total")
                 return Attempt.RETRY
             }
             downloadDao.upsert(d.copy(status = DownloadStatus.COMPLETED, downloadedBytes = size, totalBytes = size, updatedAt = System.currentTimeMillis()))
@@ -260,7 +261,7 @@ class DownloadEngine(
 
     /** BUG-044: FAILED with the storage reason; the partial file stays for Retry (which then resumes). */
     private suspend fun failForStorage(id: Long, file: File, total: Long) {
-        android.util.Log.w(TAG, "download stopped: not enough storage id=$id")
+        SafeLog.w(TAG, "download stopped: not enough storage id=$id")
         failures.markStorage(id)
         markFailed(id, DownloadResume.bytesOnDisk(file, 0), total)
     }

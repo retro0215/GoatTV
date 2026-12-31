@@ -112,6 +112,14 @@ data class SportsChannelRef(
     val reason: String,
 )
 
+/**
+ * Why a device-discovered game shows no channel yet (Where to Watch wording):
+ *  - [PENDING]: its channel match has not been answered yet ("Finding available channels…");
+ *  - [RETRYING]: the last check failed (backend busy, network); it is retried automatically;
+ *  - [NONE]: the backend answered: no channel in this brand's catalog, or the game cannot be identified.
+ */
+enum class SportsChannelStatus { PENDING, RETRYING, NONE }
+
 @Immutable
 data class SportsEvent(
     val id: String,
@@ -151,11 +159,22 @@ data class SportsEvent(
     /** `listedStarts`: every listed start of an uncertain listing game (epoch ms, ascending, distinct). */
     val listedStartsMs: List<Long> = emptyList(),
     /**
+     * 4.6.6 (owner, 16 Dec 2026): `startTimeKind: "kickoff"` on a listing soccer game whose kick-off the backend
+     * verified from the listings (fixture-style title or two independent listings agreeing). [startTimeMs] is then the
+     * kick-off and is shown as the start; `"broadcast"` or absent keeps the "TV listing" label.
+     */
+    val kickoffVerified: Boolean = false,
+    /**
      * R3 (owner, 14 Dec 2026): the device feed (ESPN, authoritative) paired with this game and applied its official start,
      * status and score. A TV-listings game confirmed this way is no longer listing-only: it keeps its channels, and
      * shows ESPN's start, live state and score.
      */
     val feedConfirmed: Boolean = false,
+    /**
+     * 4.6.6 (MATCH-LATENCY): where the channel match of a device-discovered game stands while it has no channels
+     * ([SportsChannelStatus]); null for backend games and for games whose channels are known.
+     */
+    val channelStatus: SportsChannelStatus? = null,
 ) {
     /**
      * A TV-listings game (no score source at all) that the device feed has not confirmed ([feedConfirmed]): never a
@@ -164,7 +183,7 @@ data class SportsEvent(
     val isListingOnly: Boolean get() = source == SOURCE_CATALOG && !feedConfirmed
 
     /** R1: [startTimeMs] is a provider listing time, shown as "TV listing …", never as the start. */
-    val startIsListing: Boolean get() = !feedConfirmed && (timeSource == TIME_SOURCE_LISTING || isListingOnly)
+    val startIsListing: Boolean get() = !feedConfirmed && !kickoffVerified && (timeSource == TIME_SOURCE_LISTING || isListingOnly)
 
     val isLive: Boolean get() = status == SportsEventStatus.LIVE && !isListingOnly
 
@@ -191,6 +210,9 @@ data class SportsEvent(
 
         /** `timeSource` of a start taken from provider TV listings (backend TIME_SOURCE_LISTING). */
         const val TIME_SOURCE_LISTING = "provider_listing"
+
+        /** `startTimeKind` of a listing soccer game whose kick-off the backend verified. */
+        const val START_KIND_KICKOFF = "kickoff"
     }
 }
 

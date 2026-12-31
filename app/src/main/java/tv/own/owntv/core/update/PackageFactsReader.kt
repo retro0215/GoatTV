@@ -58,7 +58,12 @@ class PackageFactsReader(private val context: Context) {
     @Suppress("DEPRECATION")
     private fun archiveInfo(pm: PackageManager, path: String): PackageInfo? = when {
         Build.VERSION.SDK_INT >= 33 -> pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
-        Build.VERSION.SDK_INT >= 28 -> pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+        Build.VERSION.SDK_INT >= 30 -> pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+        // UPD-003: on Android 9–10 getPackageArchiveInfo collects (and verifies, skipVerify=false) an archive's
+        // certificates only when GET_SIGNATURES is set; GET_SIGNING_CERTIFICATES alone leaves signingInfo null and
+        // every update was refused as SIGNER_UNKNOWN. Android 11 also accepts GET_SIGNING_CERTIFICATES there.
+        // With both flags signingInfo is filled from the same verified certificates; signers() still reads only it.
+        Build.VERSION.SDK_INT >= 28 -> pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES)
         else -> pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES)
     }
 

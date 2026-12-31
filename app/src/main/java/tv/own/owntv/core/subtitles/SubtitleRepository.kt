@@ -15,6 +15,7 @@ import tv.own.owntv.core.database.entity.SubtitleSelectionEntity
 import tv.own.owntv.core.database.entity.SubtitleTimingEntity
 import java.io.File
 import java.io.IOException
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Orchestrates external subtitles end to end (subtitle plan Phase 2): OpenSubtitles search, the
@@ -77,7 +78,7 @@ class SubtitleRepository(
                 dao.touchCache(cached.id, System.currentTimeMillis())
                 return@withContext cached.toResolved()
             }
-            Log.w(TAG, "cached subtitle file missing for file_id=$fileId — re-downloading")
+            SafeLog.w(TAG, "cached subtitle file missing for file_id=$fileId — re-downloading")
             dao.deleteCache(cached.id)
         }
 

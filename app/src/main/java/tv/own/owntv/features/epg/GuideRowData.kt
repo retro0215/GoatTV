@@ -24,6 +24,12 @@ internal class GuideRowData(
     val catchupIds: Set<Long>,
     /** The EpgViewModel cache revision this was prepared from; an older one is refreshed in place. */
     val revision: Int,
+    /**
+     * The guide channel id the programmes were read for ([GuideNav.guideKey]). A manual guide match moves a
+     * channel to another guide id without changing the cache revision when that guide's programmes are
+     * already stored (GUIDE-REMATCH-001), so the row must also be re-prepared when this differs.
+     */
+    val guideKey: String? = null,
 )
 
 /** A small LRU map with a hard size bound (plain Kotlin, so it runs in unit tests). */
@@ -78,6 +84,14 @@ internal class GuideRowStore(maxRows: Int = 240) {
 
     /** Whether [channelId] has data prepared from [revision] (anything older is redone). */
     fun isCurrent(channelId: Long, revision: Int): Boolean = states[channelId]?.revision == revision
+
+    /** Whether [channel]'s row was prepared from [revision] AND for the guide id the channel has now. */
+    fun isCurrent(channel: tv.own.owntv.core.database.entity.ChannelEntity, revision: Int): Boolean =
+        states[channel.id]?.let { it.revision == revision && it.guideKey == GuideNav.guideKey(channel) } == true
+
+    /** The prepared row for [channel], only while it is for the channel's current guide id. */
+    fun currentFor(channel: tv.own.owntv.core.database.entity.ChannelEntity): GuideRowData? =
+        states[channel.id]?.takeIf { it.guideKey == GuideNav.guideKey(channel) }
 
     fun put(data: GuideRowData) = states.put(data.channelId, data)
 

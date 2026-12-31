@@ -2,6 +2,7 @@ package tv.own.owntv
 
 import android.os.SystemClock
 import android.util.Log
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Tiny startup/menu perf tracer. [begin] sets the zero point (called as the first thing in
@@ -27,6 +28,6 @@ object Perf {
     fun stamp(label: String) {
         val base = t0
         if (base < 0) return
-        Log.d(TAG, "$label @${SystemClock.elapsedRealtime() - base}ms")
+        SafeLog.d(TAG, "$label @${SystemClock.elapsedRealtime() - base}ms")
     }
 }

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * DATA-001 root cause: Room installs no corruption callback, so `SupportSQLiteOpenHelper.Callback.onCorruption`'s
@@ -54,7 +55,7 @@ class PreservingOpenHelperFactory(
             // Deliberately NOT super.onCorruption: that closes and deletes the file.
             val path = runCatching { db.path }.getOrNull()
             Log.e(TAG, "SQLite reported corruption; the database file is kept for repair")
-            runCatching { onCorruption(path) }.onFailure { Log.e(TAG, "corruption marker not written", it) }
+            runCatching { onCorruption(path) }.onFailure { SafeLog.e(TAG, "corruption marker not written", it) }
         }
     }
 

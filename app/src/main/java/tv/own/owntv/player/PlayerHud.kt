@@ -179,6 +179,14 @@ fun PlayerHud(
     onOpenGuide: (() -> Unit)? = null,
     // Open the full TV Guide with this channel kept playing in its preview (Phase 4).
     onOpenFullGuide: (() -> Unit)? = null,
+    /** Ask AI over the player (Phase 3): a HUD button and the remote's search/voice key, when the build has Ask AI. */
+    onAskAi: (() -> Unit)? = null,
+    /**
+     * Ask AI's optional remote shortcut: holding OK while the controls are hidden opens Ask AI listening. The microphone
+     * button of Google TV / onn remotes goes to the TV's assistant and never reaches apps (tested on the onn), so this is
+     * the in-app way to start talking. A short OK press still shows the controls, exactly as before.
+     */
+    askAiHoldOk: Boolean = false,
     // Set after Back closed that overlay: open with the controls up and focus on the Guide button, then
     // [onGuideFocused] (so a later HUD rebuild starts on plain video again).
     focusGuideOnShow: Boolean = false,
@@ -191,6 +199,9 @@ fun PlayerHud(
     tuneStatus: LiveTuneStatus? = null,
     // Retry for [tuneStatus]'s failure: a fresh tune (a new link lookup), since the engine has nothing to retry.
     onRetryTune: (() -> Unit)? = null,
+    // P2-A Skip intros and credits: null outside builds with THEINTRODB_SKIP and on Live TV, which hides the skip
+    // button and keeps the next-episode card's timing exactly as before.
+    skip: SkipSegmentController? = null,
     modifier: Modifier = Modifier,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -237,12 +248,29 @@ fun PlayerHud(
     var autoNextDismissed by remember { mutableStateOf(false) }
     // Re-arm when the queued next episode changes (i.e. after an advance to a new item).
     LaunchedEffect(nextUpTitle, nav.hasNext) { autoNextDismissed = false }
-    val msToAdvance = if (!isLive && duration > 0L) (duration - 8_000L) - position else Long.MAX_VALUE
-    val showNextCard = !isLive && error == null && nav.hasNext && nextUpTitle != null &&
-        msToAdvance in 0L..30_000L && !autoNextDismissed
+    // P2-A: with end-credit times the card (or a short notice) comes at the credits instead of 30 s before the end.
+    val activeSkip = skip?.active?.collectAsStateWithLifecycle()?.value
+    val skipUpNext = skip?.upNext?.collectAsStateWithLifecycle()?.value
+    val skipButtonShow = skip?.buttonShow?.collectAsStateWithLifecycle()?.value ?: tv.own.owntv.core.skip.SkipButtonShow.DEFAULT
+    val advanceAtMs = skipUpNext?.advanceAtMs ?: (duration - 8_000L)
+    val cardWindowMs = skipUpNext?.let { it.advanceAtMs - it.cardAtMs } ?: 30_000L
+    val msToAdvance = if (!isLive && duration > 0L) advanceAtMs - position else Long.MAX_VALUE
+    val showNextCard = !isLive && error == null && nav.hasNext && nextUpTitle != null && skipUpNext?.notice != true &&
+        msToAdvance in 0L..cardWindowMs && !autoNextDismissed
+    val showNextNotice = !isLive && error == null && nav.hasNext && nextUpTitle != null && skipUpNext?.notice == true &&
+        msToAdvance in 0L..cardWindowMs
     val nextCountdown = ((msToAdvance + 999L) / 1000L).toInt().coerceIn(0, 30)
 
     var controlsVisible by remember { mutableStateOf(focusGuideOnShow) }
+    // P2-A skip button: only while the controls are hidden, for its first seconds (or the whole part). A short OK
+    // press then skips; the controls, their focus and every other key work exactly as before.
+    val showSkipPill = activeSkip != null && !isLive && error == null && !showNextCard && !showNextNotice &&
+        !controlsVisible && !inert && dialog == HudDialog.NONE && skipButtonShow.showsAt(position - activeSkip.enteredAtMs)
+    val skipOkArmed = remember { booleanArrayOf(false) }
+    // Hold-OK shortcut state: the press started with the controls hidden, and its key-up must not click anything.
+    var holdFromHidden by remember { mutableStateOf(false) }
+    var swallowCenterUp by remember { mutableStateOf(false) }
+    val holdTimer = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     var showInfo by remember { mutableStateOf(false) } // stream technical-info overlay
     // Used only by "Report this stream", which writes the current readout into the playback log (F18).
     val reportContext = androidx.compose.ui.platform.LocalContext.current
@@ -263,6 +291,16 @@ fun PlayerHud(
     var engineMsg by remember { mutableStateOf<String?>(null) }
     var engineFlash by remember { mutableIntStateOf(0) }
     LaunchedEffect(engineFlash) { if (engineFlash > 0) { delay(1800); engineMsg = null } }
+    // P2-A: an automatic skip says so, in the same short toast the engine switch uses.
+    val skippedTexts = mapOf(
+        tv.own.owntv.core.skip.SkipKind.INTRO to stringResource(R.string.player_skipped_intro),
+        tv.own.owntv.core.skip.SkipKind.RECAP to stringResource(R.string.player_skipped_recap),
+        tv.own.owntv.core.skip.SkipKind.CREDITS to stringResource(R.string.player_skipped_credits),
+        tv.own.owntv.core.skip.SkipKind.PREVIEW to stringResource(R.string.player_skipped_preview),
+    )
+    LaunchedEffect(skip) {
+        skip?.skipped?.collect { kind -> engineMsg = skippedTexts[kind]; engineFlash++ }
+    }
     // Wrap the engine toggles so a click also surfaces the toast naming the engine we're switching TO.
     val toggleCompat: (() -> Unit)? = onToggleCompatMode?.let { cb -> {
         engineMsg = if (compatMode == true) switchedToExo else switchedToMpv; engineFlash++; cb()
@@ -447,9 +485,70 @@ fun PlayerHud(
                     return@onPreviewKeyEvent true
                 }
             }
+            // ---- Ask AI hold-OK shortcut (off unless the customer turned it on) ----
+            val isCenter = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+            if (isCenter && askAiHoldOk && onAskAi != null) {
+                // Android's own long press (the first repeat, flagged FLAG_LONG_PRESS after the system's long-press
+                // timeout), or a timer for remotes that send no repeats. Whichever comes first opens Ask AI once.
+                val repeat = e.nativeKeyEvent.repeatCount
+                val openAskAi = {
+                    holdTimer[0]?.cancel()
+                    holdTimer[0] = null
+                    if (!swallowCenterUp) {
+                        controlsVisible = false
+                        swallowCenterUp = true
+                        tv.own.owntv.features.versions.HeldConfirmKeyGuard.armNow()
+                        onAskAi()
+                    }
+                }
+                if (e.type == KeyEventType.KeyDown && repeat == 0) {
+                    swallowCenterUp = false // a release the shell's guard swallowed never reached us
+                    // Also on the error screen, where the customer needs help most: a short press still means Retry.
+                    holdFromHidden = !controlsVisible || error != null
+                    holdTimer[0]?.cancel()
+                    if (holdFromHidden) {
+                        holdTimer[0] = hudScope.launch {
+                            delay(HOLD_OK_MS)
+                            // While the app is busy (a video opening) this timer can overtake a release that already waits: a
+                            // frame delivers it first, so that a short press never opens the microphone (seen on the onn).
+                            androidx.compose.runtime.withFrameNanos { }
+                            // A quick press's release can land outside the controls while they take focus.
+                            if (tv.own.owntv.features.versions.HeldConfirmKeyGuard.isHeld) openAskAi()
+                        }
+                    }
+                }
+                if (e.type == KeyEventType.KeyDown && repeat > 0 && holdFromHidden) {
+                    if (e.nativeKeyEvent.isLongPress && tv.own.owntv.features.versions.HeldConfirmKeyGuard.isHeld) openAskAi()
+                    return@onPreviewKeyEvent true
+                }
+                if (e.type == KeyEventType.KeyUp) {
+                    holdTimer[0]?.cancel()
+                    holdTimer[0] = null
+                    holdFromHidden = false
+                    if (swallowCenterUp) {
+                        swallowCenterUp = false
+                        return@onPreviewKeyEvent true // the hold opened Ask AI: its release clicks nothing
+                    }
+                }
+            }
+            // ---- P2-A skip button: OK skips on release, so a hold that opened Ask AI (its release is swallowed above)
+            // never skips, and a press that began before the button appeared does not either. ----
+            if (isCenter) {
+                if (!showSkipPill || digitsActive) {
+                    if (e.type == KeyEventType.KeyDown) skipOkArmed[0] = false
+                } else if (e.type == KeyEventType.KeyDown) {
+                    if (e.nativeKeyEvent.repeatCount == 0) skipOkArmed[0] = true
+                    return@onPreviewKeyEvent true
+                } else if (e.type == KeyEventType.KeyUp) {
+                    if (skipOkArmed[0]) { skipOkArmed[0] = false; skip?.skip() }
+                    return@onPreviewKeyEvent true
+                }
+            }
             // ---- Existing key handling (unchanged, but skip for digit KeyUp already consumed above) ----
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
+                // Ask AI over the video (Phase 3): the remote's search / voice key, when the TV hands it to apps.
+                onAskAi != null && (e.key == Key.Search || e.key == Key.VoiceAssist) -> { onAskAi(); true }
                 // Channel surfing: dedicated CH+/CH- and media prev/next keys always zap. D-pad Up/Down
                 // zap ONLY while the HUD is hidden (when it's visible, Up/Down navigate the controls) —
                 // this is the only way to change channels on remotes without CH keys (e.g. Fire TV).
@@ -592,6 +691,7 @@ fun PlayerHud(
                     },
                     favorite = favorite, onToggleFavorite = onToggleFavorite,
                     onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode, onOpenGuide = onOpenGuide, guideFocus = guideFocus, onBack = onBack, onOpenFullGuide = onOpenFullGuide,
+                    onAskAi = onAskAi,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -606,6 +706,17 @@ fun PlayerHud(
                 playFocus = nextFocus,
                 onPlayNow = { autoNextDismissed = true; player.next() },
                 onCancel = { autoNextDismissed = true; player.cancelAutoNext() },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 120.dp),
+            )
+        }
+
+        // P2-A: the skip button (with the controls hidden) and the short notice before an automatic next episode.
+        if (showSkipPill && activeSkip != null) {
+            SkipPill(action = activeSkip.action, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 120.dp))
+        }
+        if (showNextNotice) {
+            SkipNotice(
+                text = stringResource(R.string.player_next_episode_starting, nextUpTitle ?: ""),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 120.dp),
             )
         }
@@ -772,3 +883,6 @@ fun PlayerHud(
         HudDialog.NONE -> Unit
     }
 }
+
+/** Fallback hold time for remotes that send no key repeats; most fire earlier on Android's long press (≈400–500 ms). */
+private const val HOLD_OK_MS = 700L

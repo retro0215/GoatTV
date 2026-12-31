@@ -54,6 +54,7 @@
 1	log	app/src/main/java/tv/own/owntv/OwnTVApp.kt	SensitiveText
 1	file-path	app/src/main/java/tv/own/owntv/OwnTVApp.kt	image_cache
 1	performance	app/src/main/java/tv/own/owntv/OwnTVApp.kt	koin-started
+1	log	app/src/main/java/tv/own/owntv/OwnTVApp.kt	mpv-probe
 1	log	app/src/main/java/tv/own/owntv/OwnTVApp.kt	redaction rule $it does not compile here; diagnostic text is withheld
 1	log	app/src/main/java/tv/own/owntv/Perf.kt	$label @${SystemClock.elapsedRealtime() - base}ms
 1	log	app/src/main/java/tv/own/owntv/Perf.kt	OwnTVPerf
@@ -273,6 +274,7 @@
 1	regex	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	^\\s*($LANGUAGE_CODES)(?=\\s*[|:_-])
 1	technical	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	__unmatchable_${rawName.hashCode().toUInt().toString(16)}
 1	technical	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	•
+1	preference-key	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfill.kt	$version:$label:$after
 1	log	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfill.kt	${store.label}: scanned=$scanned written=$written fullPass=$fullPass
 1	log	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfill.kt	CatalogTitleBackfill
 1	log	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfillStores.kt	movies
@@ -351,9 +353,6 @@
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.id AS id, x.sourceId AS sourceId, x.categoryId AS categoryId, c.name AS categoryName,
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.providerLanguage AS providerLanguage, x.qualityRank AS qualityRank,
 1	sql	app/src/main/java/tv/own/owntv/core/catalog/versions/VersionSql.kt	x.titleSignature AS titleSignature, x.parsedYear AS parsedYear,
-1	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Batch ${index + 1}/${batches.size} submitted for brand=$brandId type=$typeStr size=${batch.size} status=$code
-1	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	Catalog upload skipped: ${tv.own.owntv.core.isolation.IsolatedTestBuild.REFUSED}
-6	log	app/src/main/java/tv/own/owntv/core/channelcatalog/ChannelCatalogRepository.kt	ChannelCatalog
 4	empty	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	(unnamed)
 1	technical	app/src/main/java/tv/own/owntv/core/companion/CompanionController.kt	.$extension
@@ -393,9 +392,16 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	channels
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	movies
 1	sql	app/src/main/java/tv/own/owntv/core/database/CatalogSyncPaging.kt	series
-1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `$it`
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE UNIQUE INDEX IF NOT EXISTS `index_reminders_profileId_channelId_programStartMs`
+2	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `$it`
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	DROP INDEX IF EXISTS `index_reminders_channelId_programStartMs`
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ON `reminders` (`profileId`, `channelId`, `programStartMs`)
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_channels_name
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_channels_sourceId
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_epg_programmes_sourceId_epgChannelId
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_movies_sourceId
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	index_series_sourceId
 1	sql	app/src/main/java/tv/own/owntv/core/database/RoomWal.kt	PRAGMA page_size
 1	sql	app/src/main/java/tv/own/owntv/core/database/RoomWal.kt	PRAGMA wal_checkpoint(PASSIVE)
 1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	ENOSPC
@@ -403,6 +409,21 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	android.database.sqlite.SQLiteFullException
 1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	database log is not being reused: wal=${inUse / MB} MB, copied back ${cp.checkpointedFrames} of ${cp.logFrames} frames
 1	log	app/src/main/java/tv/own/owntv/core/database/WalGuard.kt	storage low: ${free / MB} MB free
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	CASE WHEN h.mediaType = 'EPISODE' THEN (SELECT e.seriesId FROM episodes e WHERE e.id = h.itemId) ELSE h.itemId END AS itemId,
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	FROM watch_history h LEFT JOIN playback_progress p
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ON p.profileId = h.profileId AND p.mediaType = h.mediaType AND p.itemId = h.itemId
+2	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ORDER BY (id * :seed) % 100003 LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	ORDER BY h.watchedAt DESC LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM movies WHERE id IN (:ids)
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT * FROM series WHERE id IN (:ids)
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT h.mediaType AS mediaType,
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT id FROM movies WHERE categoryId IN (:categoryIds) AND rating >= :minRating AND rating <= :maxRating
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT id FROM movies WHERE categoryId IN (:categoryIds) ORDER BY addedAt DESC LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT id FROM series WHERE categoryId IN (:categoryIds) AND rating >= :minRating AND rating <= :maxRating
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT id FROM series WHERE categoryId IN (:categoryIds) ORDER BY addedAt DESC LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	SELECT itemId FROM favorites WHERE profileId = :profileId AND mediaType = :type ORDER BY addedAt DESC LIMIT :limit
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	WHERE h.profileId = :profileId AND h.mediaType IN ('MOVIE', 'SERIES', 'EPISODE')
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/AskAiRecommendDao.kt	h.watchedAt AS watchedAt, p.positionMs AS positionMs, p.durationMs AS durationMs
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	) LIMIT :limit OFFSET :offset
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	ORDER BY addedAt DESC, sortOrder DESC, id DESC
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/CatalogSearchSql.kt	ORDER BY name ASC
@@ -421,10 +442,12 @@
 3	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM channels WHERE sourceId IN (:sourceIds) AND catchup = 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM favorites f INNER JOIN channels x ON x.id = f.itemId
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT COUNT(*) FROM watch_history h INNER JOIN channels x ON x.id = h.itemId
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT LOWER(TRIM(epgChannelId)) AS epgId, MAX(catchupDays) AS days FROM channels
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id FROM channels WHERE id IN (:ids) AND catchup = 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id, sourceId, remoteId, name, categoryId FROM channels WHERE sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId, id, contentHash, sortOrder FROM channels WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	UPDATE channels SET sortOrder = :sortOrder WHERE id = :id
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE catchup = 1 AND epgChannelId IS NOT NULL AND epgChannelId != '' GROUP BY LOWER(TRIM(epgChannelId))
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE f.profileId = :profileId AND f.mediaType = 'LIVE' AND x.sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE h.profileId = :profileId AND h.mediaType = 'LIVE' AND x.sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CustomCategoryDao.kt	AND (COALESCE(c.categoryId, mv.categoryId, s.categoryId) IS NULL
@@ -475,10 +498,13 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	UPDATE movies SET sortOrder = :sortOrder WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	WHERE f.profileId = :profileId AND f.mediaType = 'MOVIE' AND x.sourceId IN (:sourceIds)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	WHERE h.profileId = :profileId AND h.mediaType = 'MOVIE' AND x.sourceId IN (:sourceIds)
-1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs LIMIT 1
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs ORDER BY id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE id = :id
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE profileId = :profileId AND channelId = :channelId AND programStartMs = :programStartMs LIMIT 1
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE profileId = :profileId ORDER BY programStartMs ASC
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM reminders WHERE sourceId = :sourceId AND programStartMs > :startAfterMs
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT COUNT(*) FROM reminders WHERE channelId = :channelId AND programStartMs = :programStartMs
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT EXISTS(SELECT 1 FROM reminders WHERE profileId = :profileId AND channelId = :channelId AND programStartMs = :programStartMs)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	UPDATE reminders SET channelId = :channelId WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	UPDATE reminders SET profileId = :profileId WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	AND (CAST(sourceId AS TEXT) || ':' || COALESCE(remoteId, name)) IN (:keys)
@@ -528,6 +554,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	WHERE sourceId IN (:sourceIds) AND addedAt IS NOT NULL
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	movies
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/dao/VodSortSql.kt	series
+2	room-schema	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	profileId
 1	sql	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	PRAGMA quick_check
 1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_BUSY
 1	protocol	app/src/main/java/tv/own/owntv/core/database/recovery/AndroidRecoveryEngine.kt	SQLITE_CORRUPT
@@ -630,6 +657,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	corruption marker not written
 1	log	app/src/main/java/tv/own/owntv/core/database/recovery/PreservingOpenHelperFactory.kt	database repair pending
 1	technical	app/src/main/java/tv/own/owntv/core/database/recovery/StartupDatabaseProbe.kt	owntv-db-probe
+1	compiler	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDeviceCheckSource.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	Diagnostics
 1	compiler	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	InlinedApi
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	Range
@@ -637,6 +665,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	codec list unavailable: ${it.javaClass.simpleName}
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	https://connectivitycheck.gstatic.com/generate_204
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/AndroidDiagnosticProbes.kt	https://www.google.com/generate_204
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticFixes.kt	diagnostic_resync
 9	empty	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticReport.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticReport.kt	(?i)\\b(?:[0-9a-f]{2}[:\\-]){5}[0-9a-f]{2}\\b
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/DiagnosticReport.kt	(?i)\\b(?:[a-z0-9\\-]+\\.)+(?:com|net|org|tv|io|app|xyz|me|cc|co|info|live|online|site|pro|top|uk|us|ca)(?::\\d+)?(?:/\\S*)?
@@ -654,30 +683,45 @@
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}$mask/$mask/${it.groupValues[2]}
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}$mask@
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}${it.groupValues[2]}$mask
-1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}=$mask
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	${it.groupValues[1]}=$mask
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	&
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?<![A-Za-z0-9_\\-+%~=])(?=[A-Za-z0-9_\\-+%~=]*[0-9])(?=[A-Za-z0-9_\\-+%~=]*[A-Za-z])
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(://[^/\\s]+/(?:live|movie|movies|series|vod|timeshift)/)$STOP+/$STOP+/
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(://[^/\\s]+/)$STOP+/$STOP+/(\\d+(?:\\.[a-z0-9]{2,5})?)(?=$|[\\s?#&"'<>)\\],;])
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[\\-:]){5}[0-9a-f]{2}(?![0-9a-f:])
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![A-Za-z0-9_\\-])(policy|signature|key-pair-id|hdnts|hdnea|hdntl|__token__|st|e|exp|expires|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)(?<![A-Za-z0-9_])(username|user|login|password|passwd|pass|pwd|token|access_token|auth_token|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)([a-z][a-z0-9+.\\-]*://)[^/\\s@]+@
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b(authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-api-key|apikey|x-owntv-client)(\\s*[=:]\\s*)[^\\r\\n]+
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=\\-]{6,}
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	(?i)\\b[a-z][a-z0-9+.\\-]*://[^\\s"'<>\\\\]+
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	.,;:!)]}
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	://
 2	log	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	<-
+1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	=
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	BEARER
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	HEADERS
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	JWT
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	MAC_ADDRESS
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	OPAQUE_RUN
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	PARAMS
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	SIGNED_PARAMS
+2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	URL
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	USERINFO
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	XTREAM_SHORT
 2	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	XTREAM_TYPED
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[A-Za-z0-9_\\-+%~=]{$OPAQUE_RUN_MIN,}
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[^/\\s?#&"'<>]
 1	log	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	[diagnostic text withheld: redaction unavailable]
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	\\beyJ[A-Za-z0-9_\\-]{4,}\\.[A-Za-z0-9_\\-]{4,}\\.[A-Za-z0-9_\\-]{4,}
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	^(.+?)(\\.[A-Za-z0-9]{1,5})$
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	hmac|sign|signed|secure|securetoken|auth_key|authkey|tokenhash|token_hash|md5|wmsauthsign|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	installation_id|client_id|clientid)=([^&\\s"'#<>]+)
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	jwt|mac|sn|serial|device_id|data|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	pairing_code|pairingcode|qr_token|qrtoken|user_id|userid|session_id|tv_session_id|p_tv_session_id|
 1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	play_token|refresh_token|id_token|auth|key|api_key|apikey|signature|sig|hash|session|sessionid|
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	tk|pltoken|playtoken|stoken|vtoken|utoken|dtoken)=([^&\\s"'#<>]+)
+1	regex	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	wowzatoken[a-z]*|nimblesessionid|flussonic[a-z_]*|x-amz-[a-z\\-]+|x-goog-[a-z\\-]+|skoid|sktid|
 1	technical	app/src/main/java/tv/own/owntv/core/diagnostics/SensitiveText.kt	•••
 1	uri	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	/
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	Accept-Encoding
@@ -685,6 +729,21 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	identity
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	ping.bin
 1	url	app/src/main/java/tv/own/owntv/core/diagnostics/SpeedTestEndpoint.kt	speedtest.bin
+2	empty	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	\0
+1	file-path	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	${Environment.DIRECTORY_DOWNLOADS}/
+1	sql	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?
+1	file-path	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	.sanitize.tmp
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	DiagSanitizer
+1	compiler	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	InlinedApi
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	OwnTV-diag-sanitize
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	TIMEOUT
+1	preference-key	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	owntv_diagnostics_sanitizer
+1	preference-key	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	sanitized_rules_version
+1	log	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	stored diagnostics re-redacted (rules v$RULES_VERSION): $counts done=$privateDone
+1	assertion	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	too large or no rules
+1	assertion	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	unreadable
+1	assertion	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	unwritable
+1	protocol	app/src/main/java/tv/own/owntv/core/diagnostics/StoredDiagnosticsSanitizer.kt	wt
 1	protocol	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	Content-Range
 1	log	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	download ended short id=$id bytes=$size of $total
 1	log	app/src/main/java/tv/own/owntv/core/download/DownloadEngine.kt	download range mismatch id=$id asked=$existing got=$start
@@ -705,6 +764,11 @@
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	%2B
 1	uri	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	+
 2	protocol	app/src/main/java/tv/own/owntv/core/epg/CatchupUrl.kt	UTF-8
+1	empty	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]
+1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	[^\\p{L}\\p{N} ]
+1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	\\p{N}+
+1	protocol	app/src/main/java/tv/own/owntv/core/epg/EpgMatcher.kt	قناه
 2	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	fc
 3	json	app/src/main/java/tv/own/owntv/core/epg/EpgSourceStore.kt	na
 2	empty	app/src/main/java/tv/own/owntv/core/epg/EpgUrlMask.kt	\0
@@ -731,6 +795,24 @@
 1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	$profileId|${seriesKey(series)}
 1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	${series.sourceId}|id:${series.id}
 1	preference-key	app/src/main/java/tv/own/owntv/core/launcher/WatchNextSuppression.kt	${series.sourceId}|r:$it
+11	empty	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	HD SD FHD UHD HEVC VIP MULTI SUB DUB LAT
+1	regex	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	\\s+[-–—]\\s+(?:CAM|TS|HDTS|TC|PRE-?DVD)$
+1	regex	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	^\\s*([0-9A-Z][0-9A-Z+\\-]*(?:\\s+[0-9A-Z+\\-]+)*)\\s+[-–—]\\s+
+1	regex	app/src/main/java/tv/own/owntv/core/metadata/TitleNormalizer.kt	^\\s*([A-Z0-9+]{1,8}(?:-[A-Z0-9+]{1,8}){0,2})\\s*[|:]\\s*
+4	empty	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	\0
+1	uri	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	,translations
+1	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	US
+1	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	data
+5	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	en
+1	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	iso_3166_1
+2	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	iso_639_1
+2	json	app/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	translations
+1	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	cellular
+1	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	ethernet
+1	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	none
+3	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	unknown
+1	protocol	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	wifi
 1	url	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	$base${if ('?' in base) '&' else '?'}dns=$query
 2	protocol	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	AAAA
 2	protocol	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	Accept
@@ -830,6 +912,10 @@
 1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileContent.kt	profile content unavailable; failing closed
 1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileTransitions.kt	ProfileTransitions
 1	log	app/src/main/java/tv/own/owntv/core/profiles/ProfileTransitions.kt	profile change step failed
+1	log	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcutDispatcher.kt	RemoteShortcuts
+1	log	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcutDispatcher.kt	shortcut ${outcome.action} not available here
+1	preference-key	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcuts.kt	${it.keyCode}$SEPARATOR${it.press.name}$SEPARATOR${it.action.name}
+1	technical	app/src/main/java/tv/own/owntv/core/remote/RemoteShortcuts.kt	KEYCODE_
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG $step stopped for storage; the imported guide is kept
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG channel prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG clean-up waited for the catalogue sync ms=$w total=$waited
@@ -841,16 +927,54 @@
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep skipped sourceId=$storeId channels before=$channelsBefore now=${channelsWithProgrammes.size}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG stale sweep sourceId=$sourceId removed=${result.removed} batches=${result.batches} complete=${result.complete}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync stopped: storage (written=$writtenCount accepted=$processedCount)
-31	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+34	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read catch-up channels — keeping the full guide past
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read custom EPG matches
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount incomplete=${incomplete != null}
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channel prune
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	expiry prune
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — a guide import is running
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
+1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	outsidePast=$outsidePast feedCopies=${feedDedupe.dropped} repeats=$inFeedRepeats
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stale sweep
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	untracked=${tracker.overflowed} ms=${result.ms}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder relink failed sourceId=${source.id}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder relink sourceId=${source.id} ${it.values.groupingBy { o -> o }.eachCount()}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	reminder snapshot failed sourceId=${source.id}
+3	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	confidence
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	credits
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	end_ms
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	episode
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	group_duration_ms
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	intro
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	preview
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	recap
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	season
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	start_ms
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	submission_count
+1	json	app/src/main/java/tv/own/owntv/core/skip/SkipSegments.kt	type
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	&details=true
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	&duration_ms=
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	&episode=
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	&season=
+1	uri	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	/media?tmdb_id=
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	Accept
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	GoatTV
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	Retry-After
+1	log	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	TheIntroDB
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	User-Agent
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	X-RateLimit-Reset
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	X-UsageLimit-Reset
+1	protocol	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	X-UsageLimit-SpecificMedia-Reset
+1	log	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	answer describes another title; ignored
+1	mime	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	application/json
+1	json	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	code
+1	url	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	https://api.theintrodb.org/v4
+1	log	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	lookup answered HTTP ${response.code}
+1	log	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	lookup failed: ${e.javaClass.simpleName}
+1	json	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	media_not_found
+1	json	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	movie
+1	json	app/src/main/java/tv/own/owntv/core/skip/TheIntroDbClient.kt	tv
 1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	DELETE FROM provider_metadata_cache WHERE sourceId NOT IN (SELECT id FROM sources)
 1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	DELETE FROM provider_metadata_cache WHERE updatedAt < :cutoff
 1	sql	app/src/main/java/tv/own/owntv/core/storage/DataRetention.kt	SELECT * FROM reminders WHERE profileId NOT IN (SELECT id FROM profiles)
@@ -924,6 +1048,7 @@
 1	technical	app/src/main/java/tv/own/owntv/core/sync/work/GuideSyncNotifications.kt	${localized.resources.configuration.locales[0]?.toLanguageTag().orEmpty()}:$name
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/work/GuideSyncNotifications.kt	owntv_guide_updates
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	PROGRAM_REMINDERS
+1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder legacy duplicate removed id=${r.id} sourceId=${r.sourceId}
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder owner repaired id=${r.id} sourceId=${r.sourceId}
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=other profile
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/ProgramReminders.kt	reminder tune skipped id=${stored.id} sourceId=${stored.sourceId} reason=restricted
@@ -1022,9 +1147,798 @@
 1	log	app/src/main/java/tv/own/owntv/core/weather/WeatherRepository.kt	HTTP ${response.code}
 1	file-path	app/src/main/java/tv/own/owntv/di/DataModule.kt	-wal
 1	technical	app/src/main/java/tv/own/owntv/di/DatabaseModule.kt	sqlite
-1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
-1	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
-4	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	\0
+2	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	live
+2	technical	app/src/main/java/tv/own/owntv/di/PlayerModule.kt	player
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	${it.key}=${it.value}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	;
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	AskAi
+2	compiler	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	DEPRECATION
+1	compiler	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	Deprecated in Java
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice audible mode=standard ms=${android.os.SystemClock.elapsedRealtime() - spokeAt}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice engine failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice engine unavailable status=$status
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice focus failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice focus release failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice interrupted
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice no_language lang=${locale.language}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice no_local_voice lang=${locale.language}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice speak lang=${locale.language} chars=${text.length} rate=${settings.rate.wire}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask ai voice warm
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ask_ai_voice
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	askai-$utterance
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	askai-${++utterance}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	askai-warm
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	enabled
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	hold_ok_shortcut
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	mode
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	ok
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	premium_voice
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	rate
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AndroidAskAiSpeaker.kt	voices
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	$id.${Integer.toHexString(text.hashCode())}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	,
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	20-9
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	22-8
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	AskAi
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	[A-Za-z0-9_-]{1,64}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	[]
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	announcement
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	announcement kept important=${a.important}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	announcement not kept
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	ask_ai_announcements
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	body
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	brand
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	expires
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	heard.
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	id
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	important
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	items
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	lang
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	off
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	received
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	revision
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	scope
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAnnouncements.kt	title
+9	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	($NUM) ($SEC|$MIN|$HOUR)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	($it)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(cancel|turn off|stop|remove) (the )?sleep timer|(cancela|quita|desactiva) el temporizador|(annule|desactive) (le |la )?(minuteur|minuterie)( de mise en veille)?
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(go back|rewind|skip back|jump back|back|regresa|retrocede|regresar|retroceder|atras|recule|reculer|reviens en arriere)( by| de| unos| por)? $AMOUNT
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(go to |switch to |change to |tune to |put on |turn to |watch |pon |ponme |cambia a |cambiar a |ve al |mets |passe sur |va sur )?(the |el |la )?(channel|canal|chaine) (.+)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(open|go to|take me to|show me|show|switch to|abre|abrir|ve a|ir a|llevame a|muestrame|ouvre|va a|aller a|affiche|montre moi)( the| la| el| los| las| le| les| l)?( section( de| des)?| seccion( de)?)?( )?($SECTION_WORDS)( section| tab| page| seccion)?
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(read|play|tell me|show|show me|what s|what is|is there)( me)?( the| my| any| a)?( latest| last| newest| new| recent)? (announcement|notification|news from support|message from support)s?|(lee|leeme|dime|muestra|muestrame|cual es|hay)( el| la| mi| algun| alguna)?( ultimo| ultima| nuevo| nueva)? (anuncio|aviso|notificacion)s?( mas reciente| nuevo| nueva)?|(lis|lis moi|montre|montre moi|quelle est|quel est|y a t il)( l| la| le| ma| une| un)?( derniere| dernier| nouvelle)? ?(annonce|notification|avis)s?
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(run |start |do )?(a |the |full |my )*(device check|diagnostics?|diagnostic check)|(check|diagnose|test) (my |this |the )(device|tv|tv box|box|app|player|streaming device)|what s wrong with (my |this |the )(device|tv|tv box|box|app)|(haz |ejecuta |inicia )?(un |el )?diagnostico|(revisa|revisar|comprueba|diagnostica) (mi |este |esta |el |la )(dispositivo|televisor|tv|tele|aplicacion|app)|(lance |fais |lancer |faire )?(un |le )?diagnostic|(verifie|verifier|teste|diagnostique) (mon |cet |cette |ma |l )(appareil|televiseur|tv|tele|application|appli)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(set )?(a )?sleep timer (for )?(.+)|(pon )?(un )?temporizador (de )?(.+)|(mets )?(un )?minuteur (de )?(.+)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(skip|skip ahead|skip forward|fast forward|forward|jump ahead|go forward|adelanta|avanza|adelantar|avanzar|salta|avance|avancer|saute)( by| de| unos| por)? $AMOUNT
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(stop|turn off|shut off|sleep|turn the tv off|stop playing|apaga|apagar|detener|para|arrete|eteins|coupe)( playing| playback| the tv| it| la tv| la reproduccion| la lecture| la tele)? (in|en|dans) (.+)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(switch |change |set |put )?(the )?audio (to|in) ($LANG)|($LANG) audio|(cambia|pon|cambiar|poner) (el )?audio (a|en) ($LANG)|audio en ($LANG)|(mets|passe|change) (l )?audio en ($LANG)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(turn )?(the )?(subtitles|captions|subs) off|turn off (the )?(subtitles|captions|subs)|(no|hide) (subtitles|captions)|(quita|quitar|apaga|desactiva) (los )?subtitulos|sin subtitulos|(enleve|desactive|coupe|retire) (les )?sous titres|sans sous titres
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	(turn on |show |put on |use )?($LANG) (subtitles|captions|subs)( on)?|(subtitles|captions) (in|to) ($LANG)|(pon|activa|poner|activar) (los )?subtitulos (en )?($LANG)|subtitulos en ($LANG)|(active|mets|affiche) (les )?sous titres (en )?($LANG)|sous titres en ($LANG)
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	;
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	['’\\-]
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	[^\\p{L}\\p{N} ]
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\\d{1,4}|
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\\p{M}+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	\\s+(please|por favor|s il te plait|s il vous plait|now|ahora|maintenant)$
+2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	^($MIN)$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	^($NUM) ($MIN|$HOUR)$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	^($SEC)$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	^(?:$p)$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	^(half an hour|media hora|une demi heure|demi heure)$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	^(please|can you|could you|would you|hey|ok|por favor|puedes|podrias|oye|s il te plait|s il vous plait|peux tu|pouvez vous|tu peux)\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	^[a-z]{2}$
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	a
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	action ${a.action.kind.wire}: ${a.outcome.name.lowercase(Locale.ROOT)}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	aleman
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	allemand
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	an
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	anglais
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	ar
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	arabe
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	arabic
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	ask_ai
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	castellano
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	channel down|previous channel|(go )?down (a|one) channel|canal anterior|el canal anterior|baja (de |el )?canal|chaine precedente|la chaine precedente|chaine moins
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	channel up|next channel|(go )?up (a|one) channel|canal siguiente|siguiente canal|el siguiente canal|sube (de |el )?canal|chaine suivante|la chaine suivante|chaine plus
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	channel_down
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	channel_up
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	check_device
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cinco
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cincuenta
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cinq
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cinquante
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	continue watching|resume watching|keep watching|keep watching what i was watching|pick up where i left off|sigue viendo|seguir viendo|continua viendo|continuar viendo|continuer a regarder|reprendre ma lecture|reprends ou j en etais
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	continue_watching
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cuarenta
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cuarenta y cinco
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	cuatro
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	de
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	deux
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	diez
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	dix
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	dos
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	downloads
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	downloads|descargas|telechargements
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	en
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	english
+4	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	es
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	espagnol
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	espanol
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	favorites
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	favorites|favourites|favoritos|favoris
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	fifteen
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	fifty
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	five
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	forty
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	forty five
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	four
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	fr
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	francais
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	frances
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	french
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	german
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	go back|back|regresa|volver|atras|retour|reviens
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	go_back
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	guide
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	home
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	home|home screen|inicio|accueil
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	hours?|horas?|heures?
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	ingles
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	it
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	italian
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	italiano
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	italien
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	live
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	live tv|live channels|live|channels|tv en vivo|en vivo|canales|tv en direct|direct|chaines
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	louder|volume up|turn (it )?up|turn up the volume|sube el volumen|mas volumen|subele|monte le son|plus fort|augmente le volume
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	minutes?|mins?|minutos?
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	more like $it
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	movies
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	movies|films|peliculas
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	multiscreen
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	multiscreen_add
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	multiscreen_clear
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	multiscreen_open
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	multiscreen_remove
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	multiscreen|multi screen|multiview|multipantalla|multi pantalla|multi ecran|multiecran
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	mute|mute it|silencio|silenciar|quita el sonido|coupe le son|muet|silence
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	next episode|play (the )?next episode|skip to (the )?next episode|siguiente episodio|el siguiente episodio|proximo episodio|episode suivant|l episode suivant|prochain episode
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	next_episode
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	ninety
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	noventa
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	off
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	one
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	open_section
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	pause
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	pause|pause it|pause (the )?(movie|show|video|this)|pausa|pausar|pausalo|pon(lo)? (en )?pausa|mets en pause|mettre en pause|fais pause
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	play
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	play_version
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	play|play it|hit play|press play|resume|unpause|keep playing|resume (the )?(movie|show|video|playback)|reanudar|reanuda|dale play|reproduce|reproducir|continua la reproduccion|reprends|reprendre|reprends la lecture|relance|lecture|lance la lecture
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	portugais
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	portugues
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	portuguese
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	previous episode|the previous episode|last episode|episodio anterior|el episodio anterior|episode precedent|l episode precedent
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	previous_episode
+3	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	pt
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quarante
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quarante cinq
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quatre
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quatre vingt dix
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quieter|softer|volume down|turn (it )?down|turn down the volume|baja el volumen|menos volumen|bajale|baisse le son|moins fort|baisse le volume
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quince
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	quinze
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	read_announcement
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	restart
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	restart|start over|start (it )?(again|over|from the beginning)|desde el principio|empieza de nuevo|reinicia|recommence|depuis le debut
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	run (a )?(speed test|connection test)|test my (internet|connection)|speed test|prueba de velocidad|haz una prueba de velocidad|prueba mi conexion|test de vitesse|fais un test de vitesse|teste ma connexion
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	run_diagnostics
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	search
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	search|buscar|busqueda|recherche
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	seconds?|secs?|segundos?|secondes?
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	seek_relative
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	seek_to
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	series
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	series|shows|tv shows
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	sesenta
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	set_audio_language
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	set_speed
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	set_subtitles
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	settings
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	settings|ajustes|configuracion|parametres|reglages
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	showed: $titles
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	sixty
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	sleep_timer
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	soixante
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	spanish
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	sports
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	sports|sport|deportes
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	stop
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	stop|stop (playing|playback|the (movie|show|video))|detener|detenlo|para la reproduccion|arrete|arrete la lecture
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	switch_engine
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	ten
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	thirty
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	three
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	treinta
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	trente
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	tres
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	trois
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	tune_channel
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	tv guide|program guide|guide|epg|guia de television|guia de tv|guia de programacion|guia|guide tv|guide des programmes
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	twenty
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	two
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	un
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	una
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	une
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	unmute|sound on|activa el sonido|quita el silencio|remets le son|reactive le son
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	uno
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	veinte
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	vingt
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	volume
+3	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiAppActions.kt	|
+4	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\0
+1	sql	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	$it*
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?<!\\p{N})(?:19|20)\\d\\d(?!\\p{N})
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?i)(?<![\\p{L}\\p{N}])(?:4k|uhd|ultra\\s*hd|2160p?)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?i)(?<![\\p{L}\\p{N}])(?:dolby\\s*vision|vision\\s*dolby|dv|dovi)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?i)(?<![\\p{L}\\p{N}])(?:movies?|films?|documentar(?:y|ies)|docuseries|docs?|series|tv\\s+shows?|shows?|miniseries|episodes?|seasons?|version|in\\s+4k|4k|uhd|hd|1080p|(?:19|20)\\d\\d)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	(?i)(?<!\\p{L})(?:new|newest|newer|latest|recent|most\\s+recent|nuev[oa]s?|nouveaux?|nouvelles?|derni[e\\u00e8]re?s?|[u\\u00fa]ltim[oa]s?|reciente|recentes?|novos?|novas?|neue[nrs]?|neueste[nrs]?)(?!\\p{L})
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	AskAi
+2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	^\\s*[\\p{Lu}0-9/+]{1,6}\\s*[:|]\\s*
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai catalog scope unavailable; failing closed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai picks pool n=${out.size} cats=$tCats taste=${tTaste - tCats} suggested=${tSuggested - tTaste} genre=${ms() - tSuggested} ms
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	ask ai picks pool unavailable
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	en
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${c.id}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${m.id}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	id${s.id}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	live:${c.sourceId}:${c.remoteId ?: "id${c.id}"}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	movie:$sig
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	movie:${m.sourceId}:${m.remoteId ?: "id${m.id}"}
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:$sig
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiCatalog.kt	series:${s.sourceId}:${s.remoteId ?: "id${s.id}"}
+6	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?![\\p{L}\\p{N}])
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?:
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:8K|4K|UHD|2160P)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:8K|4K|UHD|2160P|FHD|1080P|HEVC|HD|720P|SD|HDR|ᴴᴰ|[0-9]\\.[0-9])(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:FHD|1080P|HEVC)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:HD|720P|ᴴᴰ)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:SD|LOW BANDWIDTH)(?![\\p{L}\\p{N}])
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	(?i)(?<![\\p{L}\\p{N}])(?:from |de |del |d'|du |en )?(?:the )?
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	)
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	-
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	4K
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	: OFF AIR
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	@
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	AFRICA
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	CARIB
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	FHD
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	HD
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	NO EVENT
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	NO EVENTS
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	SD
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US,CA,UK,AU,IE,MX,ES,FR,DE,IT,BR
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US=amazon us,tubi,xumo,pluto,peacock,sling,roku,nfl teams;BR=bra;AR=arg;CL=chl;CO=col;MX=mex;PE=per;UY=uru;DE=de;IT=it;CA=ca;CARIB=carib
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US=usa,us,united states;UK=uk,gb,united kingdom,england,scotland;CA=ca,canada;AU=au,australia;NZ=nz,new zealand;IE=ie,ireland;XA=ar,arabic;MX=mx,mexico,méxico;ES=es,españa,espana,spain;FR=fr,france;DE=de,germany,deutschland;IT=it,italy,italia;PT=pt,portugal;NL=nl,netherlands;BE=be,belgium;AT=at,austria;CH=ch,switzerland;PL=pl,poland;SE=se,sweden;NO=no,norway;DK=dk,denmark;FI=fi,finland;BR=br,brazil,brasil;AR=argentina;CL=chile;CO=colombia;PE=peru;UY=uruguay;PY=paraguay;BO=bolivia;EC=ecuador;CARIB=caribbean,carib;IN=india;PK=pakistan;PH=philippine;TR=turkey;GR=greece;IL=israel;JP=japan;KR=korea;CN=china;AFRICA=africa;RU=russia;UA=ukraine
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	US=usa|u\\.s\\.a?\\.?|united states|american|estados unidos|estadounidense|am[ée]ricaine?|[ée]tats[- ]unis;UK=uk|u\\.k\\.|british|britain|united kingdom|england|reino unido|brit[áa]nic[oa]|britannique|royaume[- ]uni;CA=canada|canadian|canadiense|canadienne?|canad[áa];AU=australia|australian|aussie|australien(?:ne)?|australiano|australie;IE=ireland|irish|irlanda|irland[ée]s|irlande|irlandaise?;MX=mexico|m[ée]xico|mexican|mexicano|mexicaine?|mexique;ES=spain|espa[ñn]a|espagne;FR=france|francia;DE=germany|alemania|allemagne|deutschland;IT=italy|italia|italie;BR=brazil|brasil|brazilian|br[ée]sil;AR=argentina|argentine|argentino;NZ=new zealand|nueva zelanda|nouvelle[- ]z[ée]lande
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	VS
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	XA
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\+\\s*\\d{1,3}\\s*:
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\s*[|:]\\s*
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	\\s+(US|UK|CA|AU|IE|MX|NZ)$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	^(US|UK|CA|AU|IE|MX|NZ)\\s*[:|]?\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	^\\s*[A-Z]{2}\\s*\\|\\s*[^|]+\\|\\s*
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	ar,de,it,no,at,be,in
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiChannelRegion.kt	|
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiDeviceCheck.kt	·
+1	uri	app/src/main/java/tv/own/owntv/features/askai/AskAiEngine.kt	https://
+3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?!
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?i)(?<!
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?i)^(?:ok(?:ay)?|no|nah|hmm|actually|well|please|maybe|vale|bueno|pues|d'accord|bon|non)[\\s,]+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	(?i)^\\s*((?:19|20)\\d\\d)\\s+(?:releases?|movies|films|estrenos|sorties)\\b
+2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	)
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	18+,xxx,adult,adults only,porn
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	DIFFERENT=something different,something else,different,anything else,algo diferente,otra cosa,algo distinto,diferente,autre chose,quelque chose de différent,quelque chose d'autre,différent;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	MORE=more,show me more,more please,other options,other ones,more options,give me more,más,mas,más opciones,mas opciones,otras,otros,muéstrame más,encore,d'autres,plus d'options,autres;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	NEWER=something newer,newer,more recent,newer ones,anything newer,algo más nuevo,algo mas nuevo,más nuevo,mas nuevo,más reciente,mas reciente,más recientes,plus récent,plus recent,plus récents,quelque chose de plus récent;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	OLDER=something older,older,older ones,classics,algo más antiguo,más antiguo,mas antiguo,clásicos,plus ancien,plus anciens,des classiques;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	SEEN_ALL=i've seen those,i have seen those,seen those,seen them all,i've seen them,i have seen them,i've already seen those,i've already seen them,i already saw those,ya las vi,ya los vi,ya las he visto,ya los he visto,je les ai déjà vus,je les ai déjà vues,déjà vus tous;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	SEEN_FIRST=i've seen that,i have seen that,i've already seen that,i have already seen that,already seen that,already seen it,i've seen it,i already saw that,i already saw it,seen it,ya la vi,ya lo vi,ya la he visto,ya lo he visto,je l'ai déjà vu,je l'ai déjà vue,déjà vu celui-là
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	[\\p{L}\\p{N}+]
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	^[\\s,.!?¡¿]+|[\\s,.!?¡¿]+$
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	^\\s*([A-Za-z]{2})\\s*[|:]
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	action
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	action=action,acción,accion;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	adventure=adventure,adventures,aventura,aventuras,aventure,aventures;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	animation=animation,animated,animación,animacion,anime,cartoons;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	comedy
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	comedy=comedy,comedies,comedia,comedias,comédie,comédies,comedie,funny,funnier,laugh,divertido,divertida,drôle,drole,humor,humour,sitcom;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	crime=crime,crimes,crimen,policial,policier;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	documentary=documentary,documentaries,docs,docuseries,documental,documentales,documentaire,documentaires;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	drama
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	drama=drama,dramas,drame,dramatique;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	family=family,familia,familiar,famille,familial;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	fantasy=fantasy,fantasía,fantasia,fantastique,fantasie;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	fr,es,it,pt,de,dk,nl,zh,ar,tr,pl,se,no,fi,ru,ja,ko,hi
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	hi=bollywood,hindi;ko=korean;ja=anime sub,anime dub,japanese;zh=chinese;es=spanish,latino;fr=french
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	history=history,historical,historia,histórica,histoire,historique;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	horror=horror,scary,scarier,terror,miedo,horreur,peur,frightening;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	kids=kids,children,child,cartoons,cartoon,infantil,niños,ninos,enfants,dibujos;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	music=music,musical,musicals,música,musique;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	mystery=mystery,mysteries,misterio,mystère,mystere;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	news=news,noticias,informations;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	reality=reality;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	romance=romance,romantic,romántica,romantica,romantique,love story;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	sci-fi=sci-fi,scifi,science fiction,ciencia ficción,ciencia ficcion,science-fiction;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	soap=soap,novela,telenovela;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	sports=sports,sport,deportes,wrestling,ufc,wwe
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	talk=talk,talk show;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	thriller
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	thriller=thriller,thrillers,suspense,suspenso;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	war=war,guerra,guerre;
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiGenres.kt	western=western,westerns,oeste;
+2	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many (screens|devices|connections)|max(imum)? (screens|connections)|connections? (do|does|can) i
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(how many days|days (are |do i have |have i got )?left|days remaining
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(my|our|i|me|mi|mis|yo|puedo|tengo|quiero|mon|ma|mes|je|j|moi)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(renew|renewal|extend|top ?up|renovar|renuevo|renovacion|renouveler|renouvelle|renouvellement|prolonger)\\b.*
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(subscription|account|plan|service|suscripcion|cuenta|servicio|abonnement|compte|forfait)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(trouble|problem|issue|not working|doesn'?t work|won'?t|can'?t|cannot|unable|error|buffer\\w*|freez\\w*|log ?in|logging in|sign ?in|password|crash\\w*
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(upgrade (my |the |our )?(subscription|plan|account|package|service)|more (screens|devices|connections)|add(ing)? (a |an |another |more )?(screens?|devices?|connections?)|change (my )?(plan|package|subscription)|bigger (plan|package)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(watch|watching|movies?|films?|shows?|series|episodes?|channels?|actor|actress|peliculas?|ver|serie|regarder|chaines?|emissions?)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(when (does|will|is) my (subscription|account|plan|service)|(subscription|account|plan|service) (end|ends|expire|expires|expiry|expiration)|my (subscription|account|plan) (status|date)|expir(e|es|y|ation) date
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\b(who (do|should|can|could) i (contact|call|message|text|email|talk to|speak to|reach)|who can help( me)?|contact (support|customer (service|support)|my (provider|reseller|seller))|(support|customer service) (number|contact|phone|email|whatsapp|details)|(customer|technical) (service|support)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\p{Mn}+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	\\s+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	abonnement
+2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	subscription
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	suscripcion
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|(a|con) quien (contacto|llamo|escribo|le escribo|hablo|me comunico|debo contactar|puedo contactar)|quien (me )?puede ayudar|contactar (a |al |con )?(soporte|mi proveedor|mi vendedor|mi revendedor)|(numero|contacto|telefono|correo|whatsapp) de soporte|(servicio|atencion) al cliente
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|combien (d'|de )(ecrans|appareils|connexions))\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|cuando (vence|termina|caduca|expira|se vence) mi (suscripcion|cuenta|plan|servicio)|fecha de (vencimiento|caducidad|expiracion)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|cuant(a|o)s (pantallas|dispositivos|conexiones|equipos)|maximo de (pantallas|dispositivos|conexiones)
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|cuantos dias|dias (me )?quedan|dias restantes|combien de jours|jours restants)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|mas (pantallas|dispositivos|conexiones)|(agregar|anadir) (una |un |otra |otro |mas )?(pantallas?|dispositivos?|conexion(es)?)|cambiar (de |mi )?(plan|paquete)|mejorar (mi )?plan
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|plus d'(ecrans|appareils|connexions)|ajouter (un |une |des |d'autres )?(ecrans?|appareils?|connexions?)|changer (de |mon )?(forfait|abonnement|offre))\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|problemas?|no funciona|no puedo|no me deja|falla\\w*|congel\\w*|se traba|iniciar sesion|contrasena
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|probleme|ne (fonctionne|marche)|je ne peux|impossible|erreur|bloqu\\w*|gel\\w*|mot de passe|(me|se) connecter|n'arrive pas|identifiant)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|quand (expire|se termine|finit|prend fin) mon (abonnement|compte|forfait)|date d'(expiration|echeance))\\b
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiLocalRouter.kt	|qui (dois-je|puis-je|je dois|je peux|faut-il) (contacter|appeler|joindre)|a qui (dois-je|puis-je|je dois|je peux) (m'adresser|ecrire|parler)|qui peut m'aider|contacter (le |mon )?(support|service client|fournisseur|revendeur|vendeur)|service client|(numero|contact|telephone|courriel|e-mail|whatsapp) du support)\\b
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	c
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiModels.kt	unknown
+2	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiPlayerOverlay.kt	\0
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiPrefsPanel.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrefsPanel.kt	GB
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrefsPanel.kt	UK
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	AskAi
+2	compiler	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	DEPRECATION
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice audible mode=premium ms=${SystemClock.elapsedRealtime() - asked} cached=$cached
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice focus failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice focus release failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice interrupted
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice premium fallback reason=${why.name.lowercase(Locale.ROOT)}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice premium play failed
+1	file-path	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	askai-voice.wav
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrivacyNotice.kt	ask_ai_privacy
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrivacyNotice.kt	shown_version
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$id-$createdAt
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$ANNOUNCE
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$DISLIKED
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$DISLIKED_GENRES
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$LIKED
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$LIKED_GENRES
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$PERSONAL
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$QUIET
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$REGION
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$SEEN
+2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$SHOWN
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	${clean(it.signature)}@${it.atMs}
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	,
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	announcements
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	any
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	ask_ai_profiles
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	disliked
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	disliked_genres
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	liked
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	liked_genres
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	personalized
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	quiet_hours
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	region
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	seen
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	shown
+3	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiScreen.kt	\0
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiScreen.kt	.
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	appControl
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiSession.kt	more like ${seed.title}
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiSpeechInput.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSpeechInput.kt	AskAiMic
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSpeechInput.kt	ask ai mic closed by customer
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSpeechInput.kt	ask ai mic error=$error
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSpeechInput.kt	ask ai mic heard total_ms=${now - openedAt} after_speech_ms=${if (endedAt > 0) now - endedAt else -1}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSpeechInput.kt	ask ai mic open
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSpeechInput.kt	ask ai mic start failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSubscription.kt	AskAi
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiSubscription.kt	account check failed for source ${source.id}
+2	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	[^a-z]+
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	\\p{M}+
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	aleman
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	allemand
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	anglais
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ar
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ara
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	arabe
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	arabic
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	brasileiro
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	brazilian
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	cantonese
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	castellano
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ces
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	checo
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	chi
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	chinese
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	chino
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	chinois
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	coreano
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	coreen
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	cs
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	cze
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	czech
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	de
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	deu
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	deutsch
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	dut
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	dutch
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	el
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ell
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	en
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	eng
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	englisch
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	english
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	es
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	esp
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	espagnol
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	espanol
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	fa
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	farsi
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	fas
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	fr
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	fra
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	francais
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	frances
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	francese
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	franzosisch
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	fre
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	french
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ger
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	german
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	gre
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	grec
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	greek
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	griego
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	hi
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	hin
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	hindi
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ingles
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	inglese
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	it
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ita
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	italian
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	italiano
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	italien
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ja
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	japanese
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	japonais
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	japones
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	jpn
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ko
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	kor
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	korean
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	latin american
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	latino
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	mandarin
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	mis
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	mul
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	nederlands
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	neerlandais
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	nl
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	nld
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	per
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	persian
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	pl
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	pol
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	polaco
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	polish
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	polonais
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	polski
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	por
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	portugais
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	portugues
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	portuguese
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	pt
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	qaa
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ro
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	romanian
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ron
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	roumain
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ru
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	rum
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	rumano
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	rus
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	ruso
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	russe
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	russian
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	spa
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	spagnolo
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	spanisch
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	spanish
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	sueco
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	suedois
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	sv
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	swe
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	swedish
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	tcheque
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	tedesco
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	tr
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	tur
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	turc
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	turco
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	turkish
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	und
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	unk
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	vf
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	vff
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	vfq
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	zh
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	zho
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiTrackLanguage.kt	zxx
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	,
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	AskAi
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	announcement read
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	announcement voice did not start
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	answer
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	any
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai action=${updated.action.kind.wire} outcome=$outcome
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai fix failed
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai fix=$fix for=$finding start=$start
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai fix=$fix verdict=${next.report?.verdict}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai outcome=${outcomeOf(status)} ms=${(System.nanoTime() - started) / 1_000_000}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai pick feedback=${kind.name.lowercase(java.util.Locale.ROOT)} left=${updated.cards.size}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai picks local n=${c.size} why=${c.mapNotNull { it.why?.name?.lowercase(java.util.Locale.ROOT) }.joinToString(",")}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai picks memory reset
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai prefs region=${_state.value.prefs?.region ?: "any"} personal=${_state.value.prefs?.personalized}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai question failed
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai shortcut hold_ok=$on
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ask ai voice mode=${mode.wire}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	failed_${s.problem}
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	ready
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	thinking
+1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiViewModel.kt	unavailable_${s.problem}
+6	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	!
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	(?m)^\\s*(?:[-*•·]|\\d+[.)])\\s+
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	,
+2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	.
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	?
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	[*_#`>|~\\[\\]{}<>]
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	[\\p{L}']+
+2	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	\\s+
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	el la los las es son tu aquí de para esta este qué y con una un en que
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	en
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	es
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	faster
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	female
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	fr
+1	regex	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	https?://\\S+|www\\.\\S+
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	le la les est sont vous votre voici de pour cette ce et avec une un du des qui
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	male
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	normal
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	premium
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	premiumVoice
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	slower
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	standard
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	text
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	the is are you your here from for this what and in it with of to
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	voice
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoice.kt	…
+1	empty	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	\0
+2	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	en
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	es
+1	locale	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	fr
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiVoicePanel.kt	✓
+1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	/v1/session
+1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	/v1/session/challenge
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	APP_NOT_GENUINE
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	ATTESTATION_REJECTED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	BLOCKED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	BREAKER_OPEN
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	BUDGET_EXHAUSTED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	CHALLENGE_INVALID
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	CLAIM_STALE
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	DISABLED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	INSTALL_LIMIT
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	MODEL_TIMEOUT
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	MODEL_UNAVAILABLE
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	POST
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	QUOTA_EXCEEDED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	RATE_LIMITED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	SUBSCRIPTION_INACTIVE
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	UNAUTHENTICATED
+1	mime	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	application/json
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	brand
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	challenge
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	code
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	content-type
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	error
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	expiresAt
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	installId
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	keyChain
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	packageName
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	publicKey
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	retryAfterSec
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	sessionId
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	subscription
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	tier
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiAuthClient.kt	token
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	$SUBSCRIBER_SALT|$brand|${kind.wire}|$identity
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	$h:${u.port}
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	$host|$it
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	%02x
+1	url	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	://
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	SHA-256
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	active
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	askai-subscriber-v1
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	checkedAt
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	expired
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	expiresAt
+1	url	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	http://$it
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	kind
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	m3u
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	maxConnections
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	providerRef
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	stalker
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	state
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	subscriberRef
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	unknown
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiClaims.kt	xtream
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	AndroidKeyStore
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	SHA256withECDSA
+1	compiler	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	TooGenericExceptionCaught
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	askai_session_key
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	no key
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiKeys.kt	secp256r1
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	$AUTH_SCHEME $token
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	$SESSION_PREFIX ${sha256Hex(rawBody)}
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	%02x
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	ASKAI-REQ-V1
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	ASKAI-SESSION-V1
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	AskAI
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	SHA-256
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	authorization
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-nonce
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-proof
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-signature
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/AskAiSigning.kt	x-askai-time
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	Ask AI service must be https
+1	log	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	AskAiTransport
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	^http://(127\\.0\\.0\\.1|localhost):[0-9]{2,5}/?$
+1	mime	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	application/json
+1	preference-key	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	askai_install
+1	log	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	call failed $method ${pathWithQuery.substringBefore('?')} ${e.javaClass.simpleName}
+1	url	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	https://
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/OkHttpAskAiTransport.kt	install_id
+1	url	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/grant
+1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/interpret
+1	uri	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/rank
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/speak
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/support/answer
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	/v1/support/contact
+2	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	DISABLED
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	GET
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	POST
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	REQUEST_SPENT
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	TOO_LONG
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	VOICE_LIMIT
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	VOICE_OFF
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	action
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	androidSdk
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	answer
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	appVersion
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	area
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	assistant
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	audio
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	available
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	cached
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	candidates
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	channel
+3	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	contact
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	contactText
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	contactTopic
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	conversation
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	device
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	discover
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	email
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	en
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	enabled
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	engine
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	es
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	escalate
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	features
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	format
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	fr
+4	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	genres
+1	protocol	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	https://
+3	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	intent
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	kids
+4	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	kind
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	label
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	lang
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	language
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	league
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	live_now
+3	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	locale
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	mediaTypes
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	message
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	minutes
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	mood
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	more_like_this
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	name
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	network
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	people
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	phone
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	picks
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	position
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	profile
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	quality
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	query
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	rating
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	reason
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	recently_added
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	ref
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	renew
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	renewal
+7	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	requestId
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	role
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	seconds
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	section
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	seedRef
+3	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	speed
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	sports
+4	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	subscription
+3	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	suggestedTitles
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	support
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	target
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	team
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	telegram
+4	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	text
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	tile
+3	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	title
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	title_lookup
+2	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	topic
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	unsupported
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	upgrade
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	user
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	voice
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	volume
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	wav
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	website
+1	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	whatsapp
+1	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	window
+5	json	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	year
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearFrom
+2	technical	app/src/main/java/tv/own/owntv/features/askai/auth/RemoteAskAiEngine.kt	yearTo
+2	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeItemsScreen.kt	\0
+6	empty	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/customize/CustomizeScreen.kt	parent
 1	performance	app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt	Guide.scrollIntoView
 2	log	app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt	EpgViewModel
@@ -1102,30 +2016,46 @@
 1	url	app/src/main/java/tv/own/owntv/features/home/HomeTrailerPrefetch.kt	youtube.com
 1	technical	app/src/main/java/tv/own/owntv/features/home/HomeViewModel.kt	id:$id
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' - no stream link from the portal ($cause)
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' drops more frames than it shows on ExoPlayer; staying (mpv already tried or unavailable)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	'${channel.name}' playing again after the ladder ran out
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	ExoPlayer drops more frames than it shows
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	audio became undecodable during playback
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback ladder exhausted
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback to ExoPlayer
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	live fallback to mpv
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv (exoplayer slideshow earlier)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv couldn't play it: ${failure.second} (${player.diagnoseOpenFailure()})
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv never opened it (${MPV_OPEN_TIMEOUT_MS / 1000}s, no picture and no error; ${player.diagnoseOpenFailure()})
+1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	mpv unavailable on this device: not starting mpv for '${channel.name}' — reason=$reason
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	no video frame rendered on mpv (audio plays, no picture)
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	stream link failed: $cause
 1	log	app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt	unknown
 2	empty	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	ask ai version lookup failed movieId=$movieId
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	default sort check failed; using playlist order
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	saveProgressNow progress save failed movieId=${ref.movie.id} profile=${ref.profileId}
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	version lookup failed movieId=${movie.id}
 1	log	app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt	watch next refresh failed
 1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenBufferPolicy.kt	onn.
+3	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\0
+1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	[\\[\\](){}|:_\\-–—.,/]+
+1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\\b(?:4k|8k|uhd|2160p?|4320p?)\\b
+1	regex	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenPerformance.kt	\\b(?:4k|8k|uhd|fhd|qhd|hd|sd|hevc|h\\.?265|h\\.?264|avc|2160p?|1440p?|1080p?|1080i|720p?|576p?|540p?|480p?|360p?|50fps|60fps|25fps|30fps|hq|lq)\\b
 3	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	Building LoadControl: min=${b.minBufferMs}, max=${b.maxBufferMs}, constrained=${b.constrained}
-4	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	MultiscreenDiag
+7	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	MultiscreenDiag
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	PERF_RESTORE from=$tileId to=${original.id} why=CUSTOMER done=$ok
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	PERF_RESTORE from=${action.current.id} to=${action.original.id} why=${action.why} done=$ok
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	PERF_SWAP from=${sw.from.id} to=${sw.to.id} fromHeight=${sw.fromHeight} toHeight=${sw.toHeight}
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	TILE_READY channelId=${channel.id} res=${format?.width}x${format?.height} codec=${format?.sampleMimeType}
 1	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	ms
 3	technical	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenScreen.kt	multiscreen
 1	compiler	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	DEPRECATION
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MULTISCREEN_AUDIO channelId=$id audible=$audible
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	Multiscreen
-11	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MultiscreenDiag
+12	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	MultiscreenDiag
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_DEFERRED channelId=$id verdict=$verdict recovering=$recoveringId
+1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_DROPS channelId=$id dropping=$now ratio=${s.drops.lastRatio} height=$height
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_ERROR channelId=${channel.id} errorCode=${error.errorCode} next=${step.javaClass.simpleName}
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_HEALTH channelId=$id phase=${sample.phase} pos=${sample.positionMs} frames=${sample.renderedFrames} dropped=${sample.droppedFrames} queued=${sample.queuedInput} bufferedMs=$bufferedMs cap=$cap
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_MEMORY level=$level capped=$capped
@@ -1136,6 +2066,11 @@
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_RESUMED channelId=$id
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_START channelId=${s.channel.id}
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenState.kt	TILE_VERDICT channelId=$id verdict=$verdict next=${step.javaClass.simpleName} delayMs=$delayMs
+1	empty	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenTileRecovery.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenTileRecovery.kt	error 0xfffffff4
+1	protocol	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenTileRecovery.kt	insufficient resource
+1	protocol	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenTileRecovery.kt	no more instances
+1	protocol	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenTileRecovery.kt	reclaim
 2	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	Multiscreen
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	profile playlists unavailable — Multiscreen stays empty
 1	log	app/src/main/java/tv/own/owntv/features/multiscreen/MultiscreenViewModel.kt	profile rules unavailable — Multiscreen stays empty
@@ -1157,6 +2092,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/search/SearchScreen.kt	m${m.id}
 1	technical	app/src/main/java/tv/own/owntv/features/search/SearchScreen.kt	s${ser.id}
 5	empty	app/src/main/java/tv/own/owntv/features/search/SearchViewModel.kt	\0
+1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	ask ai series version lookup failed seriesId=$seriesId
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	cached series info failed seriesId=${show.id}
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	default sort check failed; using playlist order
 1	log	app/src/main/java/tv/own/owntv/features/series/SeriesViewModel.kt	episode version lookup failed episodeId=${episode.id}
@@ -1170,26 +2106,42 @@
 4	empty	app/src/main/java/tv/own/owntv/features/settings/BackupScreen.kt	\0
 1	uri	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	package
 1	mime	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterScreen.kt	text/plain
-1	log	app/src/main/java/tv/own/owntv/features/settings/DiagnosticCenterViewModel.kt	diagnostic_resync
+2	empty	app/src/main/java/tv/own/owntv/features/settings/HomeSettingsScreen.kt	\0
 1	locale	app/src/main/java/tv/own/owntv/features/settings/ResourceDiagnosticText.kt	yMMMd
 1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide cleanup deferred
 1	log	app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt	playlist guide follow-up failed
 2	technical	app/src/main/java/tv/own/owntv/features/settings/data/BrowseStateMigration.kt	\0
+29	empty	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	\0
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	$HISTORY_ENABLED_PREFIX$profileId
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	auto_frame_rate_live
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	catalog_title_progress
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	catalog_title_rules_version
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	history_enabled_
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_${sectionKeyName(section)}_category_$profileId
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_guide_category_$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_live_channel_$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	live
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	movie_version_choices
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	movies
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	multiscreen_performance_mode
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	onboarding_imported_source_id
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	recent_searches_$profileId
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	remote_shortcuts
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	series
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	series_version_choices
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_button_show
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_credits
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_intro
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_preview
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	skip_recap
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	watch_next_removed_series
 1	assertion	app/src/main/java/tv/own/owntv/features/setup/SetupViewModel.kt	profile creation not allowed here
+1	technical	app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt	askai-player
 1	log	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	cold_start
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/ShellViewModel.kt	resume
+2	empty	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/shell/components/TopBar.kt	askAiPillAlpha
 6	technical	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	[^A-Z0-9:@ ]
 1	regex	app/src/main/java/tv/own/owntv/features/sports/SportsModel.kt	\\b(?:NO (?:LIVE )?(?:EVENTS?|GAMES?|MATCH(?:ES)?)|OFFLINE)\\b
@@ -1266,6 +2218,7 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	^\\d{1,20}$
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	^\\d{1,3}$
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	^\\d{1,3}(-\\d{1,3}){1,2}$
+1	regex	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	^\\d{4}-\\d{2}-\\d{2}T
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	abbreviation
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	alt
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	athlete
@@ -1275,14 +2228,16 @@
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	basketball/nba
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	basketball/wnba
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	broadcasts
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	calendar
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	calendarType
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	calendar
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	calendarIsWhitelist
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	calendarType
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	college-football
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	competitions
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	competitors
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	completed
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	dark
 5	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	date
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	day
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	decision
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	default
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	default-flag
@@ -1312,7 +2267,7 @@
 6	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	id
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	in
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	kotko
-2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	leagues
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	leagues
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	linescores
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	list
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	logo
@@ -1350,6 +2305,7 @@
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	shortDetail
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	shortDisplayName
 4	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	shortName
+1	url	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	soccer/
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	soccer/$code
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	startDate
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnScoreboard.kt	state
@@ -1382,8 +2338,15 @@
 1	mime	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	application/json
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	device feed not granted
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	espn feed unavailable
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	mlb
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	mma/
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	nba
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	ncaab
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	ncaaf
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	nfl
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	nhl
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	ufc
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/EspnSportsStatusFeed.kt	wnba
 4	empty	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	$g/$o
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/EspnSummary.kt	$half ${ordinal(it)}
@@ -1829,6 +2792,7 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/GameCenterPresentation.kt	soccer
 1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	\0
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	&
+1	uri	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	&cap=
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	&from=
 2	uri	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	&q=
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	&to=
@@ -1853,6 +2817,7 @@
 9	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	UTF-8
 1	mime	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	application/json
 1	uri	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	brand=
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	feedcfg2
 1	url	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	https://goattv-sports-lnc6f.ondigitalocean.app
 1	mime	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	json
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiClient.kt	ok
@@ -1930,12 +2895,13 @@
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	sourceNote
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	sport
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	startTime
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	startTimeKind
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	status
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	statusDetail
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	statusStale
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	teams
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	timeSource
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	timeUncertain
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	timeUncertain
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	title
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	type
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsApiParser.kt	updatedAt
@@ -1968,13 +2934,15 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsArtwork.kt	uhd
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsArtwork.kt	uk
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsArtwork.kt	us
-2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	\0
-4	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,
+4	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	\0
+5	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"a":
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"b":[
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"h":
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"s":
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"t":
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"m":[
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"n":
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"s":
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	,"t":
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	A
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	H
@@ -1984,8 +2952,7 @@
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	[
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	\\s+
-3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	]
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	]}
+5	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	]
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	ambiguous_team
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	channels
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	event
@@ -1995,15 +2962,19 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	network_alias
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	network_exact
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	no_channels
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	not supported
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	placeholder
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	results
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	rsn
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	status
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	stored
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	team_feed
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	team_rsn
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	ufc
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	unknown_team
-1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	{"l":
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	{"l":
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	|
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelMatch.kt	}
 3	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelResolver.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelResolver.kt	&
 1	technical	app/src/main/java/tv/own/owntv/features/sports/live/SportsChannelResolver.kt	+
@@ -2054,6 +3025,10 @@
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	leaguePriority
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	liveInViewMs
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	liveMs
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	lookAheadDays
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	lookAheadInViewMs
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	lookAheadMatchDays
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	lookAheadMs
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	noDataInViewMs
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	noDataMs
 1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsFeedConfig.kt	perMinute
@@ -2114,28 +3089,75 @@
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	TV
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	^[a-z0-9-]{1,32}$
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	catalog
+1	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	kickoff
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	ok
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	provider_listing
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsLiveModels.kt	unavailable
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background end reason=$reason activeS=${activeMs / 1000}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background pause
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background run
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	background start
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	cap
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	done
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	engine start
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	engine stop
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	foreground off
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsLoader.kt	foreground on
+1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	\0
+2	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	.tmp
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	answer n=${batch.size} matched=$matched none=$none failed=$failed ms=${at - started}$sel
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	at
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	category
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	channelId
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	channels
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	confidence
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	deferred reason=budget waitMs=${ready - now} prio=$priority
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	deferred reason=reserve waitMs=$wait prio=$priority
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	epgChannelId
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	id
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	key
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	links
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	logoUrl
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	name
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	networkKey
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	open sel=${ids.size}
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	reason
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	remoteId
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	restored n=${entries.size}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	sel=1 sinceOpenMs=${at - selectedAtMs}
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	send league=${batch.first().candidate.event.leagueId} n=${batch.size} prio=$priority
+1	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	sports_links_v1.json
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsMatchQueue.kt	v
 2	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	.tmp
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	abbr
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	at
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	away
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	broadcasts
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	day
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	days
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	detail
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	games
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	home
+1	url	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	https://a.espncdn.com/
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	id
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	label
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	league
-2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	name
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	lines
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	logo
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	market
+6	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	name
+2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	probables
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	record
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	score
 3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	short
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	slug
 1	file-path	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	sports_scores_v1.json
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	start
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	state
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	summary
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	title
 2	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	v
+3	json	app/src/main/java/tv/own/owntv/features/sports/live/SportsScoreCache.kt	venue
 2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	\\s+
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsSlate.kt	boxing
@@ -2216,6 +3238,7 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	liga-f
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	liga-mx
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	liga-portugal
+2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	liga-portugal-2
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	ligue-1
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	mens-college-basketball
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	mex.1
@@ -2230,10 +3253,17 @@
 3	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	nhl
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	nwsl
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	por.1
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	por.2
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	por.liga_cup
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	por.super_cup
+1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	por.taca.portugal
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	saudi-pro-league
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	serie-a
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	soccer
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	sudamericana
+2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	supertaca-portugal
+2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	taca-da-liga
+2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	taca-de-portugal
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	ucl
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	uecl
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	uefa-super-cup
@@ -2260,17 +3290,20 @@
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	womens-world-cup
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	world-cup
 1	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusFeed.kt	wsl
-1	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt	\0
+2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt	\0
 2	protocol	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt	TBD
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsStatusOverlay.kt	^\\d{1,3}$
 2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTeamDirectory.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsTeamDirectory.kt	[%_\\\\]
 1	regex	app/src/main/java/tv/own/owntv/features/sports/live/SportsTeamDirectory.kt	\\s+
 2	technical	app/src/main/java/tv/own/owntv/features/sports/live/SportsTeamDirectory.kt	|
-2	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
+4	empty	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	\0
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	$league=${list.size}/L$live/F$final/S$scored
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	,
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsLoader
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsMatch
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	SportsTiming
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	ahead=1
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	applied events=$events
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	backend path=$p code=${code ?: -1} bytes=$bytes ms=$ms
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	cardDays=${cardDays?.joinToString(",") ?: "none"}
@@ -2278,8 +3311,10 @@
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant off withheld
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	grant on
-1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	none
-1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games$cards
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	matchDays=${matchDays?.size ?: "none"}
+2	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	none
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league day=$day code=${code ?: "error"} games=$games$cards$soccerInfo
+1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	scoreboard league=$league unsupported code=$code
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	slate $line
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTiming.kt	visible
 1	log	app/src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt	\0
@@ -2422,6 +3457,12 @@
 1	technical	app/src/main/java/tv/own/owntv/player/ExoSubtitleEngine.kt	vod
 1	log	app/src/main/java/tv/own/owntv/player/FrameRateController.kt	AFR: ${fps}fps -> mode $targetId deferred ${waitMs}ms (cooldown)
 1	log	app/src/main/java/tv/own/owntv/player/FrameRateController.kt	AFR: video ${fps}fps matches no mode -> display default
+1	regex	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	^(\\w+)_mediacodec: MediaCodec 0x[0-9a-fA-F]+ failed to start
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	av1
+1	log	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	ffmpeg/video
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	h264
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	hevc
+1	mime	app/src/main/java/tv/own/owntv/player/HwdecRefusal.kt	vp9
 5	empty	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	-- $dropped diagnostic lines dropped (writer behind) --
 1	log	app/src/main/java/tv/own/owntv/player/LiveDiagnosticsLog.kt	OwnTV-diagnostics
@@ -2446,7 +3487,8 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio: restoring the customer's track ${target.index} on this channel
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoderName=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	encoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
-2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
+3	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	live
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_error status=${code ?: -1} type=$type dataType=$dataType canceled=$canceled uri=${HttpClient.redactUrl(uri)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	output=${AudioOutputReport.pathLabel(audioWatchdog.outputPassthrough)}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	outputEncoding=${AudioOutputReport.encodingName(audioWatchdog.outputEncoding)}
@@ -2454,12 +3496,19 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	passthroughEnabled=${audioWatchdog.outputPassthrough}
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	picture frozen
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	player stale (${stale.joinToString()}) built=$builtConfig — rebuilding player
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	progressWatchdog: dropping more frames than it shows (frames=$frames dropped=$dropped)
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	restore fresh-url failed: ${it.message}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface from $role kept off the decoder (owner $surfaceOwner)
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch (owner $surfaceOwner) - watching frames
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch ok: ${framesNow - handoffFramesAtSwitch} frames since the switch
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch: no new frame for ${SurfaceHandoff.CHECK_MS}ms
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	surface switch: picture frozen again - left to the freeze watchdog
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvAudioChannels.kt	,
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvAudioChannels.kt	5.1
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvAudioChannels.kt	7.1
+1	compiler	app/src/main/java/tv/own/owntv/player/MpvAudioChannels.kt	InlinedApi
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvAudioChannels.kt	auto-safe
+1	protocol	app/src/main/java/tv/own/owntv/player/MpvAudioChannels.kt	stereo
 1	empty	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	\0
 1	file-path	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	$FILE_NAME.tmp
 1	protocol	app/src/main/java/tv/own/owntv/player/MpvCaBundle.kt	%02x
@@ -2525,6 +3574,11 @@
 1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	timed out
 1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	tls handshake
 1	protocol	app/src/main/java/tv/own/owntv/player/MpvFailureDiagnosis.kt	x509_crt_parse_file for ca cert
+1	log	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	MpvRuntime
+1	technical	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	dev.jdtech.mpv.MPVLib
+1	log	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	mpv could not be created (${reason.javaClass.simpleName}): ExoPlayer only
+1	log	app/src/main/java/tv/own/owntv/player/MpvRuntime.kt	mpv unavailable on this device (${t.javaClass.simpleName}): ExoPlayer only
+1	log	app/src/main/java/tv/own/owntv/player/MpvSurfaceDetach.kt	mpv-abort
 1	empty	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	MpvTiming
 1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	end_before_start #$seq kind=$openKind ms=${now - openAt} loaded=$loaded
@@ -2535,10 +3589,12 @@
 1	log	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	seek_done #$seq kind=$openKind ms=${now - seekAt}
 1	technical	app/src/main/java/tv/own/owntv/player/MpvTiming.kt	vod
 12	empty	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	$STREAM_RECONNECT_OPTIONS,$LIVE_TS_RECONNECT_OPTIONS
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	${it.className.substringAfterLast('.')}.${it.methodName}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	${thread.state} $top
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	, Retry-After
 3	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	-
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	2
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	<
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	AUDIO_RECOVERY_STEREO_APPLIED sound_unverified=true
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	LIVE_OPEN_TIMEOUT after ${openingMs}ms $diagnosis
@@ -2558,6 +3614,8 @@
 4	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	alang
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	attached=$surfaceAttached surface=${attachedSurface?.let { System.identityHashCode(it) }}
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio
+3	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-channels
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-channels=$value
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	auto
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	curl-enabled
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer-max-back-bytes
@@ -2569,7 +3627,11 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exo vod fallback: stuck mpv still releasing after ${STUCK_MPV_RELEASE_TIMEOUT_MS}ms — starting ExoPlayer anyway
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	exoplayer
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	fresh
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx,apv,mpeg2video,mpeg4
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardReset: old mpv instance destroyed — core unblocked (${tookMs}ms)
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardware decoder refused $codec
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hardware decoder refused $codec; software rung not available here, the decode check handles it
+1	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	hwdec-codecs
 20	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv audio guard ${decision.reason.wire} from=${decision.from ?: "-"} to=${decision.to ?: "-"}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	mpv live healthy for ${LiveReconnectBudget.HEALTHY_MS}ms — reconnect budget reset
@@ -2581,14 +3643,18 @@
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no-video (mpv, Live) — handed to the fallback ladder
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	pending=${pendingUrl != null} pendingExo=$pendingExoStart token=${_surfaceResetToken.value}
+6	technical	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	player
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	prevHeight=$lastVideoHeightPx heavyHere=${heavySurface.heavyOnAttachedSurface()} gen=$loadGeneration
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	queue item resolve failed
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	reconnect budget exhausted (${VodReconnectBudget.MAX})
+1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	reconnect_at_eof=1,reconnect_on_http_error=[5xx,458],reconnect_max_retries=3
 3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	seek
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	start budget: engine handover, deadline ${before / 1000}s → ${deadline.deadlineMs / 1000}s
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	start timeout
+3	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	stop
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface attach id=${System.identityHashCode(surface)} before: ${surfaceState()}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface detach id=${System.identityHashCode(surface)} ignored=$ignored before: ${surfaceState()}
+1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface detach still queued after ${SURFACE_DETACH_WAIT_MS} ms; continuing (mpvThread=${mpvThreadTop()})
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface rebuild
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface route load#=$mpvLoadCount $route ${surfaceState()}
 1	log	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	surface startLoad queued gen=$gen
@@ -2614,24 +3680,43 @@
 1	protocol	app/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
 1	empty	app/src/main/java/tv/own/owntv/player/PlaybackEngine.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	--- playback session: keep-awake and reconnects (most recent) ---
-2	empty	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	\0
+1	compiler	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	DEPRECATION
+3	empty	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	\0
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	${stamp.format(Date())} $safe
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	(handoff grace ${HANDOFF_GRACE_MS / 1000} s)
 1	technical	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	EEE, dd MMM yyyy HH:mm:ss zzz
 1	technical	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	HH:mm:ss
 1	regex	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	HTTP error (\\d{3})
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	app backgrounded
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	app backgrounded during playback: keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	automatic recovery gave up ($reason): keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	handoff
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff cancelled: $holder ${activity.name.lowercase()} by the customer
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff cancelled: $why
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff ended: $holder ${activity.name.lowercase()} after ${(t - handoffStartedAt) / 1000} s
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff expired after ${HANDOFF_MAX_MS / 1000} s ($handoffReason): no engine reported playing
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake handoff started ($reason, up to ${HANDOFF_MAX_MS / 1000} s)
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake off
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	keep-awake on (${keepers.joinToString()})
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder buffering
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder ended
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder failed: keep-awake kept ${HANDOFF_GRACE_MS / 1000} s for an automatic fallback
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder failed: keep-awake released
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder not playing (grace ${HANDOFF_GRACE_MS / 1000} s)
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $holder paused
 1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	playback $name made no progress for ${STALE_MS / 60_000} min: keep-awake released
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	profile change
+1	log	app/src/main/java/tv/own/owntv/player/PlaybackReliability.kt	the customer left the player
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	certificate verification failed
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	mbedtls_ssl_get_verify_result
 1	protocol	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	not correctly signed by the trusted ca
+1	empty	app/src/main/java/tv/own/owntv/player/PlayerHud.kt	\0
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	${it.kind} ${it.startMs / 1000}-${it.endMs / 1000}s
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	GoatTV-Skip
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	none
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	skip identity not certain: button only
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	skip times s=${key.season} e=${key.episode}: ${segments.joinToString { "${it.kind} ${it.startMs / 1000}-${it.endMs / 1000}s" }.ifEmpty { "none" }}
+1	log	app/src/main/java/tv/own/owntv/player/SkipSegmentController.kt	skip times trusted for automatic: ${segments.count { it.trusted }}/${segments.size}
 1	empty	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	\\s+
 2	technical	app/src/main/java/tv/own/owntv/player/VodAudioCarry.kt	aac
@@ -2739,9 +3824,17 @@
 1	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	Error processing realtime reaction: ${e.message}
 1	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	Room subscription failed: ${e.message}
 3	log	app/src/main/java/tv/own/owntv/rooms/RoomRealtimeSession.kt	RoomRealtimeSession
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_ERROR: anonymous sign-in failed, retry in ${waitSec}s: $msg
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_RATE_LIMITED: hit rate limit (429), retry in ${waitSec}s: $msg
 1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_READY: anonymous sign-in successful
 1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_REUSE: acquired lock, session already established
 1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_REUSE: existing session valid
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_SESSION_LOAD: wait failed (${e.javaClass.simpleName})
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_WAIT: saved session could not be refreshed
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	ROOM_AUTH_WAIT: saved session still loading
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Saved session could not be refreshed
+1	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	Saved session is still loading
+10	log	app/src/main/java/tv/own/owntv/rooms/SocialAuthRepository.kt	SocialAuth
 1	log	app/src/main/java/tv/own/owntv/rooms/SupabaseRoomRepository.kt	Room Realtime subscription timeout
 1	log	app/src/main/java/tv/own/owntv/rooms/SupabaseRoomRepository.kt	TV_SOCIAL_REALTIME: subscribed=true
 1	log	app/src/main/java/tv/own/owntv/rooms/TvPairingService.kt	PAIRING_RT filter=id

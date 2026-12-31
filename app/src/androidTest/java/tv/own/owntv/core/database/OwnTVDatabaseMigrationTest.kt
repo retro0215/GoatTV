@@ -312,7 +312,8 @@ class OwnTVDatabaseMigrationTest {
             val sqlite = db.openHelper.readableDatabase
             assertIndexExists(sqlite, "index_movies_sourceId_rating_name")
             assertIndexExists(sqlite, "index_series_categoryId_rating_name")
-            assertIndexExists(sqlite, "index_channels_sourceId")
+            // Dropped on purpose in v41 (covered by the composite sourceId indexes); healing must not bring it back.
+            assertMissing(sqlite, "index", "index_channels_sourceId")
             assertIndexExists(sqlite, "index_epg_programmes_stopMs")
             assertColumnExists(sqlite, "metadata_cache", "logoPath")
             assertColumnExists(sqlite, "sources", "mac")
@@ -356,6 +357,9 @@ class OwnTVDatabaseMigrationTest {
                 OwnTVDatabase.EXPECTED_NON_UNIQUE_INDEXES.values.flatten().forEach {
                     assertIndexExists(sqlite, indexNameOf(it))
                 }
+                (OwnTVDatabase.REDUNDANT_EPG_INDEXES_V39 + OwnTVDatabase.REDUNDANT_CATALOGUE_INDEXES_V41)
+                    .forEach { assertMissing(sqlite, "index", it) }
+                assertHealthy(sqlite)
             } finally {
                 db.close()
             }
@@ -574,7 +578,7 @@ class OwnTVDatabaseMigrationTest {
             }
             val db = openWithAllMigrations()
             try {
-                val sqlite = db.openHelper.writableDatabase // Room validates the full v39 schema here
+                val sqlite = db.openHelper.writableDatabase // Room validates the full current schema here
                 assertEquals(CURRENT_VERSION, sqlite.version)
                 OwnTVDatabase.REDUNDANT_EPG_INDEXES_V39.forEach { assertMissing(sqlite, "index", it) }
                 assertIndexExists(sqlite, "index_epg_programmes_natural_key")
@@ -593,6 +597,70 @@ class OwnTVDatabaseMigrationTest {
                 db.close()
             }
         }
+    }
+
+    /**
+     * v39 -> v41 (reminders unique per profile, four redundant catalogue indexes dropped) on the platform SQLite:
+     * every catalogue and customer row keeps its id and values, and two profiles can hold the same reminder.
+     */
+    @Test
+    fun migrateVersion39To41_keepsEveryRow_andMakesRemindersPerProfile() {
+        context.deleteDatabase(DB_NAME)
+        val db39 = context.openOrCreateDatabase(DB_NAME, Context.MODE_PRIVATE, null)
+        try {
+            executeSchemaQueries(db39, "tv.own.owntv.core.database.OwnTVDatabase/39.json")
+            db39.execSQL("INSERT INTO profiles (id, name, avatarColor, avatarId, isKids, pinHash, createdAt) VALUES (1, 'Adult', 1, 1, 0, 'synthetic-hash', 1), (2, 'Kids', 2, 2, 1, NULL, 2)")
+            db39.execSQL("INSERT INTO sources (id, name, type, url, syncLive, syncMovies, syncSeries, hlsSupported, preferHls, livePrerollSecs, maxConnections, createdAt) VALUES (5, 'Synthetic', 'M3U', 'http://example.invalid/a.m3u', 1, 1, 1, 0, 0, 0, 1, 1)")
+            for (i in 1..50) {
+                db39.execSQL("INSERT INTO channels (id, sourceId, name, streamUrl, sortOrder, catchup, catchupDays) VALUES ($i, 5, 'Channel $i', 'http://example.invalid/$i', $i, 0, 0)")
+                db39.execSQL("INSERT INTO movies (id, sourceId, name, streamUrl, sortOrder) VALUES ($i, 5, 'Movie $i', 'http://example.invalid/m$i', $i)")
+            }
+            db39.execSQL("INSERT INTO favorites (id, profileId, mediaType, itemId, addedAt) VALUES (3, 2, 'LIVE', 42, 1)")
+            db39.execSQL("INSERT INTO watch_history (id, profileId, itemId, mediaType, watchedAt) VALUES (7, 1, 42, 'LIVE', 100)")
+            db39.execSQL("INSERT INTO playback_progress (id, profileId, itemId, mediaType, positionMs, durationMs, updatedAt) VALUES (9, 1, 12, 'MOVIE', 600000, 2400000, 100)")
+            db39.execSQL(reminderSql(id = 11, profileId = 1))
+            db39.version = 39
+        } finally {
+            db39.close()
+        }
+
+        val db = openWithAllMigrations()
+        try {
+            val sqlite = db.openHelper.writableDatabase
+            assertEquals(CURRENT_VERSION, sqlite.version)
+            OwnTVDatabase.REDUNDANT_CATALOGUE_INDEXES_V41.forEach { assertMissing(sqlite, "index", it) }
+            assertMissing(sqlite, "index", "index_reminders_channelId_programStartMs")
+            assertIndexExists(sqlite, "index_reminders_profileId_channelId_programStartMs")
+
+            assertCount(sqlite, "profiles", 2)
+            assertCount(sqlite, "sources", 1)
+            assertCount(sqlite, "channels", 50)
+            assertCount(sqlite, "movies", 50)
+            assertEquals(1L, countRows(sqlite, "SELECT COUNT(*) FROM channels WHERE id = 42 AND name = 'Channel 42' AND streamUrl = 'http://example.invalid/42'"))
+            assertEquals(1L, countRows(sqlite, "SELECT COUNT(*) FROM profiles WHERE id = 1 AND pinHash = 'synthetic-hash'"))
+            assertColumnValue(sqlite, "favorites", "itemId", 3L, 42L)
+            assertColumnValue(sqlite, "watch_history", "watchedAt", 7L, 100L)
+            assertColumnValue(sqlite, "playback_progress", "positionMs", 9L, 600000L)
+            assertColumnValue(sqlite, "reminders", "programStartMs", 11L, 1000L)
+
+            sqlite.execSQL(reminderSql(id = 12, profileId = 2)) // same programme, other profile: allowed since v40
+            assert(runCatching { sqlite.execSQL(reminderSql(id = 13, profileId = 1)) }.isFailure) {
+                "one profile must still not hold the same reminder twice"
+            }
+            assertCount(sqlite, "reminders", 2)
+            assertHealthy(sqlite)
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun reminderSql(id: Int, profileId: Int) =
+        "INSERT INTO reminders (id, profileId, sourceId, channelId, channelName, programTitle, programStartMs, programEndMs, triggerAtMs, createdAtMs) " +
+            "VALUES ($id, $profileId, 5, 42, 'Channel 42', 'Synthetic show', 1000, 2000, 900, 1)"
+
+    private fun assertHealthy(db: SupportSQLiteDatabase) {
+        db.query("PRAGMA integrity_check").use { it.moveToFirst(); assertEquals("ok", it.getString(0)) }
+        db.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
     }
 
     private fun indexNameOf(createSql: String) =
@@ -651,6 +719,8 @@ class OwnTVDatabaseMigrationTest {
             OwnTVDatabase.MIGRATION_36_37,
             OwnTVDatabase.MIGRATION_37_38,
             OwnTVDatabase.MIGRATION_38_39,
+            OwnTVDatabase.MIGRATION_39_40,
+            OwnTVDatabase.MIGRATION_40_41,
         )
         .allowMainThreadQueries()
         .build()
@@ -843,15 +913,13 @@ class OwnTVDatabaseMigrationTest {
         assertEquals(1L, countRows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?", arrayOf<Any?>(index)))
     }
 
+    /** Plain `PRAGMA table_info`: the `pragma_table_info()` table function needs SQLite 3.16, newer than Android 7's. */
     private fun assertColumnExists(db: SupportSQLiteDatabase, table: String, column: String) {
-        assertEquals(
-            1L,
-            countRows(
-                db,
-                "SELECT COUNT(*) FROM pragma_table_info('$table') WHERE name = ?",
-                arrayOf<Any?>(column),
-            ),
-        )
+        val columns = db.query("PRAGMA table_info(`$table`)").use { cursor ->
+            val name = cursor.getColumnIndexOrThrow("name")
+            buildList { while (cursor.moveToNext()) add(cursor.getString(name)) }
+        }
+        assertEquals("column $table.$column", 1, columns.count { it == column })
     }
 
     private fun assertColumnValue(db: SupportSQLiteDatabase, table: String, column: String, rowId: Long, expected: Long?) {
@@ -877,7 +945,7 @@ class OwnTVDatabaseMigrationTest {
         private const val DB_NAME = "owntv-migration-test.db"
 
         /** Must match `@Database(version = …)` on [OwnTVDatabase]. */
-        private const val CURRENT_VERSION = 39
+        private const val CURRENT_VERSION = 41
 
         /**
          * Every version with an exported schema that a real database can be sitting at.

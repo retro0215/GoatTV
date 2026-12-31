@@ -11,6 +11,7 @@ import org.json.JSONObject
 import tv.own.owntv.core.network.HttpClient
 import java.io.File
 import java.util.concurrent.Executors
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Small rolling on-disk history of playback failures (last [MAX] entries), so a user who dismissed
@@ -113,7 +114,28 @@ object PlaybackErrorLog {
 
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "owntv-errorlog").apply { isDaemon = true } }
 
-    private fun file(context: Context) = File(context.filesDir, FILE_NAME)
+    internal fun file(context: Context) = File(context.filesDir, FILE_NAME)
+
+    /** Fallback export location ([writeToDownloads], Android 8–9 without storage access). */
+    internal fun fallbackExportFile(context: Context): File =
+        File(context.getExternalFilesDir(null) ?: context.filesDir, EXPORT_NAME)
+
+    /** Public Download folder export on Android 8–9 (Android 10+ goes through MediaStore). */
+    @Suppress("DEPRECATION")
+    internal fun legacyDownloadsExportFile(): File =
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), EXPORT_NAME)
+
+    internal const val EXPORT_FILE_NAME = EXPORT_NAME
+
+    /**
+     * Runs [task] on the log's own IO thread, after every queued append, so a rewrite never races one.
+     * Waits at most [timeoutMs]; null on timeout or if the thread is gone.
+     */
+    internal fun <T> onIoThread(timeoutMs: Long, task: () -> T): T? = runCatching {
+        val job = java.util.concurrent.FutureTask(task)
+        io.execute(job)
+        job.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }.getOrNull()
 
     /** Append an error (fire-and-forget; trims to the newest [MAX]). */
     fun log(context: Context, engine: String, live: Boolean, info: ErrorInfo) {
@@ -190,7 +212,7 @@ object PlaybackErrorLog {
                 // inside the same runCatching as the write, so every later error was swallowed too and the
                 // Settings log stayed frozen on whatever it held. Start a fresh log instead.
                 val entries = runCatching { readSync(appContext) }.getOrElse {
-                    android.util.Log.w(TAG, "playback error log unreadable — starting a new one", it)
+                    SafeLog.w(TAG, "playback error log unreadable — starting a new one", it)
                     emptyList()
                 }.toMutableList()
                 entries.add(entry)
@@ -338,8 +360,7 @@ object PlaybackErrorLog {
         // writable, and the export failed with nothing to show for it. The app's own external files
         // directory needs no permission and is still reachable over USB / a file manager, so the report
         // lands there and the returned path names where it actually is.
-        val fallbackDir = context.getExternalFilesDir(null) ?: context.filesDir
-        val fallback = File(fallbackDir, EXPORT_NAME)
+        val fallback = fallbackExportFile(context)
         fallback.writeText(text)
         return fallback.absolutePath
     }

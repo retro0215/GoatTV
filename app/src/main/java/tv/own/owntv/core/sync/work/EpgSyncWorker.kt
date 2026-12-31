@@ -2,7 +2,6 @@ package tv.own.owntv.core.sync.work
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -13,6 +12,7 @@ import tv.own.owntv.core.network.ConnectivityObserver
 import tv.own.owntv.core.repository.EpgRepository
 import tv.own.owntv.core.sync.EpgActivityTracker
 import tv.own.owntv.core.util.isTransientSyncError
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class EpgSyncWorker(
     context: Context,
@@ -30,7 +30,7 @@ class EpgSyncWorker(
         if (sourceId == Long.MIN_VALUE) return Result.failure()
 
         val source = store.getAll().firstOrNull { it.id == sourceId } ?: run {
-            Log.i(TAG, "Skipping stale EPG sync sourceId=$sourceId reason=$reason")
+            SafeLog.i(TAG, "Skipping stale EPG sync sourceId=$sourceId reason=$reason")
             return Result.success()
         }
 
@@ -39,7 +39,7 @@ class EpgSyncWorker(
         // end of its execution window. An automatic refresh that keeps being stopped (or deferred) gives up
         // here instead of downloading the whole guide again and again; the next due check decides.
         if (automatic && !EpgAutoRefreshPolicy.automaticRunAllowed(runAttemptCount)) {
-            Log.w(TAG, "EPG sync given up sourceId=$sourceId reason=$reason runs=$runAttemptCount — left to the next due check")
+            SafeLog.w(TAG, "EPG sync given up sourceId=$sourceId reason=$reason runs=$runAttemptCount — left to the next due check")
             return Result.success()
         }
 
@@ -57,7 +57,7 @@ class EpgSyncWorker(
             activityTracker.progress(source.id, channels, programmes)
         }
         val startedAt = SystemClock.elapsedRealtime()
-        Log.i(TAG, "Starting EPG sync sourceId=${source.id} reason=$reason foreground=$foreground")
+        SafeLog.i(TAG, "Starting EPG sync sourceId=${source.id} reason=$reason foreground=$foreground")
         activityTracker.started(source.id, source.name)
 
         try {
@@ -81,7 +81,7 @@ class EpgSyncWorker(
                 when (turn) {
                     is tv.own.owntv.core.epg.EpgImportGate.Turn.Ran -> turn.value
                     tv.own.owntv.core.epg.EpgImportGate.Turn.NotNeeded -> {
-                        Log.i(TAG, "EPG sync skipped sourceId=${source.id} reason=$reason — refreshed meanwhile")
+                        SafeLog.i(TAG, "EPG sync skipped sourceId=${source.id} reason=$reason — refreshed meanwhile")
                         return Result.success()
                     }
                     tv.own.owntv.core.epg.EpgImportGate.Turn.Busy -> return deferBusy(source.id, reason)
@@ -90,7 +90,7 @@ class EpgSyncWorker(
                 epgRepository.refreshUrl(source.id, source.url, source.userAgent, onProgress, onSuccess = recordSynced)
             }
             progress.flush()
-            Log.i(
+            SafeLog.i(
                 TAG,
                 "EPG sync finished sourceId=${source.id} reason=$reason programmes=$programmes ms=${SystemClock.elapsedRealtime() - startedAt}",
             )
@@ -98,7 +98,7 @@ class EpgSyncWorker(
         } catch (c: CancellationException) {
             // stopReason tells a user cancel from Android ending the job's window (WorkInfo.STOP_REASON_*).
             val why = if (android.os.Build.VERSION.SDK_INT >= 31) stopReason else -1
-            Log.i(TAG, "EPG sync cancelled sourceId=${source.id} reason=$reason stopReason=$why runs=$runAttemptCount")
+            SafeLog.i(TAG, "EPG sync cancelled sourceId=${source.id} reason=$reason stopReason=$why runs=$runAttemptCount")
             throw c
         } catch (e: Exception) {
             val online = connectivity.isOnlineNow()
@@ -116,14 +116,14 @@ class EpgSyncWorker(
             val failures = store.markFailure(source.id, rawMessage) { count ->
                 tv.own.owntv.core.epg.EpgFailurePolicy.nextAttemptAt(kind, count, System.currentTimeMillis(), retryAfter)
             }
-            Log.i(TAG, "EPG sync failure sourceId=${source.id} kind=$kind failures=$failures")
+            SafeLog.i(TAG, "EPG sync failure sourceId=${source.id} kind=$kind failures=$failures")
             // Transient network trouble → WorkManager retry with backoff instead of staying stale
             // until the next scheduled window. Permanent errors (refused login, bad URL, malformed XML) stay terminal.
             return if (tv.own.owntv.core.epg.EpgFailurePolicy.workRetry(kind, runAttemptCount)) {
-                Log.w(TAG, "EPG sync failed transiently sourceId=${source.id} reason=$reason attempt=$runAttemptCount — will retry", e)
+                SafeLog.w(TAG, "EPG sync failed transiently sourceId=${source.id} reason=$reason attempt=$runAttemptCount — will retry", e)
                 Result.retry()
             } else {
-                Log.w(TAG, "EPG sync failed sourceId=${source.id} reason=$reason", e)
+                SafeLog.w(TAG, "EPG sync failed sourceId=${source.id} reason=$reason", e)
                 Result.failure()
             }
         } finally {
@@ -135,7 +135,7 @@ class EpgSyncWorker(
     /** Another import holds the gate: retry later (WorkManager backoff) while the run budget allows. */
     private fun deferBusy(sourceId: Long, reason: String): Result {
         val defer = EpgAutoRefreshPolicy.automaticRunAllowed(runAttemptCount + 1)
-        Log.i(TAG, "EPG sync deferred sourceId=$sourceId reason=$reason runs=$runAttemptCount — another import is running, retry=$defer")
+        SafeLog.i(TAG, "EPG sync deferred sourceId=$sourceId reason=$reason runs=$runAttemptCount — another import is running, retry=$defer")
         return if (defer) Result.retry() else Result.success()
     }
 
@@ -150,7 +150,7 @@ class EpgSyncWorker(
     } catch (c: CancellationException) {
         throw c
     } catch (e: Exception) {
-        Log.w(TAG, "EPG sync runs without foreground: ${e.javaClass.simpleName}")
+        SafeLog.w(TAG, "EPG sync runs without foreground: ${e.javaClass.simpleName}")
         false
     }
 

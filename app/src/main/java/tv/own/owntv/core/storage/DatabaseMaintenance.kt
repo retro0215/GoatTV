@@ -1,7 +1,6 @@
 package tv.own.owntv.core.storage
 
 import android.os.CancellationSignal
-import android.util.Log
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +8,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * STORAGE-003: nothing ever checkpointed the WAL, vacuumed or measured the database, so the space freed by the
@@ -98,7 +98,7 @@ class DatabaseMaintenance(private val sql: Sql) {
             // Runs on the cancelling thread while VACUUM blocks this one: SQLite stops and rolls back.
             cont.invokeOnCancellation { runCatching { signal.cancel() } }
             val ok = runCatching { sql.vacuum(signal) }
-                .onFailure { Log.w(TAG, "VACUUM did not complete (${it.javaClass.simpleName}); database unchanged") }
+                .onFailure { SafeLog.w(TAG, "VACUUM did not complete (${it.javaClass.simpleName}); database unchanged") }
                 .isSuccess
             if (cont.isActive) cont.resumeWith(Result.success(ok))
         }

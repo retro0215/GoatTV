@@ -125,7 +125,7 @@ class EspnPollingPolicyTest {
         val f = EspnSportsStatusFeed(t, { true }, { clock }, EspnPollingPolicy::intervalMs, { setOf("nfl") }, { true }, EspnRequestBudget(6, 3))
         val window = { clock - 21 * hour to clock + 51 * hour }
         val first = f.matches(setOf("nfl"), window().first, window().second)
-        assertEquals(listOf("20261206", "20261205", "20261207"), t.urls.map(::day)) // today first
+        assertEquals(listOf("20261206", "20261207", "20261205"), t.urls.map(::day)) // today first, then upcoming (4.6.7)
         assertEquals(setOf("1", "2"), first.map { it.providerEventId }.toSet())
         repeat(10) { clock += 30_000; f.matches(setOf("nfl"), window().first, window().second) } // 5 minutes
         val perDay = t.urls.groupingBy(::day).eachCount()
@@ -188,7 +188,10 @@ class EspnPollingPolicyTest {
     @Test fun productionWiringUsesTheAdaptivePolicy() {
         val flags = File("src/main/java/tv/own/owntv/features/sports/live/SportsFeedFlags.kt").readText()
         assertTrue(flags.contains("interval = { m, v, now -> SportsDeviceFeedRemote.config().intervalMs(m, v, now) }"))
-        assertTrue(flags.contains("visible = { SportsFeedFocus.visible }"))
+        // 4.6.7: Sports on screen, or the background first fill (SportsLoader) while no video plays.
+        assertTrue(flags.contains("visible = SportsFeedFocus::loading,"))
+        val focus = File("src/main/java/tv/own/owntv/features/sports/live/EspnPollingPolicy.kt").readText()
+        assertTrue(focus.contains("fun loading(): Boolean = visible || background"))
         // The ceiling is fixed in code; the grant's settings can only lower it.
         assertTrue(flags.contains("budget = EspnRequestBudget(perMinute = 6, burst = 3, limits = ::remoteLimits)"))
         val vm = File("src/main/java/tv/own/owntv/features/sports/live/SportsEventsViewModel.kt").readText()
@@ -201,7 +204,7 @@ class EspnPollingPolicyTest {
     private val seven = setOf("ncaaf", "ncaab", "nfl", "nba", "wnba", "nhl", "mlb")
     private fun leagueOf(url: String) = EspnScoreboard.supportedLeagueIds.first { EspnScoreboard.url(EspnScoreboard.pathFor(it)!!, java.time.LocalDate.of(2026, 1, 1)).substringBefore("?") == url.substringBefore("?") }
 
-    @Test fun everyActiveTodayFirstFocusBreaksTiesInactiveLeaguesLast() = runBlocking {
+    @Test fun everyTodayFirstActiveBeforeInactiveThenRecentFinals() = runBlocking {
         var clock = ms("2026-12-06T10:30:00Z") // 05:30 ET: today, yesterday and tomorrow in the window
         val t = Counting { board() }
         var populating = true
@@ -216,11 +219,12 @@ class EspnPollingPolicyTest {
             clock += 30_000
         }
         assertEquals("nhl", asked.first()) // the league in view breaks the tie...
-        assertEquals(active, asked.take(5).toSet()) // ...but every active league's today comes first
-        val firstInactive = asked.indexOfFirst { it == "wnba" || it == "mlb" }
-        val activeDone = asked.indexOfLast { it in active }
-        assertTrue("inactive leagues only after every active league-day: $asked", firstInactive == -1 || firstInactive > activeDone)
-        assertEquals(15, asked.count { it in active }) // 5 leagues x 3 days within 4 minutes (8 refreshes x 3)
+        assertEquals(active, asked.take(5).toSet()) // ...every active league's today comes first...
+        // ...4.6.5 (owner 14 Dec 2026): then the off-season US leagues' today (the backend may simply be down), before
+        // any yesterday / tomorrow
+        assertEquals(setOf("wnba", "mlb"), asked.subList(5, 7).toSet())
+        assertEquals(21, asked.size) // 7 leagues x 3 days within 4 minutes (8 refreshes x 3), each once
+        seven.forEach { assertEquals(it, 3, asked.count { a -> a == it }) } // yesterday, today, tomorrow: once each
         assertTrue(asked.size <= 3 + 6 * 4)
         assertFalse(populating) // every active league-day asked once
     }

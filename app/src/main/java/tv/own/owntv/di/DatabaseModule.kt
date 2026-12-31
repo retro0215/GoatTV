@@ -69,6 +69,8 @@ val databaseModule = module {
                 OwnTVDatabase.MIGRATION_36_37,
                 OwnTVDatabase.MIGRATION_37_38,
                 OwnTVDatabase.MIGRATION_38_39,
+                OwnTVDatabase.MIGRATION_39_40,
+                OwnTVDatabase.MIGRATION_40_41,
             )
             .addCallback(object : RoomDatabase.Callback() {
                 // Self-heal index/FTS drift on every open (no-op when healthy): an interrupted bulk
@@ -96,6 +98,7 @@ val databaseModule = module {
     single { get<OwnTVDatabase>().categoryDao() }
     single { get<OwnTVDatabase>().channelDao() }
     single { get<OwnTVDatabase>().movieDao() }
+    single { get<OwnTVDatabase>().askAiRecommendDao() }
     single { get<OwnTVDatabase>().seriesDao() }
     single { tv.own.owntv.core.database.CatalogSearchPaging(get()) } // PERF-012
     single { get<OwnTVDatabase>().favoriteDao() }

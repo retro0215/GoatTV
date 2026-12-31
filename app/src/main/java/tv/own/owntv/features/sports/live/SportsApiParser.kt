@@ -131,6 +131,8 @@ internal object SportsApiParser {
             // Only a real JSON true counts (the backend sends the field only when true).
             timeUncertain = o.opt("timeUncertain") == true,
             listedStartsMs = parseListedStarts(o.optJSONArray("listedStarts")),
+            // Only an exact "kickoff" on a certain listing time counts; anything else keeps the "TV listing" label.
+            kickoffVerified = o.optStringOrNull("startTimeKind") == SportsEvent.START_KIND_KICKOFF && o.opt("timeUncertain") != true,
         )
     }
 

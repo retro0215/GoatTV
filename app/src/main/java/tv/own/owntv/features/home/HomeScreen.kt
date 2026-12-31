@@ -135,6 +135,7 @@ import tv.own.owntv.ui.theme.GlassSurface
 import tv.own.owntv.ui.theme.OwnTVTheme
 import tv.own.owntv.ui.theme.PopupFontTheme
 import java.util.Calendar
+import tv.own.owntv.core.diagnostics.SafeLog
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1940,6 +1941,8 @@ private fun HeroPreviewSurface(
         // only receives the lifecycle events from then on, so it would never get the ON_STOP that pauses it.
         val surfaceLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
         if (!HomeAutoPreview.foreground(surfaceLifecycle.isAtLeast(Lifecycle.State.STARTED))) return
+        // 4.6.7: background work (Sports' first fill) waits while the trailer preview plays.
+        tv.own.owntv.player.PlaybackActivityHold()
 
         val settings = koinInject<SettingsRepository>()
         val previewAudioEnabled by settings.livePreviewAudio.collectAsStateWithLifecycle(initialValue = true)
@@ -1961,7 +1964,7 @@ private fun HeroPreviewSurface(
                     descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 }
             }.onFailure {
-                if (BuildConfig.DEBUG) Log.e("HomePreview", "Failed to construct YouTubePlayerView", it)
+                if (BuildConfig.DEBUG) SafeLog.e("HomePreview", "Failed to construct YouTubePlayerView", it)
                 onYoutubeFailed()
             }.getOrNull()
         }
@@ -1971,9 +1974,21 @@ private fun HeroPreviewSurface(
         // Initial load and video key updates.
         LaunchedEffect(videoKey, youtubePlayer) {
             val p = youtubePlayer ?: return@LaunchedEffect
-            if (BuildConfig.DEBUG) Log.d("HomePreview", "YouTube loadVideo: $videoKey")
+            if (BuildConfig.DEBUG) SafeLog.d("HomePreview", "YouTube loadVideo: $videoKey")
             HomeTrailerTrace.event("playback_requested engine=youtube")
             p.loadVideo(videoKey, 0f)
+        }
+
+        // An announcement is read over the trailer: lower it, then back to full (the player's own level).
+        val session = koinInject<tv.own.owntv.player.PlaybackSession>()
+        LaunchedEffect(youtubePlayer, previewAudioEnabled) {
+            if (!previewAudioEnabled) return@LaunchedEffect // muted: a volume call could turn the sound on
+            val p = youtubePlayer ?: return@LaunchedEffect
+            var lowered: Boolean? = null // a new player may remember the level of the last one
+            session.homePreviewDucked.collect { on ->
+                if (on != lowered) p.setVolume(if (on) tv.own.owntv.player.PlaybackSession.DUCK_PERCENT else 100)
+                lowered = on
+            }
         }
 
         DisposableEffect(playerView) {
@@ -1986,7 +2001,7 @@ private fun HeroPreviewSurface(
                 }
 
                 override fun onStateChange(youTubePlayer: YouTubePlayer, state: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState) {
-                    if (BuildConfig.DEBUG) Log.d("HomePreview", "YouTube state change: $state")
+                    if (BuildConfig.DEBUG) SafeLog.d("HomePreview", "YouTube state change: $state")
                     when (state) {
                         com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState.PLAYING -> {
                             // The IFrame API reports no first-frame event; PLAYING is the closest it exposes.
@@ -2000,7 +2015,7 @@ private fun HeroPreviewSurface(
                 }
 
                 override fun onError(youTubePlayer: YouTubePlayer, error: com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerError) {
-                    if (BuildConfig.DEBUG) Log.e("HomePreview", "YouTube player error: $error")
+                    if (BuildConfig.DEBUG) SafeLog.e("HomePreview", "YouTube player error: $error")
                     onStateChanged(HeroPreviewEngine.State.ERROR)
                     // Optional: could trigger onYoutubeFailed() here if we want to give up on trailers entirely after any error
                 }
@@ -2009,7 +2024,7 @@ private fun HeroPreviewSurface(
                 playerView.initialize(listener)
                 lifecycleOwner.lifecycle.addObserver(playerView)
             }.onFailure {
-                if (BuildConfig.DEBUG) Log.e("HomePreview", "Failed to initialize YouTubePlayerView", it)
+                if (BuildConfig.DEBUG) SafeLog.e("HomePreview", "Failed to initialize YouTubePlayerView", it)
                 onYoutubeFailed()
             }
 
@@ -2738,7 +2753,7 @@ fun HomePromotionsSection(
                     if (!promo.roomId.isNullOrBlank()) {
                         onOpenRoom(promo.roomId)
                     } else {
-                        Log.w("HomeScreen", "Promotion ${promo.id} action is ${promo.ctaAction} but roomId is missing")
+                        SafeLog.w("HomeScreen", "Promotion ${promo.id} action is ${promo.ctaAction} but roomId is missing")
                     }
                 }
                 else -> {

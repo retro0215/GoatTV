@@ -101,7 +101,7 @@ class EpgIndexMigrationTest {
             assertEquals(t, if (t == "epg_programmes") removed.toSet() else emptySet<String>(), gone)
             assertEquals("$t: no index added or changed", before - gone, after)
         }
-        assertEquals(39, RecoveryFixture.LATEST)
+        assertTrue("v39 or later is the newest exported schema", RecoveryFixture.LATEST >= 39)
     }
 
     @Test fun `the kept unique natural key covers both removed indexes, which enforced nothing`() {
@@ -121,7 +121,7 @@ class EpgIndexMigrationTest {
         for (name in removed) assertTrue(canonical.none { it.contains("`$name`") })
         val src = { p: String -> (File("src/main/java/tv/own/owntv/$p").takeIf(File::exists) ?: File("app/src/main/java/tv/own/owntv/$p")).readText() }
         val db = src("core/database/OwnTVDatabase.kt")
-        assertTrue(db.contains("    version = 39, //"))
+        assertTrue(db.contains("    version = ${RecoveryFixture.LATEST}, //"))
         assertTrue(src("di/DatabaseModule.kt").contains("OwnTVDatabase.MIGRATION_38_39,"))
         val entity = src("core/database/entity/EpgEntities.kt").substringAfter("tableName = \"epg_programmes\"").substringBefore("data class")
         assertFalse(entity.contains("Index(\"sourceId\")"))
@@ -223,7 +223,7 @@ class EpgIndexMigrationTest {
         }
     }
 
-    @Test fun `DATA-001 - a damaged v38 database waiting for repair is recovered into a fresh v39`() {
+    @Test fun `DATA-001 - a damaged v38 database waiting for repair is recovered into a fresh current schema`() {
         val dir = tmp.newFolder("databases")
         val db = File(dir, "owntv.db")
         RecoveryFixture.build(db, version = 38)
@@ -237,8 +237,10 @@ class EpgIndexMigrationTest {
         assertEquals(DatabaseRecovery.Outcome.Kind.RECOVERED_CUSTOMER_DATA, outcome.kind)
         for ((t, rows) in customer) assertEquals(t, rows, RecoveryFixture.dump(db, t))
         RecoveryFixture.connect(db).use { c ->
-            assertEquals(39L, long(c, "PRAGMA user_version"))
-            assertEquals(fresh39(), structure(c))
+            // Recovery rebuilds at the app's current schema (v39 when this was written; v40 since F3, tables identical).
+            assertEquals(RecoveryFixture.LATEST.toLong(), long(c, "PRAGMA user_version"))
+            val fresh = File(tmp.root, "fresh-latest.db")
+            assertEquals(RecoveryFixture.connect(fresh).use { f -> RecoveryFixture.createSchema(f); structure(f) }, structure(c))
         }
         assertEquals("the damaged copy is kept byte for byte", damagedSha, RecoveryFixture.sha(File(dir, state.read().quarantine!!)))
     }

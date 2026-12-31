@@ -27,6 +27,7 @@ import tv.own.owntv.core.network.StreamHeaders
 import tv.own.owntv.player.LiveStreamQuirks
 import tv.own.owntv.player.PlaybackFailure
 import tv.own.owntv.player.PlayerErrors
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Builds a tile's player (not yet loaded). [userAgent] is read for every request, so a recovery can switch the
@@ -116,6 +117,8 @@ class MultiscreenState internal constructor(
         var started = false
         /** 6B-1: the tile's health, and the frames its video renderer handed to the screen. */
         val monitor = TileHealthMonitor()
+        /** P2-E: the share of frames it drops (Performance Mode's "sustained drops"). */
+        val drops = TileDropWindow()
         val frames = java.util.concurrent.atomic.AtomicLong()
         private val frameListener = androidx.media3.exoplayer.video.VideoFrameMetadataListener { _, _, _, _ -> frames.incrementAndGet() }
         var polls = 0
@@ -137,8 +140,9 @@ class MultiscreenState internal constructor(
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (released) return
-                val step = recovery.onError(error.errorCode, PlayerErrors.httpStatusOf(error))
-                android.util.Log.w("MultiscreenDiag", "TILE_ERROR channelId=${channel.id} errorCode=${error.errorCode} next=${step.javaClass.simpleName}")
+                val exhausted = MultiscreenTileRecovery.isDecoderExhausted(error.errorCode, MultiscreenTileRecovery.causeTextsOf(error))
+                val step = recovery.onError(error.errorCode, PlayerErrors.httpStatusOf(error), decoderExhausted = exhausted)
+                SafeLog.w("MultiscreenDiag", "TILE_ERROR channelId=${channel.id} errorCode=${error.errorCode} next=${step.javaClass.simpleName}")
                 execute(this@TileSession, step)
             }
 
@@ -201,6 +205,12 @@ class MultiscreenState internal constructor(
     private val muted = mutableStateMapOf<Long, Boolean>()
     private var lastFocusedId: Long? = null
 
+    /**
+     * WP-C: the tile that is audible now: the focused tile, or, while the focused tile has failed, the first playing
+     * tile ([MultiscreenAudio.audibleTile]). The screen gives this tile to PlaybackSession and marks it as audible.
+     */
+    val audibleId = androidx.compose.runtime.mutableStateOf<Long?>(null)
+
     /** Tiles stopped while another tile is fullscreen: no decoder, no connection, player kept for the grid. */
     private val parked = mutableSetOf<Long>()
 
@@ -250,7 +260,7 @@ class MultiscreenState internal constructor(
                 startGate?.invoke()
                 if (s.started || s.released || sessions[s.channel.id] !== s || s.channel.id in parked) return@withLock
                 s.start()
-                android.util.Log.d("MultiscreenDiag", "TILE_START channelId=${s.channel.id}")
+                SafeLog.d("MultiscreenDiag", "TILE_START channelId=${s.channel.id}")
                 delay(START_STAGGER_MS)
             }
         }
@@ -286,11 +296,13 @@ class MultiscreenState internal constructor(
                 failures[s.channel.id] = step.failure
                 tileStatus.remove(s.channel.id)
                 if (recoveringId == s.channel.id) recoveringId = null
+                applyAudioFocus(lastFocusedId) // WP-C: a failed audible tile hands the sound to a playing one
             }
             is MultiscreenTileRecovery.Step.Reload -> {
                 s.failure.value = null
                 s.hudError.value = null
-                failures.remove(s.channel.id)
+                val wasFailed = failures.remove(s.channel.id) != null
+                if (wasFailed) applyAudioFocus(lastFocusedId) // WP-C: the sound returns to the focused tile on Retry
                 tileStatus[s.channel.id] = TileStatus.RECONNECTING
                 s.pending = scope.launch {
                     if (step.delayMs > 0) delay(step.delayMs)
@@ -329,14 +341,14 @@ class MultiscreenState internal constructor(
                 s.player.stop()
                 tileStatus.remove(id)
                 if (recoveringId == id) recoveringId = null
-                android.util.Log.d("MultiscreenDiag", "TILE_PARKED channelId=$id")
+                SafeLog.d("MultiscreenDiag", "TILE_PARKED channelId=$id")
             } else if (active && parked.remove(id)) {
                 // A tile parked before its decoder ever started starts now; the others resume their stream.
                 if (!s.started) s.start() else {
                     s.player.prepare()
                     s.monitor.reset(now())
                 }
-                android.util.Log.d("MultiscreenDiag", "TILE_RESUMED channelId=$id")
+                SafeLog.d("MultiscreenDiag", "TILE_RESUMED channelId=$id")
             }
         }
     }
@@ -350,8 +362,17 @@ class MultiscreenState internal constructor(
      */
     fun applyAudioFocus(focusedId: Long?) {
         lastFocusedId = focusedId
+        val target = MultiscreenAudio.audibleTile(
+            focusedId = focusedId,
+            order = sessions.keys.toList(),
+            failed = failures.keys,
+            parked = parked,
+            muted = muted.filterValues { it }.keys,
+            started = sessions.filterValues { it.started && !it.released }.keys,
+        )
+        audibleId.value = target
         sessions.forEach { (id, s) ->
-            val audible = id == focusedId && muted[id] != true
+            val audible = id == target && muted[id] != true
             if (s.audible == audible) return@forEach
             s.audible = audible
             s.player.trackSelectionParameters = s.player.trackSelectionParameters
@@ -359,7 +380,7 @@ class MultiscreenState internal constructor(
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !audible)
                 .build()
             s.player.volume = if (audible) s.engine.volume.value / 100f else 0f
-            android.util.Log.d("Multiscreen", "MULTISCREEN_AUDIO channelId=$id audible=$audible")
+            SafeLog.d("Multiscreen", "MULTISCREEN_AUDIO channelId=$id audible=$audible")
         }
     }
 
@@ -408,6 +429,7 @@ class MultiscreenState internal constructor(
         for ((id, s) in tiles) {
             val sample = sampleOf(s, at)
             val result = s.monitor.sample(sample)
+            notePerformance(id, s, sample, at)
             s.recovery.noteHealth(at, result.healthy)
             if (result.healthy) {
                 if (recoveringId == id) recoveringId = null
@@ -418,7 +440,7 @@ class MultiscreenState internal constructor(
             if (++s.polls % HEALTH_LOG_EVERY == 0) {
                 val bufferedMs = s.player.totalBufferedDuration
                 val cap = s.appliedCapHeight ?: 0
-                android.util.Log.d("MultiscreenDiag", "TILE_HEALTH channelId=$id phase=${sample.phase} pos=${sample.positionMs} frames=${sample.renderedFrames} dropped=${sample.droppedFrames} queued=${sample.queuedInput} bufferedMs=$bufferedMs cap=$cap")
+                SafeLog.d("MultiscreenDiag", "TILE_HEALTH channelId=$id phase=${sample.phase} pos=${sample.positionMs} frames=${sample.renderedFrames} dropped=${sample.droppedFrames} queued=${sample.queuedInput} bufferedMs=$bufferedMs cap=$cap")
             }
             val verdict = result.verdict
             if (verdict == null) {
@@ -431,7 +453,7 @@ class MultiscreenState internal constructor(
                 continue
             }
             if (!mayAct(id, at)) {
-                if (!s.deferLogged) android.util.Log.i("MultiscreenDiag", "TILE_DEFERRED channelId=$id verdict=$verdict recovering=$recoveringId")
+                if (!s.deferLogged) SafeLog.i("MultiscreenDiag", "TILE_DEFERRED channelId=$id verdict=$verdict recovering=$recoveringId")
                 s.deferLogged = true
                 continue
             }
@@ -443,7 +465,7 @@ class MultiscreenState internal constructor(
             // Never the step itself: a reload carries the stream address, which may hold the account's login.
             val reload = step as? MultiscreenTileRecovery.Step.Reload
             val delayMs = reload?.delayMs ?: -1L
-            android.util.Log.w("MultiscreenDiag", "TILE_VERDICT channelId=$id verdict=$verdict next=${step.javaClass.simpleName} delayMs=$delayMs")
+            SafeLog.w("MultiscreenDiag", "TILE_VERDICT channelId=$id verdict=$verdict next=${step.javaClass.simpleName} delayMs=$delayMs")
             // The cool-down runs from when the decoder work really happens: a reload that waits must not land
             // next to another tile's restart.
             lastHealthActionAtMs = at + delayMs.coerceAtLeast(0L)
@@ -479,11 +501,38 @@ class MultiscreenState internal constructor(
         fullscreenId = fullscreen
         tileHeightsPx = heightsPx
         val until = now() + LAYOUT_GRACE_MS
+        dropGraceUntilMs = until
         sessions.values.forEach { s ->
             s.monitor.extendGrace(until)
+            s.drops.clear()
             applyQuality(s)
         }
     }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // P2-E: Performance Mode inputs (the decisions are in MultiscreenPerformance.kt)
+
+    private var dropGraceUntilMs = 0L
+
+    /** Feeds a playing tile's frame counters to its drop window and remembers the height its picture really has. */
+    private fun notePerformance(id: Long, s: TileSession, sample: TileHealthMonitor.Sample, at: Long) {
+        val playing = sample.phase == TileHealthMonitor.Phase.READY && sample.playWhenReady && sample.hasVideo
+        if (!playing || at < dropGraceUntilMs) {
+            s.drops.clear()
+            return
+        }
+        val height = runCatching { s.player.videoFormat?.height ?: 0 }.getOrDefault(0)
+        if (height > 0 && sample.renderedFrames > 0) measuredHeights[id] = height
+        val was = s.drops.dropping
+        val now = s.drops.add(at, sample.renderedFrames, sample.droppedFrames)
+        if (now != was) SafeLog.i("MultiscreenDiag", "TILE_DROPS channelId=$id dropping=$now ratio=${s.drops.lastRatio} height=$height")
+    }
+
+    /** Tiles on screen that drop too many frames now. */
+    fun droppingIds(): Set<Long> = sessions.filterValues { it.drops.dropping && !it.released }.keys.toSet()
+
+    /** The height [channelId] was last seen playing at on this device (in this app run), or null if never measured. */
+    fun measuredHeight(channelId: Long): Int? = measuredHeights[channelId]
 
     private fun videoHeights(p: ExoPlayer): List<Int> = runCatching {
         p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
@@ -499,7 +548,7 @@ class MultiscreenState internal constructor(
         if (!TileQuality.wouldLower(cap, videoHeights(s.player), s.player.videoFormat?.height ?: 0)) return false
         s.pressureLevel = next
         s.healthySinceMs = at
-        android.util.Log.i("MultiscreenDiag", "TILE_QUALITY channelId=$id level=$next cap=${cap}p reason=$why")
+        SafeLog.i("MultiscreenDiag", "TILE_QUALITY channelId=$id level=$next cap=${cap}p reason=$why")
         applyQuality(s)
         return true
     }
@@ -510,7 +559,7 @@ class MultiscreenState internal constructor(
         if (s.pressureLevel > 0 && at - since >= TileQuality.QUALITY_RELIEF_MS) {
             s.pressureLevel--
             s.healthySinceMs = at
-            android.util.Log.i("MultiscreenDiag", "TILE_QUALITY channelId=${s.channel.id} level=${s.pressureLevel} reason=relief")
+            SafeLog.i("MultiscreenDiag", "TILE_QUALITY channelId=${s.channel.id} level=${s.pressureLevel} reason=relief")
             applyQuality(s)
         }
     }
@@ -549,7 +598,7 @@ class MultiscreenState internal constructor(
             applyQuality(s)
             capped++
         }
-        android.util.Log.w("MultiscreenDiag", "TILE_MEMORY level=$level capped=$capped")
+        SafeLog.w("MultiscreenDiag", "TILE_MEMORY level=$level capped=$capped")
     }
 
     private fun relieveMemoryCaps(at: Long) {
@@ -590,6 +639,12 @@ class MultiscreenState internal constructor(
     }
 
     companion object {
+        /**
+         * P2-E: heights measured from the decoder, by channel id, for the whole app run (a channel measured once, then
+         * replaced, is still known). Only measured values: a channel's name never fills this.
+         */
+        internal val measuredHeights = java.util.concurrent.ConcurrentHashMap<Long, Int>()
+
         /** Between two health-driven recoveries, of any tiles. */
         const val HEALTH_COOLDOWN_MS = 5_000L
 

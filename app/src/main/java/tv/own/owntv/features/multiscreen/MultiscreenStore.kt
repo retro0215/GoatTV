@@ -19,6 +19,9 @@ class MultiscreenStore {
     private val _channels = MutableStateFlow<List<ChannelEntity>>(emptyList())
     val channels: StateFlow<List<ChannelEntity>> = _channels.asStateFlow()
 
+    /** What Performance Mode replaced: kept with the tiles, so leaving Multiscreen does not lose the originals. */
+    internal val performance = PerformanceMode()
+
     private val _audioFocusIndex = MutableStateFlow(0)
     val audioFocusIndex: StateFlow<Int> = _audioFocusIndex.asStateFlow()
 
@@ -34,6 +37,7 @@ class MultiscreenStore {
         val current = _channels.value
         val index = current.indexOfFirst { it.id == channelId }
         if (index >= 0) {
+            performance.forget(channelId)
             _channels.value = current.filterIndexed { i, _ -> i != index }
 
             // Adjust audio focus if needed
@@ -108,6 +112,7 @@ class MultiscreenStore {
     }
 
     fun clear() {
+        _channels.value.forEach { performance.forget(it.id) }
         _channels.value = emptyList()
         _audioFocusIndex.value = 0
     }

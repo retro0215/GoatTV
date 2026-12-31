@@ -1,6 +1,5 @@
 package tv.own.owntv.core.subtitles
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -9,6 +8,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * OpenSubtitles REST client (subtitle plan Part B Phase 1). All calls go through the OwnTV
@@ -73,7 +73,7 @@ class OpenSubtitlesClient(
     /** DELETE /logout — best-effort server-side session invalidation; local erase always happens anyway. */
     suspend fun logout(token: String, apiHost: String) = withContext(Dispatchers.IO) {
         runCatching { call("DELETE", "/logout", host = apiHost, token = token) }
-            .onFailure { Log.w(TAG, "logout call failed (ignored): ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "logout call failed (ignored): ${it.message}") }
         Unit
     }
 
@@ -145,7 +145,7 @@ class OpenSubtitlesClient(
             // A transport failure used to leave NOTHING in logcat, so "couldn't reach OpenSubtitles"
             // was unfalsifiable from a bug report. Cause + host only: never the query (the query
             // carries the movie title and moviehash) and never the body (credentials).
-            Log.w(TAG, "$method ${pathAndQuery.substringBefore('?')} via $base -> ${e.javaClass.simpleName}: ${e.message}")
+            SafeLog.w(TAG, "$method ${pathAndQuery.substringBefore('?')} via $base -> ${e.javaClass.simpleName}: ${e.message}")
             throw e
         }
         response.use { resp ->
@@ -154,7 +154,7 @@ class OpenSubtitlesClient(
                 // The body may echo credentials on auth endpoints — log only code + path. The QUERY is
                 // dropped too: on a search it carries the movie title and the file's moviehash, which is
                 // the user's viewing history written into logcat.
-                Log.w(TAG, "$method ${pathAndQuery.substringBefore('?')} via $base -> HTTP ${resp.code}")
+                SafeLog.w(TAG, "$method ${pathAndQuery.substringBefore('?')} via $base -> HTTP ${resp.code}")
                 throw ApiException(resp.code, "OpenSubtitles HTTP ${resp.code}")
             }
             return runCatching { JSONObject(text) }.getOrElse {

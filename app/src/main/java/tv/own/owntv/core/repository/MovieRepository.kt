@@ -1,6 +1,5 @@
 package tv.own.owntv.core.repository
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tv.own.owntv.core.database.dao.MovieDao
@@ -10,6 +9,7 @@ import tv.own.owntv.core.database.entity.MovieEntity
 import tv.own.owntv.core.database.entity.ProviderMetadataEntity
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.parser.XtreamClient
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Loads rich metadata for movies on demand from the provider (Xtream get_vod_info).
@@ -72,7 +72,7 @@ class MovieRepository(
             }
             entity
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to fetch rich VOD info for movieId=${movie.id} remoteId=${movie.remoteId}", e)
+            SafeLog.w(TAG, "Failed to fetch rich VOD info for movieId=${movie.id} remoteId=${movie.remoteId}", e)
             cached
         }
     }

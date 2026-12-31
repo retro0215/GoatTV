@@ -171,7 +171,7 @@ class AudioPhase10HTest {
 
     @Test fun `AUDIO-008 wiring - the session override reaches both VOD engines and ends with the player or a setting change`() {
         val p = main("java/tv/own/owntv/player/OwnTVPlayer.kt")
-        assertTrue(p.contains("if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) \"auto-safe\" else \"stereo\""))
+        assertTrue(p.contains("if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) MpvAudioChannels.listFor(MpvAudioChannels.outputPcmChannelCounts(context)) else \"stereo\""))
         assertTrue(p.contains("engine.surroundMode = effectiveSurround()"))
         assertTrue(p.contains("featureEnabled = tv.own.owntv.BuildConfig.AUDIO_STEREO_RECOVERY,"))
         assertTrue(p.contains("stereoRecovery.clear() // AUDIO-008: the session ends with the player"))

@@ -140,6 +140,18 @@ val dataModule = module {
             fastRefresh = tv.own.owntv.features.sports.live.SportsFeedWiring::fastRefresh,
             onDeviceApplied = tv.own.owntv.features.sports.live.SportsTiming::applied,
             renewWithinMs = tv.own.owntv.features.sports.live.SportsFeedWiring::grantRenewMs,
+            // 4.6.6 perf: overlay / pairing / discovery / merge never run on the main thread.
+            work = kotlinx.coroutines.Dispatchers.Default,
+        )
+    }
+    // 4.6.7 Sports background initialization: the one driver of Sports loading (the Sports screen while visible, and the
+    // first fill in the background from the main screen; it waits while any video plays).
+    single {
+        tv.own.owntv.features.sports.live.SportsLoader(
+            store = get(),
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
+            isOnline = get<tv.own.owntv.core.network.ConnectivityObserver>().isOnline,
+            playbackActive = tv.own.owntv.player.PlaybackActivity::activeNow,
         )
     }
     // Wrong-PIN cooldowns for every PIN lock, kept across restarts (BUG-043).
@@ -183,7 +195,6 @@ val dataModule = module {
     single { tv.own.owntv.core.subtitles.SubtitleController(get(), get(), get(), get()) }
     single { WeatherRepository(get(), get()) }
     single { BulkInsertHelper(get()) }
-    single { tv.own.owntv.core.channelcatalog.ChannelCatalogRepository(androidContext(), get(), get(), get()) }
     single {
         tv.own.owntv.core.sync.ImportFinalizer(
             channelDao = get(),
@@ -192,7 +203,6 @@ val dataModule = module {
             db = get(),
             bulkInsertHelper = get(),
             metadataDao = get(),
-            channelCatalogRepository = get(),
         )
     }
     // context, channelDao, movieDao, seriesDao, profileDao, favoriteDao, historyDao, progressDao,

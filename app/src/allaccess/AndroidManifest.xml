@@ -18,6 +18,11 @@
             android:name="com.pushwoosh.notification_factory"
             android:value="tv.own.owntv.core.notifications.AllAccessNotificationFactory" />
 
+        <!-- Keeps brand-wide announcements for Ask AI; notifications are shown exactly as before -->
+        <meta-data
+            android:name="com.pushwoosh.notification_service_extension"
+            android:value="tv.own.owntv.core.notifications.AnnouncementExtension" />
+
         <!-- Notification Channel Name for the new channel -->
         <meta-data
             android:name="com.pushwoosh.notification_channel_name"

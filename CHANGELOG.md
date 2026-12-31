@@ -1,5 +1,50 @@
 # Changelog
 
+## v4.6.7 — 2026-12-31
+
+One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.
+
+### Sports
+- Sports loads in the background after the app starts; the score on screen refreshes first after a full-screen game.
+
+### Player
+- A separate automatic frame-rate switch for Live TV and catch-up.
+- Better recovery of live streams after an interruption, more surround layouts, and hardware decoding for MPEG-2 and MPEG-4.
+- PLAY-ANR-001: leaving a 4K title that is still opening no longer freezes the app.
+
+### Guide
+- Each profile keeps its own Guide category; matching handles Arabic and other scripts.
+
+### Remote
+- Optional shortcuts for the extra buttons on the remote (Settings, off by default).
+
+### Ask AI
+- The Ask AI client for all four brands, switched off: nothing is shown until the service allows it for a brand and customer.
+- The privacy notice in English, Spanish and French: before Ask AI opens for the first time, in its preferences, and under Settings, About.
+
+## v4.6.6 — 2026-12-17
+
+One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.
+
+### Sports
+- Channel matching runs off the refresh: the selected game is answered first, bounded retries replace the 5-minute lockout, answers are kept between visits, and Where to Watch updates as answers arrive.
+- Rows start at their first game; event rows are built off the main thread; device-feed updates are coalesced and applied off the main thread.
+- Soccer: look-ahead from the ESPN match-day calendar, channel matching for soccer and UFC device games, guide-verified team channels, and a verified kick-off shown as the start (broadcast-only listing times keep the "TV listing" label).
+- Portuguese competitions (Primeira Liga and Taça de Portugal) through the device-feed configuration.
+- Honours the server's Retry-After on channel-match rate limits.
+
+### Start-up
+- Background workers wait for the first screen's warm-up while the UI starts.
+
+### Player
+- PLAY-KEEPAWAKE-001: the screen stays on through unattended Live fallbacks and buffering; it is released after stop, pause and errors so the screensaver still starts.
+
+### Privacy
+- Every log path masks CDN session tokens, signed-URL parameters and long opaque values; diagnostics stored by earlier versions are re-masked once at start-up.
+
+### Updates
+- UPD-003: on Android 9 and 10 the in-app updater refused every update as not signed by this app, because the platform only reads and verifies a downloaded APK's certificates there when GET_SIGNATURES is requested. The archive check now requests it as well on those two versions; package, version and signing-certificate checks are unchanged. Devices on 4.6.3–4.6.5 with Android 9 or 10 need one manual update to 4.6.6; it keeps all app data.
+
 ## v4.6.5 — 2026-12-14
 
 One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.

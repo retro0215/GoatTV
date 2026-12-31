@@ -1,7 +1,6 @@
 package tv.own.owntv.features.shell
 
 import android.os.SystemClock
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.ExistingWorkPolicy
@@ -39,6 +38,7 @@ import tv.own.owntv.ui.theme.FontCustomization
 import tv.own.owntv.ui.theme.ThemeMode
 import tv.own.owntv.ui.theme.UiFontScale
 import tv.own.owntv.ui.theme.UiZoom
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Top-level navigation destinations rendered in the Layer-1 sidebar. */
 enum class MainSection(@param:androidx.annotation.StringRes val labelRes: Int) {
@@ -54,14 +54,20 @@ enum class MainSection(@param:androidx.annotation.StringRes val labelRes: Int) {
     DOWNLOADS(tv.own.owntv.R.string.common_nav_downloads),
     EPG(tv.own.owntv.R.string.common_nav_guide),
     MULTISCREEN(tv.own.owntv.R.string.content_multiscreen),
-    SETTINGS(tv.own.owntv.R.string.common_nav_settings); // pinned at the bottom of the nav
+    SETTINGS(tv.own.owntv.R.string.common_nav_settings), // pinned at the bottom of the nav
+    /** Ask AI: full screen, opened from the top bar right after Search; never a rail item (flag [askAiEnabled]). */
+    ASK_AI(tv.own.owntv.R.string.ask_ai_name);
 
     /** Shown as an icon in the left nav rail. Phase 4 moved Search to the top bar, so it's excluded. */
-    val isBrowse: Boolean get() = this != SETTINGS && this != SEARCH && this != MULTISCREEN
+    val isBrowse: Boolean get() = this != SETTINGS && this != SEARCH && this != MULTISCREEN && this != ASK_AI
 
     companion object {
         /** Brand flag: Favorites in the rail (and, in later phases, the tabbed Search/Favorites screens). */
         val favoritesNavEnabled: Boolean get() = tv.own.owntv.BuildConfig.NAV_FAVORITES_SEARCH_TABS
+
+        /** Ask AI: always in GoatTV Test; in a customer app only while the service allows this customer. */
+        val askAiEnabled: Boolean
+            get() = tv.own.owntv.BuildConfig.ASK_AI || tv.own.owntv.features.askai.AskAiAccess.current?.open?.value == true
 
         /** Where the app opens, and where it falls back to — never Favorites, even though it is listed first. */
         val LAUNCH: MainSection get() = HOME
@@ -178,7 +184,7 @@ class ShellViewModel(
             settings.activeProfileId
                 .distinctUntilChanged()
                 .collect { pid ->
-                    Log.d(TAG, "activeProfileChanged profile=$pid androidTvHomeEnabled=${settings.androidTvHomeEnabled.first()}")
+                    SafeLog.d(TAG, "activeProfileChanged profile=$pid androidTvHomeEnabled=${settings.androidTvHomeEnabled.first()}")
                     if (pid >= 0 && settings.androidTvHomeEnabled.first()) {
                         runCatching { launcherIntegrationRepository.refreshProfile(pid, allowBrowsableRequest = true) }
                     }
@@ -223,7 +229,7 @@ class ShellViewModel(
                     val mode = playlistModes[source.id] ?: PlaylistAutoRefresh.OFF
                     if (tv.own.owntv.core.sync.PlaylistAutoRefreshPolicy.isDue(mode, source.lastSyncAt, nowMs, includeStartup)) {
                         val counts = importFinalizer.contentCounts(source.id)
-                        Log.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — enqueuing")
+                        SafeLog.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — enqueuing")
                         catalogSyncScheduler.enqueueSync(
                             source.id,
                             reason = "auto_refresh",
@@ -233,7 +239,7 @@ class ShellViewModel(
                         )
                     } else if (mode == PlaylistAutoRefresh.STARTUP && includeStartup) {
                         // First login: the setup wizard's import finished moments ago in this same session.
-                        Log.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping")
+                        SafeLog.d(TAG, "checkAutoRefresh playlist sourceId=${source.id} mode=$mode — synced moments ago, skipping")
                     }
                 }
             }
@@ -266,7 +272,7 @@ class ShellViewModel(
             val sources = epgSourceStore.getAll().filter { (it.lastSyncAt ?: 0L) > 0L }
             for (src in sources) {
                 if (epgDao.countForSources(listOf(src.id)) > 0) continue
-                Log.i(TAG, "epgRefill sourceId=${src.id} — synced before but guide is empty, re-fetching")
+                SafeLog.i(TAG, "epgRefill sourceId=${src.id} — synced before but guide is empty, re-fetching")
                 epgSyncScheduler.enqueueSync(
                     src.id,
                     reason = "migration_refill",
@@ -274,7 +280,7 @@ class ShellViewModel(
                     policy = ExistingWorkPolicy.KEEP,
                 )
             }
-        }.onFailure { Log.w(TAG, "epgRefill check failed", it) }
+        }.onFailure { SafeLog.w(TAG, "epgRefill check failed", it) }
         // Marked regardless: a failed check must not retry on every launch forever, and a failed
         // *sync* is already retried by the scheduler's own policy.
         settings.markEpgRefillChecked()
@@ -389,6 +395,8 @@ class ShellViewModel(
     val selectedSection: StateFlow<MainSection> = _selectedSection.asStateFlow()
 
     fun selectSection(section: MainSection) {
+        // Without Ask AI (this build, or this customer) nothing can open it, whatever asks.
+        if (section == MainSection.ASK_AI && !MainSection.askAiEnabled) return
         _selectedSection.value = section
     }
 
@@ -460,7 +468,7 @@ class ShellViewModel(
         visibleSections
             .onEach { visible ->
                 val current = _selectedSection.value
-                if (current in visible || current == MainSection.SETTINGS || current == MainSection.SEARCH) return@onEach
+                if (current in visible || current == MainSection.SETTINGS || current == MainSection.SEARCH || current == MainSection.ASK_AI) return@onEach
                 _selectedSection.value = MainSection.fallback(visible)
             }
             .launchIn(viewModelScope)

@@ -87,9 +87,36 @@ class MultiscreenTileRecoveryTest {
         assertEquals("a 404 tries the sibling form", m3u8, reload(recovery().onError(badHttp, 404)).url)
     }
 
-    @Test fun `a refusal never invents another address, and a decoder failure is reported at once`() {
+    @Test fun `a refusal never invents another address`() {
         assertEquals(ts, reload(recovery(customUa = true).onError(badHttp, 429)).url)
-        assertEquals(Step.Fail(Failure.DECODER), recovery().onError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, null))
+    }
+
+    // ---- WP-C (OwnTV 5.2.3 audit): decoder exhausted vs broken ----
+
+    @Test fun `a decoder the device has no instance left for is reported as capacity at once`() {
+        val r = recovery()
+        assertEquals(Step.Fail(Failure.CAPACITY), r.onError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, null, decoderExhausted = true))
+    }
+
+    @Test fun `any other decoder failure gets one restart on a fresh decoder, then is reported`() {
+        val r = recovery()
+        val first = reload(r.onError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, null))
+        assertTrue("a fresh decoder", first.restart)
+        assertEquals(0L, first.delayMs)
+        assertEquals(Step.Fail(Failure.DECODER), r.onError(PlaybackException.ERROR_CODE_DECODING_FAILED, null))
+        assertTrue("Retry gives the restart back", reload(r.manualRetry()).url == ts)
+        assertTrue(reload(r.onError(PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED, null)).restart)
+    }
+
+    @Test fun `exhaustion is read from the vendor phrases, only on init or query failures`() {
+        val init = PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+        for (text in listOf("Failed to init: No more instances", "INSUFFICIENT_RESOURCE", "android.media.MediaCodec.error_0 Error 0xfffffff4", "codec reclaimed by resource manager")) {
+            assertTrue(text, MultiscreenTileRecovery.isDecoderExhausted(init, listOf("x", text)))
+        }
+        assertTrue(!MultiscreenTileRecovery.isDecoderExhausted(init, listOf("configure failed")))
+        assertTrue(!MultiscreenTileRecovery.isDecoderExhausted(init, emptyList()))
+        assertTrue(!MultiscreenTileRecovery.isDecoderExhausted(PlaybackException.ERROR_CODE_DECODING_FAILED, listOf("no more instances")))
+        assertTrue(MultiscreenTileRecovery.isDecoderExhausted(PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED, listOf("No more instances")))
     }
 
     @Test fun `OK on a failed tile starts the whole ladder again from the channel's own address`() {

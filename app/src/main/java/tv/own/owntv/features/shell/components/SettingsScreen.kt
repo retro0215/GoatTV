@@ -124,7 +124,7 @@ import java.util.Locale
 
 private enum class TileTone { PRIMARY, SECONDARY, TERTIARY }
 
-private enum class SettingsTab { ROOT, LANGUAGE, SOURCES, EPG, PROFILES, BACKUP, VIDEO, MINI_PLAYER, CUSTOMIZE, HOME, NETWORK, DNS, METADATA, OPEN_SUBTITLES, WEATHER, NAV_MENU, CH_NAV, PANEL_WIDTH, DIAGNOSTICS, TUTORIALS, REMINDERS }
+private enum class SettingsTab { ROOT, LANGUAGE, SOURCES, EPG, PROFILES, BACKUP, VIDEO, MINI_PLAYER, CUSTOMIZE, HOME, NETWORK, DNS, METADATA, OPEN_SUBTITLES, WEATHER, NAV_MENU, CH_NAV, REMOTE_SHORTCUTS, PANEL_WIDTH, DIAGNOSTICS, TUTORIALS, REMINDERS }
 
 @Composable
 private fun surroundModeLabel(mode: SurroundMode): String = stringResource(
@@ -172,6 +172,12 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     openEpgAdd: Boolean = false,
     onEpgAddConsumed: () -> Unit = {},
+    /** Ask AI "run a speed test": open the Diagnostic Center directly. */
+    openDiagnostics: Boolean = false,
+    onDiagnosticsConsumed: () -> Unit = {},
+    /** A troubleshooting step of Ask AI's device check that opens a page here. */
+    openForFix: tv.own.owntv.core.diagnostics.DeviceFix? = null,
+    onOpenForFixConsumed: () -> Unit = {},
 ) {
     // A cross-script language change recreates the Activity so Android can apply the new script's
     // shaping and font fallback. Keep the open settings sub-screen across that configuration change
@@ -233,6 +239,7 @@ fun SettingsScreen(
     val startupRowFocus = remember { FocusRequester() }
     val errorLogRowFocus = remember { FocusRequester() }
     val afrRowFocus = remember { FocusRequester() }
+    val afrLiveRowFocus = remember { FocusRequester() }
     val livePreviewQuickFocus = remember { FocusRequester() }
     val livePreviewRowFocus = remember { FocusRequester() }
     val glassEffectRowFocus = remember { FocusRequester() }
@@ -282,8 +289,12 @@ fun SettingsScreen(
     val previewAudio by settingsVm.livePreviewAudio.collectAsStateWithLifecycle()
     val hdr by settingsVm.hdrEnabled.collectAsStateWithLifecycle()
     val autoFrameRate by settingsVm.autoFrameRate.collectAsStateWithLifecycle()
+    val autoFrameRateLive by settingsVm.autoFrameRateLive.collectAsStateWithLifecycle()
+    // P2-B: which switch the pre-Android-12 warning is about to turn on (films and series, or Live TV).
+    var afrWarningForLive by remember { mutableStateOf(false) }
     val surroundMode by settingsVm.surroundMode.collectAsStateWithLifecycle()
     val autoPlayNext by settingsVm.autoPlayNext.collectAsStateWithLifecycle()
+    val skipChoices by settingsVm.skipChoices.collectAsStateWithLifecycle()
     val updateCheckOnStart by settingsVm.updateCheckOnStart.collectAsStateWithLifecycle()
     val channelNumbers by settingsVm.directTune.collectAsStateWithLifecycle()
     val catchupTz by settingsVm.catchupTimezone.collectAsStateWithLifecycle()
@@ -311,6 +322,7 @@ fun SettingsScreen(
     val startupChannelResults by settingsVm.startupChannelResults.collectAsStateWithLifecycle()
     val navMenuMode by settingsVm.navMenuMode.collectAsStateWithLifecycle()
     val chNavEnabled by settingsVm.chNavEnabled.collectAsStateWithLifecycle()
+    val remoteShortcutCount = settingsVm.remoteShortcuts.collectAsStateWithLifecycle().value.size
     val rememberLastLive by settingsVm.rememberLastLive.collectAsStateWithLifecycle()
     val rememberLastMovies by settingsVm.rememberLastMovies.collectAsStateWithLifecycle()
     val rememberLastSeries by settingsVm.rememberLastSeries.collectAsStateWithLifecycle()
@@ -331,9 +343,20 @@ fun SettingsScreen(
         if (!autoFrameRate && afrNeedsWarning) {
             savedScroll = scrollState.value
             dialogReturn = returnFocus
+            afrWarningForLive = false
             showAfrWarning = true
         } else {
             settingsVm.setAutoFrameRate(!autoFrameRate)
+        }
+    }
+    val toggleAutoFrameRateLive: (FocusRequester) -> Unit = { returnFocus ->
+        if (!autoFrameRateLive && afrNeedsWarning) {
+            savedScroll = scrollState.value
+            dialogReturn = returnFocus
+            afrWarningForLive = true
+            showAfrWarning = true
+        } else {
+            settingsVm.setAutoFrameRateLive(!autoFrameRateLive)
         }
     }
     val toggleLivePreview: (FocusRequester) -> Unit = { returnFocus ->
@@ -367,6 +390,7 @@ fun SettingsScreen(
         SettingsTab.WEATHER to FocusRequester(),
         SettingsTab.NAV_MENU to FocusRequester(),
         SettingsTab.CH_NAV to FocusRequester(),
+        SettingsTab.REMOTE_SHORTCUTS to FocusRequester(),
         SettingsTab.PANEL_WIDTH to FocusRequester(),
         SettingsTab.DIAGNOSTICS to FocusRequester(),
         SettingsTab.TUTORIALS to FocusRequester(),
@@ -384,6 +408,18 @@ fun SettingsScreen(
     }
     LaunchedEffect(openEpgAdd) {
         if (openEpgAdd) { consumeEpgAdd = true; open(SettingsTab.EPG); onEpgAddConsumed() }
+    }
+    LaunchedEffect(openDiagnostics) {
+        if (openDiagnostics) { open(SettingsTab.DIAGNOSTICS); onDiagnosticsConsumed() }
+    }
+    LaunchedEffect(openForFix) {
+        val page = when (openForFix) {
+            tv.own.owntv.core.diagnostics.DeviceFix.OPEN_PLAYLISTS -> SettingsTab.SOURCES
+            tv.own.owntv.core.diagnostics.DeviceFix.OPEN_GUIDES -> SettingsTab.EPG
+            tv.own.owntv.core.diagnostics.DeviceFix.OPEN_PLAYER_SETTINGS -> SettingsTab.VIDEO
+            else -> null
+        }
+        if (page != null) { open(page); onOpenForFixConsumed() }
     }
 
     when (tab) {
@@ -403,6 +439,7 @@ fun SettingsScreen(
         SettingsTab.WEATHER -> { tv.own.owntv.features.settings.WeatherSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.NAV_MENU -> { tv.own.owntv.features.settings.NavMenuSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.CH_NAV -> { tv.own.owntv.features.settings.ChNavSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
+        SettingsTab.REMOTE_SHORTCUTS -> { tv.own.owntv.features.settings.RemoteShortcutsSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.PANEL_WIDTH -> { tv.own.owntv.features.settings.PanelWidthSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.DIAGNOSTICS -> { tv.own.owntv.features.settings.DiagnosticCenterScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
         SettingsTab.TUTORIALS -> { tv.own.owntv.features.tutorials.VideoTutorialsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier); return }
@@ -551,6 +588,14 @@ fun SettingsScreen(
             chipTone = if (chNavEnabled) TileTone.PRIMARY else TileTone.SECONDARY,
             onClick = { open(SettingsTab.CH_NAV) }, showChevron = true,
             modifier = Modifier.focusRequester(rowFocus.getValue(SettingsTab.CH_NAV)),
+        )
+        SettingsRow(
+            tone = TileTone.PRIMARY, icon = OwnTVIcon.MENU,
+            title = stringResource(R.string.settings_remote_shortcuts), desc = stringResource(R.string.settings_remote_shortcuts_description),
+            chip = remoteShortcutsChip(remoteShortcutCount),
+            chipTone = if (remoteShortcutCount > 0) TileTone.PRIMARY else TileTone.SECONDARY,
+            onClick = { open(SettingsTab.REMOTE_SHORTCUTS) }, showChevron = true,
+            modifier = Modifier.focusRequester(rowFocus.getValue(SettingsTab.REMOTE_SHORTCUTS)),
         )
         SettingsRow(
             tone = TileTone.PRIMARY, icon = OwnTVIcon.ZOOM,
@@ -734,13 +779,23 @@ fun SettingsScreen(
         )
         SettingsRow(
             tone = TileTone.PRIMARY, icon = OwnTVIcon.VIDEO,
-            title = stringResource(R.string.settings_auto_frame_rate),
-            desc = stringResource(R.string.settings_auto_frame_rate_description) +
+            title = stringResource(R.string.settings_auto_frame_rate_films),
+            desc = stringResource(R.string.settings_auto_frame_rate_films_description) +
                 if (afrNeedsWarning) " " + stringResource(R.string.settings_auto_frame_rate_warning_suffix) else "",
             chip = if (autoFrameRate) stringResource(R.string.common_on) else stringResource(R.string.common_off),
             chipTone = if (autoFrameRate) TileTone.PRIMARY else TileTone.SECONDARY,
             modifier = Modifier.focusRequester(afrRowFocus),
             onClick = { toggleAutoFrameRate(afrRowFocus) },
+        )
+        SettingsRow(
+            tone = TileTone.PRIMARY, icon = OwnTVIcon.LIVE_TV,
+            title = stringResource(R.string.settings_auto_frame_rate_live),
+            desc = stringResource(R.string.settings_auto_frame_rate_live_description) +
+                if (afrNeedsWarning) " " + stringResource(R.string.settings_auto_frame_rate_warning_suffix) else "",
+            chip = if (autoFrameRateLive) stringResource(R.string.common_on) else stringResource(R.string.common_off),
+            chipTone = if (autoFrameRateLive) TileTone.PRIMARY else TileTone.SECONDARY,
+            modifier = Modifier.focusRequester(afrLiveRowFocus),
+            onClick = { toggleAutoFrameRateLive(afrLiveRowFocus) },
         )
         SettingsRow(
             tone = TileTone.SECONDARY, icon = OwnTVIcon.AUDIO,
@@ -767,6 +822,41 @@ fun SettingsScreen(
             chipTone = if (autoPlayNext) TileTone.PRIMARY else TileTone.SECONDARY,
             onClick = { settingsVm.setAutoPlayNext(!autoPlayNext) },
         )
+        // P2-A Skip intros and credits (TheIntroDB): GoatTV Test only until the service's terms are reviewed.
+        if (tv.own.owntv.BuildConfig.THEINTRODB_SKIP) {
+            @Composable fun modeChip(mode: tv.own.owntv.core.skip.SkipMode) = when (mode) {
+                tv.own.owntv.core.skip.SkipMode.OFF -> stringResource(R.string.settings_skip_mode_off)
+                tv.own.owntv.core.skip.SkipMode.BUTTON -> stringResource(R.string.settings_skip_mode_button)
+                tv.own.owntv.core.skip.SkipMode.AUTO -> stringResource(R.string.settings_skip_mode_auto)
+            }
+            for ((kind, title, desc) in listOf(
+                Triple(tv.own.owntv.core.skip.SkipKind.INTRO, R.string.settings_skip_intro, R.string.settings_skip_description),
+                Triple(tv.own.owntv.core.skip.SkipKind.RECAP, R.string.settings_skip_recap, R.string.settings_skip_description),
+                Triple(tv.own.owntv.core.skip.SkipKind.CREDITS, R.string.settings_skip_credits, R.string.settings_skip_credits_description),
+                Triple(tv.own.owntv.core.skip.SkipKind.PREVIEW, R.string.settings_skip_preview, R.string.settings_skip_description),
+            )) {
+                val mode = skipChoices.modeOf(kind)
+                SettingsRow(
+                    tone = TileTone.SECONDARY, icon = OwnTVIcon.SKIP_NEXT,
+                    title = stringResource(title), desc = stringResource(desc),
+                    chip = modeChip(mode),
+                    chipTone = if (mode == tv.own.owntv.core.skip.SkipMode.OFF) TileTone.SECONDARY else TileTone.PRIMARY,
+                    onClick = { settingsVm.cycleSkipMode(kind) },
+                )
+            }
+            SettingsRow(
+                tone = TileTone.SECONDARY, icon = OwnTVIcon.SKIP_NEXT,
+                title = stringResource(R.string.settings_skip_button_show),
+                desc = stringResource(R.string.settings_skip_button_show_description),
+                chip = when (skipChoices.buttonShow) {
+                    tv.own.owntv.core.skip.SkipButtonShow.START -> stringResource(R.string.settings_skip_show_10)
+                    tv.own.owntv.core.skip.SkipButtonShow.START_30 -> stringResource(R.string.settings_skip_show_30)
+                    tv.own.owntv.core.skip.SkipButtonShow.WHOLE -> stringResource(R.string.settings_skip_show_whole)
+                },
+                chipTone = TileTone.PRIMARY,
+                onClick = { settingsVm.cycleSkipButtonShow() },
+            )
+        }
         SettingsRow(
             tone = TileTone.TERTIARY, icon = OwnTVIcon.VIDEO,
             title = stringResource(R.string.settings_video_player), desc = stringResource(R.string.settings_video_player_description),
@@ -858,6 +948,8 @@ fun SettingsScreen(
                     chip = navModeLabel(navMenuMode), chipTone = if (navMenuMode == tv.own.owntv.features.settings.data.SettingsRepository.NavMenuMode.DYNAMIC) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.NAV_MENU) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_ch_paging), stringResource(R.string.settings_search_keywords_ch), OwnTVIcon.PLAYLIST, TileTone.PRIMARY,
                     chip = if (chNavEnabled) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (chNavEnabled) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.CH_NAV) },
+                SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_remote_shortcuts), stringResource(R.string.settings_search_keywords_remote), OwnTVIcon.MENU, TileTone.PRIMARY,
+                    chip = remoteShortcutsChip(remoteShortcutCount), chipTone = if (remoteShortcutCount > 0) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.REMOTE_SHORTCUTS) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_panel_width), stringResource(R.string.settings_search_keywords_panel_width), OwnTVIcon.ZOOM, TileTone.PRIMARY,
                     chip = if (panelWidthCustom) stringResource(R.string.settings_live_latency_custom) else stringResource(R.string.settings_subtitle_default), chipTone = if (panelWidthCustom) TileTone.PRIMARY else TileTone.SECONDARY) { open(SettingsTab.PANEL_WIDTH) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_content), stringResource(R.string.settings_browsing_lists), stringResource(R.string.settings_search_keywords_browsing), OwnTVIcon.PLAYLIST, TileTone.PRIMARY) { savedScroll = scrollState.value; dialogReturn = browsingRowFocus; showBrowsing = true },
@@ -899,8 +991,10 @@ fun SettingsScreen(
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_mini_player_root), stringResource(R.string.settings_search_keywords_mini), OwnTVIcon.PIP, TileTone.TERTIARY) { open(SettingsTab.MINI_PLAYER) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_quick_hdr), stringResource(R.string.settings_search_keywords_hdr), OwnTVIcon.VIDEO, TileTone.PRIMARY,
                     chip = if (hdr) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (hdr) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setHdrEnabled(!hdr) },
-                SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_auto_frame_rate), stringResource(R.string.settings_search_keywords_afr), OwnTVIcon.VIDEO, TileTone.PRIMARY,
+                SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_auto_frame_rate_films), stringResource(R.string.settings_search_keywords_afr), OwnTVIcon.VIDEO, TileTone.PRIMARY,
                     chip = if (autoFrameRate) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (autoFrameRate) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { toggleAutoFrameRate(searchFieldFocus) },
+                SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_auto_frame_rate_live), stringResource(R.string.settings_search_keywords_afr), OwnTVIcon.LIVE_TV, TileTone.PRIMARY,
+                    chip = if (autoFrameRateLive) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (autoFrameRateLive) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { toggleAutoFrameRateLive(searchFieldFocus) },
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_surround_sound), stringResource(R.string.settings_search_keywords_surround), OwnTVIcon.AUDIO, TileTone.SECONDARY,
                     chip = surroundModeLabel(surroundMode), chipTone = if (surroundMode == SurroundMode.STEREO) TileTone.SECONDARY else TileTone.PRIMARY, showChevron = false) { settingsVm.cycleSurroundMode() },
                 SettingsSearchEntry(stringResource(R.string.settings_group_playback), stringResource(R.string.settings_autoplay_next), stringResource(R.string.settings_search_keywords_autoplay), OwnTVIcon.SKIP_NEXT, TileTone.SECONDARY,
@@ -1119,7 +1213,7 @@ fun SettingsScreen(
     }
     if (showAfrWarning) {
         AutoFrameRateWarningDialog(
-            onEnable = { settingsVm.setAutoFrameRate(true); showAfrWarning = false },
+            onEnable = { if (afrWarningForLive) settingsVm.setAutoFrameRateLive(true) else settingsVm.setAutoFrameRate(true); showAfrWarning = false },
             onDismiss = { showAfrWarning = false },
         )
     }
@@ -1642,6 +1736,8 @@ private const val TELEGRAM_LINK = "t.me/owntvplayer"
 private fun AboutDialog(onDismiss: () -> Unit) {
     val colors = OwnTVTheme.colors
     val focus = remember { FocusRequester() }
+    val privacyFocus = remember { FocusRequester() }
+    var privacy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     BackHandler { onDismiss() }
     Box(
@@ -1665,10 +1761,23 @@ private fun AboutDialog(onDismiss: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.settings_about_license), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
 
-
-
             Spacer(Modifier.height(20.dp))
+            OwnTVButton(
+                stringResource(R.string.ask_ai_privacy_title),
+                onClick = { privacy = true },
+                modifier = Modifier.focusRequester(privacyFocus),
+                style = OwnTVButtonStyle.SECONDARY,
+            )
+            Spacer(Modifier.height(10.dp))
             OwnTVButton(stringResource(R.string.settings_close), onClick = onDismiss, modifier = Modifier.focusRequester(focus))
+        }
+        if (privacy) {
+            tv.own.owntv.features.askai.AskAiPrivacyNotice(
+                button = R.string.settings_close,
+                onButton = { privacy = false },
+                onBack = { privacy = false },
+                returnFocus = privacyFocus, // focus never leaves this dialog for the Settings list
+            )
         }
     }
 }
@@ -3209,3 +3318,9 @@ private fun TileTone.colors(): Pair<Color, Color> {
         TileTone.TERTIARY -> c.tertiaryContainer to c.onTertiaryContainer
     }
 }
+
+/** P2-D: the Remote shortcuts row's chip: "None", or how many are set. */
+@Composable
+private fun remoteShortcutsChip(count: Int): String =
+    if (count == 0) stringResource(R.string.settings_remote_shortcuts_none)
+    else pluralStringResource(R.plurals.settings_remote_shortcuts_count, count, count)

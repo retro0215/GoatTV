@@ -85,7 +85,7 @@ class GuideScreenCacheTest {
     }
 
     @Test fun `kept rows count for the first-programmes timing too`() {
-        val prep = screen.substringAfter("if (!rowStore.isCurrent(ch.id, cacheRevision)) {")
+        val prep = screen.substringAfter("if (reprepared) {")
         assertTrue(prep.indexOf("vm.timing.firstProgrammes()") > prep.indexOf("rowStore.put(data)\n                    }"))
     }
 }

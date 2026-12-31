@@ -19,16 +19,19 @@ fun catalogTitleBackfill(
     versions = object : TitleRulesVersionStore {
         override suspend fun read(): Int = settings.catalogTitleRulesVersion(CatalogTitleBackfill.BASELINE_VERSION)
         override suspend fun write(version: Int) = settings.setCatalogTitleRulesVersion(version)
+        override suspend fun progress(): String? = settings.catalogTitleProgress()
+        override suspend fun saveProgress(text: String) = settings.setCatalogTitleProgress(text)
     },
     waitForIdle = {
         // A catalogue sync always goes first; between pages, leave the writer to the app.
         syncs.active.first { it.isEmpty() }
-        delay(PAGE_PAUSE_MS)
+        delay(if (tv.own.owntv.player.PlaybackActivity.activeNow()) PAGE_PAUSE_PLAYING_MS else PAGE_PAUSE_MS)
     },
 )
 
 /** Pause between two backfill pages, so a long pass never holds the database writer for long. */
 private const val PAGE_PAUSE_MS = 25L
+private const val PAGE_PAUSE_PLAYING_MS = 250L // gentler while a video plays; never a full stop, so a long evening of TV cannot keep it from finishing
 
 private class MovieTitleRows(private val dao: MovieDao) : TitleRowStore {
     override val label = "movies"
@@ -37,6 +40,7 @@ private class MovieTitleRows(private val dao: MovieDao) : TitleRowStore {
     override suspend fun writeDerived(id: Long, parsed: ProviderCatalogMetadata) = dao.updateDerivedTitle(
         id, parsed.canonicalTitle, parsed.titleSignature, parsed.parsedYear, parsed.language, parsed.qualityRank, parsed.capabilities,
     )
+    override suspend fun writePage(rows: List<Pair<Long, ProviderCatalogMetadata>>) = dao.updateDerivedTitles(rows)
 }
 
 private class SeriesTitleRows(private val dao: SeriesDao) : TitleRowStore {
@@ -46,4 +50,5 @@ private class SeriesTitleRows(private val dao: SeriesDao) : TitleRowStore {
     override suspend fun writeDerived(id: Long, parsed: ProviderCatalogMetadata) = dao.updateDerivedTitle(
         id, parsed.canonicalTitle, parsed.titleSignature, parsed.parsedYear, parsed.language, parsed.qualityRank, parsed.capabilities,
     )
+    override suspend fun writePage(rows: List<Pair<Long, ProviderCatalogMetadata>>) = dao.updateDerivedTitles(rows)
 }

@@ -50,16 +50,18 @@ class GuideCleanupBoundsTest {
     private val unbounded = GuidePrune.Budget(maxBatches = Int.MAX_VALUE, maxMs = Long.MAX_VALUE)
 
     private lateinit var dao: JdbcEpgDao
+    private lateinit var lastChannelDao: ChannelDao
     private var body: () -> InputStream = { ByteArrayInputStream(ByteArray(0)) }
 
-    private fun repo(budgets: EpgRepository.Budgets, guard: WalGuard = TestWalGuards.unlimited(), catalogBusy: () -> Boolean = { false }): EpgRepository {
+    private fun repo(budgets: EpgRepository.Budgets, guard: WalGuard = TestWalGuards.unlimited(), catalogBusy: () -> Boolean = { false }, epgIds: List<String> = emptyList()): EpgRepository {
         if (!::dao.isInitialized) dao = JdbcEpgDao(tmp.newFile("owntv-test.db"))
         val context = mockk<Context>(relaxed = true)
         every { context.cacheDir } returns tmp.newFolder()
         val settings = mockk<SettingsRepository>(relaxed = true)
         every { settings.activeProfileId } returns flowOf(-1L)
         val channelDao = mockk<ChannelDao>(relaxed = true)
-        coEvery { channelDao.allEpgChannelIds() } returns emptyList()
+        coEvery { channelDao.allEpgChannelIds() } returns epgIds
+        lastChannelDao = channelDao
         val bulk = mockk<BulkInsertHelper>(relaxed = true)
         coEvery { bulk.tableIsEmpty(any()) } coAnswers { dao.count() == 0L }
         coEvery { bulk.withOptimizedBulkInsert<Any?>(any(), any(), any(), any(), any()) } coAnswers { arg<suspend () -> Any?>(4).invoke() }
@@ -347,6 +349,33 @@ class GuideCleanupBoundsTest {
         wal.free = 10L * 1024 * 1024
         org.junit.Assert.assertThrows(WalGuard.StorageGuardException::class.java) { runBlocking { r.storeProgrammesForIdsFromCache(ids) } }
         assertEquals("each channel is replaced whole: nothing lost", 6_000L, dao.count("sourceId = $source"))
+    }
+
+    @Test fun `a cache fill keeps the same past as the import (P2-C)`() {
+        val r = repo(budgets(cap = 100_000), epgIds = listOf("ch0", "ch1", "ch2")) // filtered, as with a real playlist
+        // 40 half-hour programmes from 18 h ago: the first 24 ended 6 h ago or earlier, so a channel without catch-up keeps 16.
+        refresh(r, guide(3, 40, shiftMin = -12 * 60))
+        assertEquals(48L, dao.count("sourceId = $source"))
+        // Before the fix the fill wrote all 120 back, and the next sync removed them again, after every catalogue sync.
+        assertTrue(runBlocking { r.storeProgrammesForIdsFromCache(setOf("ch0", "ch1", "ch2")) })
+        assertEquals(48L, dao.count("sourceId = $source"))
+        assertEquals(0L, dao.count("sourceId = $source AND stopMs <= ${System.currentTimeMillis() - 6 * hour}"))
+    }
+
+    @Test fun `the gap fill waits for no import - it skips while one is writing (P2-C)`() = runBlocking {
+        val r = repo(budgets(cap = 100_000), epgIds = listOf("ch0"))
+        refresh(r, guide(1, 10)) // the table is not empty, so only the gate can stop the fill
+        val release = java.util.concurrent.CountDownLatch(1)
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val feed = ByteArrayInputStream(guide(1, 10)) // the same feed, held back until released
+        body = { object : InputStream() { override fun read(): Int { entered.countDown(); release.await(); return feed.read() } } }
+        val import = launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { r.refreshUrl(source, url, null) } }
+        assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(0, r.fillGuideGapsForSource(1L))
+        io.mockk.coVerify(exactly = 0) { lastChannelDao.epgChannelIdsWithoutProgrammes(any()) }
+        release.countDown(); import.join()
+        r.fillGuideGapsForSource(1L) // with the import done it looks again
+        io.mockk.coVerify(exactly = 1) { lastChannelDao.epgChannelIdsWithoutProgrammes(1L) }
     }
 
     // ---- Channels that left the feed ----

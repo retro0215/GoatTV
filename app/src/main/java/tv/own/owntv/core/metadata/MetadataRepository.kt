@@ -1,6 +1,5 @@
 package tv.own.owntv.core.metadata
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
@@ -12,6 +11,7 @@ import tv.own.owntv.core.database.entity.MetadataCacheEntity
 import tv.own.owntv.core.database.entity.MetadataMatchEntity
 import tv.own.owntv.core.database.entity.MovieEntity
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 internal fun profileAllowsAdultMetadata(isKids: Boolean?): Boolean = isKids != true
 
@@ -98,7 +98,7 @@ class MetadataRepository(
         // null = transport failure (offline / rate-limited / proxy down): bail WITHOUT negative-caching,
         // so the title retries next time instead of showing no metadata for 7 days.
         val hits = runCatching { provider.searchMovie(q.query, q.year, includeAdult) }
-            .onFailure { Log.w(TAG, "resolveMovie search failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "resolveMovie search failed: ${it.message}") }
             .getOrNull() ?: return null
 
         // An override is the user telling us the exact name → trust TMDB's top relevance hit directly
@@ -144,7 +144,7 @@ class MetadataRepository(
 
         // Same as resolveMovie: null = transport failure → no negative-cache, retry next open.
         val hits = runCatching { provider.searchTv(q.query, q.year, includeAdult) }
-            .onFailure { Log.w(TAG, "resolveSeries search failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "resolveSeries search failed: ${it.message}") }
             .getOrNull() ?: return null
 
         // An override is the user telling us the exact name → trust TMDB's top relevance hit directly.
@@ -351,6 +351,29 @@ class MetadataRepository(
         episodesByCacheKey(tvId, episodes, cfg.resolvedLanguage)
     }
 
+    /**
+     * P2-A: is the app sure enough of this title, and of this episode, for skip times to act on their own?
+     *
+     * The TMDB id behind a film or series is a title search accepted from [ACCEPT_THRESHOLD]; "Shameless" and its
+     * remake, or a provider's absolute anime numbering, would hand TheIntroDB another title's or episode's times.
+     * So only when:
+     * - the stored match is still this TMDB id with confidence >= [SKIP_CERTAIN_MATCH] (an exact title, or a near one
+     *   with the same year; a title the user corrected scores 1.0), and
+     * - for an episode, TMDB lists this season and episode number for that show (its cached season rows; not cached
+     *   yet = not sure). Season 0 and episode 0 never qualify.
+     * Anything else: the Skip button only. Local reads only, no network.
+     */
+    suspend fun skipIdentityCertain(localKey: String, tmdbId: Long, season: Int?, episode: Int?): Boolean = withContext(Dispatchers.IO) {
+        val cfg = settings.metadataConfig()
+        if (!cfg.enabled) return@withContext false
+        val pid = settings.activeProfileIdNow()
+        val allowsAdult = profileAllowsAdultMetadata(profileDao.getById(pid)?.isKids)
+        val match = dao.getMatch(maturityMatchKey(localKey, allowsAdult))
+        skipIdentityRule(match, tmdbId, season, episode) { tvId, s, e ->
+            dao.getCache(episodeCacheKey(tvId, s, e, cfg.resolvedLanguage)) != null
+        }
+    }
+
     /** One batched query for a season's rows, mapped back onto the local episode ids the UI keys by. */
     private suspend fun episodesByCacheKey(
         tvId: Int,
@@ -411,7 +434,7 @@ class MetadataRepository(
                 settings.setMetadataMatchHealVersion(MATCH_HEURISTICS_VERSION)
             }
         }.onSuccess { healNeeded.set(false) }
-            .onFailure { Log.w(TAG, "negative-match heal failed: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "negative-match heal failed: ${it.message}") }
     }
 
     /**
@@ -618,11 +641,32 @@ class MetadataRepository(
         /** Accept a match at/above this confidence; below it, prefer no metadata over a wrong one. */
         private const val ACCEPT_THRESHOLD = 0.6
 
+        /** P2-A: the match confidence skip times need to act on their own (see [skipIdentityCertain]). */
+        internal const val SKIP_CERTAIN_MATCH = 0.95
+
+        /** The rule behind [skipIdentityCertain]; [episodeListed] answers whether TMDB lists that episode for the show. */
+        internal suspend fun skipIdentityRule(
+            match: tv.own.owntv.core.database.entity.MetadataMatchEntity?,
+            tmdbId: Long,
+            season: Int?,
+            episode: Int?,
+            episodeListed: suspend (tvId: Int, season: Int, episode: Int) -> Boolean,
+        ): Boolean {
+            val tvId = match?.tmdbId ?: return false
+            if (tvId.toLong() != tmdbId || match.confidence < SKIP_CERTAIN_MATCH) return false
+            if (season == null && episode == null) return true // a film
+            val s = season?.takeIf { it >= 1 } ?: return false
+            val e = episode?.takeIf { it >= 1 } ?: return false
+            return episodeListed(tvId, s, e)
+        }
+
         /**
          * Bump when a matcher change makes previously cached misses wrong — existing installs then drop
          * their negative rows once ([healNegativeMatchesOnce]). 1 = scoring against `original_title`.
+         * 2 = WP-D TitleNormalizer port (release tags, hyphenated/en-dash prefixes, no-break spaces, trailing
+         * translation) and the English overview fallback.
          */
-        private const val MATCH_HEURISTICS_VERSION = 1
+        private const val MATCH_HEURISTICS_VERSION = 2
 
         /**
          * Focus debounce for on-demand metadata resolves, shared by the movie / series / episode panes.

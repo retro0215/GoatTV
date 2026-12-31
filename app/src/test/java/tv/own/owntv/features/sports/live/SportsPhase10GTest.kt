@@ -61,7 +61,10 @@ class SportsPhase10GTest {
         assertEquals(RejectReason.NO_ACTIVE_PLAYLIST, r.rejected.single().reason)
         assertTrue("no other playlist is tried", lookup.queried.isEmpty())
         val ui = src("features/sports/live/SportsWatchUi.kt")
-        assertTrue(ui.contains("if (state.needsActivePlaylist) R.string.sports_watch_choose_playlist else R.string.sports_watch_none"))
+        // The choose-a-playlist wording still comes first (4.6.6 adds the retrying wording after it).
+        val wording = ui.substringAfter("rows.isEmpty() -> Text(").substringBefore("modifier =")
+        assertTrue(wording.indexOf("state.needsActivePlaylist -> R.string.sports_watch_choose_playlist") in 0 until wording.indexOf("R.string.sports_watch_retrying"))
+        assertTrue(wording.contains("else -> R.string.sports_watch_none"))
     }
 
     // ---- BUG-024 ----
@@ -108,13 +111,19 @@ class SportsPhase10GTest {
     }
 
     @Test fun `BUG-024 wiring - entry, network return and the Retry button, one loop, no duplicate request`() {
+        // 4.6.7: the loop is the app-wide SportsLoader's (one engine for the screen and the background first fill).
         val vm = src("features/sports/live/SportsEventsViewModel.kt")
         val loop = vm.substringAfter("suspend fun runWhileVisible()").substringBefore("fun retryNow()")
-        assertTrue("on entry, before the loop", loop.contains("\n                store.refreshNowIfFailing()\n"))
-        assertTrue("on the network returning", loop.contains(".collect { if (store.refreshNowIfFailing()) wake.trySend(Unit) }"))
-        assertTrue("only a change back to online", loop.contains(".distinctUntilChanged()\n                        .drop(1)\n                        .filter { it }"))
-        assertTrue("the loop re-reads the schedule instead of refreshing again", loop.contains("withTimeoutOrNull(wait) { wake.receive() }"))
-        assertTrue(vm.contains("viewModelScope.launch { if (store.refreshNowIfFailing()) wake.trySend(Unit) }"))
+        assertTrue(loop.contains("loader.runForeground()"))
+        val loader = src("features/sports/live/SportsLoader.kt")
+        val entry = loader.substringAfter("suspend fun runForeground()").substringBefore("awaitCancellation()")
+        assertTrue("on entry", entry.contains("if (store.refreshNowIfFailing()) wake.trySend(Unit)"))
+        val engine = loader.substringAfter("private suspend fun runEngine()").substringBefore("suspend fun retryNow()")
+        assertTrue("on the network returning", engine.contains(".collect { if (store.refreshNowIfFailing()) wake.trySend(Unit) }"))
+        assertTrue("only a change back to online", engine.contains("isOnline.distinctUntilChanged().drop(1).filter { it }"))
+        assertTrue("the loop re-reads the schedule instead of refreshing again", engine.contains("withTimeoutOrNull(minOf(wait, TICK_MS * 5)) { wake.receive() }"))
+        assertTrue(vm.contains("viewModelScope.launch { loader.retryNow() }"))
+        assertTrue(loader.substringAfter("suspend fun retryNow()").contains("if (store.refreshNowIfFailing()) wake.trySend(Unit)"))
         assertTrue("BUG-022 window kept", loop.contains("preview.onVisible()") && loop.contains("preview.onHidden()"))
         assertTrue(src("features/sports/SportsScreen.kt").contains("onRetry = eventsVm::retryNow,"))
     }

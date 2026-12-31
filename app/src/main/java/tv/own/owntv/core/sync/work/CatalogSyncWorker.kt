@@ -2,7 +2,6 @@ package tv.own.owntv.core.sync.work
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
@@ -19,6 +18,7 @@ import tv.own.owntv.core.sync.SyncContentTypes
 import tv.own.owntv.core.sync.SyncResult
 import tv.own.owntv.features.settings.data.SettingsRepository
 import tv.own.owntv.features.home.HomeRow
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class CatalogSyncWorker(
     context: Context,
@@ -54,12 +54,12 @@ class CatalogSyncWorker(
         val forcePrune = inputData.getBoolean(KEY_FORCE_PRUNE, false)
 
         val source = sourceRepository.getById(sourceId) ?: run {
-            Log.w(TAG, "Source $sourceId not found — skipping ($reason)")
+            SafeLog.w(TAG, "Source $sourceId not found — skipping ($reason)")
             return Result.failure()
         }
 
         val effective = contentTypes.effectiveFor(source)
-        Log.i(
+        SafeLog.i(
             TAG,
             "Starting sync for source ${source.id} (${source.name}) reason=$reason " +
                 "contentTypes=$contentTypes effective=$effective baseItemCount=$baseItemCount forcePrune=$forcePrune",
@@ -70,7 +70,7 @@ class CatalogSyncWorker(
         // Stale enqueue after a section was turned Off: clean pill, no syncer calls, no lastSyncAt stamp.
         if (!effective.hasAny) {
             progressPublisher.flush()
-            Log.i(TAG, "Sync no-op empty effective sourceId=${source.id} reason=$reason")
+            SafeLog.i(TAG, "Sync no-op empty effective sourceId=${source.id} reason=$reason")
             return Result.success()
         }
 
@@ -79,23 +79,23 @@ class CatalogSyncWorker(
             progressPublisher.publish(stage)
         }, contentTypes = contentTypes, forcePrune = forcePrune)
         progressPublisher.flush()
-        Log.i(TAG, "SourceRepository.sync finished sourceId=${source.id} result=${result.name()} ms=${SystemClock.elapsedRealtime() - syncStartedAt}")
+        SafeLog.i(TAG, "SourceRepository.sync finished sourceId=${source.id} result=${result.name()} ms=${SystemClock.elapsedRealtime() - syncStartedAt}")
 
         return when (result) {
             is SyncResult.Success -> {
                 val warningText = result.warnings.takeIf { it.isNotEmpty() }?.joinToString { it.phase }
-                Log.i(TAG, "Sync succeeded for source ${source.id} (${source.name}) warnings=$warningText")
+                SafeLog.i(TAG, "Sync succeeded for source ${source.id} (${source.name}) warnings=$warningText")
                 // Remainder of a staged initial sync: stamp lastSyncAt once priority+remainder together
                 // cover the enabled catalog (SyncManager alone won't — each pass is incomplete).
                 if (completesInitialSync) {
                     sourceDao.markSynced(source.id, System.currentTimeMillis())
-                    Log.i(TAG, "Staged initial sync complete — markSynced sourceId=${source.id}")
+                    SafeLog.i(TAG, "Staged initial sync complete — markSynced sourceId=${source.id}")
                 }
                 val finalizeStartedAt = SystemClock.elapsedRealtime()
                 val deferIndexes = source.lastSyncAt == null
                 runCatching { importFinalizer.finalize(source, deferIndexes = deferIndexes) }
-                    .onSuccess { Log.i(TAG, "Import finalizer sourceId=${source.id} counts=$it ms=${SystemClock.elapsedRealtime() - finalizeStartedAt}") }
-                    .onFailure { Log.w(TAG, "Import finalizer failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - finalizeStartedAt}", it) }
+                    .onSuccess { SafeLog.i(TAG, "Import finalizer sourceId=${source.id} counts=$it ms=${SystemClock.elapsedRealtime() - finalizeStartedAt}") }
+                    .onFailure { SafeLog.w(TAG, "Import finalizer failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - finalizeStartedAt}", it) }
                 if (deferIndexes) {
                     catalogSyncScheduler.enqueueContentIndexBuild(reason = "fresh_sync")
                 }
@@ -104,23 +104,23 @@ class CatalogSyncWorker(
                 // feed (no network). A no-op for the usual case where nothing new appeared.
                 val gapFillStartedAt = SystemClock.elapsedRealtime()
                 runCatching { epgRepository.fillGuideGapsForSource(source.id) }
-                    .onSuccess { if (it > 0) Log.i(TAG, "Guide gap fill sourceId=${source.id} channels=$it ms=${SystemClock.elapsedRealtime() - gapFillStartedAt}") }
-                    .onFailure { Log.w(TAG, "Guide gap fill failed sourceId=${source.id}", it) }
+                    .onSuccess { if (it > 0) SafeLog.i(TAG, "Guide gap fill sourceId=${source.id} channels=$it ms=${SystemClock.elapsedRealtime() - gapFillStartedAt}") }
+                    .onFailure { SafeLog.w(TAG, "Guide gap fill failed sourceId=${source.id}", it) }
                 sourceDao.profileIdsForSource(source.id).forEach { profileId ->
                     val launcherStartedAt = SystemClock.elapsedRealtime()
                     runCatching { launcherIntegrationRepository.refreshProfile(profileId) }
-                        .onSuccess { Log.i(TAG, "Launcher refresh profileId=$profileId sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - launcherStartedAt}") }
-                        .onFailure { Log.w(TAG, "Launcher refresh failed profileId=$profileId sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - launcherStartedAt}", it) }
+                        .onSuccess { SafeLog.i(TAG, "Launcher refresh profileId=$profileId sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - launcherStartedAt}") }
+                        .onFailure { SafeLog.w(TAG, "Launcher refresh failed profileId=$profileId sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - launcherStartedAt}", it) }
                 }
                 val metadataEnabled = runCatching { settings.metadataConfig().enabled }
-                    .onFailure { Log.w(TAG, "Trending settings read failed sourceId=${source.id}; skip enqueue", it) }
+                    .onFailure { SafeLog.w(TAG, "Trending settings read failed sourceId=${source.id}; skip enqueue", it) }
                     .getOrDefault(false)
                 val trendingVisible = runCatching {
                     sourceDao.profileIdsForSource(source.id).any { profileId ->
                         HomeRow.TRENDING !in settings.homeConfig(profileId).first().hidden
                     }
                 }
-                    .onFailure { Log.w(TAG, "Trending Home visibility read failed sourceId=${source.id}; skip enqueue", it) }
+                    .onFailure { SafeLog.w(TAG, "Trending Home visibility read failed sourceId=${source.id}; skip enqueue", it) }
                     .getOrDefault(false)
                 if (
                     shouldScheduleTrendingRefresh(
@@ -133,7 +133,7 @@ class CatalogSyncWorker(
                     )
                 ) {
                     catalogSyncScheduler.enqueueTrendingRefresh(source.id)
-                    Log.i(TAG, "Trending refresh enqueued sourceId=${source.id}")
+                    SafeLog.i(TAG, "Trending refresh enqueued sourceId=${source.id}")
                 }
                 Result.success()
             }
@@ -141,10 +141,10 @@ class CatalogSyncWorker(
                 // A network blip / server 5xx shouldn't leave the catalog stale until the next
                 // scheduled window — ask WorkManager to retry with backoff. Auth/URL failures stay terminal.
                 if (isTransientSyncError(result.message, connectivity.isOnlineNow()) && runAttemptCount < MAX_RETRY_ATTEMPTS) {
-                    Log.w(TAG, "Sync failed transiently for source ${source.id} attempt=$runAttemptCount — will retry: ${result.message}")
+                    SafeLog.w(TAG, "Sync failed transiently for source ${source.id} attempt=$runAttemptCount — will retry: ${result.message}")
                     Result.retry()
                 } else {
-                    Log.w(TAG, "Sync failed for source ${source.id}: ${result.message}")
+                    SafeLog.w(TAG, "Sync failed for source ${source.id}: ${result.message}")
                     Result.failure()
                 }
             }
@@ -197,7 +197,7 @@ class CatalogSyncWorker(
         }
 
         private fun emit(stage: ImportStage, now: Long) {
-            Log.d(
+            SafeLog.d(
                 TAG,
                 "Progress emit total=${stage.totalProcessed} live=${stage.liveProcessed} " +
                     "movies=${stage.moviesProcessed} series=${stage.seriesProcessed} " +

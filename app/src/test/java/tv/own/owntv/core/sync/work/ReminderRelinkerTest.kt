@@ -54,15 +54,15 @@ class ReminderRelinkerTest {
         coEvery { dao.getForSourceStartingAfter(any(), any()) } answers {
             reminders.filter { it.sourceId == firstArg<Long>() && it.programStartMs > secondArg<Long>() }
         }
-        coEvery { dao.exists(any(), any()) } answers {
-            reminders.any { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }
+        coEvery { dao.exists(any(), any(), any()) } answers {
+            reminders.any { it.profileId == firstArg<Long>() && it.channelId == secondArg<Long>() && it.programStartMs == thirdArg<Long>() }
         }
         coEvery { dao.updateChannelId(any(), any()) } answers {
             val i = reminders.indexOfFirst { it.id == firstArg<Long>() }
             if (i >= 0) reminders[i] = reminders[i].copy(channelId = secondArg())
         }
-        coEvery { dao.delete(any(), any()) } answers {
-            reminders.removeAll { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }
+        coEvery { dao.countForSlot(any(), any()) } answers {
+            reminders.count { it.channelId == firstArg<Long>() && it.programStartMs == secondArg<Long>() }
         }
         coEvery { dao.deleteById(any()) } answers { reminders.removeAll { it.id == firstArg<Long>() } }
     }
@@ -209,7 +209,7 @@ class ReminderRelinkerTest {
         val r = reminders.single()
 
         // What the guide's "Cancel reminder" does: delete the row, cancel by the stored channel id.
-        reminderDao.delete(r.channelId, r.programStartMs)
+        reminderDao.deleteById(r.id)
         jobs.cancel(r.channelId, r.programStartMs)
 
         assertTrue(reminders.isEmpty())

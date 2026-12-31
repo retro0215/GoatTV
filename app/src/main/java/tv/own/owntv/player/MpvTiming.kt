@@ -1,7 +1,7 @@
 package tv.own.owntv.player
 
 import android.os.SystemClock
-import android.util.Log
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Measurement-only timing for mpv opens and seeks (libmpv upgrade before/after comparison).
@@ -24,7 +24,7 @@ internal object MpvTiming {
         started = false
         seekAt = 0L
         seq++
-        Log.i(TAG, "open #$seq kind=$openKind")
+        SafeLog.i(TAG, "open #$seq kind=$openKind")
     }
 
     fun seek() {
@@ -36,20 +36,20 @@ internal object MpvTiming {
         when (eventId) {
             MPV_EVENT_FILE_LOADED -> if (!loaded && openAt != 0L) {
                 loaded = true
-                Log.i(TAG, "file_loaded #$seq kind=$openKind ms=${now - openAt}")
+                SafeLog.i(TAG, "file_loaded #$seq kind=$openKind ms=${now - openAt}")
             }
             MPV_EVENT_PLAYBACK_RESTART -> when {
                 !started && openAt != 0L -> {
                     started = true
-                    Log.i(TAG, "first_frame #$seq kind=$openKind ms=${now - openAt}")
+                    SafeLog.i(TAG, "first_frame #$seq kind=$openKind ms=${now - openAt}")
                 }
                 seekAt != 0L -> {
-                    Log.i(TAG, "seek_done #$seq kind=$openKind ms=${now - seekAt}")
+                    SafeLog.i(TAG, "seek_done #$seq kind=$openKind ms=${now - seekAt}")
                     seekAt = 0L
                 }
             }
             MPV_EVENT_END_FILE -> if (openAt != 0L && !started) {
-                Log.i(TAG, "end_before_start #$seq kind=$openKind ms=${now - openAt} loaded=$loaded")
+                SafeLog.i(TAG, "end_before_start #$seq kind=$openKind ms=${now - openAt} loaded=$loaded")
             }
         }
     }

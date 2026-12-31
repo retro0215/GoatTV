@@ -71,7 +71,8 @@ class SportsTraceTest {
 
     /** Customer builds never log it: the build gate is ISOLATED_TEST_BUILD (tutorialTest only), checked first. */
     @Test fun customerBuildsNeverTrace() {
-        assertFalse(BuildConfig.ISOLATED_TEST_BUILD) // unit tests run a customer (debug) variant
+        // A customer-build check: the four brands' unit tests run it; the GoatTV Test variant (tracing allowed) skips it.
+        org.junit.Assume.assumeFalse(BuildConfig.ISOLATED_TEST_BUILD)
         assertFalse(SportsTrace.enabled())
         assertFalse(SportsTrace.enabled(build = false))
         val src = java.io.File("src/main/java/tv/own/owntv/features/sports/live/SportsTrace.kt")

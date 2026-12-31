@@ -123,6 +123,21 @@ class LiveLadder {
     /** BUG-008: whether [advance] would find another rung — asked before a handoff replaces an engine's own retry. */
     fun hasNext(nowMs: Long = 0L): Boolean = !expired(nowMs) && order.any { it !in spent }
 
+    /** P2-B: whether this tune still has an untried rung on mpv (the only cure for an ExoPlayer slideshow). */
+    fun hasUntriedMpv(nowMs: Long = 0L): Boolean = !expired(nowMs) && order.any { it !in spent && it.onMpv }
+
+    /**
+     * P2-B: ExoPlayer shows this tune's stream as a slideshow. May it go to mpv? Only while this tune is on
+     * ExoPlayer with an untried mpv rung, and only the first time for this stream this session (recorded here, so
+     * its next tunes start on mpv). Everything else keeps ExoPlayer's picture: a slideshow can cause at most one
+     * engine switch per stream per session, never a loop.
+     */
+    fun takeSlideshowHandover(nowMs: Long = 0L): Boolean {
+        val streamUrl = url ?: return false
+        if (current?.onMpv != false || !hasUntriedMpv(nowMs)) return false
+        return LiveStreamQuirks.rememberSlideshow(streamUrl)
+    }
+
     /** True once this tune has spent its whole budget; [advance] then refuses to climb any further. */
     fun expired(nowMs: Long): Boolean = deadlineAtMs?.let { nowMs >= it } == true
 

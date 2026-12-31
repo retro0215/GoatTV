@@ -4,10 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.util.Log
 import androidx.core.content.edit
 import okhttp3.OkHttpClient
 import tv.own.owntv.BuildConfig
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Independent switches for the device-side Sports layer. Build gates (BuildConfig, generated from
@@ -100,7 +100,7 @@ class SportsFeedSwitchActivity : Activity() {
         val hybrid = if (i?.hasExtra("hybrid") == true) i.getBooleanExtra("hybrid", true) else null
         val match = if (i?.hasExtra("match") == true) i.getBooleanExtra("match", true) else null
         SportsFeedSwitch(applicationContext).set(overlay, hybrid, match)
-        Log.i(TAG, "switch overlay=" + SportsFeedFlags.overlay() + " hybrid=" + SportsFeedFlags.hybrid() + " match=" + SportsFeedFlags.channelMatch())
+        SafeLog.i(TAG, "switch overlay=" + SportsFeedFlags.overlay() + " hybrid=" + SportsFeedFlags.hybrid() + " match=" + SportsFeedFlags.channelMatch())
         finish()
     }
 
@@ -125,7 +125,7 @@ object SportsFeedWiring {
         // Remote kill switch: every successful /sports/home answer carries the current grant (fail closed).
         val granted = DeviceFeedGrantRecorder(base)
         val directory = if (SportsFeedFlags.hybridBuild && teams != null) SportsTeamDirectory(teams) else null
-        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(granted, feedFor(sharedClient, context), linkerFor(channelMatch), directory)
+        if (!BuildConfig.SPORTS_FEED_FIXTURES) return decorate(granted, feedFor(sharedClient, context), linkerFor(channelMatch), directory, linkCache(context))
         // GoatTV Test only: fixture mode can replace the feed and the channel match at runtime (default off).
         val recorded = RecordingSportsApi(granted)
         return decorate(
@@ -133,6 +133,8 @@ object SportsFeedWiring {
             FixtureSwitchingFeed(feedFor(sharedClient, context), recorded::lastEvents),
             FixtureSwitchingLinker(linkerFor(channelMatch), recorded::lastEvents),
             directory,
+            // Fixture answers are never kept on disk.
+            SportsLinkCache.None,
         )
     }
 
@@ -180,15 +182,19 @@ object SportsFeedWiring {
                 // adaptive: live/soon/later/quiet x in view or not, with the grant's validated intervals
                 interval = { m, v, now -> SportsDeviceFeedRemote.config().intervalMs(m, v, now) },
                 inView = { SportsFeedFocus.leagues },
-                visible = { SportsFeedFocus.visible }, // no request while Sports is not on screen
+                // No request unless Sports is on screen, or the first fill runs in the background with no video playing
+                // (4.6.7, SportsLoader).
+                visible = SportsFeedFocus::loading,
                 active = { SportsFeedFocus.activeLeagues }, // off-season leagues: hourly discovery only
                 onPopulating = { SportsFeedFocus.populating = it },
+                onLeagueStatus = { SportsFeedFocus.leagueStatus.value = it }, // empty-row wording (Loading / No games)
                 access = e.access,
                 config = SportsDeviceFeedRemote::config,
                 scheduled = true,
                 paused = SportsFeedFlags::fixtures, // fixture mode replaces the live feed: no ESPN request meanwhile
                 liveHint = { SportsFeedFocus.liveLeagues },
-                // Persistent score cache: only where built in (nowhere yet), enabled by the grant, and under a valid grant.
+                // Persistent score cache: where built in (all four brands since 4.6.5), unless the grant switches it off,
+                // and only under a valid grant.
                 persist = { cache !== SportsScoreCache.None && SportsFeedFlags.network() && SportsDeviceFeedRemote.config().cacheEnabled },
                 scoreCache = cache,
                 authorizedForMs = SportsDeviceFeedRemote::remainingMs,
@@ -206,8 +212,8 @@ object SportsFeedWiring {
     private var cacheFile: FileSportsScoreCache? = null
 
     /**
-     * The persistent score cache, only where its build gate is on (SPORTS_FEED_PERSIST: false in every build until
-     * written ESPN caching authorization). In `noBackupFilesDir`: never in Android or GoatTV backups. Deleted whenever
+     * The persistent score cache, only where its build gate is on (SPORTS_FEED_PERSIST: on for all four brands since
+     * 4.6.5, owner 14 Dec 2026). In `noBackupFilesDir`: never in Android or GoatTV backups. Deleted whenever
      * the backend answers without a grant ([SportsDeviceFeedRemote.onDenied]) and when ESPN refuses (in the feed); an
      * expired grant only hides it (the feed's persist rule).
      */
@@ -220,7 +226,7 @@ object SportsFeedWiring {
         }
     }
 
-    /** Runs the live feed's scheduler until cancelled (Sports visible); returns at once without a live feed. */
+    /** Runs the live feed's scheduler until cancelled (Sports loading); returns at once without a live feed. */
     suspend fun runScheduler() {
         feed?.runScheduler()
     }
@@ -247,8 +253,10 @@ object SportsFeedWiring {
         feed: SportsStatusFeed,
         linker: SportsDiscoveryLinker = SportsDiscoveryLinker.None,
         teams: SportsTeamDirectory? = null,
-    ): SportsApi =
-        base.withStatusOverlay(
+        linkCache: SportsLinkCache = SportsLinkCache.None,
+    ): SportsApi {
+        val queue = SportsMatchQueue(linker, cache = linkCache).also { matcher = it }
+        return base.withStatusOverlay(
             feed = feed,
             enabled = SportsFeedFlags::overlay,
             discover = SportsFeedFlags::hybrid,
@@ -263,7 +271,50 @@ object SportsFeedWiring {
             teams = teams,
             onDiscovery = SportsTrace::discovery,
             onPairing = SportsTrace::pairing,
+            matcher = queue,
         )
+    }
+
+    /** The channel-match queue of the Sports API built last (null before it is built, or without the layer). */
+    @Volatile
+    private var matcher: SportsMatchQueue? = null
+
+    /** Runs the channel-match queue until cancelled (Sports loading); returns at once without one. */
+    suspend fun runMatcher() {
+        matcher?.run(paused = { !SportsFeedFocus.loading() })
+    }
+
+    /** 4.6.7: a game offered for channel matching was never asked yet (false without a matcher). */
+    fun matchFirstPassPending(): Boolean = matcher?.firstPassPending() == true
+
+    /** 4.6.7: the live feed's first fill is not finished (false without a live feed). */
+    fun feedFillPending(): Boolean = feed?.fillPending == true
+
+    /** 4.6.7: writes the live feed's unsaved answers to the persistent cache now (no-op without one). */
+    suspend fun flushFeed() {
+        feed?.flush()
+    }
+
+    /** A new channel-match answer (or a failed check); empty without a matcher. */
+    fun matchRevisions(): kotlinx.coroutines.flow.Flow<Long> = matcher?.revision ?: kotlinx.coroutines.flow.emptyFlow()
+
+    /** The selected / opened game(s): their channel match goes first, now. */
+    fun prioritizeMatch(eventIds: Set<String>) {
+        matcher?.prioritize(eventIds)
+    }
+
+    @Volatile
+    private var linkCacheFile: FileSportsLinkCache? = null
+
+    /** Channel answers on disk: with the persistent score cache's build gate, dropped when the grant is withheld. */
+    @Synchronized
+    private fun linkCache(context: Context): SportsLinkCache {
+        if (!BuildConfig.SPORTS_FEED_PERSIST) return SportsLinkCache.None
+        return linkCacheFile ?: FileSportsLinkCache(java.io.File(context.applicationContext.noBackupFilesDir, FileSportsLinkCache.FILE_NAME)).also { c ->
+            linkCacheFile = c
+            SportsDeviceFeedRemote.onDenied { c.clear() }
+        }
+    }
 
     private fun remoteLimits(): Pair<Int, Int> = SportsDeviceFeedRemote.config().let { it.perMinute to it.burst }
 

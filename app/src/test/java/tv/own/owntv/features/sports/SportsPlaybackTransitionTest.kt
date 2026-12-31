@@ -309,6 +309,7 @@ class SportsPlaybackTransitionTest {
         every { engine.state } returns MutableStateFlow(LivePreviewEngine.State.IDLE)
         // Everything a full-screen start reads: without these it crashed, and "nothing started" proved nothing.
         every { engine.noVideoDetected } returns MutableStateFlow(false)
+        every { engine.slideshowDetected } returns MutableStateFlow(false)
         every { engine.segmentsRefused } returns MutableStateFlow(false)
         every { engine.audioUnsupported } returns MutableStateFlow(false)
         every { engine.providerBackOff } returns MutableStateFlow(null)

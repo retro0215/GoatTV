@@ -218,8 +218,6 @@
     <string name="settings_mini_player_root">Minirreproductor</string>
     <string name="settings_mini_player_root_description">Tamaño y posición del minirreproductor acoplado</string>
     <string name="settings_hdr_description">Usa la salida HDR cuando el vídeo y el televisor sean compatibles</string>
-    <string name="settings_auto_frame_rate">Frecuencia de fotogramas automática</string>
-    <string name="settings_auto_frame_rate_description">Ajusta la frecuencia de refresco del televisor a la del vídeo (24/25/50/60 fps) en pantalla completa, tanto para TV en directo como para VOD, y la restaura al salir. Desactívalo si tu televisor o receptor vuelve a establecer la conexión HDMI de forma molesta cada vez que cambias de canal.</string>
     <string name="settings_surround_sound">Sonido envolvente</string>
     <string name="settings_surround_description">Descodifica Dolby/DTS como sonido envolvente (5.1/7.1) para un receptor 5.1/7.1 real. Déjalo DESACTIVADO para los altavoces del televisor o una barra de sonido estéreo; en algunos televisores y barras de sonido, el audio multicanal puede retrasarse respecto al vídeo. Si se desincroniza, ajústalo en el menú Audio del reproductor → Sincronización A/V.</string>
     <string name="settings_autoplay_next">Reproducir automáticamente el siguiente episodio</string>
@@ -396,9 +394,7 @@
     <string name="settings_hardware_decoding">Descodificación por hardware</string>
     <string name="settings_hardware_decoding_description">Usa el descodificador por hardware del televisor. Desactívalo si algunas transmisiones se entrecortan o muestran artefactos.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">Desentrelazado</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">Suaviza las líneas en forma de peine que muestran algunos canales SD antiguos al moverse la imagen. Se aplica al motor mpv mientras dibuja la imagen él mismo, así que desactiva la decodificación por hardware si no notas diferencia.</string>
     <string name="settings_movies_series_player">Reproductor para películas y series</string>
     <string name="settings_live_tv_player">Reproductor para TV en directo</string>
     <string name="settings_engine_order"><xliff:g id="first">%1$s</xliff:g>, luego <xliff:g id="second">%2$s</xliff:g></string>
@@ -1060,4 +1056,67 @@
     <string name="settings_reset_series_audio_description">Al elegir una pista de audio en una serie, se recuerda su idioma para esa serie en este perfil y esta lista de reproducción. Restablécelo para que todas las series vuelvan a seguir tu idioma de audio preferido.</string>
     <string name="settings_reset_series_audio_confirm">¿Olvidar el audio recordado de las series?</string>
     <string name="settings_reset_series_audio_confirm_description">Todas las series de todos los perfiles vuelven a tu idioma de audio preferido. El ajuste del idioma de audio preferido no cambia.</string>
+    <string name="settings_skip_intro">Omitir intros</string>
+    <string name="settings_skip_recap">Omitir resúmenes</string>
+    <string name="settings_skip_credits">Omitir créditos</string>
+    <string name="settings_skip_preview">Omitir avances</string>
+    <string name="settings_skip_description">Tiempos de TheIntroDB, una base de datos comunitaria (theintrodb.org). Solo películas y series identificadas en TMDB; este televisor envía el título, la temporada, el episodio y la duración.</string>
+    <string name="settings_skip_credits_description">En los créditos finales: un botón para omitir, o el siguiente episodio empieza solo si la reproducción automática está activada.</string>
+    <string name="settings_skip_mode_off">Desactivado</string>
+    <string name="settings_skip_mode_button">Botón</string>
+    <string name="settings_skip_mode_auto">Automático</string>
+    <string name="settings_skip_button_show">Duración del botón</string>
+    <string name="settings_skip_button_show_description">Cuánto tiempo se muestra el botón para omitir. Pulsa OK mientras se ve para omitir.</string>
+    <string name="settings_skip_show_10">10 s</string>
+    <string name="settings_skip_show_30">30 s</string>
+    <string name="settings_skip_show_whole">Toda la parte</string>
+    <string name="settings_auto_frame_rate_films">Frecuencia automática: películas y series</string>
+    <string name="settings_auto_frame_rate_films_description">Ajusta la frecuencia de refresco del televisor a películas y episodios (24/25/30 fps) en pantalla completa y la restaura al salir. 25 fps se reproducen a 50 Hz y 30 fps a 60 Hz si el televisor lo permite.</string>
+    <string name="settings_auto_frame_rate_live">Frecuencia automática: TV en directo</string>
+    <string name="settings_auto_frame_rate_live_description">Lo mismo para la TV en directo y la repetición (emisiones de 25/50/60 fps). Desactívalo si tu televisor o receptor renegocia HDMI en cada cambio de canal.</string>
+    <string name="settings_remote_shortcuts">Atajos del mando</string>
+    <string name="settings_remote_shortcuts_description">Asigna una función propia a los botones extra del mando (Guía, Info, botones de colores…).</string>
+    <string name="settings_remote_shortcuts_none">Ninguno</string>
+    <plurals name="settings_remote_shortcuts_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> asignado</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> asignados</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> asignados</item>
+    </plurals>
+    <string name="settings_remote_shortcuts_add">Añadir un atajo</string>
+    <string name="settings_remote_shortcuts_add_description">Pulsa un botón del mando y elige qué hace.</string>
+    <string name="settings_remote_shortcuts_reset">Restablecer atajos predeterminados</string>
+    <string name="settings_remote_shortcuts_reset_description">Quita todos los atajos; el mando funciona como al principio.</string>
+    <string name="settings_remote_shortcuts_reset_confirm">¿Quitar todos tus atajos del mando?</string>
+    <string name="settings_remote_shortcuts_yours">Tus atajos</string>
+    <string name="settings_remote_shortcuts_help">Las flechas, OK, Atrás, Inicio, volumen, canal, reproducción, números, Menú y voz siempre conservan su función habitual, por eso no se pueden asignar. Los atajos no actúan en Multipantalla ni en Ask AI, ni con un panel abierto sobre el vídeo.</string>
+    <string name="settings_remote_shortcuts_press">Pulsa el botón que quieres usar</string>
+    <string name="settings_remote_shortcuts_press_hint">Atrás cancela.</string>
+    <string name="settings_remote_shortcuts_reserved"><xliff:g id="app_name">%1$s</xliff:g> ya usa este botón. Prueba otro, como Guía, Info o un botón de color.</string>
+    <string name="settings_remote_shortcuts_when">Cuándo actúa</string>
+    <string name="settings_remote_shortcuts_short">Pulsar</string>
+    <string name="settings_remote_shortcuts_long">Mantener</string>
+    <string name="settings_remote_shortcuts_action">Qué hace</string>
+    <string name="settings_remote_shortcuts_replace">¿Reemplazar atajo?</string>
+    <string name="settings_remote_shortcuts_replace_message"><xliff:g id="value1">%1$s</xliff:g> ya hace: <xliff:g id="value2">%2$s</xliff:g>. ¿Reemplazarlo por: <xliff:g id="value3">%3$s</xliff:g>?</string>
+    <string name="settings_remote_shortcuts_replace_button">Reemplazar</string>
+    <string name="settings_remote_shortcuts_remove">¿Quitar este atajo?</string>
+    <string name="settings_remote_shortcuts_remove_button">Quitar</string>
+    <string name="settings_remote_shortcuts_item"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_open">Abrir <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_channel_list">Lista de canales (viendo TV)</string>
+    <string name="settings_remote_shortcuts_recent_channels">Canales recientes (viendo TV)</string>
+    <string name="settings_remote_shortcuts_favorite">Añadir o quitar de Favoritos (viendo)</string>
+    <string name="settings_remote_key_button">Botón <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="settings_remote_key_guide">Botón Guía</string>
+    <string name="settings_remote_key_info">Botón Info</string>
+    <string name="settings_remote_key_captions">Botón Subtítulos</string>
+    <string name="settings_remote_key_red">Botón rojo</string>
+    <string name="settings_remote_key_green">Botón verde</string>
+    <string name="settings_remote_key_yellow">Botón amarillo</string>
+    <string name="settings_remote_key_blue">Botón azul</string>
+    <string name="settings_remote_key_bookmark">Botón Marcador</string>
+    <string name="settings_remote_key_last_channel">Botón Último canal</string>
+    <string name="settings_remote_key_tv">Botón TV</string>
+    <string name="settings_remote_key_dvr">Botón Grabaciones</string>
+    <string name="settings_search_keywords_remote">mando botones teclas atajo guía info rojo verde amarillo azul</string>
 </resources>

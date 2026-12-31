@@ -217,8 +217,6 @@
     <string name="settings_mini_player_root">Miniafspiller</string>
     <string name="settings_mini_player_root_description">Den forankrede miniafspillers størrelse og placering</string>
     <string name="settings_hdr_description">Brug HDR-output, når videoen og tv\'et understøtter det</string>
-    <string name="settings_auto_frame_rate">Automatisk billedfrekvens</string>
-    <string name="settings_auto_frame_rate_description">Tilpas tv\'ets opdateringshastighed til videoen (24/25/50/60 fps) på fuld skærm for Live-tv og VOD, og gendan den ved afslutning. Slå dette fra, hvis dit tv eller din receiver foretager et støjende nyt HDMI-handshake ved hvert kanalskift.</string>
     <string name="settings_surround_sound">Surroundsound</string>
     <string name="settings_surround_description">Afkod Dolby/DTS til surround (5.1/7.1) til en rigtig 5.1/7.1-receiver. Lad funktionen være SLÅET FRA ved tv-højttalere eller en stereosoundbar — flerkanalslyd kan på nogle tv\'er og soundbarer få lyden til at halte efter billedet. Hvis synkroniseringen forskydes, skal du finjustere den i afspillerens menu Lyd → A/V-synkronisering.</string>
     <string name="settings_autoplay_next">Afspil næste afsnit automatisk</string>
@@ -394,9 +392,7 @@
     <string name="settings_hardware_decoding">Hardwareafkodning</string>
     <string name="settings_hardware_decoding_description">Brug tv\'ets hardwaredekoder. Slå dette fra, hvis nogle streams hakker eller viser billedfejl.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">Deinterlacing</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">Udjævner de kamlignende linjer, som nogle gamle SD-kanaler viser ved bevægelse. Gælder mpv-motoren, mens den selv tegner billedet, så slå hardwareafkodning fra, hvis det ikke gør nogen forskel.</string>
     <string name="settings_movies_series_player">Afspiller til film og serier</string>
     <string name="settings_live_tv_player">Afspiller til live-tv</string>
     <string name="settings_engine_order"><xliff:g id="first">%1$s</xliff:g>, derefter <xliff:g id="second">%2$s</xliff:g></string>

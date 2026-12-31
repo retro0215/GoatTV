@@ -1,7 +1,6 @@
 package tv.own.owntv.core.network
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,6 +13,7 @@ import okhttp3.Request
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Thin OkHttp wrapper for fetching M3U playlists and Xtream JSON. [get] streams the response body to
@@ -59,7 +59,7 @@ class HttpClient(private val client: OkHttpClient) {
                 if (cause is CancellationException) call.cancel()
             }
             var responseReceived = false
-            Log.d(TAG, "GET start url=$safeUrl ua=${ua.take(48)} attempt=$attempt/$attempts")
+            SafeLog.d(TAG, "GET start url=$safeUrl ua=${ua.take(48)} attempt=$attempt/$attempts")
             try {
                 call.execute().use { response ->
                     responseReceived = true
@@ -67,7 +67,7 @@ class HttpClient(private val client: OkHttpClient) {
                     if (!response.isSuccessful) throw HttpStatusException(response.code, "HTTP ${response.code} for ${redact(url)}", retryAfterMs(response.header("Retry-After")))
                     val body = response.body
                     val totalBytes = body.contentLength().takeIf { it >= 0 }
-                    Log.d(
+                    SafeLog.d(
                         TAG,
                         "GET headers url=$safeUrl code=${response.code} contentLength=${totalBytes ?: -1} " +
                             "contentEncoding=${response.header("Content-Encoding").orEmpty()} headersMs=${headersAt - startedAt}",
@@ -75,7 +75,7 @@ class HttpClient(private val client: OkHttpClient) {
                     onProgress?.invoke(0, totalBytes)
                     body.byteStream().withProgress(totalBytes, onProgress, safeUrl).use { input ->
                         return@withContext block(input).also {
-                            Log.d(TAG, "GET body done url=$safeUrl totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+                            SafeLog.d(TAG, "GET body done url=$safeUrl totalMs=${SystemClock.elapsedRealtime() - startedAt}")
                         }
                     }
                 }
@@ -86,7 +86,7 @@ class HttpClient(private val client: OkHttpClient) {
                 // have consumed items, and the truncation fallback handles those.
                 val retryableStatus = e is HttpStatusException && (e.code in 500..599 || e.code == 429)
                 val retrying = (!responseReceived || retryableStatus) && attempt < attempts
-                Log.w(
+                SafeLog.w(
                     TAG,
                     "GET failed url=$safeUrl attempt=$attempt/$attempts totalMs=${SystemClock.elapsedRealtime() - startedAt} " +
                         "message=${e.message}${if (retrying) " retrying" else ""}",
@@ -225,7 +225,7 @@ private class ProgressInputStream(
         val timeDelta = now - lastDiagnosticAt
         if (!force && bytesDelta < DIAGNOSTIC_BYTES_STEP && timeDelta < DIAGNOSTIC_MIN_INTERVAL_MS) return
         val kbps = if (timeDelta > 0) bytesDelta * 1000 / timeDelta / 1024 else 0
-        Log.d(
+        SafeLog.d(
             "HttpClient",
             "GET body progress url=$label bytes=$bytesRead total=${totalBytes ?: -1} " +
                 "deltaBytes=$bytesDelta deltaMs=$timeDelta kbps=$kbps " +

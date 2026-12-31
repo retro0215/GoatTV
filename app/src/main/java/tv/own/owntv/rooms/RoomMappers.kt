@@ -6,6 +6,7 @@ import tv.own.owntv.player.RoomSyncStamp
 import tv.own.owntv.player.SyncConfidence
 import tv.own.owntv.player.SyncedRoomMessage
 import tv.own.owntv.player.SyncedRoomReaction
+import tv.own.owntv.core.diagnostics.SafeLog
 
 fun parseConfidence(confidenceStr: String?): SyncConfidence {
     return when (confidenceStr?.lowercase()) {
@@ -141,7 +142,7 @@ fun parseTimestamp(ts: String?): Long? {
     return try {
         java.time.OffsetDateTime.parse(ts).toInstant().toEpochMilli()
     } catch (e: Exception) {
-        Log.w("RoomMappers", "Failed to parse room timestamp: $ts", e)
+        SafeLog.w("RoomMappers", "Failed to parse room timestamp: $ts", e)
         null
     }
 }

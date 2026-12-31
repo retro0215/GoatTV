@@ -15,6 +15,7 @@ import tv.own.owntv.core.parser.XtProviderMetadata
 import tv.own.owntv.core.stalker.StalkerAuthManager
 import tv.own.owntv.core.stalker.StalkerClient
 import tv.own.owntv.core.stalker.stalkerCredentials
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Loads a series' seasons/episodes on demand (Xtream `get_series_info`; Stalker paged
  *  get_ordered_list&movie_id=` season rows, plan D-2). Episodes carry their season number
@@ -170,7 +171,7 @@ class SeriesRepository(
         }
         episodes to info.info
     } catch (e: Exception) {
-        android.util.Log.w(TAG, "xtream episode load failed seriesId=${series.id}", e)
+        SafeLog.w(TAG, "xtream episode load failed seriesId=${series.id}", e)
         null to null
     }
 
@@ -216,7 +217,7 @@ class SeriesRepository(
         }
         episodes
     } catch (e: Exception) {
-        android.util.Log.w(TAG, "stalker episode load failed seriesId=${series.id}", e)
+        SafeLog.w(TAG, "stalker episode load failed seriesId=${series.id}", e)
         null
     }
 

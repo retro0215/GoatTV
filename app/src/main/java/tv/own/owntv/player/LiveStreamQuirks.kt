@@ -175,6 +175,17 @@ object LiveStreamQuirks {
 
     fun refusesSegments(url: String): Boolean = hostKey(url) in segmentRefusingHosts
 
+    private val slideshowStreams = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * P2-B: record that ExoPlayer showed this stream as a slideshow and it was handed to mpv. True only the first
+     * time per stream this session — the one hand-over a slideshow may cause, so it can never start an
+     * ExoPlayer/mpv loop. Later tunes of it start on mpv ([showsAsSlideshow]).
+     */
+    fun rememberSlideshow(url: String): Boolean = slideshowStreams.add(url)
+
+    fun showsAsSlideshow(url: String): Boolean = url in slideshowStreams
+
     /**
      * Record that this panel allows only one session at a time (it answered [isSessionLimit]).
      *
@@ -349,7 +360,7 @@ object LiveStreamQuirks {
 
     /** Test hook — the session cache is never cleared in production. */
     internal fun clearForTest() {
-        hlsRedirectHosts.clear(); segmentRefusingHosts.clear(); singleSessionHosts.clear()
+        hlsRedirectHosts.clear(); segmentRefusingHosts.clear(); singleSessionHosts.clear(); slideshowStreams.clear()
         brokenTimestampStreams.clear(); softwareArchiveHosts.clear(); archivePersistence = null
         noHlsVariantStreams.clear(); noHlsVariantMpvStreams.clear(); prerollDefeatedStreams.clear()
         tolerantDemuxStreams.clear()

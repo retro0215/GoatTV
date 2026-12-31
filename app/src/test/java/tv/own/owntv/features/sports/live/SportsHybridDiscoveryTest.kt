@@ -387,6 +387,32 @@ class SportsHybridDiscoveryTest {
         assertEquals(linkedEvent.id, texasGames(store).single().id)
     }
 
+    @Test fun afterARestartCachedGamesShowAtOnceAndAreLinkedWithTheirFreshAnswer() = runBlocking {
+        // 4.6.5: games read back from the persistent cache are discovered (cache v2 keeps broadcasts) and shown without
+        // waiting on backend lookups; the channel link follows once ESPN answers again.
+        val linkedEvent = backendEvent(id = "evt_0123456789abcdef0123",
+            home = team("ncaaf.texas", "Texas Longhorns", "Texas", "TEX"), away = team("ncaaf.oklahoma", "Oklahoma Sooners", "Oklahoma", "OU"),
+            channels = listOf(channel("7")))
+        val linker = FakeLinker { c -> mapOf(c.single().id to SportsLinkAnswer.Stored(linkedEvent)) }
+        val api = FakeApi(listOf(backendEvent()))
+        var now = t0
+        val cached = match(state = NativeMatchState.IN, detail = "Q1 9:00").copy(cachedAtMs = t0 - 60_000)
+        val feed = FakeFeed(listOf(cached))
+        val store = SportsLiveStore(api.withStatusOverlay(feed, { true }, { now }, discover = { true }, linker = linker), clock = { now })
+        store.refresh()
+        val shown = texasGames(store).single()
+        assertTrue(SportsHybridDiscovery.isDeviceEventId(shown.id)) // shown from the cache at once...
+        assertEquals(t0 - 60_000, shown.scoreAsOfMs) // ...its live score marked "As of"
+        assertEquals(0, linker.calls) // ...without a backend lookup in the way
+
+        feed.result = listOf(cached.copy(cachedAtMs = null, updatedAtMs = t0 + 60_000)) // ESPN answered again
+        now = t0 + 2 * 60_000
+        store.refresh()
+        assertEquals(1, linker.calls)
+        assertEquals(linkedEvent.id, texasGames(store).single().id)
+        assertEquals(null, texasGames(store).single().scoreAsOfMs)
+    }
+
     @Test fun badOrFailingBackendLinksLeaveTheGameWithoutChannels() = runBlocking {
         for (linker in listOf(
             FakeLinker { c -> mapOf(c.single().id to SportsLinkAnswer.Stored(backendEvent(id = "evt_0123456789abcdef0123"))) }, // a different game

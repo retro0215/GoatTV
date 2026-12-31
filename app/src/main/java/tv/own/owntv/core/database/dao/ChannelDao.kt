@@ -99,6 +99,13 @@ interface ChannelDao {
     @Query("SELECT DISTINCT LOWER(TRIM(epgChannelId)) FROM channels WHERE epgChannelId IS NOT NULL AND epgChannelId != ''")
     suspend fun allEpgChannelIds(): List<String>
 
+    /** P2-C: guide ids of channels with catch-up and their deepest archive (days), for the guide's past window. */
+    @Query(
+        "SELECT LOWER(TRIM(epgChannelId)) AS epgId, MAX(catchupDays) AS days FROM channels " +
+            "WHERE catchup = 1 AND epgChannelId IS NOT NULL AND epgChannelId != '' GROUP BY LOWER(TRIM(epgChannelId))",
+    )
+    suspend fun catchupEpgIds(): List<CatchupEpgId>
+
     /**
      * Normalised tvg-ids of this source's channels that currently have **no** guide data at all (S9).
      *
@@ -467,3 +474,6 @@ interface ChannelDao {
 
 /** One TV Guide channel candidate: its id and its normalized guide key ([ChannelDao.guideCandidates]). */
 data class GuideChannelCandidate(val id: Long, val guideKey: String?)
+
+/** P2-C: one guide id with catch-up and its archive depth in days (see [ChannelDao.catchupEpgIds]). */
+data class CatchupEpgId(val epgId: String, val days: Int)

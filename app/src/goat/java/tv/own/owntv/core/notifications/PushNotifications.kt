@@ -12,6 +12,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 import tv.own.owntv.BuildConfig
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Brand-specific push notification logic for GoatTV.
@@ -37,7 +38,7 @@ object PushNotifications {
             registerForegroundListener()
         } catch (e: Exception) {
             // Safe production-only log as requested.
-            Log.e(TAG, "PushNotifications: initialization failed - ${e.javaClass.simpleName}")
+            SafeLog.e(TAG, "PushNotifications: initialization failed - ${e.javaClass.simpleName}")
         }
     }
 
@@ -73,7 +74,7 @@ object PushNotifications {
                     NotificationManager.IMPORTANCE_HIGH
                 )
                 notificationManager.createNotificationChannel(channel)
-                Log.d(TAG, "PushNotifications: Migration channel created/verified: ${GoatNotificationFactory.CHANNEL_ID}")
+                SafeLog.d(TAG, "PushNotifications: Migration channel created/verified: ${GoatNotificationFactory.CHANNEL_ID}")
             }
         }
     }
@@ -84,7 +85,7 @@ object PushNotifications {
             if (task.isSuccessful) {
                 Log.d(TAG, "FirebaseInstallations: ID obtained") // SEC-004: never the installation id itself
             } else {
-                Log.w(TAG, "FirebaseInstallations: Could not obtain ID: ${task.exception?.message}")
+                SafeLog.w(TAG, "FirebaseInstallations: Could not obtain ID: ${task.exception?.message}")
             }
         }
 
@@ -92,9 +93,9 @@ object PushNotifications {
         FirebaseInstallations.getInstance().getToken(false).addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 val token = task.result?.token
-                Log.d(TAG, "FirebaseInstallations: Auth Token obtained. Length: ${token?.length ?: 0}")
+                SafeLog.d(TAG, "FirebaseInstallations: Auth Token obtained. Length: ${token?.length ?: 0}")
             } else {
-                Log.w(TAG, "FirebaseInstallations: Auth Token request failed: ${task.exception?.message}")
+                SafeLog.w(TAG, "FirebaseInstallations: Auth Token request failed: ${task.exception?.message}")
             }
         }
 
@@ -102,18 +103,18 @@ object PushNotifications {
         try {
             Pushwoosh.getInstance().registerForPushNotifications()
             val pwToken = Pushwoosh.getInstance().pushToken
-            Log.d(TAG, "Pushwoosh: Registration triggered. Immediate token present: ${!pwToken.isNullOrBlank()}")
+            SafeLog.d(TAG, "Pushwoosh: Registration triggered. Immediate token present: ${!pwToken.isNullOrBlank()}")
         } catch (e: Exception) {
-            Log.w(TAG, "Pushwoosh: registration call failed: ${e.message}")
+            SafeLog.w(TAG, "Pushwoosh: registration call failed: ${e.message}")
         }
 
         // 4. Explicit FCM check for verification
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 val token = task.result
-                Log.d(TAG, "FirebaseMessaging: FCM token obtained. Length: ${token?.length ?: 0}")
+                SafeLog.d(TAG, "FirebaseMessaging: FCM token obtained. Length: ${token?.length ?: 0}")
             } else {
-                Log.w(TAG, "FirebaseMessaging: Failed to obtain FCM token: ${task.exception?.message}")
+                SafeLog.w(TAG, "FirebaseMessaging: Failed to obtain FCM token: ${task.exception?.message}")
             }
         }
     }

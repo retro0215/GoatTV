@@ -1,6 +1,5 @@
 package tv.own.owntv.features.sports.live
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import tv.own.owntv.BuildConfig
 import androidx.lifecycle.viewModelScope
@@ -9,12 +8,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Event side of the Sports screen. The channel rows keep their own [tv.own.owntv.features.sports.SportsViewModel];
@@ -24,7 +23,7 @@ import kotlinx.coroutines.launch
 class SportsEventsViewModel(
     private val store: SportsLiveStore,
     gameCenter: SportsGameCenterConfig,
-    private val connectivity: tv.own.owntv.core.network.ConnectivityObserver,
+    private val loader: SportsLoader,
     settings: tv.own.owntv.features.settings.data.SettingsRepository,
 ) : ViewModel() {
 
@@ -64,6 +63,19 @@ class SportsEventsViewModel(
     private val _query = MutableStateFlow("")
     /** Search across team names/abbreviations/titles (architecture for C2 search UI). */
     val query: StateFlow<String> = _query.asStateFlow()
+
+    private val sectionTitles = MutableStateFlow<SportsSectionTitles?>(null)
+
+    /**
+     * The event rows for the current slate, query and titles, computed off the main thread (4.6.6 perf; the screen
+     * computed them in composition after every device update). Null until the screen gave its titles.
+     */
+    val readySections: StateFlow<SportsReadySections?> =
+        SportsSectionsPipeline.sections(state, query, sectionTitles, kotlinx.coroutines.Dispatchers.Default, System::currentTimeMillis)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SECTIONS_STOP_MS), null)
+
+    /** The screen's localized row titles (they follow the app language). */
+    fun setSectionTitles(titles: SportsSectionTitles) { sectionTitles.value = titles }
 
     private val _selectedEventId = MutableStateFlow<String?>(null)
     /** Event whose detail panel is open (OK on a card). */
@@ -121,13 +133,14 @@ class SportsEventsViewModel(
         if (BuildConfig.DEBUG) {
             // Counts only (no URLs, no credentials): how backend matches fare on this device.
             val reasons = resolution.rejected.groupingBy { it.reason }.eachCount()
-            Log.d(TAG, "event=${event.id} refs=${refs.size} accepted=${resolution.accepted.size} rejected=$reasons")
+            SafeLog.d(TAG, "event=${event.id} refs=${refs.size} accepted=${resolution.accepted.size} rejected=$reasons")
         }
         return resolution.accepted
     }
 
     companion object {
         private const val TAG = "SportsChannels"
+        private const val SECTIONS_STOP_MS = 5_000L
 
         /** A completed game: OK opens its Game Details (stats) instead of Where to Watch. */
         fun okOpensGameDetails(e: SportsEvent): Boolean = e.status == SportsEventStatus.FINAL
@@ -150,15 +163,28 @@ class SportsEventsViewModel(
         if (!eventChannelsEnabled) return
         if (latestEvent(event.id) == null) return // NAV-ORPHAN-001: never a dialog for a game no longer listed
         whereToWatchJob?.cancel()
-        _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, channels = null)
+        val opened = latestEvent(event.id) ?: event
+        _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, channels = null, channelStatus = opened.channelStatus)
         syncEventModal()
+        SportsFeedWiring.prioritizeMatch(setOf(event.id)) // asked first, now (MATCH-LATENCY)
         val epoch = profileEpoch
         whereToWatchJob = viewModelScope.launch {
-            val list = verifiedChannels(event)
-            val choose = list.isEmpty() && needsActivePlaylist(event)
-            if (epoch == profileEpoch && _whereToWatch.value?.eventId == event.id) {
-                _whereToWatch.value = SportsWhereToWatchState(event.id, purpose, list, preview.selectedFeedFor(event.id), needsActivePlaylist = choose)
-            }
+            // 4.6.6 MATCH-LATENCY: the dialog follows the game: a channel answer arriving while it is open fills the list
+            // in place (rows keep their keys, so focus stays on the same channel).
+            state.map { latestEvent(event.id) ?: event }
+                .map { it.channels to it.channelStatus }
+                .distinctUntilChanged()
+                .collectLatest { (_, status) ->
+                    val current = latestEvent(event.id) ?: event
+                    val list = verifiedChannels(current)
+                    val choose = list.isEmpty() && needsActivePlaylist(current)
+                    if (epoch == profileEpoch && _whereToWatch.value?.eventId == event.id) {
+                        _whereToWatch.value = SportsWhereToWatchState(
+                            event.id, purpose, list, preview.selectedFeedFor(event.id), needsActivePlaylist = choose,
+                            channelStatus = if (list.isEmpty()) status else null,
+                        )
+                    }
+                }
         }
     }
 
@@ -244,10 +270,19 @@ class SportsEventsViewModel(
     /** A Sports channel gained focus: the existing channel video preview takes the pane back. */
     fun onChannelFocused() = preview.onChannelFocused()
 
+    /** 4.6.7: the leagues of the focused row (its sport is loaded first); empty for Popular. */
+    private val rowLeagues = MutableStateFlow<Set<String>>(emptySet())
+
+    /** A row gained focus: a league row's league, or a sport group's competitions, go first in the device feed. */
+    fun onSectionFocused(section: SportsEventSection) {
+        rowLeagues.value = section.league?.let { setOf(it.id) } ?: section.competitions.mapTo(HashSet()) { it.id }
+    }
+
     /**
-     * Refresh loop for the visible screen: call from a lifecycle-scoped effect (cancelled when Sports
-     * leaves composition or the app stops), so there is never more than one loop and nothing polls in
-     * the background. Respects the store's schedule, so returning to Sports doesn't refetch early.
+     * Runs while the screen is visible: call from a lifecycle-scoped effect (cancelled when Sports leaves composition
+     * or the app stops). The loading itself is the app-wide [SportsLoader]'s (4.6.7): there is never more than one
+     * loop, a background fill already under way carries on without a restart, and returning to Sports doesn't refetch
+     * early. This adds what only the screen knows: the game and row in focus.
      */
     suspend fun runWhileVisible() {
         // BUG-022: the Game Center loop now follows the same window as the slate loop (Sports composed AND the app
@@ -259,63 +294,41 @@ class SportsEventsViewModel(
             kotlinx.coroutines.coroutineScope {
                 launch { store.state.collect { SportsTiming.slate(it) } } // counts-only timing lines (measurements)
                 launch { store.state.collect { SportsTrace.slate(it) } } // GoatTV Test only, adb-enabled per-event trace
-                // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view".
+                // Adaptive device polling: the league of the game in the pane / Game Center / detail panel is "in view",
+                // and (4.6.7) the leagues of the focused row: the selected sport is asked first.
                 launch {
-                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state) { mode, selected, slateState ->
+                    kotlinx.coroutines.flow.combine(previewMode, selectedEventId, state, whereToWatch, rowLeagues) { mode, selected, slateState, wtw, row ->
                         val byId = (slateState as? SportsLiveState.Content)?.slate?.eventsById.orEmpty()
                         val focused = when (mode) {
                             is SportsPreviewMode.EventGameCenter -> mode.eventId
                             is SportsPreviewMode.EventVideo -> mode.eventId
                             SportsPreviewMode.ChannelVideo -> null
                         }
-                        listOfNotNull(focused, selected).mapNotNullTo(HashSet()) { byId[it]?.leagueId }
-                    }.collect {
-                        SportsFeedFocus.leagues = it
-                        SportsFeedWiring.wakeFeed()
+                        val ids = listOfNotNull(wtw?.eventId, focused, selected).filterTo(LinkedHashSet()) { it in byId }
+                        ids to (ids.mapNotNullTo(HashSet()) { byId[it]?.leagueId } + row)
+                    }.distinctUntilChanged().collect { (ids, leagues) ->
+                        // 4.6.6 MATCH-LATENCY: the game in Where to Watch / Game Center / the pane is matched first.
+                        SportsFeedWiring.prioritizeMatch(ids)
+                        if (leagues != SportsFeedFocus.leagues) {
+                            SportsFeedFocus.leagues = leagues
+                            SportsFeedWiring.wakeFeed()
+                        }
                     }
                 }
-                // Device ESPN scores: their own request scheduler (only while Sports is visible, like this loop; it
-                // works off the main thread), and every stored answer applied to the screen at once instead of at the
-                // next backend refresh (no backend request for that).
-                launch { SportsFeedWiring.runScheduler() }
-                launch {
-                    SportsFeedWiring.revisions().collect { if (store.applyDeviceUpdate()) wake.trySend(Unit) }
-                }
-                // BUG-024: back on screen after a failure (TV wake, Wi-Fi just back): try now, not after the back-off.
-                store.refreshNowIfFailing()
-                // GoatTV Test device feed not filled yet: ask now, so the league in view appears first and quickly.
-                store.refreshSoonIfFilling()
-                // ...and the moment the network returns while it is failing (a change only; not the current value).
-                launch {
-                    connectivity.isOnline
-                        .distinctUntilChanged()
-                        .drop(1)
-                        .filter { it }
-                        .collect { if (store.refreshNowIfFailing()) wake.trySend(Unit) }
-                }
-                while (true) {
-                    val wait = store.millisUntilDue()
-                    if (wait > 0) {
-                        // A refresh made in between (Retry, network back) moves the schedule: wake and re-read it.
-                        kotlinx.coroutines.withTimeoutOrNull(wait) { wake.receive() }
-                        continue
-                    }
-                    store.refresh()
-                }
+                // Backend refresh, device ESPN scores, channel matching and device updates: the loader's one engine.
+                loader.runForeground()
             }
         } finally {
             preview.onHidden()
             SportsFeedFocus.visible = false
             SportsFeedFocus.leagues = emptySet()
+            SportsFeedWiring.prioritizeMatch(emptySet())
         }
     }
 
-    /** Wakes the refresh loop after a refresh made outside it (Retry, network back), so it never repeats one. */
-    private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
-
     /** BUG-024: the Retry button on "temporarily unavailable". */
     fun retryNow() {
-        viewModelScope.launch { if (store.refreshNowIfFailing()) wake.trySend(Unit) }
+        viewModelScope.launch { loader.retryNow() }
     }
 }
 
@@ -336,4 +349,6 @@ data class SportsWhereToWatchState(
     val selectedChannelId: Long? = null,
     /** BUG-026: nothing to offer because several Xtream playlists exist and none is the active one. */
     val needsActivePlaylist: Boolean = false,
+    /** 4.6.6 MATCH-LATENCY: why a device game has no channel yet (finding / retrying / none); null = known. */
+    val channelStatus: SportsChannelStatus? = null,
 )

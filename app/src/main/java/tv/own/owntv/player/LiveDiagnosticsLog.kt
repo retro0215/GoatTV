@@ -52,7 +52,7 @@ object LiveDiagnosticsLog {
     fun init(context: Context) {
         if (logFile != null) return
         runCatching {
-            val dir = File(context.filesDir, "diagnostics").apply { mkdirs() }
+            val dir = directory(context).apply { mkdirs() }
             logFile = File(dir, "live_diagnostics.log")
         }
     }
@@ -119,6 +119,19 @@ object LiveDiagnosticsLog {
 
     /** Oldest-first snapshot of the in-memory ring buffer (e.g. for an in-app export action). */
     fun snapshot(): String = synchronized(lock) { ring.joinToString("\n") }
+
+    /**
+     * Runs [task] on the writer thread, after every line already queued, so it never races an append (the
+     * 4.6.6 stored-diagnostics sanitizer rewrites the file there). Waits at most [timeoutMs]; null on timeout.
+     */
+    internal fun <T> onWriterThread(timeoutMs: Long, task: () -> T): T? {
+        val job = java.util.concurrent.FutureTask(task)
+        (writer ?: backgroundWriter).execute(job)
+        return runCatching { job.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
+    }
+
+    /** The directory [init] keeps the rolling file in. */
+    fun directory(context: Context): File = File(context.filesDir, "diagnostics")
 
     /** Path of the rolling diagnostic file on disk, once [init] has run. */
     fun file(): File? = logFile

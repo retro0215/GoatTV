@@ -11,6 +11,7 @@ import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.network.HttpClient
 import java.io.InputStream
 import java.net.URLEncoder
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * [value] as one URL path segment, for the Xtream stream paths (`…/live/{user}/{pass}/{id}.ts`).
@@ -782,7 +783,7 @@ class XtreamClient(private val http: HttpClient) {
                 )
             }
         } catch (e: Exception) {
-            Log.w(TAG, "fetchAccountDetails failed for source ${s.id}", e)
+            SafeLog.w(TAG, "fetchAccountDetails failed for source ${s.id}", e)
             null
         }
     }
@@ -817,7 +818,7 @@ class XtreamClient(private val http: HttpClient) {
             throw c
         } catch (e: Exception) {
             first ?: run {
-                Log.w(TAG, "firstLiveStreamId failed for source ${s.id}", e)
+                SafeLog.w(TAG, "firstLiveStreamId failed for source ${s.id}", e)
                 null
             }
         }
@@ -859,7 +860,7 @@ class XtreamClient(private val http: HttpClient) {
                 else -> HlsProbe.Inconclusive(HlsInconclusiveReason.HttpError(e.code))
             }
         } catch (e: Exception) {
-            Log.w(TAG, "probeHls failed for source ${s.id}", e)
+            SafeLog.w(TAG, "probeHls failed for source ${s.id}", e)
             HlsProbe.Inconclusive(
                 HlsInconclusiveReason.Unexpected(
                     e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName,
@@ -881,7 +882,7 @@ class XtreamClient(private val http: HttpClient) {
     } catch (c: kotlin.coroutines.cancellation.CancellationException) {
         throw c
     } catch (e: Exception) {
-        Log.w(TAG, "probeTsPlayable failed for source ${s.id}", e)
+        SafeLog.w(TAG, "probeTsPlayable failed for source ${s.id}", e)
         false
     }
 
@@ -969,14 +970,14 @@ class XtreamClient(private val http: HttpClient) {
         var lastCallbackMs = 0L
         var count = 0
         val metrics = StreamMetrics()
-        if (DEBUG) Log.d(TAG, "streamArray start label=$label")
+        if (DEBUG) SafeLog.d(TAG, "streamArray start label=$label")
         try {
             JsonReader(input.reader(Charsets.UTF_8)).use { reader ->
                 reader.isLenient = true
                 if (reader.peek() != JsonToken.BEGIN_ARRAY) {
                     // Some servers return {} or an error object instead of an array.
                     reader.skipValue()
-                    Log.d(TAG, "streamArray non-array label=$label totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+                    SafeLog.d(TAG, "streamArray non-array label=$label totalMs=${SystemClock.elapsedRealtime() - startedAt}")
                     return true
                 }
                 reader.beginArray()
@@ -988,7 +989,7 @@ class XtreamClient(private val http: HttpClient) {
                         val now = SystemClock.elapsedRealtime()
                         val parseOrReadDelta = metrics.parseOrReadMs - lastParseOrReadMs
                         val callbackDelta = metrics.callbackMs - lastCallbackMs
-                        Log.d(
+                        SafeLog.d(
                             TAG,
                             "streamArray parsed count=$count label=$label deltaMs=${now - lastLogAt} " +
                                 "parseOrReadMs=$parseOrReadDelta callbackMs=$callbackDelta " +
@@ -1002,7 +1003,7 @@ class XtreamClient(private val http: HttpClient) {
                 }
                 reader.endArray()
             }
-            Log.i(TAG, "streamArray end count=$count label=$label totalMs=${SystemClock.elapsedRealtime() - startedAt}")
+            SafeLog.i(TAG, "streamArray end count=$count label=$label totalMs=${SystemClock.elapsedRealtime() - startedAt}")
             return true
         } catch (c: kotlin.coroutines.cancellation.CancellationException) {
             throw c
@@ -1010,7 +1011,7 @@ class XtreamClient(private val http: HttpClient) {
             // Truncated mid-stream (JsonReader reports "Unterminated string …"). Keep everything parsed
             // so far; only a failure before ANY item is read is fatal.
             if (count == 0) throw e
-            Log.w(
+            SafeLog.w(
                 TAG,
                 "Stream truncated after $count items label=$label — partial list kept " +
                     "parseOrReadMs=${metrics.parseOrReadMs} callbackMs=${metrics.callbackMs} " +

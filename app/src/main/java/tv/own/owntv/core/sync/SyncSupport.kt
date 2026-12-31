@@ -1,7 +1,6 @@
 package tv.own.owntv.core.sync
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -28,6 +27,7 @@ import tv.own.owntv.core.database.entity.computeContentHash
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.features.settings.data.SettingsRepository
 import kotlin.coroutines.CoroutineContext
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Shared building blocks for the per-source-type syncers ([XtreamSyncer], [M3uSyncer], later
@@ -151,7 +151,7 @@ internal class SyncSupport(
     ): Deferred<Map<String, StoredRow>> = scope.async {
         val start = SystemClock.elapsedRealtime()
         load().toHashLookup().also {
-            Log.d(TAG, "$label hash map loaded sourceId=$sourceId size=${it.size} ms=${SystemClock.elapsedRealtime() - start}")
+            SafeLog.d(TAG, "$label hash map loaded sourceId=$sourceId size=${it.size} ms=${SystemClock.elapsedRealtime() - start}")
         }
     }
 
@@ -172,12 +172,12 @@ internal class SyncSupport(
      */
     private fun pruneAllowed(label: String, sourceId: Long, stored: Int, stale: Int, stats: SyncStatsCollector): Boolean {
         if (stats.holdPrune) {
-            Log.w(TAG, "$label prune skipped sourceId=$sourceId reason=account_lapsed stored=$stored stale=$stale")
+            SafeLog.w(TAG, "$label prune skipped sourceId=$sourceId reason=account_lapsed stored=$stored stale=$stale")
             return false
         }
         if (shouldPrune(stored, stale, stats.forcePrune)) return true
         val percent = (stale * 100) / stored
-        Log.w(TAG, "$label prune skipped sourceId=$sourceId reason=catalog_shrink stored=$stored stale=$stale")
+        SafeLog.w(TAG, "$label prune skipped sourceId=$sourceId reason=catalog_shrink stored=$stored stale=$stale")
         stats.addWarning(
             SyncWarning(
                 phase = label,
@@ -194,7 +194,7 @@ internal class SyncSupport(
         if (!pruneAllowed("$label categories", sourceId, existing.size, stale.size, stats)) return
         stale.chunked(QUERY_CHUNK).forEach { categoryDao.deleteByRemoteIds(sourceId, type, it) }
         if (stale.isNotEmpty()) stats.processedCounts.merge(CATEGORIES_REMOVED_KEY, stale.size, Int::plus)
-        Log.i(TAG, "$label category prune sourceId=$sourceId type=$type stale=${stale.size} ms=${SystemClock.elapsedRealtime() - start}")
+        SafeLog.i(TAG, "$label category prune sourceId=$sourceId type=$type stale=${stale.size} ms=${SystemClock.elapsedRealtime() - start}")
     }
 
     suspend fun pruneRemoteIds(
@@ -210,7 +210,7 @@ internal class SyncSupport(
         val stale = existing.filterNot(seenRemoteIds::contains)
         if (!pruneAllowed(label, sourceId, existing.size, stale.size, stats)) return
         stale.chunked(QUERY_CHUNK).forEach { deleteRemoteIds(sourceId, it) }
-        Log.i(TAG, "$label content prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - start}")
+        SafeLog.i(TAG, "$label content prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - start}")
     }
 
     suspend fun refreshCategories(
@@ -224,7 +224,7 @@ internal class SyncSupport(
         // returns), so this is safe to derive here rather than threading a freshSource param through
         // every call site.
         val freshSource = s.lastSyncAt == null
-        Log.d(TAG, "refreshCategories start sourceId=${s.id} type=$type count=${parsed.size}")
+        SafeLog.d(TAG, "refreshCategories start sourceId=${s.id} type=$type count=${parsed.size}")
         val uniqueCategories = parsed.distinctBy { it.id }
         val existing = existingCategoriesByRemoteId(s.id, type, uniqueCategories.map { it.id })
         // sortOrder = provider index, so the rail follows the provider's category order.
@@ -240,7 +240,7 @@ internal class SyncSupport(
         }
         val upsertStart = SystemClock.elapsedRealtime()
         val upsert = upsertCategoriesStable(s.id, type, entities, existing)
-        Log.d(
+        SafeLog.d(
             TAG,
             "refreshCategories upsert sourceId=${s.id} type=$type rows=${entities.size} " +
                 "dbInserted=${upsert.stats.inserted} dbUpdated=${upsert.stats.updated} " +
@@ -255,7 +255,7 @@ internal class SyncSupport(
         // C5: ids come straight from the upsert (existing rows + returned insert rowids) — the old
         // second existingCategoriesByRemoteId round-trip only re-fetched just-upserted rows.
         return CategoryRefresh(idsByRemoteId = upsert.idsByRemoteId, seenRemoteIds = uniqueCategories.mapTo(HashSet()) { it.id }).also {
-            Log.d(TAG, "refreshCategories end sourceId=${s.id} type=$type mapped=${it.idsByRemoteId.size} totalMs=${SystemClock.elapsedRealtime() - start}")
+            SafeLog.d(TAG, "refreshCategories end sourceId=${s.id} type=$type mapped=${it.idsByRemoteId.size} totalMs=${SystemClock.elapsedRealtime() - start}")
         }
     }
 
@@ -359,7 +359,7 @@ internal class SyncSupport(
                 val skipped = rawCount - rows.size
                 skippedDuplicates += skipped
                 if (rows.isEmpty()) {
-                    Log.d(
+                    SafeLog.d(
                         TAG,
                         "$label chunk skipped phase=${phase.name} chunk=$chunkIndex raw=$rawCount skipped=$skipped " +
                             "totalSkipped=$skippedDuplicates totalUnique=${total[0]} filterMs=$filterMs elapsedMs=${SystemClock.elapsedRealtime() - chunkRunStart}",
@@ -372,7 +372,7 @@ internal class SyncSupport(
                 seenKeys?.addAll(pendingKeys)
                 total[0] += rows.size
                 if (shouldLogChunk(chunkIndex, insertMs, skipped)) {
-                    Log.d(
+                    SafeLog.d(
                         TAG,
                         "$label chunk applied phase=${phase.name} chunk=$chunkIndex raw=$rawCount accepted=${rows.size} " +
                             "dbInserted=${upsertStats.inserted} dbUpdated=${upsertStats.updated} dbSkipped=${upsertStats.skippedUnchanged} " +
@@ -394,7 +394,7 @@ internal class SyncSupport(
         if (buffer.isNotEmpty()) batches.send(buffer)
         batches.close()
         writer.join()
-        Log.i(
+        SafeLog.i(
             TAG,
             "$label stream done phase=${phase.name} chunks=$chunkIndex totalUnique=${total[0]} " +
                 "skippedDuplicates=$skippedDuplicates elapsedMs=${SystemClock.elapsedRealtime() - chunkRunStart}",

@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import tv.own.owntv.core.database.dao.ReminderDao
 import tv.own.owntv.core.database.entity.ReminderEntity
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * COMPAT-002: reminders were WorkManager delays only, which Android may run minutes late (Doze, App Standby, a
@@ -60,7 +61,7 @@ object ReminderAlarms {
         triggers(reminder, nowMs).forEach { (type, at) ->
             runCatching {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context, type, reminder.id, reminder.channelId, reminder.programStartMs, create = true)!!)
-            }.onFailure { Log.w(TAG, "REMINDER_ALARM_FAILED type=${type.key}", it) } // a revoked grant: WorkManager remains
+            }.onFailure { SafeLog.w(TAG, "REMINDER_ALARM_FAILED type=${type.key}", it) } // a revoked grant: WorkManager remains
         }
     }
 
@@ -119,7 +120,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             // not responding. It now runs as background work; the broadcast only queues it.
             Route.RESCHEDULE_LATER -> {
                 runCatching { ReminderRescheduleWorker.enqueue(context.applicationContext) }
-                    .onFailure { Log.w("REMINDER_ALARM", "reminder re-arm not queued", it) }
+                    .onFailure { SafeLog.w("REMINDER_ALARM", "reminder re-arm not queued", it) }
                 return
             }
             Route.FIRE -> Unit
@@ -141,7 +142,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                     }
                 }
             } catch (e: Exception) {
-                Log.w("REMINDER_ALARM", "reminder alarm handling failed", e)
+                SafeLog.w("REMINDER_ALARM", "reminder alarm handling failed", e)
             } finally {
                 pending.finish()
             }
@@ -176,7 +177,7 @@ class ReminderRescheduleWorker(
     } catch (c: CancellationException) {
         throw c
     } catch (e: Exception) {
-        Log.w("REMINDER_ALARM", "reminder re-arm failed attempt=$runAttemptCount", e)
+        SafeLog.w("REMINDER_ALARM", "reminder re-arm failed attempt=$runAttemptCount", e)
         afterFailure(runAttemptCount)
     }
 

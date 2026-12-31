@@ -37,7 +37,10 @@ class CatalogTitleBackfillTest {
 
     private class FakeVersion(var stored: Int) : TitleRulesVersionStore {
         override suspend fun read() = stored
-        override suspend fun write(version: Int) { stored = version }
+        var progress: String? = null
+        override suspend fun write(version: Int) { stored = version; progress = null }
+        override suspend fun progress() = progress
+        override suspend fun saveProgress(text: String) { progress = text }
     }
 
     /** A row as the app writes it today: derived fields from the current parser. */
@@ -69,8 +72,16 @@ class CatalogTitleBackfillTest {
     }
 
     @Test
-    fun `an install with no stored version counts as the current rules`() {
-        assertEquals(ProviderCatalogMetadataParser.RULES_VERSION, CatalogTitleBackfill.BASELINE_VERSION)
+    fun `an update from 4_6_6 re-reads the titles once, so old and new copies of a film group together`() = runBlocking {
+        assertEquals(1, CatalogTitleBackfill.BASELINE_VERSION) // what 4.6.6 left behind (it stored no version)
+        val old = parsedRow(1, "Heat (1995)").copy(name = "VIP-AR: Heat (1995)", canonicalTitle = "VIP-AR: Heat", titleSignature = "viparheat")
+        val movies = FakeRows("movies", listOf(old, parsedRow(2, "Heat (1995)")))
+        val version = FakeVersion(CatalogTitleBackfill.BASELINE_VERSION)
+        val first = CatalogTitleBackfill(listOf(movies), version, waitForIdle = {}).run()
+        assertTrue(first.fullPass)
+        assertEquals(listOf(1L), movies.writes)
+        assertEquals(movies.rows.getValue(2).titleSignature, movies.rows.getValue(1).titleSignature)
+        assertFalse(CatalogTitleBackfill(listOf(movies), version, waitForIdle = {}).run().fullPass)
     }
 
     @Test
@@ -100,6 +111,25 @@ class CatalogTitleBackfillTest {
         assertThrows(IllegalStateException::class.java) { runBlocking { backfill(listOf(movies), version, current = 2).run() } }
         assertEquals(1, version.stored)
         assertTrue("the pages before the failure were kept", movies.writes.isNotEmpty())
+    }
+
+    @Test
+    fun `a long pass that was stopped goes on where it was, over both tables`() = runBlocking {
+        fun rows(stopAfter: Int) = FakeRows("movies", (1L..100L).map { legacyRow(it, "Title $it (2001)") }, failAfterPages = stopAfter)
+        val version = FakeVersion(1)
+        val first = rows(stopAfter = 45) // pages of 2: saved after the 20th and 40th page
+        runCatching { backfill(listOf(FakeRows("series", emptyList()), first), version, pageSize = 2, current = 2).run() }
+        assertEquals("2:movies:80", version.progress)
+        val second = rows(stopAfter = Int.MAX_VALUE).also { s -> first.rows.forEach { (id, r) -> s.rows[id] = r } }
+        val report = backfill(listOf(FakeRows("series", emptyList()), second), version, pageSize = 2, current = 2).run()
+        assertEquals("only the rest is read", 20, report.scanned)
+        assertTrue(second.rows.values.none { it.titleSignature.isEmpty() })
+        assertEquals(2 to null, version.stored to version.progress)
+        // progress of other rules, or text nobody wrote, starts from the beginning
+        for (odd in listOf("1:movies:80", "2:channels:80", "2:movies", "x:movies:1", "")) {
+            val v = FakeVersion(1).also { it.progress = odd }
+            assertEquals(odd, 100, backfill(listOf(second), v, pageSize = 2, current = 2).run().scanned)
+        }
     }
 
     @Test

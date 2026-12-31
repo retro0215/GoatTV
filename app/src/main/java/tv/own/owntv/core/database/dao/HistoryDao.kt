@@ -22,6 +22,8 @@ interface HistoryDao : KeyedRows {
      */
     @Transaction
     suspend fun record(entry: WatchHistoryEntity) {
+        // WP-D: a profile with "Save watch history" off keeps no new History entry (one check for every writer).
+        if (!tv.own.owntv.core.history.WatchHistoryPolicy.records(entry.profileId)) return
         if (touch(entry.profileId, entry.mediaType, entry.itemId, entry.watchedAt) == 0) insertIgnore(entry.copy(id = 0))
     }
 

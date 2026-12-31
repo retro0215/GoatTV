@@ -1,7 +1,6 @@
 package tv.own.owntv.core.sync
 
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -25,6 +24,7 @@ import tv.own.owntv.core.stalker.StalkerCredentials
 import tv.own.owntv.core.stalker.StalkerSession
 import tv.own.owntv.core.stalker.stalkerCredentials
 import java.io.IOException
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * Stalker/Ministra portal import (plan Phase C). Unlike Xtream there is no single bulk endpoint —
@@ -60,7 +60,7 @@ internal class StalkerSyncer(
         // source's guide URL so the existing (stream-parsed, rolling-window) XMLTV pipeline can sync
         // it from Settings → EPG. Best effort — a failure here must never fail the catalog sync.
         runCatching { adoptPortalXmltvUrl(s, creds) }
-            .onFailure { Log.w(TAG, "portal XMLTV probe failed sourceId=${s.id}: ${it.message}") }
+            .onFailure { SafeLog.w(TAG, "portal XMLTV probe failed sourceId=${s.id}: ${it.message}") }
 
         // Fetch account info (v34) — used for Home screen subscription warning.
         runCatching {
@@ -75,7 +75,7 @@ internal class StalkerSyncer(
                 val expiryDate = details.expiryDate ?: profileDetails.expiryDate
                 sourceDao.updateExpiry(s.id, expiryMs, expiryDate)
             }
-        }.onFailure { Log.w(TAG, "stalker account info fetch failed sourceId=${s.id}", it) }
+        }.onFailure { SafeLog.w(TAG, "stalker account info fetch failed sourceId=${s.id}", it) }
 
         if (contentTypes.live) syncLive(s, progress, stats, creds)
         // Shared adaptive budget: movies and series draw from one gate, so the portal never sees
@@ -93,7 +93,7 @@ internal class StalkerSyncer(
         val label = SyncPhase.LIVE.name
         val phaseStart = System.currentTimeMillis()
         val elapsedStart = SystemClock.elapsedRealtime()
-        Log.i(TAG, "$label phase start sourceId=${s.id} fresh=$freshSource")
+        SafeLog.i(TAG, "$label phase start sourceId=${s.id} fresh=$freshSource")
         progress.update(SyncPhase.LIVE, 0)
 
         val adapter = support.channelAdapter
@@ -103,7 +103,7 @@ internal class StalkerSyncer(
         val genres = auth.withAuthRetry(creds) { session ->
             client.getGenres(session.apiBase, creds.mac, session.token, creds.userAgent)
         }.filter { it.id.isNotBlank() && it.id != "*" }
-        Log.i(TAG, "$label genres sourceId=${s.id} count=${genres.size}")
+        SafeLog.i(TAG, "$label genres sourceId=${s.id} count=${genres.size}")
 
         val categories = support.refreshCategories(s, MediaType.LIVE, genres.map { XtCategory(it.id, it.title) }, stats)
         val catMap = categories.idsByRemoteId
@@ -159,7 +159,7 @@ internal class StalkerSyncer(
                 } catch (c: kotlinx.coroutines.CancellationException) {
                     throw c
                 } catch (e: Exception) {
-                    Log.w(TAG, "$label get_all_channels failed (${e.message}) — falling back to per-genre paging")
+                    SafeLog.w(TAG, "$label get_all_channels failed (${e.message}) — falling back to per-genre paging")
                     null
                 }
                 // A non-empty bulk is not the same as a COMPLETE bulk: some portals answer
@@ -174,21 +174,21 @@ internal class StalkerSyncer(
                     } catch (c: kotlinx.coroutines.CancellationException) {
                         throw c
                     } catch (e: Exception) {
-                        Log.w(TAG, "$label bulk verification probe failed (${e.message}) — accepting dump unverified")
+                        SafeLog.w(TAG, "$label bulk verification probe failed (${e.message}) — accepting dump unverified")
                         0
                     }
                 } else 0
                 val bulkComplete = bulk != null && bulk.isNotEmpty() && bulk.size >= declaredTotal
                 if (bulkComplete) {
-                    Log.i(TAG, "$label get_all_channels ok count=${bulk.size} declaredTotal=$declaredTotal ms=${SystemClock.elapsedRealtime() - bulkStart}")
+                    SafeLog.i(TAG, "$label get_all_channels ok count=${bulk.size} declaredTotal=$declaredTotal ms=${SystemClock.elapsedRealtime() - bulkStart}")
                     bulk.forEach { emit(it, null) }
                 } else {
                     if (bulk != null && bulk.isNotEmpty()) {
-                        Log.w(TAG, "$label get_all_channels truncated count=${bulk.size} declaredTotal=$declaredTotal — falling back to per-genre paging")
+                        SafeLog.w(TAG, "$label get_all_channels truncated count=${bulk.size} declaredTotal=$declaredTotal — falling back to per-genre paging")
                     }
                     // FALLBACK: per-genre paged fetch (portal denied/emptied the bulk list). Pages fetched
                     // CONCURRENTLY in windows; add() runs single-threaded after each window's awaitAll.
-                    Log.i(TAG, "$label per-genre fallback begin genres=${genres.size}")
+                    SafeLog.i(TAG, "$label per-genre fallback begin genres=${genres.size}")
                     genres.forEachIndexed { gi, genre ->
                         ctx.ensureActive()
                         // A genre that can't be fetched must not silently shrink the pass: count the
@@ -199,14 +199,14 @@ internal class StalkerSyncer(
                             throw c
                         } catch (e: Exception) {
                             pageFailures.incrementAndGet()
-                            Log.w(TAG, "$label genre=${genre.id} page1 failed (${e.message})")
+                            SafeLog.w(TAG, "$label genre=${genre.id} page1 failed (${e.message})")
                             return@forEachIndexed
                         }
                         first.items.forEach { emit(it, genre.id) }
                         val maxPer = first.maxPageItems.takeIf { it > 0 } ?: first.items.size
                         val pages = (if (maxPer > 0) (first.totalItems + maxPer - 1) / maxPer else 1)
                             .coerceAtMost(MAX_PAGES_PER_GENRE)
-                        Log.i(TAG, "$label genre ${gi + 1}/${genres.size} id=${genre.id} '${genre.title}' total=${first.totalItems} maxPer=$maxPer pages=$pages")
+                        SafeLog.i(TAG, "$label genre ${gi + 1}/${genres.size} id=${genre.id} '${genre.title}' total=${first.totalItems} maxPer=$maxPer pages=$pages")
                         var page = 2
                         while (page <= pages) {
                             ctx.ensureActive()
@@ -220,7 +220,7 @@ internal class StalkerSyncer(
                                             throw c
                                         } catch (e: Exception) {
                                             pageFailures.incrementAndGet()
-                                            Log.w(TAG, "$label genre=${genre.id} page=$p failed (${e.message})")
+                                            SafeLog.w(TAG, "$label genre=${genre.id} page=$p failed (${e.message})")
                                             null
                                         }
                                     }
@@ -240,7 +240,7 @@ internal class StalkerSyncer(
                     support.pruneRemoteIds(label, s.id, remoteIds, stats, adapter.remoteIdsForSource, adapter.deleteByRemoteIds)
                     support.pruneCategories(s.id, MediaType.LIVE, categories.seenRemoteIds, label, stats)
                 } else {
-                    Log.i(TAG, "$label prune skipped sourceId=${s.id} reason=page_failures failures=${pageFailures.get()}")
+                    SafeLog.i(TAG, "$label prune skipped sourceId=${s.id} reason=page_failures failures=${pageFailures.get()}")
                 }
             }
         }
@@ -249,7 +249,7 @@ internal class StalkerSyncer(
         progress.update(SyncPhase.LIVE, total[0])
         stats.phaseTiming["channels"] = System.currentTimeMillis() - phaseStart
         stats.processedCounts["channels"] = total[0]
-        Log.i(TAG, "$label phase end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - elapsedStart}")
+        SafeLog.i(TAG, "$label phase end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - elapsedStart}")
     }
 
     /**
@@ -266,7 +266,7 @@ internal class StalkerSyncer(
      */
     private fun logFieldFingerprints(label: String, sourceId: Long, sample: List<ChannelEntity>) {
         sample.forEach { c ->
-            Log.i(
+            SafeLog.i(
                 TAG,
                 "$label fieldDiff sourceId=$sourceId remoteId=${c.remoteId} hash=${c.computeContentHash()} " +
                     "categoryId=${c.categoryId} name=${c.name.hashCode()} logoUrl=${c.logoUrl.hashCode()} " +
@@ -344,14 +344,14 @@ internal class StalkerSyncer(
         val phaseStart = System.currentTimeMillis()
         val elapsedStart = SystemClock.elapsedRealtime()
         val label = phase.name
-        Log.i(TAG, "$label phase start sourceId=${s.id} fresh=$freshSource")
+        SafeLog.i(TAG, "$label phase start sourceId=${s.id} fresh=$freshSource")
         progress.update(phase, 0)
 
         val hashDeferred = if (!freshSource) support.asyncHashLoad(this, label, s.id) { adapter.loadHashes(s.id) } else null
 
         val cats = auth.withAuthRetry(creds) { fetchCategories(it) }
             .filter { it.id.isNotBlank() && it.id != "*" }
-        Log.i(TAG, "$label categories sourceId=${s.id} count=${cats.size}")
+        SafeLog.i(TAG, "$label categories sourceId=${s.id} count=${cats.size}")
         val categories = support.refreshCategories(s, mediaType, cats.map { XtCategory(it.id, it.title) }, stats)
         val catMap = categories.idsByRemoteId
 
@@ -405,16 +405,16 @@ internal class StalkerSyncer(
                             } catch (c: CancellationException) {
                                 throw c
                             } catch (e: Exception) {
-                                Log.w(TAG, "$label bulk probe failed (${e.message}) — using per-category paging")
+                                SafeLog.w(TAG, "$label bulk probe failed (${e.message}) — using per-category paging")
                                 null
                             }
                             if (bulk != null && bulk.items.isNotEmpty() && bulk.totalItems in 1..bulk.items.size) {
                                 pagesFetched.incrementAndGet()
-                                Log.i(TAG, "$label bulk fast path sourceId=${s.id} count=${bulk.items.size} single-dump=true")
+                                SafeLog.i(TAG, "$label bulk fast path sourceId=${s.id} count=${bulk.items.size} single-dump=true")
                                 bulk.items.forEachIndexed { i, item -> items.send(Triple(item, catMap[item.categoryId], i)) }
                                 return@launch
                             }
-                            Log.i(TAG, "$label bulk probe not a single-dump (items=${bulk?.items?.size ?: 0} total=${bulk?.totalItems ?: 0}) — per-category paging")
+                            SafeLog.i(TAG, "$label bulk probe not a single-dump (items=${bulk?.items?.size ?: 0} total=${bulk?.totalItems ?: 0}) — per-category paging")
 
                             val sem = budget
                             // Page 1 of every category, concurrently (bounded) — learns per-category totals.
@@ -428,7 +428,7 @@ internal class StalkerSyncer(
                                         throw c
                                     } catch (e: Exception) {
                                         pageFailures.incrementAndGet()
-                                        Log.w(TAG, "$label cat=${cat.id} page1 failed (${e.message})")
+                                        SafeLog.w(TAG, "$label cat=${cat.id} page1 failed (${e.message})")
                                         null
                                     }
                                     Triple(cat, page1, catMap[cat.id])
@@ -459,7 +459,7 @@ internal class StalkerSyncer(
                                 for (p in 2..pages) pageTasks.add(PageTask(cat.id, p, catDbId, catBase + (p - 1) * maxPer))
                                 catBase += (pages * maxPer).coerceAtLeast(page1.items.size)
                             }
-                            Log.i(TAG, "$label page-plan sourceId=${s.id} cats=${cats.size} itemsPerPage~=$maxPerSeen extraPages=${pageTasks.size} concurrency=adaptive(${budget.currentLimit}..${budget.max})")
+                            SafeLog.i(TAG, "$label page-plan sourceId=${s.id} cats=${cats.size} itemsPerPage~=$maxPerSeen extraPages=${pageTasks.size} concurrency=adaptive(${budget.currentLimit}..${budget.max})")
 
                             // Remaining pages drained by a worker pool over a task channel. Workers are
                             // spawned at the limiter's MAX; the adaptive gate inside decides how many
@@ -477,7 +477,7 @@ internal class StalkerSyncer(
                                             throw c
                                         } catch (e: Exception) {
                                             pageFailures.incrementAndGet()
-                                            Log.w(TAG, "$label cat=$catId page=$p failed (${e.message})")
+                                            SafeLog.w(TAG, "$label cat=$catId page=$p failed (${e.message})")
                                             continue
                                         }
                                         pagesFetched.incrementAndGet()
@@ -493,7 +493,7 @@ internal class StalkerSyncer(
 
                     for ((item, catDbId, sortKey) in items) { add(map(item, catDbId, sortKey)); emitted++ }
                     producer.join()
-                    Log.i(TAG, "$label fetch done sourceId=${s.id} pages=${pagesFetched.get()} failures=${pageFailures.get()} emitted=$emitted fetchMs=${SystemClock.elapsedRealtime() - fetchStart}")
+                    SafeLog.i(TAG, "$label fetch done sourceId=${s.id} pages=${pagesFetched.get()} failures=${pageFailures.get()} emitted=$emitted fetchMs=${SystemClock.elapsedRealtime() - fetchStart}")
                 }
             }
             // A degraded pass must not report a clean success — surface it as a sync warning.
@@ -507,7 +507,7 @@ internal class StalkerSyncer(
                     adapter.remoteIdsForCategory?.let { fetch ->
                         skippedCatDbIds.forEach { remoteIds.addAll(fetch(s.id, it)) }
                     }
-                    Log.i(TAG, "$label delta-skip sourceId=${s.id} unchangedCategories=${skippedCatDbIds.size}")
+                    SafeLog.i(TAG, "$label delta-skip sourceId=${s.id} unchangedCategories=${skippedCatDbIds.size}")
                 }
                 if (pageFailures.get() == 0) {
                     support.pruneRemoteIds(label, s.id, remoteIds, stats, adapter.remoteIdsForSource, adapter.deleteByRemoteIds)
@@ -516,14 +516,14 @@ internal class StalkerSyncer(
                     // Failed pages mean this pass's remoteIds set is incomplete; pruning against it would
                     // delete every item of the missing pages/categories as "stale" (mirrors Xtream's
                     // prune-skipped-on-incomplete-bulk guard).
-                    Log.i(TAG, "$label prune skipped sourceId=${s.id} reason=page_failures failures=${pageFailures.get()}")
+                    SafeLog.i(TAG, "$label prune skipped sourceId=${s.id} reason=page_failures failures=${pageFailures.get()}")
                 }
             }
         }
 
         progress.update(phase, total[0])
         stats.processedCounts[countsKey] = total[0]
-        Log.i(TAG, "$label phase end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - elapsedStart}")
+        SafeLog.i(TAG, "$label phase end sourceId=${s.id} unique=${total[0]} ms=${SystemClock.elapsedRealtime() - elapsedStart}")
     }
 
     /** One remaining page fetch for the worker pool: which category/page, and the page's first sort key. */
@@ -536,7 +536,7 @@ internal class StalkerSyncer(
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Log.w(TAG, "$phase import failed — keeping the rest of the import", e)
+            SafeLog.w(TAG, "$phase import failed — keeping the rest of the import", e)
             stats.phaseErrors[phase] = e.message ?: "unknown"
         } finally {
             stats.phaseTiming[phase] = System.currentTimeMillis() - start
@@ -566,7 +566,7 @@ internal class StalkerSyncer(
                 if (!transient || attempt >= PAGE_ATTEMPTS) throw e
                 val reason = (e as? StalkerClient.StalkerHttpException)?.let { "HTTP ${it.code}" }
                     ?: "${e.javaClass.simpleName}: ${e.message}"
-                Log.w(TAG, "$what transient $reason — retrying (attempt $attempt/${PAGE_ATTEMPTS - 1})")
+                SafeLog.w(TAG, "$what transient $reason — retrying (attempt $attempt/${PAGE_ATTEMPTS - 1})")
                 delay(PAGE_RETRY_DELAY_MS * attempt)
                 attempt++
             }
@@ -625,7 +625,7 @@ internal class StalkerSyncer(
         val url = XMLTV_PROFILE_KEYS.firstNotNullOfOrNull { key ->
             profile[key]?.trim()?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
         } ?: return
-        Log.i(TAG, "adopting portal-advertised XMLTV url for sourceId=${s.id}")
+        SafeLog.i(TAG, "adopting portal-advertised XMLTV url for sourceId=${s.id}")
         sourceDao.update(s.copy(epgUrl = url))
     }
 

@@ -1,7 +1,6 @@
 package tv.own.owntv.features.rooms
 
 import android.content.Context
-import android.util.Log
 import android.view.Surface
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -17,6 +16,7 @@ import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.network.StreamHeaders
 import tv.own.owntv.core.network.StreamingHttpClient
 import tv.own.owntv.player.ownTVRenderers
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * One Media3 player for a room ([RoomPlayback] decides when one exists). It takes audio focus while it plays — the
@@ -32,7 +32,7 @@ class RoomExoEngine(
 
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
-            Log.w(TAG, "Room Exo error: ${error.errorCodeName}", error)
+            SafeLog.w(TAG, "Room Exo error: ${error.errorCodeName}", error)
         }
     }
 

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import tv.own.owntv.MainActivity
 import tv.own.owntv.R
 import tv.own.owntv.core.database.entity.ReminderEntity
+import tv.own.owntv.core.diagnostics.SafeLog
 
 object ReminderEventBus {
     private const val TAG = "REMINDER_EVENT_BUS"
@@ -35,7 +36,7 @@ object ReminderEventBus {
     val autotuneEvents: SharedFlow<AutotuneRequest> = _autotuneEvents.asSharedFlow()
 
     fun emit(reminder: ReminderEntity) {
-        Log.d(TAG, "REMINDER_EVENT_SENT: title=${reminder.programTitle}")
+        SafeLog.d(TAG, "REMINDER_EVENT_SENT: title=${reminder.programTitle}")
         _reminderEvents.tryEmit(reminder)
     }
 
@@ -49,7 +50,7 @@ object ReminderEventBus {
         val request = AutotuneRequest(reminder)
         if (!_autotuneEvents.tryEmit(request)) return false
         val accepted = kotlinx.coroutines.withTimeoutOrNull(answerTimeoutMs) { request.accepted.await() } ?: false
-        Log.d(TAG, "AUTOTUNE_EVENT_SENT: accepted=$accepted")
+        SafeLog.d(TAG, "AUTOTUNE_EVENT_SENT: accepted=$accepted")
         return accepted
     }
 
@@ -73,7 +74,7 @@ class ReminderNotifier(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     fun notify(reminder: ReminderEntity) {
-        Log.d(TAG, "REMINDER_NOTIFY: title=${reminder.programTitle}")
+        SafeLog.d(TAG, "REMINDER_NOTIFY: title=${reminder.programTitle}")
         ReminderEventBus.emit(reminder)
 
         val manager = context.getSystemService(NotificationManager::class.java) ?: return

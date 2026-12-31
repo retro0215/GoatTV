@@ -5,7 +5,6 @@ package tv.own.owntv.features.live
 import tv.own.owntv.core.epg.displayLogoUrl
 import androidx.compose.runtime.Immutable
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -85,6 +84,7 @@ import tv.own.owntv.player.LiveStreamQuirks
 import tv.own.owntv.player.LiveDiagnosticsLog
 import tv.own.owntv.player.OwnTVPlayer
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Layer-2 rail selection for Live TV. */
 sealed interface LiveKey {
@@ -172,6 +172,8 @@ class LiveViewModel(
     private val epgRepository: tv.own.owntv.core.repository.EpgRepository,
     private val externalPlayerLauncher: tv.own.owntv.core.player.ExternalPlayerLauncher,
     private val transitions: ProfileTransitions = ProfileTransitions(),
+    /** PLAY-KEEPAWAKE-001: told when the fallback ladder hands a channel to its next rung, or runs out. */
+    private val keepAwake: tv.own.owntv.player.PlaybackKeepAwake? = null,
 ) : ViewModel() {
 
     data class ChannelMoveState(val items: List<ChannelEntity>, val activeIndex: Int, val contextKey: String)
@@ -1379,7 +1381,7 @@ class LiveViewModel(
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            Log.w(TAG, "tuneByNumber: zap rebuild failed", e)
+                            SafeLog.w(TAG, "tuneByNumber: zap rebuild failed", e)
                             return@launch
                         }
                         if (myGeneration != zapRebuildGeneration) return@launch
@@ -1564,13 +1566,16 @@ class LiveViewModel(
         // when the setting still allows both engines: in an "only" mode the user has ruled the other engine
         // out, and a lesson the app taught itself may not overturn that. A pin may, because the user made it.
         val refusing = pin == null && setting.allowsHandover && panelRefusesSegments(channel)
+        // P2-B: ExoPlayer showed this stream as a slideshow earlier this session and mpv took it: start there.
+        val slideshow = pin == null && setting.allowsHandover && LiveStreamQuirks.showsAsSlideshow(channel.streamUrl)
         // #115 — a protected (Widevine/ClearKey) channel. mpv ships no CDM, so it cannot obtain a key
         // from a licence server (it can only decrypt CENC from a key handed to it directly, which a
         // playlist never provides). So this is not a preference to weigh against the others: it
         // outranks the setting AND a per-channel pin, because handing such a channel to mpv can only
         // produce a failure and a wasted handover.
         val drmProtected = channel.drmConfig != null
-        val onMpv = if (drmProtected) false else pin ?: (refusing || setting.startsOnMpv)
+        // F2: on a device where mpv cannot load (Android 7.x), every tune is ExoPlayer only.
+        val onMpv = if (drmProtected || tv.own.owntv.player.MpvRuntime.unavailable) false else pin ?: (refusing || slideshow || setting.startsOnMpv)
         // A pin that contradicts an "only" setting re-opens the handover for this one channel. Without
         // that, the exception channel would be locked to the engine the user just said cannot play it,
         // with the ladder forbidden from ever reaching the one that can — a dead end of our own making.
@@ -1584,6 +1589,7 @@ class LiveViewModel(
             drmProtected -> "exoplayer (drm)"
             pin != null -> "${if (onMpv) "mpv" else "exoplayer"} (pinned)"
             refusing -> "mpv (panel refuses segments)"
+            slideshow -> "mpv (exoplayer slideshow earlier)"
             else -> "${if (onMpv) "mpv" else "exoplayer"} (setting)"
         }
         engineLog("tune '${channel.name}' -> $reason [${preference.name}]")
@@ -1825,6 +1831,7 @@ class LiveViewModel(
         // runs on mpv while still unpinned, and the old pin-based logic then did nothing on click. Keying off
         // _liveOnExo makes every click flip the live engine, with the pin following the choice.
         val goToMpv = _liveOnExo.value // on Exo now → switch to mpv; on mpv now → switch to Exo
+        if (goToMpv && tv.own.owntv.player.MpvRuntime.unavailable) return // F2: no mpv on this device
         engineLog("engine toggle '${channel.name}' -> ${if (goToMpv) "mpv" else "exoplayer"} (currentlyOnExo=${_liveOnExo.value})")
         val epoch = transitions.epoch
         viewModelScope.launch {
@@ -1904,6 +1911,18 @@ class LiveViewModel(
                 if (!isStill(channel)) return@launch
                 val reason = "no video frame rendered (audio plays, no picture)"
                 advanceLadder(channel, reason)
+            }
+            // P2-B: ExoPlayer shows this channel as a slideshow (drops more frames than it shows). mpv gets one
+            // try per stream per session, and only while this tune has an mpv rung left; otherwise ExoPlayer keeps
+            // its picture. With the stream remembered, its next tunes start on mpv, so no ExoPlayer/mpv loop.
+            launch {
+                previewEngine.slideshowDetected.first { it }
+                if (!isStill(channel)) return@launch
+                if (!ladder.owns(channel.streamUrl) || !ladder.takeSlideshowHandover()) {
+                    engineLog("'${channel.name}' drops more frames than it shows on ExoPlayer; staying (mpv already tried or unavailable)")
+                    return@launch
+                }
+                advanceLadder(channel, "ExoPlayer drops more frames than it shows", engineProblem = true)
             }
             // The provider signs each segment URL with an expiring token and refuses them all; Media3 can
             // only re-issue the URL it already resolved, so no amount of retrying recovers this. mpv/FFmpeg
@@ -2044,7 +2063,8 @@ class LiveViewModel(
      *  is a new chance, including for a channel that ended the last one on its final rung. */
     private suspend fun armLadder(channel: ChannelEntity, preference: tv.own.owntv.player.EnginePreference) {
         forceTsForExo = null
-        ladder.arm(channel.streamUrl, preference) { hasHlsAlternative(channel) }
+        // F2: no mpv rungs at all where mpv cannot load.
+        ladder.arm(channel.streamUrl, tv.own.owntv.player.MpvRuntime.restrict(preference)) { hasHlsAlternative(channel) }
     }
 
     /** Whether "Prefer HLS" actually rewrote this channel's URL, i.e. whether an HLS rung differs from a
@@ -2073,19 +2093,25 @@ class LiveViewModel(
      * Move to the next untried rung after a failure on the current one, or return false when the ladder
      * is exhausted (the caller then leaves the failure on screen — there is genuinely nothing left).
      */
-    private suspend fun advanceLadder(channel: ChannelEntity, reason: String): Boolean {
+    private suspend fun advanceLadder(channel: ChannelEntity, reason: String, engineProblem: Boolean = false): Boolean {
         if (!ladder.owns(channel.streamUrl)) return false // a newer tune owns the ladder now
         // Defensive second gate: whatever this rung is stepping away from, a panel that refused the
         // *request* has said nothing about stream format, so nothing may be learned from it. The primary
         // gate is at the call sites, which do not step at all on a refusal — this one exists so a path
         // added later cannot silently reintroduce the false lesson.
-        val next = ladder.advance(failureWasAboutFormat = !isRequestRefusal(reason)) ?: run {
+        // P2-B: an engine problem (a slideshow) says nothing about the format either: step to the other engine.
+        val next = ladder.advance(failureWasAboutFormat = !engineProblem && !isRequestRefusal(reason)) ?: run {
+            // PLAY-KEEPAWAKE-001: the failure is final and on screen, so the screen may sleep again at once.
+            keepAwake?.recoveryGaveUp("live fallback ladder exhausted")
             engineLog("'${channel.name}' — no fallback left ($reason)")
             recordLadderEvent(tv.own.owntv.player.PlayerFailureReason.LIVE_NO_FALLBACK, channel, reason)
             watchLateOpen(channel) // PLAYER-RETRY-OVERLAY-STUCK-001
             return false
         }
         val label = ladder.label(next)
+        // PLAY-KEEPAWAKE-001: an unattended engine handoff must not drop the screen flag between the failed engine and
+        // the next one (with the remote idle, the screensaver would start at that instant). Fixed label: no channel name.
+        keepAwake?.handoffStarted(if (next.onMpv) "live fallback to mpv" else "live fallback to ExoPlayer")
         tuneFeedback.onFallback(tuneFeedback.currentToken) // PERF-007: "Trying another way to play this channel"
         engineLog("'${channel.name}' falling back to $label ($reason)")
         recordLadderEvent(tv.own.owntv.player.PlayerFailureReason.LIVE_FALLBACK, channel, "$label — $reason")
@@ -2129,6 +2155,11 @@ class LiveViewModel(
 
     private suspend fun fallbackToMpv(channel: ChannelEntity, reason: String, forceTs: Boolean = false) {
         val epoch = transitions.epoch
+        if (tv.own.owntv.player.MpvRuntime.unavailable) {
+            // F2: never hand a stream to an engine this device cannot load (the ladder has no mpv rungs here).
+            engineLog("mpv unavailable on this device: not starting mpv for '${channel.name}' — reason=$reason")
+            return
+        }
         engineLog("starting mpv for '${channel.name}' — reason=$reason")
         clearTimeshift() // the live channel is being re-opened at the edge — the rewind is over
         // Preserve the format Exo actually discovered. Some panels redirect their advertised `.ts`
@@ -2325,11 +2356,11 @@ class LiveViewModel(
             val pid = currentProfileId() ?: return@launch
             // Phase 10N: the profile is read after the pause, so this used to go into the next profile's history.
             if (epoch != transitions.epoch) return@launch
-            Log.d(TAG, "ensurePlaying history profile=$pid channelId=${channel.id}")
+            SafeLog.d(TAG, "ensurePlaying history profile=$pid channelId=${channel.id}")
             runCatching {
                 historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.LIVE, itemId = channel.id))
             }.onFailure { t ->
-                Log.w(TAG, "ensurePlaying history record failed channelId=${channel.id} profile=$pid", t)
+                SafeLog.w(TAG, "ensurePlaying history record failed channelId=${channel.id} profile=$pid", t)
             }
             runCatching { launcherIntegrationRepository.refreshRecentLive(pid) }
         }
@@ -2370,7 +2401,7 @@ class LiveViewModel(
             liveAccessFor(ch) ?: return@launch // BUG-048: the shared live rule, as for a live tune
             val url = archiveUrls.forProgramme(ch, programme) ?: return@launch
             if (epoch != transitions.epoch) return@launch // the profile changed during the lookup
-            Log.i(ENGINE_TAG, "catch-up external '${ch.name}' prog='${programme.title}'")
+            SafeLog.i(ENGINE_TAG, "catch-up external '${ch.name}' prog='${programme.title}'")
             externalPlayerLauncher.launch(url, ch.name, programme.title)
             recordLiveHistory(ch, immediate = true)
         }
@@ -2387,7 +2418,7 @@ class LiveViewModel(
             // The archive URL shape decides whether ExoPlayer can take it at all (progressive .ts vs
             // .m3u8 vs an extension-less panel endpoint), so log it redacted — it's the first thing
             // needed when the HUD's engine toggle can't get a catch-up programme playing.
-            Log.i(ENGINE_TAG, "catch-up '${ch.name}' prog='${programme.title}' -> ${tv.own.owntv.core.network.HttpClient.redactUrl(url)}")
+            SafeLog.i(ENGINE_TAG, "catch-up '${ch.name}' prog='${programme.title}' -> ${tv.own.owntv.core.network.HttpClient.redactUrl(url)}")
             _previewChannel.value = ch
             _timeshiftOffsetSec.value = null // guide archive isn't the live-rewind timeshift
             _catchupActive.value = true      // HUD: VOD engine toggle, not the live compatibility toggle

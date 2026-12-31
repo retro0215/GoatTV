@@ -36,6 +36,7 @@ import tv.own.owntv.core.network.HttpClient
 import java.util.Locale
 import tv.own.owntv.core.drm.toMediaDrmConfiguration
 import tv.own.owntv.core.network.StreamHeaders
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * ExoPlayer (Media3) that drives the muted **in-pane Live preview**. ExoPlayer starts HLS far faster than
@@ -203,6 +204,11 @@ class LivePreviewEngine(
     private val _noVideoDetected = MutableStateFlow(false)
     val noVideoDetected: StateFlow<Boolean> = _noVideoDetected.asStateFlow()
     private var noVideoTriggered = false
+    // P2-B: ExoPlayer is dropping more frames than it shows (a slideshow). One-shot per load, observed by the VM
+    // exactly like [noVideoDetected]; the VM decides whether mpv is worth one try. ExoPlayer keeps playing meanwhile,
+    // so when it is not (mpv already failed, no mpv rung, "only" setting) the picture stays rather than an error.
+    private val _slideshowDetected = MutableStateFlow(false)
+    val slideshowDetected: StateFlow<Boolean> = _slideshowDetected.asStateFlow()
     private var readySinceMs = 0L
     // Set true once this tune is observed to be UHD (>1080p). Cheap panels (e.g. some Hisense) leak the 4K
     // hardware decoder if it's merely parked/reused (ExoPlayer's normal stop) instead of fully released —
@@ -376,7 +382,7 @@ class LivePreviewEngine(
             if (hardware == false && hwDecodingEnabled) {
                 val message = "hardware decoding is ON but '$decoderName' is a software decoder — " +
                     "the renderer fell back after the hardware one failed"
-                android.util.Log.w(LiveDiagnosticsLog.TAG, message)
+                SafeLog.w(LiveDiagnosticsLog.TAG, message)
                 LiveDiagnosticsLog.event(message)
             }
             dropsBaseline = currentDroppedFrames(player) // a new decoder session may start its own counters
@@ -433,9 +439,7 @@ class LivePreviewEngine(
         ) {
             val code = httpStatusOf(error)
             LiveDiagnosticsLog.event(
-                "load_error status=${code ?: -1} type=${error.javaClass.simpleName} " +
-                    "dataType=${mediaLoadData.dataType} canceled=$wasCanceled " +
-                    "uri=${HttpClient.redactUrl(loadEventInfo.uri.toString())}",
+                loadErrorLine(code, error.javaClass.simpleName, mediaLoadData.dataType, wasCanceled, loadEventInfo.uri.toString()),
             )
             if (code == null || wasCanceled) return
             // Checked before the segment filter: the session limit is refused at the *manifest*, because
@@ -785,6 +789,8 @@ class LivePreviewEngine(
     private var lastProgressPos = -1L
     private var lastProgressWallMs = 0L // SystemClock.elapsedRealtime() of the last forward position move
     private var frozenChecks = 0
+    /** P2-B: "dropping more frames than it shows", also polled from [progressWatchdog]. */
+    private val dropWatch = FrameDropWatch()
     private val progressWatchdog = object : Runnable {
         override fun run() {
             val p = player
@@ -847,8 +853,21 @@ class LivePreviewEngine(
                 } else {
                     frozenChecks = 0
                 }
+                // P2-B (upstream 1763ef2d): a slideshow. The decoder hands back frames ExoPlayer discards faster
+                // than it shows any; mpv plays such streams cleanly, so this load is failed and the live ladder
+                // moves the channel on (same path as the re-buffer flap). Same guards as the frozen check above.
+                if (!_audioOnly.value && everRendered && hasVideo) {
+                    val dropped = (currentDroppedFrames(p) - dropsBaseline).coerceAtLeast(0).toLong()
+                    if (!_slideshowDetected.value && dropWatch.poll(frames.toLong(), dropped)) {
+                        LiveDiagnosticsLog.event("progressWatchdog: dropping more frames than it shows (frames=$frames dropped=$dropped)")
+                        _slideshowDetected.value = true
+                    }
+                } else {
+                    dropWatch.reset()
+                }
             } else {
                 frozenChecks = 0; lastProgressPos = -1L; lastProgressWallMs = 0L
+                dropWatch.reset()
             }
             mainHandler.postDelayed(this, PROGRESS_CHECK_MS)
         }
@@ -902,7 +921,7 @@ class LivePreviewEngine(
                     val detail = "${buffered}ms buffered (needs ${startMs}ms) after ${waitedMs}ms, no frame, " +
                         rendererReadiness()
                     LiveDiagnosticsLog.event("open stalled: $detail — the stream is buffered but unplayable here")
-                    android.util.Log.i(
+                    SafeLog.i(
                         LiveDiagnosticsLog.TAG,
                         "open stalled — $detail" + (hlsShape()?.let { ", $it" } ?: ""),
                     )
@@ -922,7 +941,7 @@ class LivePreviewEngine(
                 if (stuck || tooLong) {
                     val why = if (stuck) "buffer stopped growing at ${buffered}ms" else "still ${buffered}ms after ${waitedMs}ms"
                     LiveDiagnosticsLog.event("pre-buffer unreachable ($why of ${targetMs}ms) — reopening this stream without one")
-                    android.util.Log.i(LiveDiagnosticsLog.TAG, "preroll defeated — $why of ${targetMs}ms, reopening without pre-buffer")
+                    SafeLog.i(LiveDiagnosticsLog.TAG, "preroll defeated — $why of ${targetMs}ms, reopening without pre-buffer")
                     dropPrerollAndReopen(url)
                     return
                 }
@@ -1008,7 +1027,7 @@ class LivePreviewEngine(
         flapWindowStartMs = now; flapCount = 0; flapWindowStartPos = pos
         if (url != null && effectivePrerollSecs() > 0) {
             LiveDiagnosticsLog.event("re-buffer flap ($detail) — this stream can't reach its pre-buffer, reopening without one")
-            android.util.Log.i(LiveDiagnosticsLog.TAG, "preroll defeated — reopening without pre-buffer ($detail)")
+            SafeLog.i(LiveDiagnosticsLog.TAG, "preroll defeated — reopening without pre-buffer ($detail)")
             dropPrerollAndReopen(url)
             return
         }
@@ -1417,7 +1436,7 @@ class LivePreviewEngine(
         audioTrackList = emptyList(); audioSelections = emptyList(); _audioCount.value = 0
         textTrackList = emptyList(); textSelections = emptyList(); _subCount.value = 0
         _subtitleOn.value = false; _cues.value = emptyList(); _audioUnsupported.value = false
-        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L
+        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L; _slideshowDetected.value = false
         _audioOnlyMedia.value = false // re-decided from this stream's own track list
         hasAudioTrack = false
         hasVideoTrack = true
@@ -1426,7 +1445,7 @@ class LivePreviewEngine(
         _error.value = null
         _errorInfo.value = null
         frameCounter.set(0); lastFrameCount = 0; everRendered = false; lastProgressPos = -1L; lastProgressWallMs = 0L; frozenChecks = 0
-        throughputTracker.reset(); fpsSample.resetAll(); dropsBaseline = currentDroppedFrames(player)
+        throughputTracker.reset(); fpsSample.resetAll(); dropWatch.reset(); dropsBaseline = currentDroppedFrames(player)
         audioWatchdog.reset()
         _currentMeta.value = meta
         _zoomMode.value = defaultZoom // start new content at the user's default zoom, same as mpv/VOD
@@ -1622,7 +1641,7 @@ class LivePreviewEngine(
         val disable = audioSuspended || (muted && hasVideoTrack)
         
         // NVIDIA SHIELD diagnosis: log the exact audio state on every mute change.
-        android.util.Log.i(
+        SafeLog.i(
             LiveDiagnosticsLog.TAG,
             "applyMute: effectivelyMuted=$effectivelyMuted (muted=$muted suspended=$audioSuspended) " +
                 "hasVideo=$hasVideoTrack disableTrack=$disable vol=${p.volume} handleFocus=false"
@@ -1736,10 +1755,11 @@ class LivePreviewEngine(
         mainHandler.removeCallbacks(healthyReset)
         mainHandler.removeCallbacks(handoffCheck)
         frameCounter.set(0); lastFrameCount = 0; everRendered = false; lastProgressPos = -1L; frozenChecks = 0
+        dropWatch.reset()
         audioTrackList = emptyList(); audioSelections = emptyList(); _audioCount.value = 0
         textTrackList = emptyList(); textSelections = emptyList(); _subCount.value = 0
         _subtitleOn.value = false; _cues.value = emptyList(); _audioUnsupported.value = false
-        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L
+        _noVideoDetected.value = false; noVideoTriggered = false; readySinceMs = 0L; _slideshowDetected.value = false
         _audioOnlyMedia.value = false // re-decided from this stream's own track list
         mainHandler.removeCallbacks(audioOnlyConfirmation)
         hasAudioTrack = false
@@ -1820,6 +1840,7 @@ class LivePreviewEngine(
             return
         }
         retryCount++
+        PlaybackHealth.instance?.reconnect("live")
         reconnectPending = true
         _error.value = null; _errorInfo.value = null; _state.value = State.LOADING; _buffering.value = true
         LiveDiagnosticsLog.event("reconnect attempt $retryCount/$MAX_RECONNECTS reason=$reason")
@@ -2139,7 +2160,7 @@ class LivePreviewEngine(
         _state.value = State.LOADING; _buffering.value = true
         _error.value = null; _errorInfo.value = null
         LiveDiagnosticsLog.event("stream didn't open — trying the ${alt.substringBefore('?').substringAfterLast('.')} form of this channel")
-        android.util.Log.w(LiveDiagnosticsLog.TAG, "trying alternate format: ${HttpClient.redactUrl(alt)}")
+        SafeLog.w(LiveDiagnosticsLog.TAG, "trying alternate format: ${HttpClient.redactUrl(alt)}")
         mainHandler.post {
             if (currentUrl != alt) return@post
             runCatching {
@@ -2171,7 +2192,7 @@ class LivePreviewEngine(
         _state.value = State.LOADING; _buffering.value = true
         _error.value = null; _errorInfo.value = null
         LiveDiagnosticsLog.event("provider refused the default User-Agent — retrying as ${HttpClient.FALLBACK_USER_AGENT}")
-        android.util.Log.w(LiveDiagnosticsLog.TAG, "default User-Agent refused — retrying once as ${HttpClient.FALLBACK_USER_AGENT}")
+        SafeLog.w(LiveDiagnosticsLog.TAG, "default User-Agent refused — retrying once as ${HttpClient.FALLBACK_USER_AGENT}")
         mainHandler.post {
             if (currentUrl != url) return@post
             runCatching {
@@ -2921,7 +2942,7 @@ class LivePreviewEngine(
         )
         // Also to Logcat unconditionally: the diagnostics log is off in a release build, and these numbers
         // are the only way to tell "the setting didn't apply" from "the buffer filled that fast".
-        android.util.Log.i(
+        SafeLog.i(
             LiveDiagnosticsLog.TAG,
             "live_buffer preroll=${effectivePrerollSecs()}s start=${lc.bufferForPlaybackMs}ms " +
                 "min=${lc.minBufferMs}ms max=${lc.maxBufferMs}ms latency=${liveBufferSecs ?: -1}",
@@ -2984,7 +3005,7 @@ class LivePreviewEngine(
                             .setPayload(frameListener)
                             .send()
                     }.onFailure {
-                        android.util.Log.w(LiveDiagnosticsLog.TAG, "frame hook send FAILED (${it.message}) — picture-freeze detection falls back to the no-progress backstop")
+                        SafeLog.w(LiveDiagnosticsLog.TAG, "frame hook send FAILED (${it.message}) — picture-freeze detection falls back to the no-progress backstop")
                     }
                 }
             }
@@ -3139,3 +3160,10 @@ class LivePreviewEngine(
         private const val FPS_MAX_ATTEMPTS = 5
     }
 }
+
+/**
+ * The `load_error` diagnostic line. 4.6.6: after a provider redirect the URI is a CDN address whose session token
+ * is a long path segment; [HttpClient.redactUrl] masks it (SensitiveTextCdnTokenTest covers this exact line).
+ */
+internal fun loadErrorLine(code: Int?, type: String, dataType: Int, canceled: Boolean, uri: String): String =
+    "load_error status=${code ?: -1} type=$type dataType=$dataType canceled=$canceled uri=${HttpClient.redactUrl(uri)}"

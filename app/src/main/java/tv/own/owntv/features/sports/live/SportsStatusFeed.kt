@@ -83,8 +83,9 @@ data class NativeSportsMatch(
     val broadcasts: List<NativeBroadcast> = emptyList(),
     /**
      * Set only for a game read back from the persistent cache ([SportsScoreCache]): when that answer was fetched.
-     * Such a game shows a live score with an "As of" time until a fresh answer replaces it, and is never used to
-     * discover or link games (it lacks broadcasts).
+     * Such a game shows a live score with an "As of" time until a fresh answer replaces it; a live one older than
+     * [SportsFeedConfig.cacheLiveMaxAgeMs] is not shown at all. Since 4.6.5 (cache v2 keeps broadcasts) it is
+     * discovered and linked like a fresh game, so the screen fills at once after an app restart.
      */
     val cachedAtMs: Long? = null,
     /** `competitions[0].venue.fullName` when stated. */
@@ -122,7 +123,18 @@ object NativeLeagueMap {
         "libertadores" to "conmebol.libertadores", "sudamericana" to "conmebol.sudamericana", "brasileirao" to "bra.1",
         "liga-argentina" to "arg.1", "saudi-pro-league" to "ksa.1", "liga-portugal" to "por.1", "nwsl" to "usa.nwsl",
         "wsl" to "eng.w.1", "liga-f" to "esp.w.1", "uwcl" to "uefa.wchampions", "womens-world-cup" to "fifa.wwc",
+        // 4.6.6 Portuguese competitions: candidate ESPN codes, NOT verified yet ([UNVERIFIED]).
+        "liga-portugal-2" to "por.2", "taca-de-portugal" to "por.taca.portugal", "taca-da-liga" to "por.liga_cup",
+        "supertaca-portugal" to "por.super_cup",
     )
+
+    /**
+     * Soccer competitions whose ESPN code is a candidate not yet confirmed on a device (4.6.6). They are asked like any
+     * other competition (only when the backend lists them as enabled), can be switched off remotely per league
+     * (`deviceFeed.config.disabledLeagues`), and a code ESPN does not know (HTTP 400 / 404) stops its own requests for
+     * the rest of the process ([EspnSportsStatusFeed]). SportsTiming logs league, day, HTTP code and game count for each.
+     */
+    val UNVERIFIED: Set<String> = setOf("liga-portugal-2", "taca-de-portugal", "taca-da-liga", "supertaca-portugal")
 
     private val SLUGS: Map<String, String> = mapOf(
         "college-football" to "ncaaf",
@@ -139,8 +151,15 @@ object NativeLeagueMap {
 
     val supportedLeagueIds: Set<String> = SLUGS.values.toSet()
 
-    /** The 7 US team leagues: the only ones the backend channel match accepts (soccer is behind a backend flag, off). */
+    /** The 7 US team leagues. */
     val teamLeagueIds: Set<String> = supportedLeagueIds - SOCCER.keys - setOf("ufc")
+
+    /**
+     * Leagues whose device games are offered to the backend channel match (4.6.6): the 7 US team leagues, the soccer
+     * competitions (answered only while the backend's SPORTS_API_MATCH_SOCCER flag is on) and UFC cards (answered only
+     * once the backend accepts them). A "league is not supported" answer is cached per league ([BackendChannelMatchLinker]).
+     */
+    val matchLeagueIds: Set<String> = supportedLeagueIds
 
     fun isSoccer(leagueId: String?): Boolean = leagueId != null && leagueId in SOCCER
 
@@ -206,6 +225,21 @@ interface SportsDiscoveryLinker {
      * teams, start time); channels go through the same local verification as backend channels.
      */
     suspend fun link(candidates: List<SportsLinkCandidate>): Map<String, SportsLinkAnswer>
+
+    /**
+     * 4.6.6 (MATCH-LATENCY): the earliest time a request may be sent ([now] = no wait). The matching queue waits for it
+     * instead of calling [link] to be told nothing can be sent.
+     */
+    fun readyAtMs(now: Long): Long = now
+
+    /**
+     * Device event ids that the last [link] call actually put in a request (sent, whatever the outcome); null = not
+     * tracked (every candidate is treated as sent). A game is marked attempted only when its request really went out.
+     */
+    fun lastSentIds(): Set<String>? = null
+
+    /** The backend says matching is switched off (404): no status other than "no channels" is shown meanwhile. */
+    fun featureOff(now: Long): Boolean = false
 
     object None : SportsDiscoveryLinker {
         override suspend fun link(candidates: List<SportsLinkCandidate>): Map<String, SportsLinkAnswer> = emptyMap()

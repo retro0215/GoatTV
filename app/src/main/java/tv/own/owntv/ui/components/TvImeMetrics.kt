@@ -2,7 +2,6 @@ package tv.own.owntv.ui.components
 
 import android.content.Context
 import android.graphics.Rect
-import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.runtime.Immutable
@@ -14,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.roundToInt
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /** Keyboard geometry in physical display pixels. TV IMEs frequently expose only one usable signal,
  * so [TvImeWatcher] combines modern insets, the legacy visible frame, and a calibrated fallback. */
@@ -143,7 +143,7 @@ internal class TvImeWatcher(private val hostView: View) {
         )
         if (next != metrics) {
             metrics = next
-            Log.d(
+            SafeLog.d(
                 TvImeDefaults.TAG,
                 "$trigger visible=${next.visible} source=${next.source} displayH=$displayHeight " +
                     "keyboardTop=${next.keyboardTopPx} obscured=${next.obscuredBottomPx} " +

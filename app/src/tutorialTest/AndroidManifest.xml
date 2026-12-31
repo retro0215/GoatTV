@@ -21,6 +21,7 @@
         <meta-data android:name="com.pushwoosh.apitoken" tools:node="remove" />
         <meta-data android:name="com.pushwoosh.notification_channel_importance" tools:node="remove" />
         <meta-data android:name="com.pushwoosh.notification_factory" tools:node="remove" />
+        <meta-data android:name="com.pushwoosh.notification_service_extension" tools:node="remove" />
         <meta-data android:name="com.pushwoosh.notification_channel_name" tools:node="remove" />
 
         <!-- Sports device-side layer kill switch (GoatTV Test only): adb-toggled, never in release. -->
@@ -50,6 +51,23 @@
         <provider
             android:name="tv.own.owntv.features.sports.live.SportsFixtureInstaller"
             android:authorities="${applicationId}.sportsfeedfixtures"
+            android:exported="false" />
+        <!-- Ask AI voice comparison (GoatTV Test only): adb writes the fixed sample sentences with this TV's Standard
+             Voice to the app's files. Only the shell / system (DUMP permission) can send it. Never in a customer APK. -->
+        <receiver
+            android:name="tv.own.owntv.features.askai.AskAiVoiceSampleReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <!-- Ask AI announcements (GoatTV Test only): adb stands in for a push message, which this build cannot receive.
+             Only the shell / system (DUMP permission) can send it. Never in a customer APK. -->
+        <receiver
+            android:name="tv.own.owntv.features.askai.AskAiAnnouncementTestReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <!-- Ask AI: the offline simulated assistant (no network, no key, no cost); GoatTV Test only. -->
+        <provider
+            android:name="tv.own.owntv.features.askai.AskAiSimulationInstaller"
+            android:authorities="${applicationId}.askaisimulation"
             android:exported="false" />
 
         <!-- exported="true" restates the main manifest: the test APK must stay launchable (MAIN/LAUNCHER).

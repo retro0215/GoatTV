@@ -44,6 +44,7 @@ import tv.own.owntv.ui.components.longPressMenuGuard
 import tv.own.owntv.ui.components.ignoreCanceledKeyReleases
 import tv.own.owntv.features.versions.VersionChoiceKeyGuard
 import tv.own.owntv.features.versions.swallowConfirmKeys
+import tv.own.owntv.features.versions.swallowHeldConfirmKey
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -165,12 +166,16 @@ fun OwnTVShell(
     val scope = rememberCoroutineScope()
     val sidebarFocus = remember { FocusRequester() }
     val homeFirstRowFocus = remember { FocusRequester() }
+    // Ask AI's top-bar button: closing the full-screen Ask AI puts focus back on it (not on Home's first card).
+    val askAiPillFocus = remember { FocusRequester() }
     var focusedLayer by remember { mutableStateOf(ShellLayer.SIDEBAR) }
     var showExit by remember { mutableStateOf(false) }
     var showAvatarPicker by remember { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var playerMode by remember { mutableStateOf(PlayerMode.NONE) }
     var openEpgAdd by remember { mutableStateOf(false) }
+    var openDiagnostics by remember { mutableStateOf(false) }
+    var openForFix by remember { mutableStateOf<tv.own.owntv.core.diagnostics.DeviceFix?>(null) }
     var restoreFocus by remember { mutableStateOf(false) }
     var restoreTrendingSearchFocus by remember { mutableStateOf(false) }
     var trendingSearchActive by remember { mutableStateOf(false) }
@@ -232,6 +237,21 @@ fun OwnTVShell(
     val movieVm = org.koin.androidx.compose.koinViewModel<MovieViewModel>()
     val seriesVm = org.koin.androidx.compose.koinViewModel<SeriesViewModel>()
     val searchVm = org.koin.androidx.compose.koinViewModel<SearchViewModel>()
+    // Ask AI: resolved only while this customer has it (always in GoatTV Test; AskAiAccess in the customer apps).
+    val askAiAccess = koinInject<tv.own.owntv.features.askai.AskAiAccess>()
+    val askAiOn by askAiAccess.open.collectAsStateWithLifecycle()
+    val askAiVm = if (askAiOn) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>() else null
+    // Phase 3: Ask AI over the player has its own conversation (and runs player actions).
+    val askAiPlayerVm = if (askAiOn) org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.askai.AskAiViewModel>(key = "askai-player") else null
+    // Ask AI's optional hold-OK shortcut during playback (customer setting, Ask AI → Voice).
+    val askAiHoldOk = if (askAiOn) {
+        org.koin.compose.koinInject<tv.own.owntv.features.askai.AskAiVoiceStore>().settings.collectAsStateWithLifecycle().value.holdOkShortcut
+    } else {
+        false
+    }
+    var askAiOverlay by remember { mutableStateOf<tv.own.owntv.features.askai.AskAiOverlayStart?>(null) }
+    // P2-A Skip intros and credits: GoatTV Test only (THEINTRODB_SKIP); other builds never create it, so never ask.
+    val skipController = if (tv.own.owntv.BuildConfig.THEINTRODB_SKIP) koinInject<tv.own.owntv.player.SkipSegmentController>() else null
     val favoritesVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.favorites.FavoritesViewModel>()
     val liveVm = org.koin.androidx.compose.koinViewModel<LiveViewModel>()
     val epgVm = org.koin.androidx.compose.koinViewModel<tv.own.owntv.features.epg.EpgViewModel>()
@@ -313,7 +333,9 @@ fun OwnTVShell(
     // Any player shown again (Watch, a reminder, back from the Guide) ends the Guide's preview session.
     LaunchedEffect(playerMode) { if (playerMode != PlayerMode.NONE) guideSession = GuidePlayback.NONE }
 
-    val autoFrameRate by settingsRepo.autoFrameRate.collectAsStateWithLifecycle(initialValue = false)
+    val autoFrameRateFilms by settingsRepo.autoFrameRate.collectAsStateWithLifecycle(initialValue = false)
+    // P2-B: Live TV has its own switch; what is playing decides which one applies (and which the suggestion turns on).
+    val autoFrameRateLive by settingsRepo.autoFrameRateLive.collectAsStateWithLifecycle(initialValue = false)
     val afrPrompted by settingsRepo.autoFrameRatePrompted.collectAsStateWithLifecycle(initialValue = true)
     val directTuneEnabled by settingsRepo.directTune.collectAsStateWithLifecycle(initialValue = true)
     
@@ -448,6 +470,33 @@ fun OwnTVShell(
         onSelectSection(back)
         Unit
     }
+    // ---- P2-D: remote shortcuts. Only buttons GoatTV never handles can be assigned (RemoteShortcuts), and they act
+    // on the screens and in the fullscreen player only — never in Multiscreen or Ask AI. ----
+    val remoteShortcuts by settingsRepo.remoteShortcuts.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.remote.RemoteShortcuts.defaults)
+    androidx.compose.runtime.SideEffect {
+        val d = tv.own.owntv.core.remote.RemoteShortcutDispatcher
+        d.bindings = remoteShortcuts
+        d.playerShown = playerMode == PlayerMode.FULLSCREEN
+        d.browseScope = shortcutBrowseScope(selectedSection, askAiOpen = askAiOverlay != null)
+        d.browseHandler = { action ->
+            when (val target = shortcutSection(action)) {
+                null -> false
+                else -> when {
+                    target.isBrowse && target !in visibleSections -> false // a section this brand does not show
+                    target == selectedSection -> true
+                    target == MainSection.MULTISCREEN -> { multiscreenReturnSection = selectedSection; onSelectSection(target); true }
+                    else -> { onSelectSection(target); true }
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            tv.own.owntv.core.remote.RemoteShortcutDispatcher.browseScope = tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+            tv.own.owntv.core.remote.RemoteShortcutDispatcher.browseHandler = null
+            tv.own.owntv.core.remote.RemoteShortcutDispatcher.onKeyTaken = null
+        }
+    }
     val dockPlayer = {
         resumeVideo()
         playerMode = PlayerMode.MINI
@@ -497,6 +546,22 @@ fun OwnTVShell(
     }
 
     LaunchedEffect(Unit) { tv.own.owntv.Perf.stamp("shell-composed"); runCatching { sidebarFocus.requestFocus() } }
+    // 4.6.7 Sports background initialization: once the main screen is ready, Sports' first fill loads in the background
+    // while the app is started (it waits while any video plays and stops when done); entering Sports carries it on.
+    // The Sports stack is built only after the start delay, and off the main thread (never part of startup itself).
+    val sportsKoin = org.koin.compose.getKoin()
+    val sportsShown = MainSection.SPORTS in visibleSections
+    val sportsLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(sportsLifecycle, sportsShown) {
+        if (!sportsShown) return@LaunchedEffect
+        sportsLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            kotlinx.coroutines.delay(tv.own.owntv.features.sports.live.SportsLoader.START_DELAY_MS)
+            val sportsLoader = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                sportsKoin.get<tv.own.owntv.features.sports.live.SportsLoader>()
+            }
+            sportsLoader.runBackground(sportsShown = true, startDelayMs = 0)
+        }
+    }
 
     LaunchedEffect(pendingDeepLink, activeProfileId) {
         val deepLink = pendingDeepLink ?: return@LaunchedEffect
@@ -601,6 +666,22 @@ fun OwnTVShell(
         onDispose { liveLifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Closing the full-screen Ask AI: Home, with focus on the Ask AI button it is opened from. The button is focusable
+    // only while the rail holds focus (TopBar), so the rail takes focus first and the button once that has composed;
+    // if the button cannot take it, focus stays on the rail. Without this the system's default search put focus on
+    // Home's first card.
+    val closeAskAiToHome = {
+        onSelectSection(MainSection.HOME)
+        scope.launch {
+            kotlinx.coroutines.android.awaitFrame()
+            runCatching { sidebarFocus.requestFocus() }
+            kotlinx.coroutines.android.awaitFrame()
+            kotlinx.coroutines.android.awaitFrame()
+            runCatching { askAiPillFocus.requestFocus() }
+        }
+        Unit
+    }
+
     BackHandler {
         when {
             playerMode == PlayerMode.FULLSCREEN -> exitPlayer()
@@ -651,6 +732,37 @@ fun OwnTVShell(
         }
     }
     val shellLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(Unit) {
+        shellLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { askAiAccess.watch() }
+    }
+    // Important brand announcements, read aloud for profiles that turned it on (Ask AI → Preferences).
+    val announcer = if (askAiOn) koinInject<tv.own.owntv.features.askai.AskAiSpeaker>() else null
+    val announcing = remember { tv.own.owntv.features.askai.AskAiAnnouncing() }
+    if (askAiVm != null && announcer != null) {
+        tv.own.owntv.features.askai.AskAiAnnouncer(
+            vm = askAiVm, speaker = announcer, busy = askAiOverlay != null || selectedSection == MainSection.ASK_AI || isMultiscreen,
+            announcing = announcing, duck = { on -> playbackSession.setAssistantDuck(on, preview = liveVm.previewEngine) },
+        )
+        // Android 16 sends Back as a callback, not as a key. Composed only while something is read, so it is asked first:
+        // that Back ends the voice (earlier Android versions end it with the key itself, which then still does its job).
+        val reading by announcing.active.collectAsStateWithLifecycle()
+        val heard by announcer.speaking.collectAsStateWithLifecycle()
+        if (reading && heard && android.os.Build.VERSION.SDK_INT >= 36) BackHandler { announcing.keyPressed(announcer) }
+    }
+    // A button that runs a remote shortcut never reaches the shell's key handler, but it ends an announcement too.
+    androidx.compose.runtime.SideEffect {
+        tv.own.owntv.core.remote.RemoteShortcutDispatcher.onKeyTaken = announcer?.let { { announcing.keyPressed(it) } }
+    }
+    // Its panel belongs to full screen: it closes when that ends (a film that ran out, a profile switch), so it never
+    // opens the microphone on the next video.
+    LaunchedEffect(playerMode) { if (playerMode != PlayerMode.FULLSCREEN) askAiOverlay = null }
+    // Ask AI was switched off for this customer: its screen and its panel over the player close.
+    LaunchedEffect(askAiOn) {
+        if (!askAiOn) {
+            askAiOverlay = null
+            if (selectedSection == MainSection.ASK_AI) closeAskAiToHome()
+        }
+    }
     LaunchedEffect(shellLifecycle) {
         shellLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             launch {
@@ -749,9 +861,24 @@ fun OwnTVShell(
             // 4.6.0: when the reminder warning's window takes focus mid-press, the release Android sends here
             // is canceled: no button, Guide OK or Multiscreen move acts on it (CanceledKeyRelease).
             .ignoreCanceledKeyReleases()
+            // Ask AI from anywhere in the app on remotes whose search / voice key reaches apps (many generic boxes;
+            // Google TV, Shield and Fire TV microphone buttons go to the TV's own assistant instead). In the player
+            // the key opens Ask AI over the video (PlayerHud); Multiscreen keeps its own keys until Ask AI arrives there.
+            .onPreviewKeyEvent { e ->
+                if (announcer != null && e.type == KeyEventType.KeyDown) announcing.keyPressed(announcer) // any key ends an announcement and still does its own job
+                val askKey = e.key == Key.Search || e.key == Key.VoiceAssist
+                if (!askKey || askAiVm == null || playerMode == PlayerMode.FULLSCREEN || isMultiscreen) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) {
+                    askAiVm.requestListening()
+                    if (selectedSection != MainSection.ASK_AI) onSelectSection(MainSection.ASK_AI)
+                }
+                true
+            }
             // 4.6.1: a quick second OK just after choosing a film/episode version is dropped, wherever
             // focus is at that instant (VersionChoiceKeyGuard).
-            .swallowConfirmKeys(VersionChoiceKeyGuard.guard),
+            .swallowConfirmKeys(VersionChoiceKeyGuard.guard)
+            // Ask AI's hold-OK shortcut: the held OK's repeats and release never press anything in Ask AI.
+            .then(Modifier.swallowHeldConfirmKey()),
     ) {
       
       if (isMultiscreen) {
@@ -763,7 +890,71 @@ fun OwnTVShell(
           )
       } else {
         // Browse UI — hidden while the player is fullscreen.
-        if (playerMode != PlayerMode.FULLSCREEN) {
+        if (playerMode != PlayerMode.FULLSCREEN && selectedSection == MainSection.ASK_AI && askAiVm != null) {
+          // Ask AI is full screen (approved design): no rail or top bar. Playback started here returns here,
+          // because the section stays Ask AI while the player is full screen.
+          tv.own.owntv.features.askai.AskAiScreen(
+              vm = askAiVm,
+              simulated = tv.own.owntv.features.askai.AskAiEngines.simulated,
+              actions = tv.own.owntv.features.askai.AskAiActions(
+                  onBack = { closeAskAiToHome() },
+                  onPlayMovie = { id -> scope.launch { if (movieVm.playByIdAsync(id) && movieVm.opensInAppById(id)) openFullscreen(MainSection.MOVIES) } },
+                  onOpenSeries = { id ->
+                      seriesVm.openSeriesById(id)
+                      favoritesReturn = tv.own.owntv.features.favorites.FavoritesReturn.openedDetails(favoritesReturn, MainSection.SERIES, returnTo = MainSection.ASK_AI)
+                      onSelectSection(MainSection.SERIES)
+                  },
+                  onPlayChannel = { id -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
+                  onOpenSports = { onSelectSection(MainSection.SPORTS) },
+                  onOpenGuide = { onSelectSection(MainSection.EPG) },
+                  onOpenSearch = { q ->
+                      searchVm.setQuery(q)
+                      trendingSearchActive = false
+                      restoreTrendingSearchFocus = false
+                      onSelectSection(MainSection.SEARCH)
+                  },
+                  movieVersions = { id -> movieVm.versionsFor(id) },
+                  seriesVersions = { id -> seriesVm.versionsFor(id) },
+                  // As the details page: the choice is remembered for this profile and title, and the film starts
+                  // from its own progress (Settings -> Resume) through the one movie playback path.
+                  onPlayMovieVersion = { ui, option ->
+                      movieVm.chooseVersion(ui, option) { chosen, plan ->
+                          scope.launch {
+                              if (movieVm.playByIdAsync(chosen.id, plan.startPositionMs) && movieVm.opensInAppById(chosen.id)) openFullscreen(MainSection.MOVIES)
+                          }
+                      }
+                  },
+                  onOpenSettings = { fix -> openForFix = fix; onSelectSection(MainSection.SETTINGS) },
+                  // Ask AI 2.0 Phase 1: actions that need no playback. Playback actions arrive with the in-player
+                  // Ask AI (Phase 3); anything not handled here answers "I can't do that from here yet".
+                  onAction = { action ->
+                      when (action.kind) {
+                          tv.own.owntv.features.askai.AskAiActionKind.OPEN_SECTION -> {
+                              val target = askAiSection(action.section)
+                              when {
+                                  target == null -> false
+                                  target == MainSection.ASK_AI -> true
+                                  target.isBrowse && target !in visibleSections -> false
+                                  target == MainSection.MULTISCREEN -> { multiscreenReturnSection = MainSection.HOME; onSelectSection(target); true }
+                                  else -> { onSelectSection(target); true }
+                              }
+                          }
+                          tv.own.owntv.features.askai.AskAiActionKind.GO_BACK -> { closeAskAiToHome(); true }
+                          // Continue watching is the first row on Home.
+                          tv.own.owntv.features.askai.AskAiActionKind.CONTINUE_WATCHING -> { onSelectSection(MainSection.HOME); true }
+                          tv.own.owntv.features.askai.AskAiActionKind.MULTISCREEN_OPEN -> {
+                              multiscreenReturnSection = MainSection.HOME; onSelectSection(MainSection.MULTISCREEN); true
+                          }
+                          tv.own.owntv.features.askai.AskAiActionKind.RUN_DIAGNOSTICS -> { openDiagnostics = true; onSelectSection(MainSection.SETTINGS); true }
+                          else -> false
+                      }
+                  },
+              ),
+              modifier = Modifier.fillMaxSize()
+                  .onFocusChanged { shellHasFocus = it.hasFocus; if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }
+                  .focusRequester(shellContentFocus).focusGroup(),
+          )
+        } else if (playerMode != PlayerMode.FULLSCREEN) {
           Column(modifier = Modifier.fillMaxSize().onFocusChanged { shellHasFocus = it.hasFocus }.focusRequester(shellContentFocus).focusGroup()) {
             if (isOffline) OfflineBanner()
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -808,6 +999,9 @@ fun OwnTVShell(
                     weatherInfo = weatherInfo,
                     weatherFahrenheit = weatherFahrenheit,
                     searchVisible = focusedLayer == ShellLayer.SIDEBAR,
+                    askAiAvailable = askAiOn,
+                    onAskAiClick = { onSelectSection(MainSection.ASK_AI) },
+                    askAiFocusRequester = askAiPillFocus,
                     playlistInteractive = playlists.size > 1,
                     onPlaylistClick = { showPlaylistPicker = true },
                     playlistDownFocusRequester = homeFirstRowFocus.takeIf { selectedSection == MainSection.HOME },
@@ -880,6 +1074,8 @@ fun OwnTVShell(
                             themeMode = themeMode, uiZoomPercent = uiZoomPercent, onSetZoom = onSetZoom,
                             fontCustomization = fontCustomization, onSetFontCustomization = onSetFontCustomization,
                             onOpenPlaylist = {}, openEpgAdd = openEpgAdd, onEpgAddConsumed = { openEpgAdd = false },
+                            openDiagnostics = openDiagnostics, onDiagnosticsConsumed = { openDiagnostics = false },
+                            openForFix = openForFix, onOpenForFixConsumed = { openForFix = null },
                             modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) focusedLayer = ShellLayer.CONTENT }.focusGroup(),
                         )
                         selectedSection == MainSection.HOME -> HomeScreen(
@@ -1085,8 +1281,10 @@ fun OwnTVShell(
                 else -> Modifier.align(miniPos.alignment).padding(24.dp).fillMaxWidth(tv.own.owntv.player.MiniPlayerSize.fraction(miniSizePct)).aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black)
             },
         ) {
+            // P2-B: Live TV (and its catch-up) follows the Live switch; films and series the films one.
+            val autoFrameRate = if (zapSource == MainSection.LIVE_TV) autoFrameRateLive else autoFrameRateFilms
             if (liveOnExo) {
-                tv.own.owntv.player.ExoPreviewSurface(engine = liveVm.previewEngine, modifier = Modifier.fillMaxSize(), autoFrameRate = playerMode == PlayerMode.FULLSCREEN && autoFrameRate, role = tv.own.owntv.player.SurfaceOwnership.Role.PLAYER)
+                tv.own.owntv.player.ExoPreviewSurface(engine = liveVm.previewEngine, modifier = Modifier.fillMaxSize(), autoFrameRate = playerMode == PlayerMode.FULLSCREEN && autoFrameRateLive, role = tv.own.owntv.player.SurfaceOwnership.Role.PLAYER)
             } else {
                 MpvVideoSurface(player = player, modifier = Modifier.fillMaxSize(), autoFrameRate = isFull && autoFrameRate)
             }
@@ -1096,8 +1294,9 @@ fun OwnTVShell(
                 tv.own.owntv.player.SubtitleOverlay(player = player, modifier = Modifier.fillMaxSize(), sizeScale = if (isFull) 1f else (tv.own.owntv.player.MiniPlayerSize.fraction(miniSizePct) * 1.5f).coerceIn(0.35f, 0.7f))
             }
             if (controlsShown && !autoFrameRate && !afrPrompted) {
+                val liveAfr = zapSource == MainSection.LIVE_TV
                 val activeFps by if (liveOnExo) liveVm.previewEngine.videoFps.collectAsStateWithLifecycle() else player.videoFps.collectAsStateWithLifecycle()
-                tv.own.owntv.player.AutoFrameRatePrompt(fps = activeFps, afrEnabled = autoFrameRate, alreadyPrompted = afrPrompted, onEnable = { scope.launch { settingsRepo.setAutoFrameRate(true); settingsRepo.setAutoFrameRatePrompted() } }, onDismiss = { scope.launch { settingsRepo.setAutoFrameRatePrompted() } })
+                tv.own.owntv.player.AutoFrameRatePrompt(fps = activeFps, afrEnabled = autoFrameRate, alreadyPrompted = afrPrompted, onEnable = { scope.launch { if (liveAfr) settingsRepo.setAutoFrameRateLive(true) else settingsRepo.setAutoFrameRate(true); settingsRepo.setAutoFrameRatePrompted() } }, onDismiss = { scope.launch { settingsRepo.setAutoFrameRatePrompted() } })
             }
             if (controlsShown) {
                 // The reminder listener and banner live at the shell's root now (Phase 4), so they work
@@ -1124,9 +1323,31 @@ fun OwnTVShell(
                     zapSource == MainSection.SERIES -> playingSeries?.let { seriesFavoriteIds.contains(it.id) } ?: false
                     else -> false
                 }
+                // P2-D: shortcuts in the fullscreen player. None while a panel, a reminder or Ask AI is over the video.
+                val shortcutPanelOpen = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || activeReminderBanner != null || askAiOverlay != null
+                val shortcutCanGuide = GuidePlayback.canOpenGuide(isTunedLive, hasChannel = previewChannel != null) && timeshiftOffset == null
+                androidx.compose.runtime.SideEffect {
+                    val d = tv.own.owntv.core.remote.RemoteShortcutDispatcher
+                    d.playerScope = shortcutPlayerScope(panelOpen = shortcutPanelOpen, tunedLive = isTunedLive)
+                    d.playerHandler = { action ->
+                        when (action) {
+                            tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_GUIDE -> shortcutCanGuide.also { if (it) openGuideFromPlayer() }
+                            tv.own.owntv.core.remote.RemoteShortcutAction.CHANNEL_LIST -> (isTunedLive && liveCanZap).also { if (it) showChannelList = true }
+                            tv.own.owntv.core.remote.RemoteShortcutAction.RECENT_CHANNELS -> isTunedLive.also { if (it) showHistoryList = true }
+                            tv.own.owntv.core.remote.RemoteShortcutAction.TOGGLE_FAVORITE -> favToggle?.let { it(); true } ?: false
+                            else -> false
+                        }
+                    }
+                }
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    onDispose {
+                        tv.own.owntv.core.remote.RemoteShortcutDispatcher.playerScope = tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+                        tv.own.owntv.core.remote.RemoteShortcutDispatcher.playerHandler = null
+                    }
+                }
                     PlayerHud(
                         player = if (liveOnExo) liveVm.previewEngine else mpvEngine, onBack = exitPlayer, onPip = dockPlayer, onAudioMode = toAudioMode,
-                        inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || activeReminderBanner != null,
+                        inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || activeReminderBanner != null || askAiOverlay != null,
                         onChannelUp = zap?.let { z -> { z(-1) } }, onChannelDown = zap?.let { z -> { z(1) } },
                         onOpenChannelList = if (isTunedLive && liveCanZap) { { showChannelList = true } } else null,
                         onOpenHistoryList = if (isTunedLive) { { showHistoryList = true } } else null,
@@ -1163,8 +1384,51 @@ fun OwnTVShell(
                         // PERF-007 / BUG-010: connecting words and Stalker link failures for a tuned live channel.
                         tuneStatus = if (isTunedLive) liveTuneStatus else null,
                         onRetryTune = if (isTunedLive) liveVm::retryTune else null,
+                        onAskAi = if (askAiPlayerVm != null) { { askAiOverlay = tv.own.owntv.features.askai.AskAiOverlayStart.LISTEN } } else null,
+                        askAiHoldOk = askAiHoldOk,
+                        skip = if (isTunedLive) null else skipController,
                         modifier = Modifier.fillMaxSize(),
                     )
+
+                // Ask AI over the video (Phase 3): the stream keeps playing; actions use the remote's own paths.
+                val overlayStart = askAiOverlay
+                if (overlayStart != null && askAiPlayerVm != null) {
+                    val tuneHook: (suspend (Int) -> Boolean)? =
+                        if (directTuneEnabled && isTunedLive && isLiveStream && timeshiftOffset == null && previewChannel != null) {
+                            { n -> liveVm.tuneByNumber(n) is tv.own.owntv.player.DirectTuneResult.Found }
+                        } else null
+                    val control = tv.own.owntv.features.askai.AskAiPlayerControl(
+                        engine = { if (liveOnExo) liveVm.previewEngine else mpvEngine },
+                        channels = { tv.own.owntv.features.askai.AskAiChannelHooks(zap = zap, tuneByNumber = tuneHook) },
+                        retryTune = { if (isTunedLive && liveTuneStatus.failure != null && liveVm.previewEngine.error.value == null) liveVm::retryTune else null },
+                    )
+                    tv.own.owntv.features.askai.AskAiPlayerOverlay(
+                        vm = askAiPlayerVm,
+                        control = control,
+                        actions = tv.own.owntv.features.askai.AskAiActions(
+                            onBack = {},
+                            onPlayMovie = { id -> scope.launch { if (movieVm.playByIdAsync(id) && movieVm.opensInAppById(id)) openFullscreen(MainSection.MOVIES) } },
+                            onOpenSeries = { id -> exitPlayer(); seriesVm.openSeriesById(id); onSelectSection(MainSection.SERIES) },
+                            onPlayChannel = { id -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
+                            onOpenSports = {},
+                            onOpenGuide = {},
+                            onOpenSearch = {},
+                            movieVersions = { id -> movieVm.versionsFor(id) },
+                            seriesVersions = { id -> seriesVm.versionsFor(id) },
+                            onPlayMovieVersion = { ui, option ->
+                                movieVm.chooseVersion(ui, option) { chosen, plan ->
+                                    scope.launch {
+                                        if (movieVm.playByIdAsync(chosen.id, plan.startPositionMs) && movieVm.opensInAppById(chosen.id)) openFullscreen(MainSection.MOVIES)
+                                    }
+                                }
+                            },
+                        ),
+                        start = overlayStart,
+                        duck = { on -> playbackSession.setAssistantDuck(on) },
+                        onClose = { askAiOverlay = null },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
                 if (showSubtitleSearch) tv.own.owntv.features.subtitles.SubtitleSearchScreen(onDismiss = { showSubtitleSearch = false }, modifier = Modifier.fillMaxSize())
                 if (showLocalSubPicker) tv.own.owntv.ui.components.StorageBrowser(title = stringResource(R.string.content_subtitle_select_file), mode = tv.own.owntv.ui.components.BrowseMode.FILE, fileExtensions = setOf("srt", "ass", "ssa", "vtt", "webvtt"), onPick = { file -> showLocalSubPicker = false; scope.launch { runCatching { subtitleController.applyLocal(file) }.onFailure { e -> localSubToast.show(e.message ?: subtitleLoadFailed) } } }, onDismiss = { showLocalSubPicker = false })
@@ -1265,10 +1529,11 @@ private val MainSection.emptyIcon: OwnTVIcon
         MainSection.MULTISCREEN -> OwnTVIcon.ZOOM
         MainSection.SOCIAL_ROOMS -> OwnTVIcon.PERSON
         MainSection.SETTINGS -> OwnTVIcon.SETTINGS
+        MainSection.ASK_AI -> OwnTVIcon.SPARKLE
     }
 
 private fun railCategoriesFor(section: MainSection): List<RailCategory> = when (section) {
-    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS -> emptyList()
+    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS, MainSection.ASK_AI -> emptyList()
     MainSection.LIVE_TV -> listOf(
         RailCategory("Favorites", OwnTVIcon.FAVORITE, R.string.content_category_favorites),
         RailCategory("History", OwnTVIcon.HISTORY, R.string.content_category_history),
@@ -1305,7 +1570,7 @@ private fun railCategoriesFor(section: MainSection): List<RailCategory> = when (
 
 @Composable
 private fun placeholderCount(section: MainSection): String = when (section) {
-    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS -> ""
+    MainSection.FAVORITES, MainSection.SEARCH, MainSection.HOME, MainSection.EPG, MainSection.SETTINGS, MainSection.MULTISCREEN, MainSection.SPORTS, MainSection.SOCIAL_ROOMS, MainSection.ASK_AI -> ""
     MainSection.LIVE_TV -> stringResource(R.string.content_zero_channels)
     MainSection.MOVIES -> stringResource(R.string.content_zero_movies)
     MainSection.SERIES -> stringResource(R.string.content_zero_series)
@@ -1500,4 +1765,55 @@ private fun ReminderWarningButton(
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** P2-D: the section a remote shortcut opens, or null for an action that is not a section. */
+internal fun shortcutSection(a: tv.own.owntv.core.remote.RemoteShortcutAction): MainSection? = when (a) {
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_HOME -> MainSection.HOME
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_LIVE_TV -> MainSection.LIVE_TV
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_GUIDE -> MainSection.EPG
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_MOVIES -> MainSection.MOVIES
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SERIES -> MainSection.SERIES
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SPORTS -> MainSection.SPORTS
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_FAVORITES -> MainSection.FAVORITES
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SEARCH -> MainSection.SEARCH
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_DOWNLOADS -> MainSection.DOWNLOADS
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_MULTISCREEN -> MainSection.MULTISCREEN
+    tv.own.owntv.core.remote.RemoteShortcutAction.OPEN_SETTINGS -> MainSection.SETTINGS
+    tv.own.owntv.core.remote.RemoteShortcutAction.CHANNEL_LIST,
+    tv.own.owntv.core.remote.RemoteShortcutAction.RECENT_CHANNELS,
+    tv.own.owntv.core.remote.RemoteShortcutAction.TOGGLE_FAVORITE -> null
+}
+
+/**
+ * P2-D: where shortcuts may act outside the fullscreen player. Multiscreen keeps its tile controls and Ask AI its own
+ * keys, so both are NONE.
+ */
+internal fun shortcutBrowseScope(section: MainSection, askAiOpen: Boolean): tv.own.owntv.core.remote.RemoteShortcutScope = when {
+    askAiOpen || section == MainSection.ASK_AI || section == MainSection.MULTISCREEN -> tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+    else -> tv.own.owntv.core.remote.RemoteShortcutScope.BROWSE
+}
+
+/** P2-D: where shortcuts may act in the fullscreen player: nowhere while a panel is over the video. */
+internal fun shortcutPlayerScope(panelOpen: Boolean, tunedLive: Boolean): tv.own.owntv.core.remote.RemoteShortcutScope = when {
+    panelOpen -> tv.own.owntv.core.remote.RemoteShortcutScope.NONE
+    tunedLive -> tv.own.owntv.core.remote.RemoteShortcutScope.PLAYER_LIVE
+    else -> tv.own.owntv.core.remote.RemoteShortcutScope.PLAYER_VOD
+}
+
+/** The app section for an Ask AI "open" action (Ask AI 2.0 contract §5.1). */
+internal fun askAiSection(s: tv.own.owntv.features.askai.AskAiSection?): MainSection? = when (s) {
+    null -> null
+    tv.own.owntv.features.askai.AskAiSection.HOME -> MainSection.HOME
+    tv.own.owntv.features.askai.AskAiSection.LIVE -> MainSection.LIVE_TV
+    tv.own.owntv.features.askai.AskAiSection.GUIDE -> MainSection.EPG
+    tv.own.owntv.features.askai.AskAiSection.MOVIES -> MainSection.MOVIES
+    tv.own.owntv.features.askai.AskAiSection.SERIES -> MainSection.SERIES
+    tv.own.owntv.features.askai.AskAiSection.SPORTS -> MainSection.SPORTS
+    tv.own.owntv.features.askai.AskAiSection.MULTISCREEN -> MainSection.MULTISCREEN
+    tv.own.owntv.features.askai.AskAiSection.FAVORITES -> MainSection.FAVORITES
+    tv.own.owntv.features.askai.AskAiSection.SEARCH -> MainSection.SEARCH
+    tv.own.owntv.features.askai.AskAiSection.DOWNLOADS -> MainSection.DOWNLOADS
+    tv.own.owntv.features.askai.AskAiSection.SETTINGS -> MainSection.SETTINGS
+    tv.own.owntv.features.askai.AskAiSection.ASK_AI -> MainSection.ASK_AI
 }

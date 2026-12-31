@@ -90,7 +90,8 @@ fun OwnTVButton(
             // button. `weight(1f, fill = false)` lets a short label stay content-sized while a long one
             // is constrained to the remaining row width and ellipsizes. (See docs/internationalization.md
             // Phase 0a.)
-            Text(
+            // An icon-only button (empty label) draws no empty text after the icon, so it stays centred.
+            if (label.isNotEmpty() || icon == null) Text(
                 text = label,
                 style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                 color = contentColor,

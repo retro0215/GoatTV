@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * A selectable audio/subtitle track. [mpvId] is the mpv track id used for `aid`/`sid` (when ExoPlayer
@@ -279,8 +280,36 @@ class OwnTVPlayer(
          *  executor can be busy with a real command (a load, a decoder switch) and no readout is worth
          *  holding a caller behind one. */
         internal const val MPV_READ_TIMEOUT_MS = 1_000L
+
+        /** How long the main thread waits for mpv to release a closing surface (PLAY-ANR-001); far below the 5 s ANR. */
+        internal const val SURFACE_DETACH_WAIT_MS = 1_500L
         internal const val STREAM_RECONNECT_OPTIONS =
             "reconnect=1,reconnect_streamed=1,reconnect_delay_max=8,reconnect_on_http_error=5xx"
+
+        /**
+         * WP-B (OwnTV 5.2.3 audit, from OwnTV Core 1a91cd29): live raw TS also retries HTTP 458 ("account busy"),
+         * which a panel answers for a moment after a channel change while the previous session still counts, so the
+         * buffer holds the picture instead of a black screen. Bounded to three retries (0+1+3 s), inside
+         * [LIVE_OPEN_TIMEOUT_MS]: one connection at a time, never more than the account's own capacity, and a panel
+         * that stays busy still ends in the normal error. The bundled FFmpeg (libavformat 63) supports both options.
+         */
+        internal const val LIVE_TS_RECONNECT_OPTIONS =
+            "reconnect_at_eof=1,reconnect_on_http_error=[5xx,458],reconnect_max_retries=3"
+
+        /**
+         * WP-B: mpv's `network-timeout` for live (FFmpeg's connect and read wait). A dead live connection is given up
+         * in 10 s instead of 60, the same bound [LIVE_OPEN_TIMEOUT_MS] and the stall watchdog already put on a channel,
+         * so the reconnect ladder starts sooner. Films keep [MPV_NETWORK_TIMEOUT_SECS].
+         */
+        const val LIVE_NETWORK_TIMEOUT_SECS = 10
+
+        /**
+         * WP-B (from OwnTV Core 652c498a): mpv's `hwdec-codecs`. mpv 0.42's own default list (checked in the bundled
+         * libmpv) plus `mpeg2video` and `mpeg4`, which it leaves out, so SD MPEG-2 channels and MPEG-4 part 2 (Xvid)
+         * films use the device's MediaCodec decoder where it has one (the bundled FFmpeg carries mpeg2_mediacodec and
+         * mpeg4_mediacodec). A device without such a decoder falls back exactly as before.
+         */
+        internal const val HWDEC_CODECS = "h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx,apv,mpeg2video,mpeg4"
 
         /**
          * FFmpeg stream-layer options for one load. Every stream gets the plain reconnect set — that is
@@ -298,7 +327,7 @@ class OwnTVPlayer(
             // Path only — a `.ts` appearing in a query string says nothing about the transport, and the
             // effective-HLS test above already reads the path alone.
             live && !hls && url.substringBefore('?').contains(".ts", ignoreCase = true) ->
-                "$STREAM_RECONNECT_OPTIONS,reconnect_at_eof=1"
+                "$STREAM_RECONNECT_OPTIONS,$LIVE_TS_RECONNECT_OPTIONS"
             else -> STREAM_RECONNECT_OPTIONS
         }
 
@@ -561,6 +590,12 @@ class OwnTVPlayer(
     // fails before any frame: a stream we know is >1080p must NOT fall back to software decode (the guard
     // would just kill it) — we retry the hardware decoder instead, which is what a manual Retry does.
     @Volatile private var lastVideoHeightPx = 0
+    /**
+     * WPF-D2: the video height decoded for the CURRENT item only (0 = not known yet), cleared when a new item starts.
+     * [lastVideoHeightPx] deliberately carries over to the next item (surface handling), so a 4K film followed by an
+     * SD one kept the software rung closed for the SD one; the software rung's size gate reads this instead.
+     */
+    @Volatile private var itemVideoHeightPx = 0
     // Which attached surface the last >1080p video decoded on: only that one needs rebuilding before the
     // next load (see needsFreshMpvSurface). Holds numbers, never a Surface.
     private val heavySurface = HeavySurfaceTracker()
@@ -714,7 +749,7 @@ class OwnTVPlayer(
     private fun setCcSoftwareOverride(on: Boolean) {
         if (ccSoftwareOverride == on) return
         ccSoftwareOverride = on
-        android.util.Log.i(TAG, "CC software-decode override ${if (on) "ON" else "OFF"} (height=${currentHeightPx}px)")
+        SafeLog.i(TAG, "CC software-decode override ${if (on) "ON" else "OFF"} (height=${currentHeightPx}px)")
         if (initialized) mpvAsync { applyRenderConfig() }
     }
 
@@ -750,14 +785,6 @@ class OwnTVPlayer(
         setPropertyString("hwdec", targetHwdec())
         if (surfaceAttached) setPropertyString("vo", targetVo())
         _directRender.value = targetVo() == "mediacodec_embed"
-        applyDeinterlace()
-    }
-
-    /** Settings → Deinterlacing. Written on every render-config change because the render path decides
-     *  whether it can do anything: no video filter runs on the direct decoder-to-surface output, so this
-     *  only takes effect once mpv is rendering itself (hardware decoding off, or a software rescue). */
-    private fun MPVLib.applyDeinterlace() {
-        setPropertyString("deinterlace", if (deinterlace) "yes" else "no")
     }
 
     /** mpv `audio-channels`: multichannel allowed → multichannel LPCM where the sink **unambiguously**
@@ -767,7 +794,19 @@ class OwnTVPlayer(
      *  [AudioOutputPolicy] and every engine forces stereo for the rest of the session. Always decoded
      *  PCM, so the audio clock stays alive. */
     private fun audioChannelsValue(): String =
-        if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) "auto-safe" else "stereo"
+        if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) MpvAudioChannels.listFor(MpvAudioChannels.outputPcmChannelCounts(context)) else "stereo"
+
+    /** WP-B: the `audio-channels` mpv was last given. A write re-inits mpv's audio, so a load writes only a change. */
+    @Volatile private var lastAudioChannels: String? = null
+
+    /** WP-B: the output can change between loads (a receiver switched on, HDMI re-plugged): re-read it per load. */
+    private fun MPVLib.refreshAudioChannels() {
+        val value = audioChannelsValue()
+        if (value == lastAudioChannels) return
+        lastAudioChannels = value
+        setPropertyString("audio-channels", value)
+        SafeLog.i(TAG, "audio-channels=$value")
+    }
 
     /** True when this load may use multichannel — the mode allows it and no stereo recovery is in force. */
     private fun multichannelAllowed(): Boolean = AudioOutputPolicy.allowsMultichannel(effectiveSurround())
@@ -806,7 +845,7 @@ class OwnTVPlayer(
         if (!initialized) return
         mpvAsync {
             val sur = multichannelAllowed()
-            setPropertyString("audio-channels", audioChannelsValue())
+            audioChannelsValue().also { lastAudioChannels = it; setPropertyString("audio-channels", it) }
             setPropertyString("audio-format", if (sur) "s16" else "")
             setPropertyString("audio-samplerate", if (sur) "48000" else "0")
         }
@@ -854,10 +893,12 @@ class OwnTVPlayer(
             setPropertyString("cache-pause-wait", prerollSecs.toString())
         } else {
             setPropertyString("cache-pause-initial", "no")
-            setPropertyString("cache-pause-wait", "1")
+            // P2-B (upstream OwnTV_Core 1de78b1e): live resumes after 2 s in hand, like ExoPlayer after a re-buffer;
+            // with 1 s mpv stop-started more often than ExoPlayer on the same jittery line. Films keep 1 s.
+            setPropertyString("cache-pause-wait", mpvResumeWaitSecs(isLiveContent))
         }
         if (isLiveContent) {
-            android.util.Log.i(TAG, "live_buffer preroll=${prerollSecs}s readahead=${liveReadahead ?: budgetReadahead} latency=${liveBufferSecs ?: -1}")
+            SafeLog.i(TAG, "live_buffer preroll=${prerollSecs}s readahead=${liveReadahead ?: budgetReadahead} latency=${liveBufferSecs ?: -1}")
         }
         // Broken-timestamp live streams (some IPTV 4K feeds send non-increasing/duplicate PTS): mpv is
         // strict about PTS and drops nearly every frame ("Invalid video timestamp: X -> X"), which looks
@@ -936,8 +977,6 @@ class OwnTVPlayer(
     // below apply changes live to a running player.
     private var hwDecoding = true
 
-    /** Settings → Deinterlacing (Off / Auto). See [applyDeinterlace] for where it can take effect. */
-    private var deinterlace = false
     // Escape-hatch toggle: when off, no live fps/bitrate measuring runs at all (declared values only).
     private var measuredStreamStats = true
     // Live latency (#72): demuxer readahead seconds for live streams; null = keep the device budget
@@ -1001,6 +1040,8 @@ class OwnTVPlayer(
     /** Settings → Video player → Auto frame rate. mpv doesn't act on it (the Compose surface does), but
      *  the ExoPlayer handoff engine has its own frame-rate mechanism that must follow the same switch. */
     private var autoFrameRate = false
+    /** P2-B: Live TV's own switch; the live frame-rate probe follows it (films and series follow [autoFrameRate]). */
+    private var autoFrameRateLive = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -1021,7 +1062,7 @@ class OwnTVPlayer(
     private fun assertMainThread(what: String) {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return
         val message = "$what must be called on the main thread, was ${Thread.currentThread().name}"
-        if (tv.own.owntv.BuildConfig.DEBUG) error(message) else android.util.Log.e(TAG, message)
+        if (tv.own.owntv.BuildConfig.DEBUG) error(message) else SafeLog.e(TAG, message)
     }
 
     /** Where the mpv command thread is right now (top frames, no arguments), for the T_OPEN diagnostics. */
@@ -1058,7 +1099,7 @@ class OwnTVPlayer(
     private fun MPVLib.incrementPendingStopCounter(reason: String): Boolean {
         if (!mpvHasActiveFile.get()) return false
         if (pendingStopEndFiles.credit() == MAX_PENDING_STOP_CREDITS) {
-            android.util.Log.w(TAG, "pendingStopEndFiles at cap $MAX_PENDING_STOP_CREDITS ($reason)")
+            SafeLog.w(TAG, "pendingStopEndFiles at cap $MAX_PENDING_STOP_CREDITS ($reason)")
         }
         return true
     }
@@ -1100,10 +1141,6 @@ class OwnTVPlayer(
         settings.hwDecoding.onEach { on ->
             hwDecoding = on
             if (initialized) mpvAsync { applyRenderConfig() }
-        }.launchIn(scope)
-        settings.deinterlace.onEach { on ->
-            deinterlace = on
-            if (initialized) mpvAsync { applyDeinterlace() }
         }.launchIn(scope)
         settings.surroundMode.onEach { mode ->
             val changed = surroundMode != mode
@@ -1194,6 +1231,7 @@ class OwnTVPlayer(
         // SECOND mechanism (Surface.setFrameRate) that must follow the same switch, so the value is
         // tracked here and handed to the handoff engine in [startExo].
         settings.autoFrameRate.onEach { autoFrameRate = it }.launchIn(scope)
+        settings.autoFrameRateLive.onEach { autoFrameRateLive = it }.launchIn(scope)
         // Subtitle overlay is fed by OBSERVING "sub-text" (see eventProperty) — not polling. The old
         // 250 ms getPropertyString poll logged a "property unavailable" error 4×/sec whenever no line
         // was on screen, flooding logcat and burning a cross-thread call the whole time.
@@ -1252,6 +1290,18 @@ class OwnTVPlayer(
 
     /** HUD "Cancel" on the next-episode countdown: skip the automatic advance for the current item. */
     fun cancelAutoNext() { autoNextCancelled = true }
+
+    /** P2-A: the skip controller's view of this player (getters, so nothing is read before it is initialised). */
+    val skipPlayback: SkipPlayback = object : SkipPlayback {
+        override val position: StateFlow<Long> get() = this@OwnTVPlayer.position
+        override val duration: StateFlow<Long> get() = this@OwnTVPlayer.duration
+        override val currentMeta: StateFlow<MediaMeta> get() = this@OwnTVPlayer.currentMeta
+        override val nav: StateFlow<NavState> get() = this@OwnTVPlayer.nav
+        override val playingLiveOrArchive: Boolean get() = isLiveContent || archiveThisItem
+        override val autoNextIsCancelled: Boolean get() = autoNextCancelled
+        override fun seekToMs(targetMs: Long) { if (!isLiveContent) seekBy(targetMs - _position.value) }
+        override fun next() = this@OwnTVPlayer.next()
+    }
 
     // Emitted when the LAST item of an episode queue finishes naturally and auto-play is on, so the
     // series ViewModel can continue into the next season (it has the full series; the player only has
@@ -1412,6 +1462,7 @@ class OwnTVPlayer(
             val t = text.trim()
             if (t.isEmpty()) return
             if (isLiveContent && BROKEN_PTS_RX.containsMatchIn(t)) noteBrokenTimestamp()
+            HwdecRefusal.refusedCodec(prefix, level, t)?.let(::onHardwareDecoderRefused)
             val keep = level <= 20 /* error/fatal */ || (level <= 30 /* warn */ && FAILURE_RX.containsMatchIn(t))
             if (!keep) return
             val safe = HttpClient.redactUrl("${prefix.trim().trimEnd(':')}: $t")
@@ -1424,6 +1475,27 @@ class OwnTVPlayer(
             // cause already captured for this load (e.g. "HTTP error 400", an SSL error, a codec message).
             if (lastMpvError != null && GENERIC_FAIL_RX.containsMatchIn(t)) return
             lastMpvError = safe
+        }
+    }
+
+    /** WPF-D2: the load generation whose hardware refusal was already handled (one software reopen per load). */
+    @Volatile private var hwRefusalHandledGen = -1
+
+    /**
+     * WPF-D2 (see [HwdecRefusal]): this device's MediaCodec decoder refused to start for [codec]. For a codec outside
+     * [HwdecRefusal.KEEP_RETRY_LADDER], reopen the item in software now instead of retrying the refused decoder.
+     * Runs from mpv's log thread; only for the direct (hardware) path of the load that is current.
+     */
+    private fun onHardwareDecoderRefused(codec: String) {
+        val gen = loadGeneration
+        if (!HwdecRefusal.straightToSoftware(codec) || hwRefusalHandledGen == gen) return
+        if (!_directRender.value || forceSoftwareThisLoad) return
+        hwRefusalHandledGen = gen
+        scope.launch {
+            if (gen != loadGeneration || forceSoftwareThisLoad) return@launch
+            if (!trySoftwareRescue("hardware decoder refused $codec")) {
+                SafeLog.i(TAG, "hardware decoder refused $codec; software rung not available here, the decode check handles it")
+            }
         }
     }
 
@@ -1692,7 +1764,7 @@ class OwnTVPlayer(
             if (height > 0) consecutiveHardResets = 0 // successful decode — reset thrash guard
             // Remember heaviness like the mpv path does, so the NEXT load (autoplay/toggle back to mpv)
             // knows a >1080p decoder session just ran on this surface and recreates it first.
-            if (height > 0) lastVideoHeightPx = height
+            if (height > 0) { lastVideoHeightPx = height; itemVideoHeightPx = height }
             heavySurface.onDecoded(height) // ExoPlayer draws on the same attached surface
             updateAspect()
             _videoRes.value = resolutionLabel(height, width)
@@ -1786,6 +1858,7 @@ class OwnTVPlayer(
             }
             val waitMs = VodReconnect.delayMs(attempt, kind, retryAfterMs)
             val pos = _position.value
+            PlaybackHealth.instance?.reconnect("player")
             PlaybackSessionLog.event("VOD (ExoPlayer) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()}${if (retryAfterMs != null) ", Retry-After" else ""})")
             _buffering.value = true
             val gen = loadGeneration
@@ -1812,12 +1885,12 @@ class OwnTVPlayer(
         val sel = _audioTrackList.value.firstOrNull { it.selected } ?: _audioTrackList.value.firstOrNull()
         val codec = sel?.codec?.lowercase() ?: return true
         if (EXO_SAFE_AUDIO_CODECS.any { codec.startsWith(it) }) {
-            android.util.Log.i(TAG, "Exo codec gate: audio codec='$codec' → safe (allowlist)")
+            SafeLog.i(TAG, "Exo codec gate: audio codec='$codec' → safe (allowlist)")
             return true
         }
         val mime = audioMimeFor(codec)
         val ok = mime != null && deviceHasAudioDecoder(mime)
-        android.util.Log.i(TAG, "Exo codec gate: audio codec='$codec' mime=$mime deviceDecoder=$ok")
+        SafeLog.i(TAG, "Exo codec gate: audio codec='$codec' mime=$mime deviceDecoder=$ok")
         return ok
     }
 
@@ -1904,7 +1977,7 @@ class OwnTVPlayer(
 
     /** The software rung is available. Kept gated at ≤1080p — [enforceDecodeGuard] would abort above it. */
     private fun canTrySoftwareRescue(): Boolean =
-        hwDecodingActive() && !glUnsupported && lastVideoHeightPx <= 1080 && currentUrl != null
+        hwDecodingActive() && !glUnsupported && itemVideoHeightPx <= 1080 && currentUrl != null
 
     /** Honest terminal state for a decode failure; presentation wording belongs to the HUD. */
     private fun decodeFailureMessage(raw: String?): PlaybackFailure {
@@ -1953,7 +2026,7 @@ class OwnTVPlayer(
         val url = currentUrl ?: return false
         if (!canTrySoftwareRescue()) return false
         forceSoftwareThisLoad = true
-        android.util.Log.w(TAG, "$reason — rescue rung 2: software decode")
+        SafeLog.w(TAG, "$reason — rescue rung 2: software decode")
         // Worth a log line even though playback recovers: a stream that only plays on rung 2 is the
         // exact "it stutters on my box but not yours" report that used to arrive with no evidence (F26).
         PlaybackErrorLog.event(
@@ -1974,7 +2047,7 @@ class OwnTVPlayer(
         if (!canTryCopyRescue()) return trySoftwareRescue(reason)
         triedCopyRescue = true
         forceCopyThisLoad = true
-        android.util.Log.w(TAG, "$reason — rescue rung 1: hwdec=mediacodec-copy (GL compositing)")
+        SafeLog.w(TAG, "$reason — rescue rung 1: hwdec=mediacodec-copy (GL compositing)")
         PlaybackErrorLog.event(
             context, "mpv", isLiveContent,
             reason = PlayerFailureReason.COPY_MODE_FALLBACK,
@@ -2000,7 +2073,7 @@ class OwnTVPlayer(
         if (!archiveThisItem || forceSoftwareThisLoad || glUnsupported) return false
         LiveStreamQuirks.rememberArchiveNeedsSoftware(url)
         forceSoftwareThisLoad = true
-        android.util.Log.w(TAG, "$reason — archive rescue: reopening mid-GOP catch-up in software decode")
+        SafeLog.w(TAG, "$reason — archive rescue: reopening mid-GOP catch-up in software decode")
         PlaybackErrorLog.event(
             context, "mpv", isLiveContent,
             reason = PlayerFailureReason.ARCHIVE_SOFTWARE_FALLBACK,
@@ -2076,7 +2149,7 @@ class OwnTVPlayer(
         // Auto frame rate and the preferred languages used to reach mpv only, so an item that landed on
         // ExoPlayer (image-subtitle handoff, "prefer ExoPlayer for VOD", or an mpv fallback) quietly
         // ignored three settings the user had set. Same values, same source of truth.
-        engine.autoFrameRateEnabled = autoFrameRate
+        engine.autoFrameRateEnabled = if (isLiveContent) autoFrameRateLive else autoFrameRate
         // Series audio memory: an episode's remembered language is ExoPlayer's preferred one from its start.
         engine.prefAudioLang = if (isLiveContent) prefAudioLang else seriesAudioSession.exoLanguage(prefAudioLang)
         engine.prefSubLang = prefSubLang
@@ -2164,8 +2237,8 @@ class OwnTVPlayer(
         triedExoVodFallback = true
         exoVodFallback = true
         mpvFailureBeforeFallback = mpvError
-        android.util.Log.i(TAG, "MPV_FALLBACK_TO_EXO: reason=$mpvError")
-        android.util.Log.w(TAG, "VOD terminally failed on mpv ($mpvError) — falling back to ExoPlayer")
+        SafeLog.i(TAG, "MPV_FALLBACK_TO_EXO: reason=$mpvError")
+        SafeLog.w(TAG, "VOD terminally failed on mpv ($mpvError) — falling back to ExoPlayer")
         extendFirstFrameDeadlineForHandover()
         // Resume where mpv got to only if the file actually opened; otherwise _position is stale from the
         // previous item — use the intended start position instead.
@@ -2194,7 +2267,7 @@ class OwnTVPlayer(
                 releaseTimeoutMs = STUCK_MPV_RELEASE_TIMEOUT_MS,
                 settleMs = CORE_RESET_SETTLE_MS,
                 onReleaseTimeout = {
-                    android.util.Log.w(TAG, "exo vod fallback: stuck mpv still releasing after ${STUCK_MPV_RELEASE_TIMEOUT_MS}ms — starting ExoPlayer anyway")
+                    SafeLog.w(TAG, "exo vod fallback: stuck mpv still releasing after ${STUCK_MPV_RELEASE_TIMEOUT_MS}ms — starting ExoPlayer anyway")
                 },
             ) {
                 if (exoActive) return@start // never a second ExoPlayer session for the same item
@@ -2220,7 +2293,7 @@ class OwnTVPlayer(
                 releaseTimeoutMs = MPV_RELEASE_TIMEOUT_MS,
                 settleMs = SURFACE_HANDOFF_MS, // let mpv's MediaCodec release — a busy decoder would fail Exo instantly
                 onReleaseTimeout = {
-                    android.util.Log.w(TAG, "exo vod fallback: mpv stop still queued after ${MPV_RELEASE_TIMEOUT_MS}ms — starting ExoPlayer anyway")
+                    SafeLog.w(TAG, "exo vod fallback: mpv stop still queued after ${MPV_RELEASE_TIMEOUT_MS}ms — starting ExoPlayer anyway")
                 },
             ) {
                 if (exoActive) return@start
@@ -2284,7 +2357,7 @@ class OwnTVPlayer(
         val before = deadline.deadlineMs
         deadline.onHandover(android.os.SystemClock.elapsedRealtime() - firstFrameStartedAt)
         if (deadline.deadlineMs != before) {
-            android.util.Log.i(TAG, "start budget: engine handover, deadline ${before / 1000}s → ${deadline.deadlineMs / 1000}s")
+            SafeLog.i(TAG, "start budget: engine handover, deadline ${before / 1000}s → ${deadline.deadlineMs / 1000}s")
         }
     }
 
@@ -2294,8 +2367,8 @@ class OwnTVPlayer(
      */
     private fun onFirstFrameDeadlineExpired(budgetMs: Long) {
         val engine = if (exoActive) "exoplayer" else "mpv"
-        android.util.Log.w(TAG, "VOD_START_TIMEOUT: nothing played within ${budgetMs / 1000}s on $engine — stopping both engines")
-        if (!exoActive) android.util.Log.w(TAG, "VOD_START_TIMEOUT mpv ${diagnoseOpenFailure()}")
+        SafeLog.w(TAG, "VOD_START_TIMEOUT: nothing played within ${budgetMs / 1000}s on $engine — stopping both engines")
+        if (!exoActive) SafeLog.w(TAG, "VOD_START_TIMEOUT mpv ${diagnoseOpenFailure()}")
         PlaybackErrorLog.event(
             context, engine, live = false,
             reason = PlayerFailureReason.NETWORK,
@@ -2327,7 +2400,7 @@ class OwnTVPlayer(
     private fun fallbackToMpvVod(exoError: PlaybackFailure) {
         if (!exoActive) return
         val url = currentUrl ?: return
-        android.util.Log.w(TAG, "VOD terminally failed on ExoPlayer ($exoError) — falling back to mpv")
+        SafeLog.w(TAG, "VOD terminally failed on ExoPlayer ($exoError) — falling back to mpv")
         extendFirstFrameDeadlineForHandover()
         val pos = engineSwitchResumePos()
         exoFailureBeforeMpv = exoError
@@ -2350,6 +2423,7 @@ class OwnTVPlayer(
      *  ExoPlayer start, or the reverse). Not persisted — the next item follows the setting again. */
     fun toggleVodEngine() {
         if (isLiveContent) return
+        if (exoActive && MpvRuntime.unavailable) return // F2: no mpv on this device to switch to
         val url = currentUrl ?: return
         // Both directions swap one MediaCodec session for another on TV-class silicon: the outgoing
         // decoder takes a moment to release, and the surface it rendered to stays dirty (Realtek
@@ -2434,7 +2508,7 @@ class OwnTVPlayer(
      *  (ExoPlayer-preferred setting), report that both engines failed rather than just mpv. */
     private fun vodErrorMessage(mpvMsg: PlaybackFailure): PlaybackFailure {
         val exoErr = exoFailureBeforeMpv ?: return mpvMsg
-        android.util.Log.w(TAG, "VOD failed on BOTH engines — exo first: '$exoErr' / mpv: '$mpvMsg'")
+        SafeLog.w(TAG, "VOD failed on BOTH engines — exo first: '$exoErr' / mpv: '$mpvMsg'")
         return VodFailureWording.bothEnginesExoFirst(exoErr, mpvMsg, mpvOpenedFile = fileLoaded, customUserAgentHint = triedUaFallback)
     }
 
@@ -2458,7 +2532,7 @@ class OwnTVPlayer(
      *  Reported as ExoPlayer's own error — telling the user both engines failed would be a lie, and it
      *  would hide the fact that the engine setting is what stopped the second attempt. */
     private fun failExoOnly(exoError: PlaybackFailure) {
-        android.util.Log.w(TAG, "VOD failed on ExoPlayer ($exoError) and the engine setting is ExoPlayer-only")
+        SafeLog.w(TAG, "VOD failed on ExoPlayer ($exoError) and the engine setting is ExoPlayer-only")
         deactivateExo()
         _isPlaying.value = false
         _buffering.value = false
@@ -2466,7 +2540,7 @@ class OwnTVPlayer(
     }
 
     private fun failBothEngines(exoError: PlaybackFailure) {
-        android.util.Log.w(TAG, "VOD failed on BOTH engines — mpv: '$mpvFailureBeforeFallback' / exo: '$exoError'")
+        SafeLog.w(TAG, "VOD failed on BOTH engines — mpv: '$mpvFailureBeforeFallback' / exo: '$exoError'")
         deactivateExo()
         _isPlaying.value = false
         _buffering.value = false
@@ -2498,16 +2572,16 @@ class OwnTVPlayer(
         val surface = attachedSurface
         val w = surfaceW; val h = surfaceH
         if (surface == null || w <= 0 || h <= 0 || android.os.Build.VERSION.SDK_INT < 24) {
-            android.util.Log.w(TAG, "freeze-frame skipped: surface=${surface != null} size=${w}x$h sdk=${android.os.Build.VERSION.SDK_INT}")
+            SafeLog.w(TAG, "freeze-frame skipped: surface=${surface != null} size=${w}x$h sdk=${android.os.Build.VERSION.SDK_INT}")
             block(); return
         }
         val bmp = runCatching { android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888) }.getOrNull()
-        if (bmp == null) { android.util.Log.w(TAG, "freeze-frame skipped: bitmap alloc failed ${w}x$h"); block(); return }
+        if (bmp == null) { SafeLog.w(TAG, "freeze-frame skipped: bitmap alloc failed ${w}x$h"); block(); return }
         var proceeded = false
         val proceed = { if (!proceeded) { proceeded = true; block() } }
         runCatching {
             android.view.PixelCopy.request(surface, bmp, { result ->
-                android.util.Log.i(TAG, "freeze-frame PixelCopy result=$result (SUCCESS=${android.view.PixelCopy.SUCCESS})")
+                SafeLog.i(TAG, "freeze-frame PixelCopy result=$result (SUCCESS=${android.view.PixelCopy.SUCCESS})")
                 if (result == android.view.PixelCopy.SUCCESS) setFreezeFrame(bmp) else bmp.recycle()
                 proceed()
             }, freezeHandler)
@@ -2605,20 +2679,32 @@ class OwnTVPlayer(
         }
         dir
     }.onFailure {
-        android.util.Log.w(TAG, "Could not prepare subtitle fonts: ${it.message}")
+        SafeLog.w(TAG, "Could not prepare subtitle fonts: ${it.message}")
     }.getOrNull()
 
     private fun ensureInit() {
         if (initialized) return
         val budget = PlayerBudget.of(context)
         playerBudget = budget
-        android.util.Log.i(TAG, "PlayerBudget: $budget")
+        SafeLog.i(TAG, "PlayerBudget: $budget")
         val subtitleFontsDir = prepareSubtitleFontsDir()
-        mpv = MPVLib.create(context)?.apply {
+        // F2 (OwnTV 5.2.3 audit): the native load is tried once, guarded. Where it cannot load (Android 7.x with this
+        // API-26 libmpv), or creating mpv throws, mpv stays null - every caller already handles that - and
+        // MpvRuntime narrows all engine choices to ExoPlayer only instead of crashing the first playback.
+        mpv = if (!MpvRuntime.probe()) null else try { createMpv(budget, subtitleFontsDir) } catch (t: Throwable) {
+            MpvRuntime.markUnavailable(t)
+            null
+        }
+        finishInit()
+    }
+
+    private fun createMpv(budget: PlayerBudget, subtitleFontsDir: java.io.File?): MPVLib? =
+        MPVLib.create(context)?.apply {
             subtitleFontsDir?.let { setOptionString("sub-fonts-dir", it.absolutePath) }
             setOptionString("vo", if (useDirect()) "mediacodec_embed" else "gpu")
             setOptionString("gpu-context", "android")
             setOptionString("hwdec", if (useDirect()) "mediacodec" else "no")
+            setOptionString("hwdec-codecs", HWDEC_CODECS) // WP-B: + MPEG-2 / MPEG-4 part 2 on the hardware decoder
             setOptionString("ao", "audiotrack")
             // Surround sound (opt-in, default off): decode Dolby/DTS to MULTICHANNEL LPCM (5.1/7.1) over HDMI. The
             // AudioTrack stays a normal PCM track, so getTimestamp() keeps mpv's audio clock alive and the
@@ -2626,7 +2712,7 @@ class OwnTVPlayer(
             // (auto → stereo on a 2.0 TV, 5.1/7.1 on a capable receiver). Off → a plain stereo downmix.
             // (We never bitstream/spdif: on Realtek the passthrough AudioTrack reports no clock, which
             // stalls the direct VO into a ~2fps slideshow on Dolby/DTS content.)
-            setOptionString("audio-channels", audioChannelsValue())
+            audioChannelsValue().also { lastAudioChannels = it; setOptionString("audio-channels", it) }
             // Compatibility for multichannel: some HALs choke on Float / 44.1 kHz 5.1 PCM (mis-sized buffer
             // → 2× drain, #25). Pin the universally-safe 16-bit/48 kHz output when surround is on.
             val sur = multichannelAllowed()
@@ -2704,7 +2790,7 @@ class OwnTVPlayer(
             // Read back what mpv actually accepted — setOptionString failures are silent, and this
             // line also identifies the running build in logcat captures.
             _directRender.value = useDirect()
-            android.util.Log.i(
+            SafeLog.i(
                 TAG,
                 "mpv ready: lowSpec=${budget.lowSpec} direct=${useDirect()} hwdec=${getPropertyString("hwdec")} " +
                     "fbo=${getPropertyString("fbo-format")} cache=${getPropertyString("demuxer-max-bytes")}",
@@ -2725,6 +2811,8 @@ class OwnTVPlayer(
             addObserver(this@OwnTVPlayer)
             addLogObserver(logObserver) // capture mpv's error output for the on-screen "err: …" detail line
         }
+
+    private fun finishInit() {
         // Everything below is per-player, not per-mpv-core: run it on the first init only, never again
         // on the re-init that follows a hard reset (see [oneTimeInitDone]).
         if (!oneTimeInitDone) {
@@ -3049,7 +3137,7 @@ class OwnTVPlayer(
         isLiveContent = isLive
         // A brand-new item (not an in-place reload / retry) starts fresh VOD audio diagnostics.
         if (resetRetries) vodAudio { if (isLive) stopItem() else startItem(meta.contentKey) }
-        if (resetRetries) { vodAudioSession.newItem(isLive); lastAudioCandidates = null }
+        if (resetRetries) { vodAudioSession.newItem(isLive); lastAudioCandidates = null; itemVideoHeightPx = 0 }
         currentAudioScope = meta.audioScope
         if (resetRetries) startSeriesAudio(if (isLive) null else meta.audioScope)
         currentUrl = url
@@ -3185,13 +3273,15 @@ class OwnTVPlayer(
         // outranks both the setting and a per-item pin, because the alternative is not a slower route
         // but no route at all.
         val drmProtected = currentDrm != null
-        val startOnExo = if (drmProtected) true else pinnedToExo ?: !vodEngine.startsOnMpv
+        // F2: where mpv cannot load, Movies & Series play on ExoPlayer only (no handover to mpv).
+        val mpvMissing = MpvRuntime.unavailable
+        val startOnExo = if (drmProtected || mpvMissing) true else pinnedToExo ?: !vodEngine.startsOnMpv
         // A pin that contradicts an "only" setting re-opens the handover for this one item: the user
         // named an engine for it *against* the global rule, so locking that item to the engine they
         // overrode would leave it with no way to reach the one that plays it. Everything else keeps the
         // setting's own rules, including its refusal to hand over at all.
         itemEngine = when {
-            drmProtected -> tv.own.owntv.player.EnginePreference.EXO_ONLY
+            drmProtected || mpvMissing -> tv.own.owntv.player.EnginePreference.EXO_ONLY
             vodEngine.allowsHandover || startOnExo == vodEngine.startsOnMpv ->
                 tv.own.owntv.player.EnginePreference.firstOn(onMpv = !startOnExo)
             else -> vodEngine
@@ -3262,7 +3352,7 @@ class OwnTVPlayer(
         mpvLoadCount++
         usedFreshSurface = needsFreshSurface
         val route = if (needsFreshSurface) "fresh" else if (surfaceAttached) "direct" else "wait"
-        android.util.Log.i(TAG, "surface route load#=$mpvLoadCount $route ${surfaceState()}")
+        SafeLog.i(TAG, "surface route load#=$mpvLoadCount $route ${surfaceState()}")
         if (needsFreshSurface) {
             // Queued ahead of the surface rebuild, so the mpv thread drops the outgoing file before the
             // new surface's attach reaches mpv (see stopsOutgoingBeforeRebuild).
@@ -3322,9 +3412,9 @@ class OwnTVPlayer(
                         // retry then opens cleanly. Only a second hang shows the error.
                         if (!triedOpenReset) {
                             triedOpenReset = true
-                            android.util.Log.w(TAG, "watchdog T_OPEN — no FILE_LOADED after ${elapsed}ms, silent hard-reset + retry")
-                            android.util.Log.w(TAG, "watchdog T_OPEN ${diagnoseOpenFailure()}")
-                            android.util.Log.w(TAG, "watchdog T_OPEN state: ${surfaceState()} mpvThread=${mpvThreadTop()}")
+                            SafeLog.w(TAG, "watchdog T_OPEN — no FILE_LOADED after ${elapsed}ms, silent hard-reset + retry")
+                            SafeLog.w(TAG, "watchdog T_OPEN ${diagnoseOpenFailure()}")
+                            SafeLog.w(TAG, "watchdog T_OPEN state: ${surfaceState()} mpvThread=${mpvThreadTop()}")
                             val url = currentUrl
                             val seekMs = pendingSeekMs
                             expectingPlayback = false
@@ -3347,11 +3437,11 @@ class OwnTVPlayer(
                         // in an HTTP read the panel is never going to answer, and a one-connection provider
                         // would refuse ExoPlayer's open while mpv still holds the slot.
                         if (archiveThisItem && fallbackToExoVod(PlaybackFailure.MpvOpenDecode, mpvStuck = true)) {
-                            android.util.Log.w(TAG, "watchdog T_OPEN — archive never opened on mpv after ${elapsed}ms, handing to ExoPlayer")
+                            SafeLog.w(TAG, "watchdog T_OPEN — archive never opened on mpv after ${elapsed}ms, handing to ExoPlayer")
                             return@launch
                         }
-                        android.util.Log.w(TAG, "watchdog T_OPEN — no FILE_LOADED after ${elapsed}ms, HARD-RESETTING mpv")
-                        android.util.Log.w(TAG, "watchdog T_OPEN ${diagnoseOpenFailure()}")
+                        SafeLog.w(TAG, "watchdog T_OPEN — no FILE_LOADED after ${elapsed}ms, HARD-RESETTING mpv")
+                        SafeLog.w(TAG, "watchdog T_OPEN ${diagnoseOpenFailure()}")
                         triggerHardReset()
                         return@launch
                     }
@@ -3387,7 +3477,7 @@ class OwnTVPlayer(
                             videoCheckJob?.cancel()
                             return@launch
                         }
-                        android.util.Log.w(TAG, "watchdog MOOV-AT-END — FILE_LOADED but no bitrate/height after ${elapsed}ms, aborting (server lacks Range support)")
+                        SafeLog.w(TAG, "watchdog MOOV-AT-END — FILE_LOADED but no bitrate/height after ${elapsed}ms, aborting (server lacks Range support)")
                                     _error.value = vodErrorMessage(PlaybackFailure.NotStreaming)
                         expectingPlayback = false; _buffering.value = false
                         videoCheckJob?.cancel()
@@ -3398,7 +3488,7 @@ class OwnTVPlayer(
                         // archive that is the mid-GOP signature, and a hard reset only reproduces it:
                         // reopen in software instead (and teach the panel).
                         if (tryArchiveSoftwareRescue("watchdog T_DECODE — archive produced no frame after ${elapsed}ms")) return@launch
-                        android.util.Log.w(TAG, "watchdog T_DECODE — FILE_LOADED but no frame after ${elapsed}ms, HARD-RESETTING mpv")
+                        SafeLog.w(TAG, "watchdog T_DECODE — FILE_LOADED but no frame after ${elapsed}ms, HARD-RESETTING mpv")
                         triggerHardReset()
                         return@launch
                     }
@@ -3433,7 +3523,7 @@ class OwnTVPlayer(
                             // panel saw.
                             val diagnosis = diagnoseOpenFailure()
                             LiveDiagnosticsLog.event("mpv live open timed out after ${openingMs}ms — surfacing error ($diagnosis)")
-                            android.util.Log.w(TAG, "LIVE_OPEN_TIMEOUT after ${openingMs}ms $diagnosis")
+                            SafeLog.w(TAG, "LIVE_OPEN_TIMEOUT after ${openingMs}ms $diagnosis")
                             expectingPlayback = false
                             _isPlaying.value = false
                             _buffering.value = false
@@ -3462,13 +3552,14 @@ class OwnTVPlayer(
                         if (!connectivity.canAttemptNow()) { // NET-001 review: lost validation alone never parks a stall
                             // Offline: keep the spinner up and wait for the network rather than burning the
                             // reconnect budget on a dead connection (it resumes once connectivity returns).
-                            android.util.Log.w(TAG, "live stall (mpv, Live) — frozen ~${frozenMs}ms but offline; showing spinner, waiting for network")
+                            SafeLog.w(TAG, "live stall (mpv, Live) — frozen ~${frozenMs}ms but offline; showing spinner, waiting for network")
                             _buffering.value = true
                             stalls = 0
                             continue
                         }
                         if (liveReconnects.tryConsume()) {
-                            android.util.Log.w(TAG, "live stall (mpv, Live) — no progress for ~${frozenMs}ms, reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
+                            PlaybackHealth.instance?.reconnect("player")
+                            SafeLog.w(TAG, "live stall (mpv, Live) — no progress for ~${frozenMs}ms, reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                             _buffering.value = true // spinner while we re-fetch the live edge
                             // Re-fetch in place, preserving the decoder retry budget; reloadLive bumps the
                             // generation, ending this loop, and starts a fresh watchdog for the new load.
@@ -3483,7 +3574,7 @@ class OwnTVPlayer(
                             reloadLive(stalledUrl, resetRetries = false)
                             return@launch
                         } else {
-                            android.util.Log.w(TAG, "live stall (mpv, Live) — reconnect budget exhausted after $MAX_LIVE_RECONNECTS attempts, surfacing error")
+                            SafeLog.w(TAG, "live stall (mpv, Live) — reconnect budget exhausted after $MAX_LIVE_RECONNECTS attempts, surfacing error")
                             _buffering.value = false
                             _error.value = PlaybackFailure.LostConnection
                             return@launch
@@ -3525,7 +3616,8 @@ class OwnTVPlayer(
                                 return@launch
                             }
                             if (liveReconnects.tryConsume()) {
-                                android.util.Log.w(TAG, "no-video (mpv, Live) — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
+                                PlaybackHealth.instance?.reconnect("player")
+                                SafeLog.w(TAG, "no-video (mpv, Live) — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                                 _buffering.value = true
                                 val stalledUrl = currentUrl ?: return@launch
                                 reloadLive(stalledUrl, resetRetries = false)
@@ -3548,15 +3640,15 @@ class OwnTVPlayer(
     private fun startLoad(url: String) {
         pendingUrl = null
         val gen = loadGeneration
-        android.util.Log.i(TAG, "surface startLoad queued gen=$gen")
+        SafeLog.i(TAG, "surface startLoad queued gen=$gen")
         mpvAsync {
             // Superseded by a newer load or a stop while waiting in the queue? Skip the dead load —
             // this keeps fast preview-scrolling from grinding through every channel it passed.
             if (gen != loadGeneration) {
-                android.util.Log.i(TAG, "surface startLoad skipped gen=$gen now=$loadGeneration")
+                SafeLog.i(TAG, "surface startLoad skipped gen=$gen now=$loadGeneration")
                 return@mpvAsync
             }
-            android.util.Log.i(TAG, "surface startLoad running gen=$gen")
+            SafeLog.i(TAG, "surface startLoad running gen=$gen")
             // SAFETY: restore the video output before every loadfile. A previous playback's stop/EOF can
             // leave vo="null" (detachSurface, or the end-file handler), and if we loadfile without
             // restoring it, mpv opens audio-only with a blank screen — and EVERY subsequent load inherits
@@ -3596,8 +3688,9 @@ class OwnTVPlayer(
             // the normal value — its own open/stall watchdogs and reconnect ladder bound it.
             setPropertyString(
                 "network-timeout",
-                (if (isLiveContent) MPV_NETWORK_TIMEOUT_SECS else VOD_OPEN_NETWORK_TIMEOUT_SECS).toString(),
+                (if (isLiveContent) LIVE_NETWORK_TIMEOUT_SECS else VOD_OPEN_NETWORK_TIMEOUT_SECS).toString(),
             )
+            refreshAudioChannels()
             // 5B: an `aid` set at runtime survives into the next file when its track list looks the same
             // (mpv's documented track-selection behaviour), so a new item starts from auto again. `alang`
             // (the preferred-language setting) is a separate option and still applies.
@@ -3645,6 +3738,7 @@ class OwnTVPlayer(
     }
 
     private fun applySeek(targetMs: Long) {
+        PlaybackHealth.instance?.seeking("player") // the loading that follows is expected
         if (exoActive) { exoEngine?.seekTo(targetMs); return }
         if (initialized) { MpvTiming.seek(); mpvAsync { command(arrayOf("seek", (targetMs / 1000.0).toString(), "absolute")) } }
     }
@@ -3813,7 +3907,7 @@ class OwnTVPlayer(
     // --- Zoom / aspect ---
     fun setZoomMode(mode: ZoomMode) {
         _zoomMode.value = mode
-        android.util.Log.i(TAG, "setZoomMode: mode=$mode direct=${_directRender.value} aspect=${_videoAspect.value} live=$isLiveContent")
+        SafeLog.i(TAG, "setZoomMode: mode=$mode direct=${_directRender.value} aspect=${_videoAspect.value} live=$isLiveContent")
         // The surface VIEW resizes/crops itself per mode (see MpvVideoSurface, which observes zoomMode)
         // for every render path. Direct mode already fills the surface edge-to-edge on its own. GL mode
         // (software rescue) must be told to do the same — mpv's own keepaspect/panscan/aspect-override
@@ -3982,7 +4076,7 @@ class OwnTVPlayer(
         if (consecutiveHardResets >= 3) {
             _error.value = vodErrorMessage(PlaybackFailure.MultipleVideos)
             videoCheckJob?.cancel()
-            android.util.Log.w(TAG, "hardReset thrash guard — $consecutiveHardResets consecutive resets, aborting")
+            SafeLog.w(TAG, "hardReset thrash guard — $consecutiveHardResets consecutive resets, aborting")
             return
         }
         hardReset()
@@ -4023,7 +4117,7 @@ class OwnTVPlayer(
                     destroyed.complete(Unit)
                 }
                 val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
-                android.util.Log.i(TAG, "hardReset: old mpv instance destroyed — core unblocked (${tookMs}ms)")
+                SafeLog.i(TAG, "hardReset: old mpv instance destroyed — core unblocked (${tookMs}ms)")
             }, "owntv-mpv-destroy").start()
         }
         // Force the UI to recreate the SurfaceView, so the fresh mpv instance gets a clean decoder binding
@@ -4161,7 +4255,7 @@ class OwnTVPlayer(
     // --- Surface (driven by the MpvVideoSurface view) ---
     fun attachSurface(surface: Surface) {
         assertMainThread("attachSurface")
-        android.util.Log.i(TAG, "surface attach id=${System.identityHashCode(surface)} before: ${surfaceState()}")
+        SafeLog.i(TAG, "surface attach id=${System.identityHashCode(surface)} before: ${surfaceState()}")
         ensureInit()
         attachedSurface = surface
         surfaceAttached = true
@@ -4181,9 +4275,14 @@ class OwnTVPlayer(
             }
             return
         }
-        mpv?.attachSurface(surface)
-        mpv?.setOptionString("force-window", "yes")
-        mpv?.setOptionString("vo", targetVo())
+        // On the mpv thread, in order behind any detach still waiting there (PLAY-ANR-001): libmpv calls block while
+        // the core is busy, and a new surface must never overtake the old one's detach.
+        val vo = targetVo()
+        mpvAsync {
+            attachSurface(surface)
+            setOptionString("force-window", "yes")
+            setOptionString("vo", vo)
+        }
         // Flush a load that was waiting for the surface (so video output inits correctly the first time).
         pendingUrl?.let { startLoad(it) }
     }
@@ -4202,7 +4301,7 @@ class OwnTVPlayer(
      */
     fun detachSurface(surface: Surface) {
         val ignored = attachedSurface !== surface && attachedSurface != null
-        android.util.Log.i(TAG, "surface detach id=${System.identityHashCode(surface)} ignored=$ignored before: ${surfaceState()}")
+        SafeLog.i(TAG, "surface detach id=${System.identityHashCode(surface)} ignored=$ignored before: ${surfaceState()}")
         if (ignored) return
         detachSurface()
     }
@@ -4214,9 +4313,22 @@ class OwnTVPlayer(
         heavySurface.onDetach()
         if (exoActive) { exoEngine?.setSurface(null); return }
         if (!initialized) return
-        mpv?.setPropertyString("vo", "null")
-        mpv?.setOptionString("force-window", "no")
-        mpv?.detachSurface()
+        val m = mpv ?: return
+        // PLAY-ANR-001: mpv must let go of the surface before this callback returns, so the main thread waits for the
+        // detach — but only briefly. Leaving a 4K title that is still opening kept the core busy for many seconds, the
+        // main thread sat in libmpv, and Android killed the app (ANR). mpv holds its own reference to the window, so
+        // a detach that completes a little later only writes into an abandoned buffer queue.
+        val detached = MpvSurfaceDetach.runBounded(mpvExecutor, SURFACE_DETACH_WAIT_MS) {
+            m.setPropertyString("vo", "null")
+            m.setOptionString("force-window", "no")
+            m.detachSurface()
+        }
+        if (!detached) {
+            SafeLog.w(TAG, "surface detach still queued after ${SURFACE_DETACH_WAIT_MS} ms; continuing (mpvThread=${mpvThreadTop()})")
+            // The player was left (nothing to keep playing): abort the open from a fresh thread. stop is an abort
+            // command, so libmpv cancels the blocked open before it waits for the core; the queued detach then runs.
+            if (currentUrl == null) MpvSurfaceDetach.abortOpen { runCatching { m.command(arrayOf("stop")) } }
+        }
     }
 
     // --- Audio Mode (Audio Mode plan §5) ---
@@ -4659,7 +4771,7 @@ class OwnTVPlayer(
         if (isCc && !glUnsupported && currentHeightPx in 1..1080) {
             setCcSoftwareOverride(true)
         } else {
-            if (isCc) android.util.Log.w(TAG, "CC track selected but software decode not viable (height=${currentHeightPx}px, gl=${!glUnsupported}) — captions may stay empty")
+            if (isCc) SafeLog.w(TAG, "CC track selected but software decode not viable (height=${currentHeightPx}px, gl=${!glUnsupported}) — captions may stay empty")
             setCcSoftwareOverride(false)
         }
         _subTrackList.value = _subTrackList.value.map { it.copy(selected = it.mpvId == mpvId) }
@@ -4806,6 +4918,7 @@ class OwnTVPlayer(
                 currentHeightPx = value.toInt()
                 if (value > 0) {
                     lastVideoHeightPx = value.toInt() // remember for recovery decisions on a later failed load
+                    itemVideoHeightPx = value.toInt()
                     heavySurface.onDecoded(value.toInt())
                     videoCheckJob?.cancel() // video is decoding → watchdog not needed
                     // A real frame decoded → playback genuinely works. Dismiss any error the watchdog raised
@@ -4838,7 +4951,7 @@ class OwnTVPlayer(
         val hw = currentHwdec ?: return
         val h = currentHeightPx
         if (h <= 1080 || (hw != "no" && hw.isNotEmpty())) return
-        android.util.Log.w(TAG, "Decode guard TRIPPED: ${h}px on software decoder")
+        SafeLog.w(TAG, "Decode guard TRIPPED: ${h}px on software decoder")
         decodeGuardTripped = true
         val res = resolutionLabel(h) ?: "${h}p"
         val msg: PlaybackFailure = if (hwDecoding) {
@@ -4883,7 +4996,7 @@ class OwnTVPlayer(
     override fun eventProperty(property: String, value: String) {
         when (property) {
             "hwdec-current" -> {
-                android.util.Log.i(TAG, "hwdec-current='$value' (height=${currentHeightPx}px, setting=${if (hwDecoding) "on" else "off"})")
+                SafeLog.i(TAG, "hwdec-current='$value' (height=${currentHeightPx}px, setting=${if (hwDecoding) "on" else "off"})")
                 currentHwdec = value
                 enforceDecodeGuard()
             }
@@ -4894,7 +5007,7 @@ class OwnTVPlayer(
                 _subText.value = if (_directRender.value) line else null
                 // Diagnostic: confirms caption/subtitle text is actually flowing (e.g. CEA-608 CC). DEBUG only.
                 if (tv.own.owntv.BuildConfig.DEBUG && line != null) {
-                    android.util.Log.i(TAG, "sub-text (direct=${_directRender.value}): $line")
+                    SafeLog.i(TAG, "sub-text (direct=${_directRender.value}): $line")
                 }
             }
         }
@@ -4942,7 +5055,7 @@ class OwnTVPlayer(
                 // bounded so an unmatched credit can't accumulate.
                 val pendingStops = pendingStopEndFiles.peek()
                 if (pendingStops > 0) {
-                    android.util.Log.i(
+                    SafeLog.i(
                         TAG,
                         "FILE_LOADED with pendingStopEndFiles=$pendingStops generation=$loadGeneration " +
                             "live=$isLiveContent; awaiting their END_FILEs",
@@ -5034,7 +5147,7 @@ class OwnTVPlayer(
                 // Only when something consumes the result: Auto frame rate (the display-mode switch) or
                 // the measured-stats escape hatch (the fps chip). With both off nobody reads _videoFps,
                 // and the probe was still waking the mpv worker three times per open for nothing.
-                if (autoFrameRate || measuredStreamStats) {
+                if (autoFrameRateLive || measuredStreamStats) {
                     val fgen = loadGeneration
                     scope.launch {
                         delay(LIVE_FPS_PROBE_MS)
@@ -5046,7 +5159,7 @@ class OwnTVPlayer(
                         if (kotlin.math.abs(first - second) > 0.5f) return@launch
                         val snapped = STANDARD_FPS.minByOrNull { kotlin.math.abs(it - second) }
                             ?.takeIf { kotlin.math.abs(it - second) <= 0.6f } ?: return@launch
-                        android.util.Log.i(TAG, "measured fps: est-vf-fps=$second -> ${snapped}fps (no container-fps)")
+                        SafeLog.i(TAG, "measured fps: est-vf-fps=$second -> ${snapped}fps (no container-fps)")
                         _videoFps.value = snapped
                         updateStreamChips()
                     }
@@ -5061,10 +5174,10 @@ class OwnTVPlayer(
                     mpvAsync {
                         val hw = getPropertyString("hwdec-current") ?: ""
                         val h = getPropertyInt("height") ?: 0
-                        android.util.Log.i(TAG, "decode check: hwdec-current='$hw' height=${h}px direct=${_directRender.value}")
+                        SafeLog.i(TAG, "decode check: hwdec-current='$hw' height=${h}px direct=${_directRender.value}")
                         // Diagnostics for "video plays like a slideshow": is mpv dropping frames (timing),
                         // is the decoder dropping (too slow), or is the network cache underrunning?
-                        android.util.Log.i(
+                        SafeLog.i(
                             TAG,
                             "playback stats: container-fps=${getPropertyString("container-fps")} " +
                                 "est-vf-fps=${getPropertyString("estimated-vf-fps")} " +
@@ -5078,7 +5191,7 @@ class OwnTVPlayer(
                         // FrameRateController switches the panel's refresh rate underneath it (60↔30Hz),
                         // so a stale display-fps belief here would explain judder that only appears from
                         // the SECOND mpv load onward. Compared against what Android reports right now.
-                        android.util.Log.i(
+                        SafeLog.i(
                             TAG,
                             "display timing: mpv display-fps=${getPropertyString("display-fps")} " +
                                 "estimated-display-fps=${getPropertyString("estimated-display-fps")} " +
@@ -5115,7 +5228,7 @@ class OwnTVPlayer(
                                 // config (e.g. a 4K HEVC/HDR channel needs more than 1 MB to get its VPS/SPS
                                 // + HDR metadata, or MediaCodec errors 0x80001000) — so re-probe in FULL.
                                 forceFullProbe = true
-                                android.util.Log.w(TAG, "direct failed — retry $autoRetries/${maxRetries()} (full probe)")
+                                SafeLog.w(TAG, "direct failed — retry $autoRetries/${maxRetries()} (full probe)")
                                 _buffering.value = true
                                 scope.launch {
                                     delay(backoffMs(autoRetries))
@@ -5199,7 +5312,7 @@ class OwnTVPlayer(
                         if (altFormat != null) {
                             triedAltFormat = true
                             autoRetries = 0
-                            android.util.Log.w(TAG, "live stream didn't start — trying format fallback -> ${altFormat.substringAfterLast('.')}")
+                            SafeLog.w(TAG, "live stream didn't start — trying format fallback -> ${altFormat.substringAfterLast('.')}")
                             _buffering.value = true
                             delay(FALLBACK_RETRY_DELAY_MS)
                             if (gen == loadGeneration) {
@@ -5242,7 +5355,7 @@ class OwnTVPlayer(
                             // Re-probe in FULL on retry: the trimmed fast-zap probe is first-attempt only, and
                             // an under-read 4K/HDR stream is a common reason a load fails to start.
                             forceFullProbe = true
-                            android.util.Log.w(TAG, "playback didn't start — auto-retry $autoRetries/${maxRetries()} (full probe)")
+                            SafeLog.w(TAG, "playback didn't start — auto-retry $autoRetries/${maxRetries()} (full probe)")
                             _buffering.value = true
                             delay(backoffMs(autoRetries))
                             if (gen == loadGeneration && currentUrl != null) {
@@ -5292,7 +5405,7 @@ class OwnTVPlayer(
                             currentUserAgent = HttpClient.FALLBACK_USER_AGENT
                             uaFallbackPending = true
                             forceFullProbe = true
-                            android.util.Log.w(TAG, "playback failed — retrying once as ${HttpClient.FALLBACK_USER_AGENT}")
+                            SafeLog.w(TAG, "playback failed — retrying once as ${HttpClient.FALLBACK_USER_AGENT}")
                             _buffering.value = true
                             delay(FALLBACK_RETRY_DELAY_MS)
                             if (gen == loadGeneration && currentUrl != null) {
@@ -5334,7 +5447,7 @@ class OwnTVPlayer(
                         // consecutive failures. BUG-008: and only after a minute of healthy playback with a
                         // picture (LiveReconnectBudget), so a feed that plays a few seconds between deaths is
                         // bounded too.
-                        android.util.Log.w(TAG, "live died mid-play — reconnect budget exhausted after $MAX_LIVE_RECONNECTS attempts, surfacing error")
+                        SafeLog.w(TAG, "live died mid-play — reconnect budget exhausted after $MAX_LIVE_RECONNECTS attempts, surfacing error")
                         LiveDiagnosticsLog.event("mpv live mid-play reconnects exhausted ($MAX_LIVE_RECONNECTS) — surfacing error")
                         expectingPlayback = false
                         _isPlaying.value = false
@@ -5342,7 +5455,8 @@ class OwnTVPlayer(
                         _error.value = PlaybackFailure.LostConnection
                     } else {
                         liveReconnects.tryConsume()
-                        android.util.Log.w(TAG, "live died mid-play — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
+                        PlaybackHealth.instance?.reconnect("player")
+                        SafeLog.w(TAG, "live died mid-play — reconnect attempt $liveStallReconnects/$MAX_LIVE_RECONNECTS")
                         _buffering.value = true
                         val gen = loadGeneration
                         scope.launch {
@@ -5393,7 +5507,8 @@ class OwnTVPlayer(
                         val attempt = if (archiveThisItem || currentUrl == null || kind == VodReconnect.Kind.TERMINAL) null else vodReconnects.tryConsume()
                         if (attempt != null) {
                             val waitMs = VodReconnect.delayMs(attempt, kind)
-                            android.util.Log.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs}ms ($kind)")
+                            SafeLog.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs}ms ($kind)")
+                            PlaybackHealth.instance?.reconnect("player")
                             PlaybackSessionLog.event("VOD (mpv) connection lost at ${pos / 1000}s: reconnect $attempt/${VodReconnectBudget.MAX} in ${waitMs / 1000}s (${kind.name.lowercase()})")
                             _buffering.value = true
                             val gen = loadGeneration
@@ -5411,7 +5526,7 @@ class OwnTVPlayer(
                                 archiveThisItem -> "a catch-up archive cannot resume at an offset"
                                 else -> "reconnect budget exhausted (${VodReconnectBudget.MAX})"
                             }
-                            android.util.Log.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — surfacing error: $why")
+                            SafeLog.w(TAG, "VOD ended mid-stream at ${pos}ms of ${dur}ms — surfacing error: $why")
                             PlaybackSessionLog.event("VOD (mpv) connection lost at ${pos / 1000}s: $why")
                             _isPlaying.value = false
                             _buffering.value = false
@@ -5423,3 +5538,6 @@ class OwnTVPlayer(
         }
     }
 }
+
+/** mpv's `cache-pause-wait` after an underrun when no pre-roll is set: 2 s for live (P2-B), 1 s for films. */
+internal fun mpvResumeWaitSecs(live: Boolean): String = if (live) "2" else "1"

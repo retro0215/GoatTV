@@ -124,8 +124,9 @@ class ProfilesViewModel(
      * Apply edits from the editor dialog. [pin]: null = keep the existing PIN, "" = remove it.
      * BUG-046: needs a non-Kids active profile, and for a PIN-protected profile a fresh [unlock].
      */
-    fun edit(profile: ProfileEntity, name: String, avatarId: Int, isKids: Boolean, pin: String?) {
+    fun edit(profile: ProfileEntity, name: String, avatarId: Int, isKids: Boolean, pin: String?, saveHistory: Boolean? = null) {
         viewModelScope.launch { authorized(profile, ProfileManagementGuard.Operation.EDIT) {
+            saveHistory?.let { settings.setHistoryEnabled(profile.id, it) } // WP-D
             val pinHash = when {
                 pin == null -> profile.pinHash
                 pin.isEmpty() -> null
@@ -137,6 +138,9 @@ class ProfilesViewModel(
             }
         } }
     }
+
+    /** WP-D: [profileId]'s "Save watch history" switch. */
+    fun historyEnabled(profileId: Long): kotlinx.coroutines.flow.Flow<Boolean> = settings.historyEnabled(profileId)
 
     fun rename(profile: ProfileEntity, name: String) {
         viewModelScope.launch { authorized(profile, ProfileManagementGuard.Operation.EDIT) { profileDao.update(profile.copy(name = name.ifBlank { profile.name })) } }

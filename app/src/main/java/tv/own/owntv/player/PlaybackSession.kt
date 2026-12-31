@@ -61,6 +61,50 @@ class PlaybackSession(private val context: Context) {
     private var hasFocus = false
     /** The duck this session applied, if any — see [DuckState]. */
     private val duckState = DuckState(DUCK_PERCENT)
+    /** Why a duck is in force: another app's transient focus, and/or Ask AI listening or speaking over the player. */
+    private var focusDucked = false
+    private var assistantDucked = false
+    private val _homePreviewDucked = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Home's own previews are not engines of this session: the hero player is lowered here, the YouTube trailer reads this. */
+    val homePreviewDucked: kotlinx.coroutines.flow.StateFlow<Boolean> get() = _homePreviewDucked
+
+    /**
+     * Ask AI over the player (Phase 3): quieter while the microphone is open and while the reply is spoken, then the
+     * level from before (unless the customer changed it meanwhile). Android never ducks an app's own player for that
+     * app's own focus request, so this is done here, with the same duck as a transient focus loss. Nothing else about
+     * the session changes: no pause, no focus change, no engine change.
+     */
+    fun setAssistantDuck(on: Boolean, preview: PlaybackEngine? = null) {
+        // Before the check below: a player that ends during the announcement clears that flag, Home is still spoken over.
+        _homePreviewDucked.value = on
+        PlaybackEngineInstances.hero?.ducked = on
+        if (assistantDucked == on) return
+        assistantDucked = on
+        if (on) {
+            if (engine != null) duck() else preview?.let(::duckPreview)
+        } else {
+            restorePreview()
+            if (!focusDucked) unduck()
+        }
+    }
+
+    /** With no player open, the audible Live TV or Sports preview is what an announcement is spoken over. */
+    private var duckedPreview: Pair<PlaybackEngine, DuckState>? = null
+
+    private fun duckPreview(e: PlaybackEngine) {
+        val current = e.volume.value
+        val state = DuckState(DUCK_PERCENT)
+        val target = state.duck(current) ?: return
+        duckedPreview = e to state
+        scope.launch { runCatching { e.adjustVolume(target - current) } }
+    }
+
+    private fun restorePreview() {
+        val (e, state) = duckedPreview ?: return
+        duckedPreview = null
+        val pending = state.take() ?: return
+        scope.launch { runCatching { pending.levelToRestore(e.volume.value)?.let { e.adjustVolume(it - e.volume.value) } } }
+    }
 
     /**
      * Make [engine] the one this session represents, or `null` when nothing is playing any more (the
@@ -87,6 +131,7 @@ class PlaybackSession(private val context: Context) {
 
     private fun select(engine: PlaybackEngine?) {
         if (this.engine === engine) return
+        restorePreview()
         collectJob?.cancel()
         // A different engine (or none) starts a fresh session as far as controllers are concerned, so the
         // next publish must send the metadata even if the title happens to match.
@@ -94,6 +139,8 @@ class PlaybackSession(private val context: Context) {
         this.engine = engine
         isPlayerOpen = engine != null
         if (engine == null) {
+            focusDucked = false
+            assistantDucked = false
             unduck()
             abandonFocus()
             session?.apply { isActive = false; release() }
@@ -186,12 +233,14 @@ class PlaybackSession(private val context: Context) {
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
-            AudioManager.AUDIOFOCUS_GAIN -> unduck()
+            AudioManager.AUDIOFOCUS_GAIN -> { focusDucked = false; if (!assistantDucked) unduck() }
             // Transient without ducking allowed by the *requester* — we still duck rather than pause
             // (see the class doc): losing a few seconds of a live stream costs more than a quiet moment.
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> duck()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { focusDucked = true; duck() }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 hasFocus = false
+                focusDucked = false
+                assistantDucked = false
                 unduck()
                 withEngine { if (it.isPlaying.value) it.togglePlayPause() }
             }
@@ -241,7 +290,7 @@ class PlaybackSession(private val context: Context) {
         // Focus is ours again. If we were ducked when focus was let go (the customer paused during a
         // transient loss), no AUDIOFOCUS_GAIN will ever arrive for that old duck — undo it now, or the item
         // plays on at 25 %. Only on a GRANT: while another app still holds focus the duck stays.
-        if (granted) unduck()
+        if (granted) { focusDucked = false; if (!assistantDucked) unduck() }
     }
 
     private fun abandonFocus() {
@@ -277,7 +326,7 @@ class PlaybackSession(private val context: Context) {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val SESSION_TAG = "OwnTV"
         /** How far down a manual duck goes — quiet enough to talk over, loud enough not to look broken. */
         const val DUCK_PERCENT = 25
@@ -310,7 +359,7 @@ internal class SessionTransport(
 
     private fun unlessCovered(block: (PlaybackEngine) -> Unit) = withEngine { if (!covered()) block(it) }
 
-    private companion object {
+    internal companion object {
         const val SEEK_STEP_MS = 30_000L
     }
 }

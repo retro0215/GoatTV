@@ -1,5 +1,7 @@
 package tv.own.owntv.features.epg
 
+import tv.own.owntv.core.diagnostics.SafeLog
+
 /**
  * Phase 4B: how the Guide opens quickly.
  *
@@ -161,7 +163,7 @@ internal class GuideTiming(private val clock: () -> Long = { android.os.SystemCl
     fun mark(step: String) {
         val ms = if (!opened) -1 else clock() - openedAt
         steps += step
-        runCatching { android.util.Log.i(TAG, "$step +${ms}ms") }
+        runCatching { SafeLog.i(TAG, "$step +${ms}ms") }
     }
 
     /** The first visible row with programme cells ready to draw, once per open. */

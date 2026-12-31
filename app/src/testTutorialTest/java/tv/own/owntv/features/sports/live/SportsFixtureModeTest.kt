@@ -202,10 +202,12 @@ class SportsFixtureModeTest {
             return linker.blockedUntil - (epoch + 3 * min)
         }
         assertEquals(BackendChannelMatchLinker.FEATURE_OFF_MS, cooldownFor(SportsFixtureChannelMatch.Failure.NOT_FOUND))
-        assertEquals(BackendChannelMatchLinker.RETRY_MS, cooldownFor(SportsFixtureChannelMatch.Failure.RATE_LIMITED))
-        assertEquals(BackendChannelMatchLinker.RETRY_MS, cooldownFor(SportsFixtureChannelMatch.Failure.SERVER))
-        assertEquals(BackendChannelMatchLinker.RETRY_MS, cooldownFor(SportsFixtureChannelMatch.Failure.MALFORMED))
-        assertEquals(BackendChannelMatchLinker.RETRY_MS, cooldownFor(SportsFixtureChannelMatch.Failure.WRONG_COUNT))
+        // 4.6.6 MATCH-LATENCY (e4edaa98): a failure now backs off 5 s, 10 s, ... up to 2 min (was a fixed RETRY_MS).
+        // 429 follows the backend's Retry-After (the fixture says 60 s), within MIN_BACKOFF_MS..MAX_BACKOFF_MS.
+        assertEquals(60_000L, cooldownFor(SportsFixtureChannelMatch.Failure.RATE_LIMITED))
+        assertEquals(BackendChannelMatchLinker.backoffMs(1), cooldownFor(SportsFixtureChannelMatch.Failure.SERVER))
+        assertEquals(BackendChannelMatchLinker.backoffMs(1), cooldownFor(SportsFixtureChannelMatch.Failure.MALFORMED))
+        assertEquals(BackendChannelMatchLinker.backoffMs(1), cooldownFor(SportsFixtureChannelMatch.Failure.WRONG_COUNT))
         // 400: those games become unresolvable, no cooldown.
         val match = SportsFixtureChannelMatch(script(), { SportsFixtureChannelMatch.Failure.BAD_REQUEST })
         val linker = BackendChannelMatchLinker({ q -> match.answer(q, backendEvents) }, { epoch })

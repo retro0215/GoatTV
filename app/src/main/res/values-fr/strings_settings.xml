@@ -218,8 +218,6 @@
     <string name="settings_mini_player_root">Mini-lecteur</string>
     <string name="settings_mini_player_root_description">Taille et position du mini-lecteur ancré</string>
     <string name="settings_hdr_description">Utiliser la sortie HDR lorsque la vidéo et le téléviseur la prennent en charge</string>
-    <string name="settings_auto_frame_rate">Fréquence d’images automatique</string>
-    <string name="settings_auto_frame_rate_description">Adapter la fréquence de rafraîchissement du téléviseur à la vidéo (24/25/50/60 ips) en plein écran, pour la TV en direct et la VOD, puis la rétablir en quittant la lecture. Désactivez cette option si votre téléviseur ou récepteur relance bruyamment la négociation HDMI à chaque changement de chaîne.</string>
     <string name="settings_surround_sound">Son surround</string>
     <string name="settings_surround_description">Décoder Dolby/DTS en son surround (5.1/7.1) pour un véritable récepteur 5.1/7.1. Laissez cette option DÉSACTIVÉE avec les haut-parleurs du téléviseur ou une barre de son stéréo — sur certains téléviseurs et certaines barres de son, le multicanal peut retarder le son par rapport à l’image. En cas de décalage progressif, ajustez le menu Audio du lecteur → Synchronisation A/V.</string>
     <string name="settings_autoplay_next">Lire automatiquement l’épisode suivant</string>
@@ -396,9 +394,7 @@
     <string name="settings_hardware_decoding">Décodage matériel</string>
     <string name="settings_hardware_decoding_description">Utiliser le décodeur matériel du téléviseur. Désactivez cette option si certains flux saccadent ou présentent des artefacts.</string>
     <!-- Translators: Setting label for deinterlacing of interlaced broadcast video. -->
-    <string name="settings_deinterlace">Désentrelacement</string>
     <!-- Translators: Description of the deinterlacing setting. -->
-    <string name="settings_deinterlace_description">Lisse les lignes en peigne que certaines vieilles chaînes SD affichent lors des mouvements. S’applique au moteur mpv lorsqu’il dessine lui-même l’image ; si rien ne change, désactivez le décodage matériel.</string>
     <string name="settings_movies_series_player">Lecteur pour les films et les séries</string>
     <string name="settings_live_tv_player">Lecteur pour la TV en direct</string>
     <string name="settings_engine_order"><xliff:g id="first">%1$s</xliff:g>, puis <xliff:g id="second">%2$s</xliff:g></string>
@@ -1060,4 +1056,67 @@
     <string name="settings_reset_series_audio_description">Choisir une piste audio dans une série mémorise sa langue pour cette série, sur ce profil et cette playlist. Réinitialisez pour que toutes les séries suivent de nouveau votre langue audio préférée.</string>
     <string name="settings_reset_series_audio_confirm">Oublier l’audio mémorisé des séries ?</string>
     <string name="settings_reset_series_audio_confirm_description">Toutes les séries, sur tous les profils, reviennent à votre langue audio préférée. Le réglage de la langue audio préférée lui-même ne change pas.</string>
+    <string name="settings_skip_intro">Passer les intros</string>
+    <string name="settings_skip_recap">Passer les résumés</string>
+    <string name="settings_skip_credits">Passer les génériques</string>
+    <string name="settings_skip_preview">Passer les aperçus</string>
+    <string name="settings_skip_description">Horaires de TheIntroDB, une base de données communautaire (theintrodb.org). Films et séries identifiés sur TMDB uniquement ; ce téléviseur envoie le titre, la saison, l’épisode et la durée.</string>
+    <string name="settings_skip_credits_description">Au générique de fin : un bouton pour passer, ou l’épisode suivant démarre seul si la lecture automatique est activée.</string>
+    <string name="settings_skip_mode_off">Désactivé</string>
+    <string name="settings_skip_mode_button">Bouton</string>
+    <string name="settings_skip_mode_auto">Automatique</string>
+    <string name="settings_skip_button_show">Durée du bouton</string>
+    <string name="settings_skip_button_show_description">Durée d’affichage du bouton pour passer. Appuyez sur OK pendant qu’il est affiché pour passer.</string>
+    <string name="settings_skip_show_10">10 s</string>
+    <string name="settings_skip_show_30">30 s</string>
+    <string name="settings_skip_show_whole">Toute la partie</string>
+    <string name="settings_auto_frame_rate_films">Fréquence automatique : films et séries</string>
+    <string name="settings_auto_frame_rate_films_description">Adapter la fréquence de rafraîchissement du téléviseur aux films et épisodes (24/25/30 ips) en plein écran, puis la rétablir en quittant. 25 ips passent à 50 Hz et 30 ips à 60 Hz si le téléviseur le propose.</string>
+    <string name="settings_auto_frame_rate_live">Fréquence automatique : TV en direct</string>
+    <string name="settings_auto_frame_rate_live_description">La même chose pour la TV en direct et le replay (diffusions 25/50/60 ips). Désactivez-la si votre téléviseur ou ampli renégocie le HDMI à chaque changement de chaîne.</string>
+    <string name="settings_remote_shortcuts">Raccourcis de la télécommande</string>
+    <string name="settings_remote_shortcuts_description">Donnez votre propre fonction aux boutons supplémentaires de la télécommande (Guide, Info, boutons de couleur…).</string>
+    <string name="settings_remote_shortcuts_none">Aucun</string>
+    <plurals name="settings_remote_shortcuts_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> défini</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> définis</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> définis</item>
+    </plurals>
+    <string name="settings_remote_shortcuts_add">Ajouter un raccourci</string>
+    <string name="settings_remote_shortcuts_add_description">Appuyez sur un bouton de la télécommande, puis choisissez ce qu\'il fait.</string>
+    <string name="settings_remote_shortcuts_reset">Rétablir les raccourcis par défaut</string>
+    <string name="settings_remote_shortcuts_reset_description">Supprime tous les raccourcis ; la télécommande fonctionne comme à l\'origine.</string>
+    <string name="settings_remote_shortcuts_reset_confirm">Supprimer tous vos raccourcis de télécommande ?</string>
+    <string name="settings_remote_shortcuts_yours">Vos raccourcis</string>
+    <string name="settings_remote_shortcuts_help">Les flèches, OK, Retour, Accueil, volume, chaîne, lecture, chiffres, Menu et voix gardent toujours leur rôle habituel : ils ne peuvent pas être attribués. Les raccourcis n\'agissent pas dans Multi-écran ni dans Ask AI, ni quand un panneau est ouvert sur la vidéo.</string>
+    <string name="settings_remote_shortcuts_press">Appuyez sur le bouton à utiliser</string>
+    <string name="settings_remote_shortcuts_press_hint">Retour annule.</string>
+    <string name="settings_remote_shortcuts_reserved"><xliff:g id="app_name">%1$s</xliff:g> utilise déjà ce bouton. Essayez-en un autre, comme Guide, Info ou un bouton de couleur.</string>
+    <string name="settings_remote_shortcuts_when">Quand agir</string>
+    <string name="settings_remote_shortcuts_short">Appui</string>
+    <string name="settings_remote_shortcuts_long">Appui long</string>
+    <string name="settings_remote_shortcuts_action">Ce qu\'il fait</string>
+    <string name="settings_remote_shortcuts_replace">Remplacer le raccourci ?</string>
+    <string name="settings_remote_shortcuts_replace_message"><xliff:g id="value1">%1$s</xliff:g> fait déjà : <xliff:g id="value2">%2$s</xliff:g>. Le remplacer par : <xliff:g id="value3">%3$s</xliff:g> ?</string>
+    <string name="settings_remote_shortcuts_replace_button">Remplacer</string>
+    <string name="settings_remote_shortcuts_remove">Supprimer ce raccourci ?</string>
+    <string name="settings_remote_shortcuts_remove_button">Supprimer</string>
+    <string name="settings_remote_shortcuts_item"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_open">Ouvrir <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_channel_list">Liste des chaînes (en regardant la TV)</string>
+    <string name="settings_remote_shortcuts_recent_channels">Chaînes récentes (en regardant la TV)</string>
+    <string name="settings_remote_shortcuts_favorite">Ajouter ou retirer des favoris (en regardant)</string>
+    <string name="settings_remote_key_button">Bouton <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="settings_remote_key_guide">Bouton Guide</string>
+    <string name="settings_remote_key_info">Bouton Info</string>
+    <string name="settings_remote_key_captions">Bouton Sous-titres</string>
+    <string name="settings_remote_key_red">Bouton rouge</string>
+    <string name="settings_remote_key_green">Bouton vert</string>
+    <string name="settings_remote_key_yellow">Bouton jaune</string>
+    <string name="settings_remote_key_blue">Bouton bleu</string>
+    <string name="settings_remote_key_bookmark">Bouton Signet</string>
+    <string name="settings_remote_key_last_channel">Bouton Dernière chaîne</string>
+    <string name="settings_remote_key_tv">Bouton TV</string>
+    <string name="settings_remote_key_dvr">Bouton Enregistrements</string>
+    <string name="settings_search_keywords_remote">télécommande boutons touches raccourci guide info rouge vert jaune bleu</string>
 </resources>

@@ -16,6 +16,10 @@
     <!-- Translators: Toggle label in the profile editor for kids mode. -->
     <string name="profiles_kids">Kids profile</string>
     <!-- Translators: Description beneath the kids-mode toggle in the profile editor. -->
+    <!-- Translators: Switch in the profile editor: whether this profile keeps a watch history. -->
+    <string name="profiles_save_history">Save watch history</string>
+    <!-- Translators: Description under the Save watch history switch in the profile editor. -->
+    <string name="profiles_save_history_description">Off stops adding what this profile watches to History. Resume points are kept</string>
     <string name="profiles_kids_description">Simplified, safe browsing</string>
     <!-- Translators: Button in the profile editor to remove the PIN lock. -->
     <string name="profiles_remove_pin">Remove PIN lock</string>
@@ -413,4 +417,541 @@
     <!-- Translators: Item in the list of data a repair could not recover (subtitle choices, custom groups, order). -->
     <string name="recovery_lost_other">other preferences</string>
 
+    <!-- Ask AI: the full-screen assistant. "Ask AI" itself is a fixed product name (donottranslate.xml). -->
+    <!-- Translators: Button at the top left of the Ask AI screen that returns to the Home screen. -->
+    <string name="ask_ai_back_home">Home</string>
+    <!-- Translators: Placeholder in the Ask AI question field. -->
+    <string name="ask_ai_input_placeholder">Ask about movies, shows or sports…</string>
+    <!-- Translators: Hint under the Ask AI question field. -->
+    <string name="ask_ai_input_hint">Press OK to type • Select the microphone to speak</string>
+    <!-- Translators: Accessibility label of the microphone button in Ask AI. -->
+    <string name="ask_ai_mic">Speak your question</string>
+    <!-- Translators: Accessibility label of the button that sends the typed question. -->
+    <string name="ask_ai_send">Ask</string>
+    <!-- Translators: Label above the customer's own messages in the Ask AI conversation. -->
+    <string name="ask_ai_you">You</string>
+    <!-- Translators: Title of the Ask AI welcome panel. -->
+    <string name="ask_ai_welcome_title">What would you like to watch?</string>
+    <!-- Translators: Body of the Ask AI welcome panel. "app_name" is the brand name. -->
+    <string name="ask_ai_welcome_body">Ask in your own words. Ask AI only suggests what is in your <xliff:g id="app_name">%1$s</xliff:g> library.</string>
+    <!-- Translators: Example question the customer can select in Ask AI. -->
+    <string name="ask_ai_example_action">Find me an action movie with a great story</string>
+    <!-- Translators: Example question the customer can select in Ask AI. -->
+    <string name="ask_ai_example_new">What’s new this week?</string>
+    <!-- Translators: Example question the customer can select in Ask AI. -->
+    <string name="ask_ai_example_subscription">When does my subscription expire?</string>
+    <!-- Translators: Example question the customer can select in Ask AI. -->
+    <string name="ask_ai_example_funny">Something funny for tonight</string>
+    <!-- Translators: An example question shown in quotation marks. "question" is one of the example questions. -->
+    <string name="ask_ai_example_quoted">“<xliff:g id="question">%1$s</xliff:g>”</string>
+    <!-- Translators: Line under a title on an Ask AI card: the release year, then the type (Movie, Series). -->
+    <string name="ask_ai_card_meta"><xliff:g id="year">%1$s</xliff:g> • <xliff:g id="type">%2$s</xliff:g></string>
+    <!-- Translators: What a screen reader says for an Ask AI card: title, year and type, availability. -->
+    <string name="ask_ai_card_a11y"><xliff:g id="title">%1$s</xliff:g>, <xliff:g id="details">%2$s</xliff:g>, <xliff:g id="status">%3$s</xliff:g></string>
+    <!-- Translators: Subscription status: "status" says it couldn't be refreshed, "reason" says why. -->
+    <string name="ask_ai_sub_note"><xliff:g id="status">%1$s</xliff:g> <xliff:g id="reason">%2$s</xliff:g></string>
+    <!-- Translators: The customer's request in the Ask AI conversation after choosing "More like this" on a title. "title" is that title. -->
+    <string name="ask_ai_more_like_turn">More like <xliff:g id="title">%1$s</xliff:g></string>
+    <!-- Translators: Shown while Ask AI is working on a question. -->
+    <string name="ask_ai_thinking">Looking through your library…</string>
+    <!-- Translators: Button that plays the selected movie or channel. -->
+    <string name="ask_ai_watch_now">Watch now</string>
+    <!-- Translators: Button that opens the selected series (its seasons and episodes). -->
+    <string name="ask_ai_open_series">Episodes</string>
+    <!-- Translators: Button that asks for titles similar to the selected one. -->
+    <string name="ask_ai_more_like_this">More like this</string>
+    <!-- Translators: Under a title on an Ask AI card: it is in the customer's library and can be played. -->
+    <string name="ask_ai_available">Available</string>
+    <!-- Translators: Under a title on an Ask AI card. "when" is a relative time such as "2 days ago". -->
+    <string name="ask_ai_card_added">Added <xliff:g id="when">%1$s</xliff:g></string>
+    <!-- Translators: Under a series on an Ask AI card: the series was added or got new episodes. "when" is a relative time. -->
+    <string name="ask_ai_card_updated">New or updated <xliff:g id="when">%1$s</xliff:g></string>
+    <!-- Translators: Type label on an Ask AI card for a live TV channel. -->
+    <string name="ask_ai_card_channel">Live channel</string>
+    <!-- Translators: Type label on an Ask AI card for a movie. -->
+    <string name="ask_ai_card_movie">Movie</string>
+    <!-- Translators: Type label on an Ask AI card for a series. -->
+    <string name="ask_ai_card_series">Series</string>
+    <!-- Translators: Ask AI answer when it shows titles from the customer's library. -->
+    <plurals name="ask_ai_picks">
+        <item quantity="one">Here is <xliff:g id="count">%1$d</xliff:g> pick from your library.</item>
+        <item quantity="other">Here are <xliff:g id="count">%1$d</xliff:g> picks from your library.</item>
+    </plurals>
+    <!-- Translators: Ask AI answer for a title or channel search. "query" is what the customer asked for. -->
+    <string name="ask_ai_title_matches">Here is what I found for “<xliff:g id="query">%1$s</xliff:g>”.</string>
+    <!-- Translators: Ask AI answer: titles added to the library today. -->
+    <string name="ask_ai_recent_today">Added to your library today:</string>
+    <!-- Translators: Ask AI answer: titles added to the library in the last 7 days. -->
+    <string name="ask_ai_recent_week">Added to your library in the last 7 days:</string>
+    <!-- Translators: Ask AI answer: titles added to the library in the last 30 days. -->
+    <string name="ask_ai_recent_month">Added to your library in the last 30 days:</string>
+    <!-- Translators: Note under recently added titles: the date is when the title arrived in the library, not its release date. -->
+    <string name="ask_ai_recent_note">Dates show when a title arrived in your library, not when it was released.</string>
+    <!-- Translators: Ask AI answer when nothing in the library matches. -->
+    <string name="ask_ai_nothing_found">I couldn’t find a match in your library. Try other words, or use Search.</string>
+    <!-- Translators: Ask AI answer when nothing was added to the library in the period asked about. -->
+    <string name="ask_ai_nothing_recent">Nothing new was added to your library in that time.</string>
+    <!-- Translators: Ask AI answer listing live TV channels. -->
+    <string name="ask_ai_channels">These channels are in your list:</string>
+    <!-- Translators: Ask AI answer to "what's on now". -->
+    <string name="ask_ai_live_guide">The TV Guide shows what is on now on your channels.</string>
+    <!-- Translators: Button that opens the TV Guide. -->
+    <string name="ask_ai_open_guide">Open TV Guide</string>
+    <!-- Translators: Ask AI answer to a sports question. -->
+    <string name="ask_ai_sports">Live games, scores and the channels showing them are in Sports.</string>
+    <!-- Translators: Button that opens Sports. -->
+    <string name="ask_ai_open_sports">Open Sports</string>
+    <!-- Translators: Button that opens Search with the customer's question. -->
+    <string name="ask_ai_open_search">Search instead</string>
+    <!-- Translators: Ask AI answer to a help question when no help article fits and no support contact is set. -->
+    <string name="ask_ai_support_soon">I couldn’t find a fix for that in our help articles. Please contact your provider’s support team.</string>
+    <!-- Translators: Ask AI answer to a help question (buffering, no sound…) when this provider has no help answers in Ask AI. -->
+    <string name="ask_ai_support_off">I can’t help with app or playback problems here yet. Please contact your provider’s support team.</string>
+    <!-- Translators: Second line under ask_ai_support_off: what Ask AI can still do. -->
+    <string name="ask_ai_support_off_more">You can still ask me for movies, shows, live channels, sports or when your subscription ends.</string>
+    <!-- Translators: Ask AI answer to a help question when no help article fits; a support contact follows below. -->
+    <string name="ask_ai_support_no_article">I couldn’t find a fix for that in our help articles.</string>
+    <!-- Translators: Heading above troubleshooting steps taken from the help articles. -->
+    <string name="ask_ai_support_steps">Try these steps</string>
+    <!-- Translators: Support contact line. %1$s = contact name (e.g. "GoatTV support"), %2$s = phone, e-mail or link. -->
+    <string name="ask_ai_support_contact">Still not working? Contact <xliff:g id="value1">%1$s</xliff:g>:</string>
+    <string name="ask_ai_contact_phone">Phone or SMS: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_whatsapp">WhatsApp: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_email">Email: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_telegram">Telegram: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_website">Website: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_sub_devices">Your <xliff:g id="value1">%1$s</xliff:g> subscription allows <xliff:g id="value2">%2$s</xliff:g>.</string>
+    <string name="ask_ai_sub_devices_unknown">Your provider didn’t report a screen limit for <xliff:g id="value1">%1$s</xliff:g>. Your provider can tell you how many screens you can use.</string>
+    <string name="ask_ai_contact_title_contact">Your support contact</string>
+    <string name="ask_ai_contact_title_renew">Renewing your subscription</string>
+    <string name="ask_ai_contact_title_upgrade">Upgrading your subscription</string>
+    <string name="ask_ai_contact_who">Contact <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_summary">For help with your subscription, contact <xliff:g id="value1">%1$s</xliff:g>.</string>
+    <string name="ask_ai_contact_renewal">How to renew: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_neutral">For help with your subscription or renewal, please contact the provider you purchased your subscription from.</string>
+    <!-- Translators: Shown after troubleshooting steps when no specific support contact is known. About technical help, not renewal. -->
+    <string name="ask_ai_contact_neutral_technical">If you still need technical help, please contact the provider you purchased your subscription from.</string>
+    <string name="ask_ai_contact_no_charge">Ask AI can’t renew your subscription or take payments.</string>
+    <string name="ask_ai_contact_upgrade_note">Upgrades and extra connections are arranged by your provider. Ask AI can’t change your plan or take payments.</string>
+    <!-- Translators: Shown under "Looking through your library…" when an answer takes longer than usual. -->
+    <string name="ask_ai_thinking_long">Still working on it…</string>
+    <!-- Translators: Ask AI answer to a question about something other than TV. -->
+    <string name="ask_ai_unsupported_off_topic">I can help with movies, shows, live TV, sports and your subscription.</string>
+    <!-- Translators: Ask AI answer when it did not understand the question. -->
+    <!-- Smart Device Diagnostics (Ask AI): a check of this TV box, shown in the Ask AI answer panel. -->
+    <!-- Translators: Heading of the device check Ask AI ran on this TV box. -->
+    <string name="ask_ai_check_title">Device check</string>
+    <!-- Translators: Shown while the device check runs. -->
+    <string name="ask_ai_check_running">Checking this device…</string>
+    <!-- Translators: Button: check this TV box, its connection and the player. -->
+    <string name="ask_ai_check_button">Check this device</string>
+    <!-- Translators: Button: run the device check again. -->
+    <string name="ask_ai_check_again">Check again</string>
+    <!-- Translators: Button: opens the Diagnostic Center, where the customer can run a speed test. -->
+    <string name="ask_ai_check_speed_test">Speed test</string>
+    <!-- Translators: Privacy line under the device check. -->
+    <string name="ask_ai_check_local">These readings stay on this device.</string>
+    <!-- Translators: Result when nothing measured was out of order. Some readings may be missing. -->
+    <string name="ask_ai_check_clear">Nothing I could measure looks wrong.</string>
+    <!-- Translators: Heading above the list of measured values. -->
+    <string name="ask_ai_check_readings">What I measured</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_no_internet">This device can’t reach the internet. Check the cable or Wi-Fi, then restart your router.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_account_rejected">Your TV service refused the login. Your subscription may have ended or the login details may be wrong.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_service_unreachable">The internet works, but your TV service didn’t answer. Try again in a few minutes.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_no_playlist">There is no playlist on this device yet. Add one in Settings.</string>
+    <!-- Translators: Device check result: the provider refused the stream. -->
+    <string name="ask_ai_find_playback_refused">Your TV service refused this video. It may already be playing on another device, or your subscription may not include it.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playback_audio">The sound of this video couldn’t be played here. Try another audio track.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playback_video">This device had trouble with this video’s format. Try the other video player.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playback_failed">The last video stopped with an error. Try playing it again.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_wifi_weak">The Wi-Fi signal is weak here. Move the device closer to the router, or use a network cable.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_connection_slow">The internet connection is slow right now. Pause other downloads, or restart your router.</string>
+    <!-- Translators: Device check result: loading stops although the connection measured fine. -->
+    <string name="ask_ai_find_unstable_stream">The video keeps stopping to load, but your connection measured fine. The problem may be with this channel or video: try another one, or play it again.</string>
+    <!-- Translators: Device check result: loading stops and the cause was not measured. -->
+    <string name="ask_ai_find_unstable_unknown">The video keeps stopping to load. I couldn’t measure enough to say why. A speed test would show whether it is your connection.</string>
+    <!-- Translators: Device check result: many video frames were skipped. -->
+    <string name="ask_ai_find_picture_drops">This device is skipping parts of the picture. Try the other video player.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_memory_low">This device is low on memory. Close other apps, or restart the device.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_storage_low">This device is almost full. Clear the image cache, or remove apps you don’t use.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playlist_empty">Your playlist has nothing in it. Refresh it.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_playlist_failed">The last playlist refresh didn’t finish. Refresh it again.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_missing">No TV Guide is set up on this device. Add one in Settings.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_empty">The TV Guide has no programmes. Refresh it.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_failed">The last TV Guide refresh didn’t finish. Refresh it again.</string>
+    <!-- Translators: Device check result. -->
+    <string name="ask_ai_find_guide_old">The TV Guide hasn’t been refreshed for several days. Refresh it.</string>
+    <!-- Translators: Why a value is missing in the device check. -->
+    <string name="ask_ai_why_nothing_played">Nothing played yet</string>
+    <!-- Translators: Why a value is missing in the device check. -->
+    <string name="ask_ai_why_not_reported">Not reported by this device</string>
+    <!-- Translators: Why the Wi-Fi strength is missing. -->
+    <string name="ask_ai_why_not_wifi">Not on Wi-Fi</string>
+    <!-- Translators: Why the speed is missing: the customer has not run a test. -->
+    <string name="ask_ai_why_not_run">Not run</string>
+    <!-- Translators: Why a value is missing in the device check. -->
+    <string name="ask_ai_why_failed">Couldn’t be checked</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_device">Device</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_app">App version</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_storage">Storage</string>
+    <!-- Translators: Label in the device check: saved posters and logos. -->
+    <string name="ask_ai_row_cache">Image cache</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_memory">Memory</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_network">Network</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_wifi">Wi-Fi strength</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_speed">Speed test</string>
+    <!-- Translators: Label in the device check: the customer's TV provider. -->
+    <string name="ask_ai_row_service">TV service</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_playlist">Playlist</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_guide">TV Guide</string>
+    <!-- Translators: Label in the device check: the video player used. -->
+    <string name="ask_ai_row_player">Video player</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_video">Video</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_decoder">Video decoder</string>
+    <!-- Translators: Label in the device check: video frames that were skipped. -->
+    <string name="ask_ai_row_dropped">Skipped frames</string>
+    <!-- Translators: Label in the device check: how often the video stopped to load. -->
+    <string name="ask_ai_row_loading">Stops to load</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_reconnects">Reconnections</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_error">Playback error</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_audio">Audio</string>
+    <!-- Translators: Label in the device check. -->
+    <string name="ask_ai_row_audio_tracks">Audio tracks</string>
+    <!-- Translators: Label in the device check: whether the device reports Dolby decoders. -->
+    <string name="ask_ai_row_dolby">Dolby audio</string>
+    <!-- Translators: %1$s = maker, %2$s = model, %3$s = Android version. -->
+    <string name="ask_ai_val_device"><xliff:g id="value1">%1$s</xliff:g> <xliff:g id="value2">%2$s</xliff:g> · Android <xliff:g id="value3">%3$s</xliff:g></string>
+    <!-- Translators: %1$s = free space, %2$s = total space. -->
+    <string name="ask_ai_val_free"><xliff:g id="value1">%1$s</xliff:g> free of <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = space used, %2$s = most it may use. -->
+    <string name="ask_ai_val_used"><xliff:g id="value1">%1$s</xliff:g> used of <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = Wi-Fi or Ethernet, %2$s = response time in milliseconds. -->
+    <string name="ask_ai_val_network"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g> ms</string>
+    <!-- Translators: %1$s = signal in dBm. -->
+    <string name="ask_ai_val_wifi_strong">Strong (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <!-- Translators: %1$s = signal in dBm. -->
+    <string name="ask_ai_val_wifi_fair">Fair (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <!-- Translators: %1$s = signal in dBm. -->
+    <string name="ask_ai_val_wifi_weak">Weak (<xliff:g id="value1">%1$s</xliff:g> dBm)</string>
+    <!-- Translators: %1$s = download speed. -->
+    <string name="ask_ai_val_speed"><xliff:g id="value1">%1$s</xliff:g> Mbps</string>
+    <!-- Translators: Value in the device check. -->
+    <string name="ask_ai_val_no_internet">No internet</string>
+    <!-- Translators: Network type. -->
+    <string name="ask_ai_val_ethernet">Ethernet</string>
+    <!-- Translators: Network type. -->
+    <string name="ask_ai_val_wifi">Wi-Fi</string>
+    <!-- Translators: Network type. -->
+    <string name="ask_ai_val_other">Other network</string>
+    <!-- Translators: Value in the device check. -->
+    <string name="ask_ai_val_working">Working</string>
+    <!-- Translators: The TV service refused the login. -->
+    <string name="ask_ai_val_refused">Login refused</string>
+    <!-- Translators: The TV service did not answer. -->
+    <string name="ask_ai_val_no_answer">No answer</string>
+    <!-- Translators: Value in the device check. -->
+    <string name="ask_ai_val_none">None</string>
+    <!-- Translators: %1$s = number of channels, movies and series; %2$s = how the last refresh ended. -->
+    <string name="ask_ai_val_items"><xliff:g id="value1">%1$s</xliff:g> items · <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = number of programmes; %2$s = how the last refresh ended. -->
+    <string name="ask_ai_val_programmes"><xliff:g id="value1">%1$s</xliff:g> programmes · <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_ok">last refresh finished</string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_failed">last refresh failed</string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_running">refreshing now</string>
+    <!-- Translators: How the last refresh ended. -->
+    <string name="ask_ai_val_refresh_unknown">last refresh not recorded</string>
+    <!-- Translators: %1$s = width, %2$s = height in pixels. -->
+    <string name="ask_ai_val_video_size"><xliff:g id="value1">%1$s</xliff:g> × <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: %1$s = frames per second. -->
+    <string name="ask_ai_val_fps"><xliff:g id="value1">%1$s</xliff:g> fps</string>
+    <!-- Translators: Video decoder kind. -->
+    <string name="ask_ai_val_hardware">Hardware</string>
+    <!-- Translators: Video decoder kind. -->
+    <string name="ask_ai_val_software">Software</string>
+    <!-- Translators: %1$s = in the last 10 minutes, %2$s = since this video started. -->
+    <string name="ask_ai_val_counts"><xliff:g id="value1">%1$s</xliff:g> in the last 10 minutes, <xliff:g id="value2">%2$s</xliff:g> in total</string>
+    <!-- Translators: %1$s = number of audio channels. -->
+    <string name="ask_ai_val_channels"><xliff:g id="value1">%1$s</xliff:g> channels</string>
+    <!-- Translators: The TV or receiver decodes the sound. -->
+    <string name="ask_ai_val_passthrough">decoded by the TV or receiver</string>
+    <!-- Translators: This device decodes the sound. -->
+    <string name="ask_ai_val_decoded">decoded on this device</string>
+    <!-- Translators: The device reports Dolby Digital decoders. -->
+    <string name="ask_ai_val_dolby_yes">Supported</string>
+    <!-- Translators: The device reports no Dolby Digital decoder; the TV or receiver may still play it. -->
+    <string name="ask_ai_val_dolby_no">No decoder on this device</string>
+    <!-- Translators: Value in the device check: there was a playback error. -->
+    <string name="ask_ai_val_yes">Yes</string>
+    <!-- One-click troubleshooting (Ask AI): steps offered after the device check. -->
+    <!-- Translators: Button: play this channel or video again. -->
+    <string name="ask_ai_fix_retry">Play it again</string>
+    <!-- Translators: Button: use another audio track of this video. -->
+    <string name="ask_ai_fix_audio">Try another audio track</string>
+    <!-- Translators: Button: use the other video player for movies and series. -->
+    <string name="ask_ai_fix_player">Use the other player</string>
+    <!-- Translators: Button. -->
+    <string name="ask_ai_fix_playlist">Refresh the playlist</string>
+    <!-- Translators: Button. -->
+    <string name="ask_ai_fix_guide">Refresh the TV Guide</string>
+    <!-- Translators: Button: deletes stored posters and logos only. -->
+    <string name="ask_ai_fix_images">Clear the image cache</string>
+    <!-- Translators: Button: opens Settings, Playlists. -->
+    <string name="ask_ai_fix_open_playlists">Open playlist settings</string>
+    <!-- Translators: Button: opens Settings, TV Guide sources. -->
+    <string name="ask_ai_fix_open_guides">Open TV Guide settings</string>
+    <!-- Translators: Button: opens Settings, Video Player. -->
+    <string name="ask_ai_fix_open_player">Open player settings</string>
+    <!-- Translators: Button: shows who to contact for help. -->
+    <string name="ask_ai_fix_contact">Contact support</string>
+    <!-- Translators: Question before restarting playback. -->
+    <string name="ask_ai_fix_ask_retry">This stops the video for a moment and starts it again. Continue?</string>
+    <!-- Translators: Question before changing the audio track. -->
+    <string name="ask_ai_fix_ask_audio">This changes the sound to another audio track. Continue?</string>
+    <!-- Translators: Question before changing the player setting. -->
+    <string name="ask_ai_fix_ask_player">This changes the player used for movies and series. You can change it back in Settings. Continue?</string>
+    <!-- Translators: Shown while a step runs and the device is measured again. -->
+    <string name="ask_ai_fix_working">Working on it, then I’ll check again…</string>
+    <!-- Translators: Result after a step, from new measurements. -->
+    <string name="ask_ai_fix_result_fixed">That helped. I checked again and the problem is gone.</string>
+    <!-- Translators: Result after a step, from new measurements. -->
+    <string name="ask_ai_fix_result_same">I checked again and the problem is still there.</string>
+    <!-- Translators: Result after a step that needs some watching first. -->
+    <string name="ask_ai_fix_result_early">Done. Keep watching for about 10 minutes, then check again to see if it helped.</string>
+    <!-- Translators: Result after changing the player setting. -->
+    <string name="ask_ai_fix_result_player">Done. The other player is used the next time you play a movie or series. Watch for a while, then check again.</string>
+    <!-- Translators: Result while a refresh goes on. -->
+    <string name="ask_ai_fix_result_running">It’s still refreshing. That goes on by itself; check again later.</string>
+    <!-- Translators: Result when it could not be measured. -->
+    <string name="ask_ai_fix_result_unknown">That’s done, but I couldn’t measure whether it helped. Check again in a moment.</string>
+    <!-- Translators: Result when a step could not be run. -->
+    <string name="ask_ai_fix_result_not_done">I couldn’t do that here. Nothing was changed.</string>
+    <!-- Brand announcements (Ask AI): read on request, or by themselves when turned on. -->
+    <!-- Translators: Setting title: announcements read aloud. -->
+    <string name="ask_ai_announce_title">Announcements</string>
+    <!-- Translators: Explains the announcements setting. -->
+    <string name="ask_ai_announce_body">Read important announcements from your TV service aloud, once each. You can always ask “Read my latest announcement”.</string>
+    <!-- Translators: Setting title: hours without announcements. -->
+    <string name="ask_ai_announce_quiet">Quiet hours</string>
+    <!-- Translators: Quiet hours choice: from one time to another. -->
+    <string name="ask_ai_announce_quiet_range"><xliff:g id="value1">%1$s</xliff:g> to <xliff:g id="value2">%2$s</xliff:g></string>
+    <!-- Translators: Quiet hours choice: no quiet hours. -->
+    <string name="ask_ai_announce_quiet_none">None</string>
+    <!-- Translators: Reply when there is nothing to read. -->
+    <string name="ask_ai_announce_none">There’s no current announcement.</string>
+    <!-- Ask AI 2.0 app control: what happened to a spoken or typed command ("open Sports", "set a sleep timer"). -->
+    <string name="ask_ai_action_working">On it…</string>
+    <string name="ask_ai_action_done">Done.</string>
+    <string name="ask_ai_action_cancelled">OK, I won’t do that.</string>
+    <string name="ask_ai_action_not_allowed">That isn’t available on this profile.</string>
+    <string name="ask_ai_action_needs_playback">I can do that while something is playing. Start a movie, show or channel first.</string>
+    <string name="ask_ai_action_unavailable">I can’t do that from here yet. Please use your remote or the menu.</string>
+    <string name="ask_ai_action_not_offered">This video doesn’t offer that language. Press Back and try another.</string>
+    <!-- Translators: Asked before an app action that cannot be undone easily; answered with Yes or No. -->
+    <string name="ask_ai_action_confirm">Do you want me to do that?</string>
+    <string name="ask_ai_action_confirm_multiscreen_clear">Remove every channel from Multiscreen?</string>
+    <plurals name="ask_ai_action_confirm_sleep">
+        <item quantity="one">Stop playing in <xliff:g id="value1">%1$d</xliff:g> minute?</item>
+        <item quantity="other">Stop playing in <xliff:g id="value1">%1$d</xliff:g> minutes?</item>
+    </plurals>
+    <string name="ask_ai_action_yes">Yes</string>
+    <string name="ask_ai_action_no">No</string>
+    <string name="ask_ai_unsupported_unclear">Sorry, I didn’t understand. Try a title, a genre or an actor.</string>
+    <!-- Translators: Ask AI answer to an unsafe request. -->
+    <string name="ask_ai_unsupported_unsafe">I can’t help with that.</string>
+    <!-- Translators: Title of the subscription panel in Ask AI. -->
+    <string name="ask_ai_sub_title">Your subscription</string>
+    <!-- Translators: Subscription answer. "playlist" is the playlist name, "date" the expiry date, "days" e.g. "16 days left". -->
+    <string name="ask_ai_sub_expires">Your <xliff:g id="playlist">%1$s</xliff:g> subscription expires on <xliff:g id="date">%2$s</xliff:g> (<xliff:g id="days">%3$s</xliff:g>).</string>
+    <!-- Translators: Days until a subscription ends. -->
+    <plurals name="ask_ai_sub_days_left">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> day left</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> days left</item>
+    </plurals>
+    <!-- Translators: The subscription ends today. -->
+    <string name="ask_ai_sub_last_day">ends today</string>
+    <!-- Translators: Subscription answer when the provider reports no end date. "playlist" is the playlist name. -->
+    <string name="ask_ai_sub_no_end">Your <xliff:g id="playlist">%1$s</xliff:g> subscription has no end date.</string>
+    <!-- Translators: Status under a subscription answer: the date was checked with the provider just now. -->
+    <string name="ask_ai_sub_verified">Verified with your provider just now.</string>
+    <!-- Translators: Status when the date could not be checked again. "when" is when it was last confirmed, e.g. "3 hours ago". -->
+    <string name="ask_ai_sub_last_confirmed">Couldn’t refresh. Last confirmed <xliff:g id="when">%1$s</xliff:g>.</string>
+    <!-- Translators: Status when the date could not be checked again and the time of the last check is unknown. -->
+    <string name="ask_ai_sub_not_refreshed">Couldn’t refresh. This is the last date the app confirmed.</string>
+    <!-- Translators: Reason the subscription date could not be refreshed. -->
+    <string name="ask_ai_sub_reason_offline">The device is offline.</string>
+    <!-- Translators: Reason the subscription date could not be refreshed. -->
+    <string name="ask_ai_sub_reason_unreachable">Your provider didn’t answer.</string>
+    <!-- Translators: Reason the subscription date could not be refreshed. -->
+    <string name="ask_ai_sub_reason_unsupported">This playlist type can’t be checked live.</string>
+    <!-- Translators: Subscription answer when no expiry date was ever confirmed. "playlist" is the playlist name. -->
+    <string name="ask_ai_sub_no_date">No expiry date has been confirmed for <xliff:g id="playlist">%1$s</xliff:g> yet.</string>
+    <!-- Translators: Subscription answer when the provider reports the subscription has ended. "date" is the end date. -->
+    <string name="ask_ai_sub_expired">Your <xliff:g id="playlist">%1$s</xliff:g> subscription ended on <xliff:g id="date">%2$s</xliff:g>.</string>
+    <!-- Translators: Subscription answer when the provider reports the subscription has ended, with no date. -->
+    <string name="ask_ai_sub_expired_no_date">Your provider reports that the <xliff:g id="playlist">%1$s</xliff:g> subscription has ended.</string>
+    <!-- Translators: Subscription answer for a playlist that reports no account details. -->
+    <string name="ask_ai_sub_no_info"><xliff:g id="playlist">%1$s</xliff:g> doesn’t report an expiry date. Your provider can tell you when it ends.</string>
+    <!-- Translators: Subscription answer when no playlist has been added. -->
+    <string name="ask_ai_sub_no_playlist">Add a playlist first, then ask again.</string>
+    <!-- Translators: Number of streams the subscription allows at the same time. -->
+    <plurals name="ask_ai_sub_connections">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> screen at a time</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> screens at a time</item>
+    </plurals>
+    <!-- Translators: How to renew, shown with every subscription answer. Ask AI never renews or charges. -->
+    <string name="ask_ai_sub_renew">To renew, contact the provider or reseller you bought your subscription from. Ask AI can’t renew or charge anything.</string>
+    <!-- Translators: Ask AI cannot be used without internet. -->
+    <string name="ask_ai_unavailable_offline">Ask AI needs an internet connection. Search still works offline.</string>
+    <!-- Translators: Ask AI cannot be used without a playlist. -->
+    <string name="ask_ai_unavailable_no_playlist">Ask AI needs a playlist with movies, series or channels.</string>
+    <string name="ask_ai_unavailable_subscription_inactive">Ask AI needs an active subscription. To renew, contact the provider or reseller you bought it from.</string>
+    <!-- Translators: Ask AI is switched off or its service is down. -->
+    <string name="ask_ai_unavailable_service">Ask AI isn’t available right now. Search and everything else work as usual.</string>
+    <!-- Translators: Ask AI error. -->
+    <string name="ask_ai_error_busy">Ask AI is busy. Please try again in a moment.</string>
+    <!-- Translators: Ask AI error when the customer used all of today's questions. -->
+    <string name="ask_ai_error_limit">You’ve reached today’s Ask AI limit. It resets tomorrow.</string>
+    <!-- Translators: Ask AI error. -->
+    <string name="ask_ai_error_timeout">That took too long. Please try again.</string>
+    <!-- Translators: Ask AI error. -->
+    <string name="ask_ai_error_failed">Something went wrong. Please try again.</string>
+    <!-- Translators: Button that asks the last question again. -->
+    <string name="ask_ai_try_again">Try again</string>
+    <!-- Translators: Shown when the device has no speech recognition. -->
+    <string name="ask_ai_voice_unavailable">Voice input isn’t available on this device. Press OK on the question field to type instead.</string>
+    <!-- Translators: Prompt in the system voice-input window opened from Ask AI. -->
+    <string name="ask_ai_voice_prompt">Ask about movies, shows or sports</string>
+
+    <!-- Ask AI voice replies (2.0 Phase 2) -->
+    <string name="ask_ai_voice_title">Voice replies</string>
+    <string name="ask_ai_voice_body">Ask AI can read its answers aloud. Press any button to stop it.</string>
+    <string name="ask_ai_voice_on">Read answers aloud</string>
+    <string name="ask_ai_voice_off">Text only</string>
+    <string name="ask_ai_voice_speed">Speed</string>
+    <string name="ask_ai_voice_slower">Slower</string>
+    <string name="ask_ai_voice_normal">Normal</string>
+    <string name="ask_ai_voice_faster">Faster</string>
+    <string name="ask_ai_voice_language">Language</string>
+    <string name="ask_ai_voice_choice">Voice</string>
+    <string name="ask_ai_voice_loading">Looking for voices on this TV…</string>
+    <string name="ask_ai_voice_none">This TV has no voice for this language. Answers in it are shown as text.</string>
+    <string name="ask_ai_voice_automatic">Automatic (TV default)</string>
+    <string name="ask_ai_voice_option">Voice <xliff:g id="value1">%1$d</xliff:g></string>
+    <string name="ask_ai_voice_option_hq">Voice <xliff:g id="value1">%1$d</xliff:g> · high quality</string>
+    <string name="ask_ai_voice_done">Done</string>
+    <string name="ask_ai_voice_mode_standard">Standard voice</string>
+    <string name="ask_ai_voice_mode_premium">Premium AI voice</string>
+    <!-- Translators: Note under the Premium voice choice. "app_name" is the brand name. -->
+    <string name="ask_ai_voice_premium_note">A natural voice from <xliff:g id="app_name">%1$s</xliff:g>. When it is busy or unavailable, the standard voice answers instead.</string>
+    <string name="ask_ai_voice_premium_label">Premium voice</string>
+    <string name="ask_ai_voice_premium_female">Female voice</string>
+    <string name="ask_ai_voice_premium_male">Male voice</string>
+    <string name="ask_ai_shortcut_label">Remote shortcut</string>
+    <string name="ask_ai_shortcut_body">Your remote’s microphone button opens the TV’s assistant. Instead, you can hold OK while watching to ask Ask AI.</string>
+    <string name="ask_ai_shortcut_hold_ok">Hold OK to ask</string>
+    <string name="ask_ai_shortcut_off">Off</string>
+    <string name="ask_ai_card_channel_number">Channel <xliff:g id="value1">%1$d</xliff:g></string>
+    <string name="ask_ai_track_pick_audio">This video doesn’t say which language each audio track is. Pick one:</string>
+    <string name="ask_ai_track_pick_subtitles">This video doesn’t say which language each subtitle track is. Pick one:</string>
+    <string name="ask_ai_voice_sample">Hi! This is how I’ll sound when I answer your questions.</string>
+    <string name="ask_ai_voice_speaking">Speaking · press any button to stop</string>
+    <string name="ask_ai_voice_chip_on">Voice on</string>
+    <string name="ask_ai_voice_chip_off">Voice off</string>
+    <string name="ask_ai_player_title">Ask AI</string>
+    <string name="ask_ai_player_ready">Ready</string>
+    <string name="ask_ai_player_listening">Listening…</string>
+    <string name="ask_ai_player_processing">Thinking…</string>
+    <string name="ask_ai_player_responding">Answer</string>
+    <string name="ask_ai_player_say">Go ahead, I\'m listening.</string>
+    <string name="ask_ai_player_hint">Say or type something like “pause”, “channel 205” or “Spanish subtitles”.</string>
+    <string name="ask_ai_player_back_hint">Back cancels. The video keeps playing.</string>
+    <string name="ask_ai_player_no_recognizer">Voice isn\'t available on this TV. Type your question instead.</string>
+    <string name="ask_ai_player_no_permission">The microphone is off for this app. Type your question, or allow the microphone in the TV\'s settings.</string>
+    <string name="ask_ai_player_nothing_heard">I didn\'t catch that. Press the microphone to try again, or type your question.</string>
+    <string name="ask_ai_player_no_microphone">No microphone found. Use a voice remote, or type your question.</string>
+    <string name="ask_ai_player_busy">The microphone is busy. Try again in a moment.</string>
+    <string name="ask_ai_player_network">Voice needs the internet. Check your connection, or type your question.</string>
+    <string name="ask_ai_region_arabic">Arabic</string>
+    <string name="ask_ai_region_caribbean">Caribbean</string>
+    <string name="ask_ai_region_africa">Africa</string>
+    <string name="ask_ai_prefs_chip">Preferences</string>
+    <string name="ask_ai_prefs_title">Ask AI preferences</string>
+    <string name="ask_ai_prefs_body">For this profile only. Kept on this TV.</string>
+    <string name="ask_ai_prefs_personal">Personal picks</string>
+    <string name="ask_ai_prefs_personal_body">Picks use what this profile watched, its favorites and what you told Ask AI. Your viewing stays on this TV.</string>
+    <string name="ask_ai_prefs_on">On</string>
+    <string name="ask_ai_prefs_off">Off</string>
+    <string name="ask_ai_prefs_reset">Forget what Ask AI learned</string>
+    <string name="ask_ai_prefs_reset_done">Forgotten. Ask AI starts fresh for this profile.</string>
+    <string name="ask_ai_prefs_region">Channels from</string>
+    <string name="ask_ai_prefs_region_body">When you ask for a channel, this country’s channels come first. Name another country to get its channels, for example “UK ESPN”.</string>
+    <string name="ask_ai_prefs_region_any">No preference</string>
+    <string name="ask_ai_pick_seen">Seen it</string>
+    <string name="ask_ai_pick_not_for_me">Not for me</string>
+    <string name="ask_ai_why_your_genre">Like what you watch</string>
+    <string name="ask_ai_why_new_to_app">New in the app</string>
+    <string name="ask_ai_why_new_release">New release</string>
+    <string name="ask_ai_why_well_known">Popular pick</string>
+    <string name="ask_ai_why_matches">Matches your request</string>
+    <!-- Ask AI privacy notice (4.6.7): shown before Ask AI opens for the first time, in Ask AI preferences and under Settings, About.
+         A legal text: every sentence matches what the app and service do. "app_name" is the brand name. -->
+    <string name="ask_ai_privacy_title">Ask AI and your privacy</string>
+    <string name="ask_ai_privacy_intro">Ask AI uses artificial intelligence to answer questions about <xliff:g id="app_name">%1$s</xliff:g>, your library and technical problems. Its answers can be wrong. You decide whether to ask it anything.</string>
+    <string name="ask_ai_privacy_connects_title">When the app connects</string>
+    <string name="ask_ai_privacy_connects_body"><xliff:g id="app_name">%1$s</xliff:g> connects to our Ask AI service shortly after the app starts and checks again while it is open, even if you do not use Ask AI or it is not available to you. If Ask AI is switched off for your service, only the app’s brand is sent. Otherwise the app sends a random app number, proof that the app and device are genuine, and scrambled codes for your account and TV service. It also sends the status, end date and number of connections of your subscription. Your username and password are not sent.</string>
+    <string name="ask_ai_privacy_asking_title">When you ask</string>
+    <string name="ask_ai_privacy_asking_body"><xliff:g id="app_name">%1$s</xliff:g> answers some questions directly on your TV. Other questions go to our Ask AI service and from there to OpenAI. The app language, whether a Kids profile is in use, and a short part of the same conversation are sent with the question, including titles shown in it. A list of matching titles from your library, with year and rating, can also be sent. For technical help we send the app version, the Android version and the type of connection, such as Wi-Fi. When you ask for technical help, for a support contact, or about renewing or upgrading, the app also sends our service the status, end date and number of connections of your subscription again, with the scrambled codes. These are not passed on to OpenAI. We do not add your name, username, password or phone number. Please do not say or type them in a question.</string>
+    <string name="ask_ai_privacy_voice_title">Your voice</string>
+    <string name="ask_ai_privacy_voice_body">The microphone is optional: you can also type. It listens only when you start it. Your TV’s speech service turns your voice into text; its own privacy rules apply, and it may process the recording online. <xliff:g id="app_name">%1$s</xliff:g> does not receive the recording. If you turn on voice replies, your TV’s own voice reads the answers; depending on the TV, it may process the text online. If you choose Premium voice, the text of the answer is sent to OpenAI to be spoken.</string>
+    <string name="ask_ai_privacy_openai_title">What OpenAI keeps</string>
+    <string name="ask_ai_privacy_openai_body">OpenAI does not use this data to train its models unless we choose to share it for that, and we do not. It may keep questions and answers for up to 30 days to prevent abuse, or longer if the law requires it or if it is needed to prevent harm.</string>
+    <string name="ask_ai_privacy_keep_title">What we keep</string>
+    <string name="ask_ai_privacy_keep_body">We do not store the text of your questions. The answer is stored encrypted for a short time, usually less than two hours, so that a repeated request is not counted twice. A technical record without the question is deleted after about one day. To check your subscription and prevent abuse, we keep protected codes for your app, your subscription and your internet connection, together with the subscription number, the seller’s account number, whether it is a trial, and the end date. We delete these about 90 days after your app last connected to our Ask AI service. If we block access because of abuse, the code concerned is kept while the block lasts and for 24 months afterwards. The status and number of connections that the app reports are deleted after about two days. Backups can contain these records a little longer. Totals of use and cost, without names or codes, are kept longer.</string>
+    <string name="ask_ai_privacy_subscription_title">Your subscription</string>
+    <string name="ask_ai_privacy_subscription_body">To check who can use Ask AI, our service keeps a copy of the subscription list, also for customers who do not use Ask AI. It contains the subscription number, the seller’s account number, whether the subscription is active, blocked or a trial, its end date, its number of connections, and a protected code made from the username. The copy is renewed about every 10 minutes. If we allow or end your access individually, we can also store the last four digits of your phone number. The history of such decisions is kept for 24 months. The decision itself stays stored so that it remains in effect.</string>
+    <string name="ask_ai_privacy_announcements_title">Announcements and notifications</string>
+    <string name="ask_ai_privacy_announcements_body"><xliff:g id="app_name">%1$s</xliff:g> receives notifications through Pushwoosh and Google, even if you do not use Ask AI. For this, both receive a number for your app and device. Pushwoosh also receives details such as the device model, Android version, app version, language and time zone, and when the app is opened or closed. It can work out your country and city from your internet address. Pushwoosh says it removes devices that have not opened the app for 90 days and keeps the record of events for one year. Ask AI can read announcements aloud with a voice installed on your TV. It does this by itself only if you turn it on. The text is kept on your TV, is used for up to seven days, and is not sent to our Ask AI service or to OpenAI.</string>
+    <string name="ask_ai_privacy_diagnostics_title">Diagnostics</string>
+    <string name="ask_ai_privacy_diagnostics_body">The device check and the diagnostics in Settings run on your TV, and their results are not sent to us. To test the connection, <xliff:g id="app_name">%1$s</xliff:g> contacts your TV service and a Google address. The diagnostics in Settings also contact our sports server and GitHub, where app updates are published. A speed test runs only when you start it and downloads test data from our server. As with any connection, these servers can see your internet address.</string>
+    <string name="ask_ai_privacy_stays_title">What stays on your TV</string>
+    <string name="ask_ai_privacy_stays_body">Ask AI does not send us your viewing history or your likes and dislikes.</string>
+    <string name="ask_ai_privacy_support_title">Help and support</string>
+    <string name="ask_ai_privacy_support_body">For help with your subscription or the app, contact the provider of your subscription. Ask AI can show you the support contact for your subscription.</string>
+    <string name="ask_ai_privacy_requests_title">Privacy questions and deletion</string>
+    <string name="ask_ai_privacy_requests_body">To ask about your Ask AI data or have it deleted, contact the provider of your subscription too. They pass your request to the administrator of the Ask AI service. Never send your password.</string>
+    <!-- Translators: How to use the notice with the TV remote. -->
+    <string name="ask_ai_privacy_hint">Press up or down to read everything.</string>
 </resources>

@@ -69,6 +69,7 @@ import tv.own.owntv.features.sports.live.SportsPreviewMode
 import tv.own.owntv.features.sports.live.SportsLiveState
 import tv.own.owntv.features.sports.live.SportsRowHeader
 import tv.own.owntv.features.sports.live.SportsSlateLogic
+import tv.own.owntv.features.sports.live.SportsEmptyReason
 import tv.own.owntv.player.ExoPreviewSurface
 import tv.own.owntv.player.LivePreviewEngine
 import tv.own.owntv.ui.components.FocusableSurface
@@ -103,6 +104,7 @@ fun SportsScreen(
     val eventsVm: SportsEventsViewModel = koinViewModel()
     val eventsState by eventsVm.state.collectAsStateWithLifecycle()
     val eventsQuery by eventsVm.query.collectAsStateWithLifecycle()
+    val readySections by eventsVm.readySections.collectAsStateWithLifecycle()
     // Fullscreen and Multiscreen replace Sports in the shell, so nothing remembered here survives them;
     // the browsing position lives in the (activity-scoped) view model instead. Decided once per entry:
     // returning restores it, entering from the menu starts at the top as before.
@@ -369,11 +371,14 @@ fun SportsScreen(
                     state = eventsState,
                     onRetry = eventsVm::retryNow,
                     query = eventsQuery,
+                    readySections = readySections,
+                    onSectionTitles = eventsVm::setSectionTitles,
                     onEventClick = { event, requester ->
                         eventReturnFocus = requester
                         eventsVm.openEvent(event.id)
                     },
                     onFocused = onChildFocused,
+                    onSectionFocused = eventsVm::onSectionFocused,
                     onEventFocused = onEventFocused,
                     restorer = restorer,
                     okGestures = okGestures,
@@ -632,8 +637,13 @@ private fun SportsEventsArea(
     /** BUG-024: refresh now (the automatic retry may be minutes away). */
     onRetry: () -> Unit,
     query: String,
+    /** Rows computed by [SportsEventsViewModel.readySections]; null until its first result. */
+    readySections: tv.own.owntv.features.sports.live.SportsReadySections?,
+    onSectionTitles: (tv.own.owntv.features.sports.live.SportsSectionTitles) -> Unit,
     onEventClick: (SportsEvent, androidx.compose.ui.focus.FocusRequester) -> Unit,
     onFocused: () -> Unit,
+    /** 4.6.7: a row gained focus: its sport is loaded first. */
+    onSectionFocused: (tv.own.owntv.features.sports.live.SportsEventSection) -> Unit,
     onEventFocused: (SportsEvent) -> Unit,
     restorer: SportsBrowseRestorer,
     okGestures: SportsEventOkHandlers?,
@@ -671,23 +681,25 @@ private fun SportsEventsArea(
             val soccerTitle = stringResource(R.string.sports_section_soccer)
             val mmaTitle = stringResource(R.string.sports_section_mma)
             val boxingTitle = stringResource(R.string.sports_section_boxing)
-            // Expiry is re-checked when the next game could expire, also while the slate is frozen (offline).
-            val frozenSlate = state.slate
-            val expiryCheck by androidx.compose.runtime.produceState(0, frozenSlate) {
-                while (true) {
-                    kotlinx.coroutines.delay(SportsSlateLogic.nextExpiryCheckDelayMs(frozenSlate, System.currentTimeMillis()))
-                    value++
-                }
-            }
-            val eventSections = remember(state.slate, query, popularTitle, soccerTitle, mmaTitle, boxingTitle, expiryCheck) {
-                // P0-c: enabled leagues without games keep a row with an empty state (not while searching).
-                SportsSlateLogic.sections(
-                    state.slate, query, popularTitle, mapOf("soccer" to soccerTitle, "mma" to mmaTitle, "boxing" to boxingTitle),
-                    nowMs = System.currentTimeMillis(),
-                    includeEmptyLeagues = query.isBlank(),
+            val sectionTitles = remember(popularTitle, soccerTitle, mmaTitle, boxingTitle) {
+                tv.own.owntv.features.sports.live.SportsSectionTitles(
+                    popularTitle, mapOf("soccer" to soccerTitle, "mma" to mmaTitle, "boxing" to boxingTitle),
                 )
             }
+            androidx.compose.runtime.LaunchedEffect(sectionTitles) { onSectionTitles(sectionTitles) }
+            // 4.6.6 perf: the rows come ready from the view model (computed off the main thread, re-checked when the next
+            // game could expire, also while the slate is frozen offline). Until its first result arrives (first frame
+            // only) they are computed here once.
+            val eventSections = readySections?.sections ?: remember(state.slate, query, sectionTitles) {
+                tv.own.owntv.features.sports.live.SportsSectionsPipeline.build(state.slate, query, sectionTitles, System.currentTimeMillis())
+            }
             val leaguesById = remember(state.slate.leagues) { state.slate.leagues.associateBy { it.id } }
+            // 4.6.5: the device feed's per-league progress, so an empty row says "Loading games…" until an answer
+            // confirms it (never a misleading "No games scheduled" while loading).
+            val feedStatus by tv.own.owntv.features.sports.live.SportsFeedFocus.leagueStatus.collectAsStateWithLifecycle()
+            val emptyReasons = remember(eventSections, state.stale, feedStatus) {
+                eventSections.filter { it.isEmptyLeague }.associate { it.key to SportsSlateLogic.emptyReason(it, appStale = state.stale, feed = feedStatus) }
+            }
             if (state.stale) {
                 Text(
                     text = stringResource(R.string.sports_events_stale),
@@ -696,9 +708,17 @@ private fun SportsEventsArea(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            if (eventSections.none { !it.isEmptyLeague }) {
+            // Every row empty: "Loading games…" while any first answer is pending; the general "No games" line only
+            // when every row's answer confirms it (unavailable / stale rows explain themselves).
+            val allEmptyText = when {
+                eventSections.any { !it.isEmptyLeague } -> null
+                emptyReasons.values.any { it == SportsEmptyReason.LOADING } -> R.string.sports_events_loading
+                emptyReasons.values.all { it == SportsEmptyReason.NO_GAMES } -> R.string.sports_events_empty
+                else -> null
+            }
+            if (allEmptyText != null) {
                 Text(
-                    text = stringResource(R.string.sports_events_empty),
+                    text = stringResource(allEmptyText),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp),
@@ -712,15 +732,15 @@ private fun SportsEventsArea(
                         // (Left / Right have nowhere to go, Up / Down move on). Unavailable data is never "No games".
                         tv.own.owntv.features.sports.live.SportsEmptyLeagueRow(
                             section = section,
-                            reason = SportsSlateLogic.emptyReason(section, appStale = state.stale),
-                            onFocused = onFocused,
+                            reason = emptyReasons[section.key] ?: SportsSlateLogic.emptyReason(section, appStale = state.stale, feed = feedStatus),
+                            onFocused = { onFocused(); onSectionFocused(section) },
                         )
                     } else {
                         SportsEventRow(
                             section = section,
                             leaguesById = leaguesById,
                             onEventClick = onEventClick,
-                            onFocused = onFocused,
+                            onFocused = { onFocused(); onSectionFocused(section) },
                             onEventFocused = onEventFocused,
                             restorer = restorer,
                             okGestures = okGestures,

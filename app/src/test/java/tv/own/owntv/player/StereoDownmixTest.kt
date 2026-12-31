@@ -222,7 +222,7 @@ class StereoDownmixTest {
     @Test fun `mpv keeps its own true downmix for Stereo only`() {
         // Phase 10H: through effectiveSurround() (the setting, or Stereo only while a stereo recovery is in force).
         val p = source("player/OwnTVPlayer.kt")
-        assertTrue(p.contains("if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) \"auto-safe\" else \"stereo\""))
+        assertTrue(p.contains("if (AudioOutputPolicy.allowsMultichannel(effectiveSurround())) MpvAudioChannels.listFor(MpvAudioChannels.outputPcmChannelCounts(context)) else \"stereo\""))
         assertTrue(p.contains("if (stereoRecovery.forceStereo(surroundMode)) SurroundMode.STEREO else surroundMode"))
     }
 }

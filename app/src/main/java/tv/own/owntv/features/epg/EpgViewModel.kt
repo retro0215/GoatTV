@@ -52,6 +52,7 @@ import tv.own.owntv.core.profiles.whileProfileShown
 import tv.own.owntv.core.repository.currentProfileSources
 import tv.own.owntv.core.repository.activeSourceIds
 import tv.own.owntv.features.settings.data.SettingsRepository
+import tv.own.owntv.core.diagnostics.SafeLog
 
 sealed interface EpgMessage {
     data object CreateProfile : EpgMessage
@@ -137,6 +138,8 @@ class EpgViewModel(
     private var loadJob: kotlinx.coroutines.Job? = null
     private var backfillJob: kotlinx.coroutines.Job? = null
     private var categoryJob: kotlinx.coroutines.Job? = null
+    /** WPF-D1: the running restore of the active profile's last Guide category ([restoreGuideCategoryOnOpen]). */
+    private var categoryRestore: kotlinx.coroutines.Job? = null
 
     /**
      * The last full load's channel list before its category filter, so a category change only has to
@@ -251,7 +254,33 @@ class EpgViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    fun setCategoryFilter(categoryKey: String?) { _categoryFilter.value = categoryKey }
+    /** The customer picked [categoryKey] (null = All) in the Guide's picker: shown now and remembered for this profile. */
+    fun setCategoryFilter(categoryKey: String?) {
+        _categoryFilter.value = categoryKey
+        viewModelScope.launch { settings.setLastGuideCategory(settings.activeProfileId.first(), categoryKey.orEmpty()) }
+    }
+
+    /**
+     * WP-D (OwnTV 5.2.3 audit, from OwnTV Core 7275cd1b): the Guide opens on the category this profile last picked,
+     * not always on All. When the Guide is created and after every profile change ([endForProfileChange]), for the
+     * profile active then; only if that profile's category list (already filtered for it, so nothing a Kids profile
+     * may not see) still offers it, only while the same profile is active, and only if nothing was picked meanwhile.
+     * A newer call replaces a running one, so the profile stored last wins.
+     */
+    private fun restoreGuideCategoryOnOpen() {
+        categoryRestore?.cancel()
+        categoryRestore = viewModelScope.launch {
+            val pid = settings.activeProfileId.first()
+            if (pid < 0) return@launch
+            val stored = settings.lastGuideCategory(pid).takeIf { it.isNotBlank() } ?: return@launch
+            val cats = guideCategories.first { it.isNotEmpty() }
+            if (_categoryFilter.value == null && settings.activeProfileId.first() == pid &&
+                GuideCategoryMemory.restorable(stored, cats.map { it.key })
+            ) {
+                _categoryFilter.value = stored
+            }
+        }
+    }
 
     private val _state = MutableStateFlow(EpgUiState())
     val state: StateFlow<EpgUiState> = _state.asStateFlow()
@@ -382,6 +411,9 @@ class EpgViewModel(
      */
     private fun endForProfileChange() {
         categoryJob?.cancel()
+        // WPF-D1: the outgoing profile's category leaves with it; the incoming one gets its own back below.
+        categoryRestore?.cancel()
+        _categoryFilter.value = null
         releaseGridCache()
         lastBase = null
         lastSignal = null
@@ -390,10 +422,12 @@ class EpgViewModel(
         _matchSummary.value = null
         _state.value = EpgUiState()
         if (screenVisible.value) load()
+        restoreGuideCategoryOnOpen()
     }
 
     init {
         transitions.onChange(viewModelScope, clear = ::endForProfileChange)
+        restoreGuideCategoryOnOpen()
         // Re-filter the grid as the user types (DB-level, so it searches ALL guide channels, not
         // just the visible rows). drop(1): the screen triggers the initial load itself.
         _query
@@ -542,7 +576,7 @@ class EpgViewModel(
         if (source.type == SourceType.STALKER) {
             return channel.remoteId?.let { rid ->
                 runCatching { streamUrlResolver.resolveCatchup(source, rid, programme.startMs, programme.stopMs) }
-                    .onFailure { android.util.Log.w("EpgViewModel", "Stalker catch-up resolve failed channelId=${channel.id}", it) }
+                    .onFailure { SafeLog.w("EpgViewModel", "Stalker catch-up resolve failed channelId=${channel.id}", it) }
                     .getOrNull()
             }
         }

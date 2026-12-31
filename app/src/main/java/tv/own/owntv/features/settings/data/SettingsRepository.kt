@@ -177,6 +177,7 @@ class SettingsRepository(
         val ACTIVE_PROFILE = longPreferencesKey("active_profile_id")
         val ONBOARDING_IMPORTED_SOURCE = longPreferencesKey("onboarding_imported_source_id")
         val CATALOG_TITLE_RULES_VERSION = intPreferencesKey("catalog_title_rules_version")
+        val CATALOG_TITLE_PROGRESS = stringPreferencesKey("catalog_title_progress")
         val MOVIE_VERSION_CHOICES = stringPreferencesKey("movie_version_choices")
         val SERIES_VERSION_CHOICES = stringPreferencesKey("series_version_choices")
         /** BUG-036: series each profile removed from its history, kept out of Watch Next (WatchNextSuppression). */
@@ -209,7 +210,9 @@ class SettingsRepository(
         // preserved across every later update.
         val LIVE_LATENCY_RESET_416 = booleanPreferencesKey("live_latency_reset_416")
         val HDR_ENABLED = booleanPreferencesKey("hdr_enabled")
+        // Films and series. P2-B: Live TV has its own switch below, which reads this one until it is set.
         val AUTO_FRAME_RATE = booleanPreferencesKey("auto_frame_rate")
+        val AUTO_FRAME_RATE_LIVE = booleanPreferencesKey("auto_frame_rate_live")
         // v4.1.6 one-shot: AFR caused visible HDMI re-handshakes on some TVs. Existing installs are
         // forced Off once; subsequent user changes are preserved across every later update.
         val AUTO_FRAME_RATE_RESET_416 = booleanPreferencesKey("auto_frame_rate_reset_416")
@@ -232,6 +235,12 @@ class SettingsRepository(
         val SURROUND_SOUND = booleanPreferencesKey("surround_sound")
         val SURROUND_MODE = stringPreferencesKey("surround_mode")
         val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next")
+        // P2-A Skip intros and credits (TheIntroDB): one SkipMode name per part, and how long the button shows.
+        val SKIP_INTRO = stringPreferencesKey("skip_intro")
+        val SKIP_RECAP = stringPreferencesKey("skip_recap")
+        val SKIP_CREDITS = stringPreferencesKey("skip_credits")
+        val SKIP_PREVIEW = stringPreferencesKey("skip_preview")
+        val SKIP_BUTTON_SHOW = stringPreferencesKey("skip_button_show")
         /** Legacy single external-player toggle (movies + series + downloads). Superseded by the three
          *  per-section keys below but still read as their default, so an existing setting survives. */
         val EXTERNAL_PLAYER = booleanPreferencesKey("external_player")
@@ -314,10 +323,14 @@ class SettingsRepository(
         // user has hidden (STATIC mode only — DYNAMIC ignores it).
         val NAV_MENU_MODE = stringPreferencesKey("nav_menu_mode")
         val NAV_MENU_HIDDEN = stringSetPreferencesKey("nav_menu_hidden")
+        /** P2-D: the customer's remote shortcuts ([tv.own.owntv.core.remote.RemoteShortcuts.encode]); absent = defaults. */
+        val REMOTE_SHORTCUTS = stringSetPreferencesKey("remote_shortcuts")
         // CH+- key paging for browse panels (Live/Movies/Series: category rail + item list/grid).
         // Master toggle + a per-direction skip count (CH+ toward first, CH− toward last). Counts are
         // clamped to [1, CH_NAV_HARD_MAX] on write; the UI warns above CH_NAV_WARN_THRESHOLD.
         val CH_NAV_ENABLED = booleanPreferencesKey("ch_nav_enabled")
+        // P2-E: Multiscreen Performance Mode (prototype). Off unless the customer turns it on.
+        val MULTISCREEN_PERFORMANCE = booleanPreferencesKey("multiscreen_performance_mode")
         val CH_NAV_UP_SKIP = intPreferencesKey("ch_nav_up_skip")
         val CH_NAV_DOWN_SKIP = intPreferencesKey("ch_nav_down_skip")
         // Manual panel-width adjustment (v4.3.x): per section (Live/Movies/Series) a master toggle plus
@@ -395,6 +408,36 @@ class SettingsRepository(
 
     private fun recentSearchesKey(profileId: Long) = stringPreferencesKey("recent_searches_$profileId")
 
+    /** WP-D (from OwnTV Core 437df4b8): the per-profile "Save watch history" switch (absent = on). */
+    private fun historyEnabledKey(profileId: Long) = booleanPreferencesKey("$HISTORY_ENABLED_PREFIX$profileId")
+
+    fun historyEnabled(profileId: Long): Flow<Boolean> = prefsFlow { it[historyEnabledKey(profileId)] ?: true }
+
+    suspend fun setHistoryEnabled(profileId: Long, enabled: Boolean) {
+        if (profileId < 0) return
+        context.dataStore.edit { it[historyEnabledKey(profileId)] = enabled }
+    }
+
+    /** Every profile whose switch is off, for [tv.own.owntv.core.history.WatchHistoryPolicy]. */
+    val historyDisabledProfiles: Flow<Set<Long>> = prefsFlow { prefs ->
+        prefs.asMap().entries.mapNotNullTo(HashSet()) { (k, v) ->
+            if (v == false && k.name.startsWith(HISTORY_ENABLED_PREFIX)) k.name.removePrefix(HISTORY_ENABLED_PREFIX).toLongOrNull() else null
+        }
+    }
+
+    /** WP-D (OwnTV 5.2.3 audit, from OwnTV Core 7275cd1b): the TV Guide's own category, per profile. */
+    private fun lastGuideCategoryKey(profileId: Long) = stringPreferencesKey("last_guide_category_$profileId")
+
+    /** [profileId]'s last category picked in the TV Guide ("" = All / none saved). Device-only: not in backups. */
+    suspend fun lastGuideCategory(profileId: Long): String =
+        if (profileId < 0) "" else context.dataStore.data.first()[lastGuideCategoryKey(profileId)].orEmpty()
+
+    /** Saves a category the customer picked in the TV Guide ("" = All). Never written by a startup placement. */
+    suspend fun setLastGuideCategory(profileId: Long, key: String) {
+        if (profileId < 0) return
+        context.dataStore.edit { it[lastGuideCategoryKey(profileId)] = key }
+    }
+
     /**
      * [profileId]'s saved category for [section] ("" = none). With [adoptLegacy] (only for a non-Kids profile) a
      * device-wide value saved by an older version is moved to this profile first, when it has none of its own.
@@ -434,6 +477,8 @@ class SettingsRepository(
             listOf(MediaType.LIVE, MediaType.MOVIE, MediaType.SERIES).forEach { prefs.remove(lastCategoryKey(it, profileId)) }
             prefs.remove(lastLiveChannelKey(profileId))
             prefs.remove(recentSearchesKey(profileId))
+            prefs.remove(lastGuideCategoryKey(profileId))
+            prefs.remove(historyEnabledKey(profileId))
         }
     }
 
@@ -834,6 +879,24 @@ class SettingsRepository(
         }
     }
 
+    // --- Remote shortcuts (P2-D) ---
+
+    /** The customer's remote shortcuts; invalid or conflicting stored entries are dropped on the way in. */
+    val remoteShortcuts: Flow<List<tv.own.owntv.core.remote.RemoteShortcutBinding>> =
+        prefsFlow { tv.own.owntv.core.remote.RemoteShortcuts.decode(it[Keys.REMOTE_SHORTCUTS]) }
+
+    suspend fun setRemoteShortcuts(bindings: List<tv.own.owntv.core.remote.RemoteShortcutBinding>) {
+        context.dataStore.edit { prefs ->
+            if (bindings.isEmpty()) prefs.remove(Keys.REMOTE_SHORTCUTS)
+            else prefs[Keys.REMOTE_SHORTCUTS] = tv.own.owntv.core.remote.RemoteShortcuts.encode(bindings)
+        }
+    }
+
+    /** "Restore default shortcuts": back to the factory setting (none). */
+    suspend fun resetRemoteShortcuts() {
+        context.dataStore.edit { it.remove(Keys.REMOTE_SHORTCUTS) }
+    }
+
     // --- List sorting (per browse section) ---
 
     /** How a browse section's lists are ordered. RATING (highest provider rating first) applies to
@@ -1083,6 +1146,32 @@ class SettingsRepository(
         context.dataStore.edit { it[Keys.AUTO_PLAY_NEXT] = enabled }
     }
 
+    /** P2-A: Skip intros and credits: what each part does, and how long the skip button stays. */
+    val skipChoices: Flow<tv.own.owntv.core.skip.SkipChoices> = prefsFlow { p ->
+        fun mode(key: Preferences.Key<String>) = tv.own.owntv.core.skip.SkipMode.fromName(p[key])
+        tv.own.owntv.core.skip.SkipChoices(
+            intro = mode(Keys.SKIP_INTRO),
+            recap = mode(Keys.SKIP_RECAP),
+            credits = mode(Keys.SKIP_CREDITS),
+            preview = mode(Keys.SKIP_PREVIEW),
+            buttonShow = tv.own.owntv.core.skip.SkipButtonShow.fromName(p[Keys.SKIP_BUTTON_SHOW]),
+        )
+    }
+
+    suspend fun setSkipMode(kind: tv.own.owntv.core.skip.SkipKind, mode: tv.own.owntv.core.skip.SkipMode) {
+        val key = when (kind) {
+            tv.own.owntv.core.skip.SkipKind.INTRO -> Keys.SKIP_INTRO
+            tv.own.owntv.core.skip.SkipKind.RECAP -> Keys.SKIP_RECAP
+            tv.own.owntv.core.skip.SkipKind.CREDITS -> Keys.SKIP_CREDITS
+            tv.own.owntv.core.skip.SkipKind.PREVIEW -> Keys.SKIP_PREVIEW
+        }
+        context.dataStore.edit { it[key] = mode.name }
+    }
+
+    suspend fun setSkipButtonShow(show: tv.own.owntv.core.skip.SkipButtonShow) {
+        context.dataStore.edit { it[Keys.SKIP_BUTTON_SHOW] = show.name }
+    }
+
     /** Default zoom/aspect mode applied when playback starts (a [tv.own.owntv.player.ZoomMode] name). */
     val defaultZoom: Flow<String> = prefsFlow { it[Keys.DEFAULT_ZOOM] ?: "FIT" }
 
@@ -1114,20 +1203,10 @@ class SettingsRepository(
         context.dataStore.edit { it[Keys.SEEK_STEP_SEC] = seconds }
     }
 
-    /**
-     * Deinterlacing for interlaced broadcast material (old SD channels that show combing on movement).
-     * Off by default, because the TV's own panel processing usually handles it and a filter that isn't
-     * needed only costs frames.
-     *
-     * mpv only, and only while mpv is doing its own rendering — on the direct decoder-to-surface path
-     * ([OwnTVPlayer] `vo=mediacodec_embed`) no video filter runs at all, so nothing is inserted there.
-     * The setting's description says so rather than pretending otherwise.
-     */
-    val deinterlace: Flow<Boolean> = prefsFlow { it[Keys.DEINTERLACE] ?: false }
-
-    suspend fun setDeinterlace(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DEINTERLACE] = enabled }
-    }
+    // Deinterlacing setting removed (OwnTV 5.2.3 audit F1, 21 Dec 2026): the bundled libmpv (dev.jdtech.mpv 1.1.0)
+    // ships libavfilter with only buffer/format/scale/pad/fps/aresample - no yadif or bwdif - so mpv's "deinterlace"
+    // could never insert a filter: the switch changed nothing. Keys.DEINTERLACE stays only so a reset still clears a
+    // value saved by older versions. Hardware decoding (ExoPlayer and mpv's direct path) is unaffected.
 
     /** How far one press of Rewind/Forward moves inside a live channel's catch-up archive. */
     val liveRewindStepSec: Flow<Int> = prefsFlow { it[Keys.LIVE_REWIND_STEP_SEC] ?: SeekSteps.DEFAULT_LIVE_REWIND_STEP_SEC }
@@ -1209,6 +1288,12 @@ class SettingsRepository(
     // --- CH+- key paging (browse panels): master toggle + per-direction skip counts ---
     // Clamped to [1, ChNavLimits.HARD_MAX] on write so an accidental huge value can never persist.
     val chNavEnabled: Flow<Boolean> = prefsFlow { it[Keys.CH_NAV_ENABLED] ?: true }
+
+    /** P2-E: lower-resolution versions of the same channels when Multiscreen drops frames. Off by default. */
+    val multiscreenPerformance: Flow<Boolean> = prefsFlow { it[Keys.MULTISCREEN_PERFORMANCE] ?: false }
+    suspend fun setMultiscreenPerformance(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.MULTISCREEN_PERFORMANCE] = enabled }
+    }
     suspend fun setChNavEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.CH_NAV_ENABLED] = enabled }
     }
@@ -1496,12 +1581,22 @@ class SettingsRepository(
      * VOD. Default off; users whose display switches cleanly can opt in.
      */
     val autoFrameRate: Flow<Boolean> = prefsFlow { prefs ->
-        // Also report Off before the startup migration coroutines complete, so an auto-resumed channel
-        // cannot briefly request a display-mode switch on the first launch after either safety reset.
-        val migrated = prefs[Keys.AUTO_FRAME_RATE_RESET_416] == true &&
-            prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] == true
-        if (migrated) prefs[Keys.AUTO_FRAME_RATE] ?: false else false
+        if (afrMigrated(prefs)) prefs[Keys.AUTO_FRAME_RATE] ?: false else false
     }
+
+    /**
+     * P2-B (upstream OwnTV_Core 4c0ad46b): [autoFrameRate] is films and series; this is Live TV. A 24 Hz switch can be
+     * a nuisance on films on one TV while 25/50 fps broadcast judders without it. Until it is set it follows the one
+     * switch there used to be, so nothing changes for anyone on update.
+     */
+    val autoFrameRateLive: Flow<Boolean> = prefsFlow { prefs ->
+        if (afrMigrated(prefs)) prefs[Keys.AUTO_FRAME_RATE_LIVE] ?: prefs[Keys.AUTO_FRAME_RATE] ?: false else false
+    }
+
+    // Also report Off before the startup migration coroutines complete, so an auto-resumed channel
+    // cannot briefly request a display-mode switch on the first launch after either safety reset.
+    private fun afrMigrated(prefs: Preferences): Boolean =
+        prefs[Keys.AUTO_FRAME_RATE_RESET_416] == true && prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] == true
 
     /**
      * Whether the one-time Auto-frame-rate suggestion has already been answered (F13).
@@ -1517,9 +1612,16 @@ class SettingsRepository(
         context.dataStore.edit { it[Keys.AUTO_FRAME_RATE_PROMPTED] = true }
     }
 
-    suspend fun setAutoFrameRate(enabled: Boolean) {
+    suspend fun setAutoFrameRate(enabled: Boolean) = setAutoFrameRate(Keys.AUTO_FRAME_RATE, enabled)
+
+    suspend fun setAutoFrameRateLive(enabled: Boolean) = setAutoFrameRate(Keys.AUTO_FRAME_RATE_LIVE, enabled)
+
+    private suspend fun setAutoFrameRate(key: Preferences.Key<Boolean>, enabled: Boolean) {
         context.dataStore.edit {
-            it[Keys.AUTO_FRAME_RATE] = enabled
+            // Live TV still reading the films value: give it that value of its own first, so changing films does not
+            // change Live TV with it.
+            if (it[Keys.AUTO_FRAME_RATE_LIVE] == null) it[Keys.AUTO_FRAME_RATE_LIVE] = it[Keys.AUTO_FRAME_RATE] ?: false
+            it[key] = enabled
             it[Keys.AUTO_FRAME_RATE_RESET_416] = true
             it[Keys.AUTO_FRAME_RATE_RESET_PRE12] = true
             // Someone who has found the setting doesn't need to be told it exists.
@@ -1532,6 +1634,7 @@ class SettingsRepository(
         context.dataStore.edit { prefs ->
             if (prefs[Keys.AUTO_FRAME_RATE_RESET_416] == true) return@edit
             prefs[Keys.AUTO_FRAME_RATE] = false
+            prefs.remove(Keys.AUTO_FRAME_RATE_LIVE)
             prefs[Keys.AUTO_FRAME_RATE_RESET_416] = true
         }
     }
@@ -1556,6 +1659,7 @@ class SettingsRepository(
             if (prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] == true) return@edit
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
                 prefs[Keys.AUTO_FRAME_RATE] = false
+                prefs.remove(Keys.AUTO_FRAME_RATE_LIVE)
             }
             prefs[Keys.AUTO_FRAME_RATE_RESET_PRE12] = true
         }
@@ -1844,7 +1948,13 @@ class SettingsRepository(
         context.dataStore.data.first()[Keys.CATALOG_TITLE_RULES_VERSION] ?: default
 
     suspend fun setCatalogTitleRulesVersion(version: Int) {
-        context.dataStore.edit { it[Keys.CATALOG_TITLE_RULES_VERSION] = version }
+        context.dataStore.edit { it[Keys.CATALOG_TITLE_RULES_VERSION] = version; it.remove(Keys.CATALOG_TITLE_PROGRESS) }
+    }
+
+    suspend fun catalogTitleProgress(): String? = context.dataStore.data.first()[Keys.CATALOG_TITLE_PROGRESS]
+
+    suspend fun setCatalogTitleProgress(text: String) {
+        context.dataStore.edit { it[Keys.CATALOG_TITLE_PROGRESS] = text }
     }
 
     /**
@@ -1975,20 +2085,24 @@ class SettingsRepository(
         // Surround mode (Auto/Stereo only/Surround). The legacy boolean is in backupBoolKeys and stays
         // in sync, but the string is what is read first, so it has to travel too.
         Keys.SURROUND_MODE,
+        // P2-A skip choices (plain enum names; TheIntroDB answers themselves are never stored or backed up).
+        Keys.SKIP_INTRO, Keys.SKIP_RECAP, Keys.SKIP_CREDITS, Keys.SKIP_PREVIEW, Keys.SKIP_BUTTON_SHOW,
     )
     private val backupStringSetKeys = listOf(
         // The STATIC-mode hidden set rides with backup so a reinstall keeps the user's hidden icons.
         Keys.NAV_MENU_HIDDEN,
+        // P2-D: remote shortcuts; decode() drops anything a restore brings that is not a valid assignment here.
+        Keys.REMOTE_SHORTCUTS,
     )
     private val backupIntKeys = listOf(Keys.FOCUS_HIGHLIGHT_WIDTH, Keys.DEFAULT_VOLUME, Keys.SEEK_STEP_SEC, Keys.LIVE_REWIND_STEP_SEC, Keys.UI_ZOOM_PCT, Keys.FONT_SIZE_PCT, Keys.AUDIO_DELAY_MS, Keys.CATCHUP_OFFSET_MIN, Keys.EPG_OFFSET_MIN, Keys.PROXY_PORT, Keys.DNS_PORT, Keys.CH_NAV_UP_SKIP, Keys.CH_NAV_DOWN_SKIP, Keys.MINI_PLAYER_SIZE_PCT, Keys.LIVE_LATENCY_CUSTOM_SECS, Keys.LIVE_PREROLL_SECS, Keys.GLASS_SCOPE, Keys.GLASS_ALPHA, Keys.GLASS_BLUR, Keys.GLASS_HIGHLIGHT, Keys.SUB_BG_OPACITY,
         Keys.PANEL_W_LIVE_CAT, Keys.PANEL_W_LIVE_LIST, Keys.PANEL_W_LIVE_PREVIEW,
         Keys.PANEL_W_MOVIES_CAT, Keys.PANEL_W_MOVIES_LIST, Keys.PANEL_W_MOVIES_PREVIEW,
         Keys.PANEL_W_SERIES_CAT, Keys.PANEL_W_SERIES_LIST, Keys.PANEL_W_SERIES_PREVIEW)
     private val backupBoolKeys = listOf(
-        Keys.LIVE_PREVIEW, Keys.LIVE_PREVIEW_AUDIO, Keys.HDR_ENABLED, Keys.AUTO_FRAME_RATE, Keys.AUTO_FRAME_RATE_PROMPTED, Keys.ANDROID_TV_HOME, Keys.HW_DECODING,
+        Keys.LIVE_PREVIEW, Keys.LIVE_PREVIEW_AUDIO, Keys.HDR_ENABLED, Keys.AUTO_FRAME_RATE, Keys.AUTO_FRAME_RATE_LIVE, Keys.AUTO_FRAME_RATE_PROMPTED, Keys.ANDROID_TV_HOME, Keys.HW_DECODING,
         Keys.VOD_PREFER_EXO, Keys.MEASURED_STREAM_STATS, Keys.DETAILED_DIAGNOSTICS, Keys.DIRECT_TUNE, Keys.EXTERNAL_PLAYER,
         Keys.EXTERNAL_PLAYER_LIVE, Keys.EXTERNAL_PLAYER_MOVIES, Keys.EXTERNAL_PLAYER_SERIES, Keys.UPDATE_CHECK_ON_START, Keys.SURROUND_SOUND, Keys.AUTO_PLAY_NEXT, Keys.PROXY_ENABLED,
-        Keys.WEATHER_ENABLED, Keys.WEATHER_FAHRENHEIT, Keys.RESUME_LAST_CHANNEL, Keys.METADATA_ENABLED, Keys.CH_NAV_ENABLED,
+        Keys.WEATHER_ENABLED, Keys.WEATHER_FAHRENHEIT, Keys.RESUME_LAST_CHANNEL, Keys.METADATA_ENABLED, Keys.CH_NAV_ENABLED, Keys.MULTISCREEN_PERFORMANCE,
         Keys.DNS_ENABLED,
         Keys.REMEMBER_LAST_LIVE, Keys.REMEMBER_LAST_MOVIES, Keys.REMEMBER_LAST_SERIES,
         Keys.REMEMBER_CAT_LIVE, Keys.REMEMBER_CAT_MOVIES, Keys.REMEMBER_CAT_SERIES,
@@ -2371,3 +2485,5 @@ class SettingsRepository(
     }
 }
 
+/** WP-D: per-profile "Save watch history" keys are "history_enabled_<profileId>". */
+internal const val HISTORY_ENABLED_PREFIX = "history_enabled_"

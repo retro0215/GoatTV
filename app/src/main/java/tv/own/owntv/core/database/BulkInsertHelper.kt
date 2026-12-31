@@ -1,12 +1,12 @@
 package tv.own.owntv.core.database
 
 import android.os.SystemClock
-import android.util.Log
 import androidx.annotation.WorkerThread
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import tv.own.owntv.core.diagnostics.SafeLog
 
 class BulkInsertHelper(
     private val db: OwnTVDatabase,
@@ -106,7 +106,7 @@ class BulkInsertHelper(
             if (triggerSql != null) sdb.execSQL("DROP TRIGGER IF EXISTS `$triggerName`")
         }
 
-        Log.i(TAG, "Dropped ${indexSqls.size} indexes${if (triggerSql != null) " + FTS trigger" else ""} on $table for bulk insert")
+        SafeLog.i(TAG, "Dropped ${indexSqls.size} indexes${if (triggerSql != null) " + FTS trigger" else ""} on $table for bulk insert")
         return BulkIndexState(table, ftsTable, indexSqls, triggerSql)
     }
 
@@ -130,9 +130,9 @@ class BulkInsertHelper(
         // Zero is never valid for a table whose indexes we just dropped: it means the canonical set
         // is missing, so the table is now permanently index-less. Shout about it.
         if (!ftsOnly && canonical.isEmpty()) {
-            Log.e(TAG, "$msg — no canonical indexes for ${state.table}, indexes were dropped and NOT restored")
+            SafeLog.e(TAG, "$msg — no canonical indexes for ${state.table}, indexes were dropped and NOT restored")
         } else {
-            Log.i(TAG, msg)
+            SafeLog.i(TAG, msg)
         }
     }
 

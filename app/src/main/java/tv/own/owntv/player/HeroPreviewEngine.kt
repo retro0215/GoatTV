@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import tv.own.owntv.BuildConfig
-import android.util.Log
 import tv.own.owntv.core.network.HttpClient
+import tv.own.owntv.core.diagnostics.SafeLog
 
 /**
  * ExoPlayer engine for the Home screen hero preview.
@@ -46,11 +46,17 @@ class HeroPreviewEngine(
     /** Audio preference: On = audible, Off = muted. */
     @Volatile private var previewAudioEnabled = true
 
+    /** An announcement is being read aloud: the preview is lowered, never paused. */
+    var ducked = false
+        set(on) { if (field != on) { field = on; player?.volume = level() } }
+
+    private fun level() = if (!previewAudioEnabled) 0f else if (ducked) PlaybackSession.DUCK_PERCENT / 100f else 1f
+
     init {
         settings?.livePreviewAudio
             ?.onEach { 
                 previewAudioEnabled = it
-                player?.volume = if (it) 1f else 0f
+                player?.volume = level()
             }
             ?.launchIn(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate))
 
@@ -73,7 +79,7 @@ class HeroPreviewEngine(
     private val watchdog = Handler(Looper.getMainLooper())
     private val noFrameTimeout = Runnable {
         if (currentUrl == null) return@Runnable
-        android.util.Log.w(TAG, "Hero preview produced no frame in ${NO_FRAME_TIMEOUT_MS}ms — falling back to the poster")
+        SafeLog.w(TAG, "Hero preview produced no frame in ${NO_FRAME_TIMEOUT_MS}ms — falling back to the poster")
         stop()
         _state.value = State.ERROR
     }
@@ -98,7 +104,7 @@ class HeroPreviewEngine(
                 }
                 Player.STATE_READY -> {
                     hasStarted = true
-                    if (BuildConfig.DEBUG) Log.d("HomePreview", "player ready: url=${HttpClient.redactUrl(currentUrl ?: "")}")
+                    if (BuildConfig.DEBUG) SafeLog.d("HomePreview", "player ready: url=${HttpClient.redactUrl(currentUrl ?: "")}")
                 }
                 else -> Unit
             }
@@ -108,7 +114,7 @@ class HeroPreviewEngine(
             watchdog.removeCallbacks(noFrameTimeout)
             if (currentUrl != null) {
                 _state.value = State.PLAYING
-                if (BuildConfig.DEBUG) Log.d("HomePreview", "player playing: url=${HttpClient.redactUrl(currentUrl ?: "")}")
+                if (BuildConfig.DEBUG) SafeLog.d("HomePreview", "player playing: url=${HttpClient.redactUrl(currentUrl ?: "")}")
             }
         }
 
@@ -164,7 +170,7 @@ class HeroPreviewEngine(
                 builtForSoftware = wantSoftware
             }
             surface?.let { p.setVideoSurface(it) }
-            p.volume = if (previewAudioEnabled) 1f else 0f
+            p.volume = level()
             p.repeatMode = Player.REPEAT_MODE_ONE
             p.setMediaItem(MediaItem.fromUri(url), startPositionMs)
             p.prepare()
@@ -225,7 +231,7 @@ class HeroPreviewEngine(
             .setAudioAttributes(audioAttributes, false) // Shell / PlaybackSession handles focus
             .build()
             .apply {
-                volume = if (previewAudioEnabled) 1f else 0f
+                volume = level()
                 addListener(listener)
             }
     }

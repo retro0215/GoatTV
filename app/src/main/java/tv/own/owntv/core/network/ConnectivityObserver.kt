@@ -46,6 +46,18 @@ class ConnectivityObserver(private val context: Context) {
      * playback start, reconnect or import should be tried. Unlike [isOnlineNow], lost validation alone does not say
      * no: the provider may still answer (see [InternetReachability.canAttempt]).
      */
+    /** "wifi", "ethernet", "cellular", "none" or "unknown": a category only, for Ask AI support questions. */
+    fun networkKind(): String {
+        val manager = cm ?: return "unknown"
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork ?: return "none") ?: return "unknown"
+        return when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            else -> "unknown"
+        }
+    }
+
     fun canAttemptNow(): Boolean {
         val manager = cm ?: return true
         val network = manager.activeNetwork ?: return false
