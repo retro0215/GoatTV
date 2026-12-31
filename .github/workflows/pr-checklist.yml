@@ -4,7 +4,7 @@ name: PR checklist
 # GitHub only enforces required checkboxes on *issue forms*, not PRs — so we enforce it here.
 
 on:
-  pull_request_target:
+  pull_request:   # it only reads the PR text; GitHub blocks pull_request_target on public repositories by default
     types: [opened, edited, synchronize, reopened]
 
 permissions:
