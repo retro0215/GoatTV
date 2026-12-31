@@ -138,7 +138,8 @@ fun AskAiScreen(
     simulated: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    AskAiPrivacyGate(onLeave = actions.onBack) { AskAiScreenContent(vm, actions, simulated, modifier) }
+    // leaving also drops a voice-key request, so the microphone cannot open by itself on a later visit
+    AskAiPrivacyGate(onLeave = { vm.takeListenRequest(); actions.onBack() }) { AskAiScreenContent(vm, actions, simulated, modifier) }
 }
 
 @Composable

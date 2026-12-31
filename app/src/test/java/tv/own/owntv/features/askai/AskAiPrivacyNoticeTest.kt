@@ -30,7 +30,7 @@ class AskAiPrivacyNoticeTest {
     @Test
     fun `no address, placeholder or link is left in the notice`() {
         for (lang in listOf("", "-es", "-fr")) texts(lang).forEach { (k, v) ->
-            assertFalse("$lang $k", v.contains('@') || v.contains('{') || v.contains("http") && !v.contains("xliff") || v.contains("privacy_email"))
+            assertFalse("$lang $k", v.contains('@') || v.contains('{') || v.contains("http") || v.contains("privacy_email"))
         }
     }
 
@@ -55,9 +55,10 @@ class AskAiPrivacyNoticeTest {
         val dir = "src/main/java/tv/own/owntv/features/askai"
         for ((name, content) in listOf("AskAiScreen" to "AskAiScreenContent(", "AskAiPlayerOverlay" to "AskAiPlayerOverlayContent(")) {
             val code = file("$dir/$name.kt")
-            assertTrue(name, Regex("AskAiPrivacyGate\\(onLeave = \\S+\\) \\{ ${Regex.escape(content)}").containsMatchIn(code))
+            assertTrue(name, Regex("AskAiPrivacyGate\\(onLeave = .+\\) \\{ ${Regex.escape(content)}").containsMatchIn(code))
             assertEquals("$name: the content is only reached through the gate", 2, code.split(content).size - 1)
         }
+        assertTrue("leaving drops a voice-key request", file("$dir/AskAiScreen.kt").contains("onLeave = { vm.takeListenRequest(); actions.onBack() }"))
         assertTrue(file("$dir/AskAiPrefsPanel.kt").contains("AskAiPrivacyNotice("))
         assertTrue(file("src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt").contains("askai.AskAiPrivacyNotice("))
     }
