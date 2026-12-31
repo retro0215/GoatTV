@@ -278,20 +278,20 @@
     <string name="ask_ai_support_off_more">Vous pouvez toujours me demander des films, des séries, des chaînes en direct, du sport ou la fin de votre abonnement.</string>
     <string name="ask_ai_support_no_article">Je n’ai pas trouvé de solution dans nos articles d’aide.</string>
     <string name="ask_ai_support_steps">Essayez ces étapes</string>
-    <string name="ask_ai_support_contact">Toujours un problème ? Contactez %1$s :</string>
-    <string name="ask_ai_contact_phone">Téléphone ou SMS : %1$s</string>
-    <string name="ask_ai_contact_whatsapp">WhatsApp : %1$s</string>
-    <string name="ask_ai_contact_email">E-mail : %1$s</string>
-    <string name="ask_ai_contact_telegram">Telegram : %1$s</string>
-    <string name="ask_ai_contact_website">Site web : %1$s</string>
-    <string name="ask_ai_sub_devices">Votre abonnement %1$s permet %2$s.</string>
-    <string name="ask_ai_sub_devices_unknown">Votre fournisseur n’a pas indiqué de limite d’écrans pour %1$s. Il peut vous dire combien d’écrans vous pouvez utiliser.</string>
+    <string name="ask_ai_support_contact">Toujours un problème ? Contactez <xliff:g id="value1">%1$s</xliff:g> :</string>
+    <string name="ask_ai_contact_phone">Téléphone ou SMS : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_whatsapp">WhatsApp : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_email">E-mail : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_telegram">Telegram : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_website">Site web : <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_sub_devices">Votre abonnement <xliff:g id="value1">%1$s</xliff:g> permet <xliff:g id="value2">%2$s</xliff:g>.</string>
+    <string name="ask_ai_sub_devices_unknown">Votre fournisseur n’a pas indiqué de limite d’écrans pour <xliff:g id="value1">%1$s</xliff:g>. Il peut vous dire combien d’écrans vous pouvez utiliser.</string>
     <string name="ask_ai_contact_title_contact">Votre contact d’assistance</string>
     <string name="ask_ai_contact_title_renew">Renouveler votre abonnement</string>
     <string name="ask_ai_contact_title_upgrade">Améliorer votre abonnement</string>
-    <string name="ask_ai_contact_who">Contactez %1$s</string>
-    <string name="ask_ai_contact_summary">Pour obtenir de l’aide sur votre abonnement, contactez %1$s.</string>
-    <string name="ask_ai_contact_renewal">Comment renouveler : %1$s</string>
+    <string name="ask_ai_contact_who">Contactez <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_summary">Pour obtenir de l’aide sur votre abonnement, contactez <xliff:g id="value1">%1$s</xliff:g>.</string>
+    <string name="ask_ai_contact_renewal">Comment renouveler : <xliff:g id="value1">%1$s</xliff:g></string>
     <string name="ask_ai_contact_neutral">Pour obtenir de l’aide sur votre abonnement ou son renouvellement, contactez le fournisseur auprès duquel vous avez acheté votre abonnement.</string>
     <string name="ask_ai_contact_neutral_technical">Si vous avez encore besoin d’aide technique, contactez le fournisseur auprès duquel vous avez acheté votre abonnement.</string>
     <string name="ask_ai_contact_no_charge">Ask AI ne peut ni renouveler votre abonnement ni recevoir de paiement.</string>
@@ -459,9 +459,9 @@
         <item quantity="other">Voici <xliff:g id="count">%1$d</xliff:g> suggestions de votre bibliothèque.</item>
     </plurals>
     <plurals name="ask_ai_action_confirm_sleep">
-        <item quantity="one">Arrêter la lecture dans %1$d minute ?</item>
-        <item quantity="many">Arrêter la lecture dans %1$d minutes ?</item>
-        <item quantity="other">Arrêter la lecture dans %1$d minutes ?</item>
+        <item quantity="one">Arrêter la lecture dans <xliff:g id="value1">%1$d</xliff:g> minute ?</item>
+        <item quantity="many">Arrêter la lecture dans <xliff:g id="value1">%1$d</xliff:g> minutes ?</item>
+        <item quantity="other">Arrêter la lecture dans <xliff:g id="value1">%1$d</xliff:g> minutes ?</item>
     </plurals>
     <plurals name="ask_ai_sub_days_left">
         <item quantity="one"><xliff:g id="count">%1$d</xliff:g> jour restant</item>
@@ -487,8 +487,8 @@
     <string name="ask_ai_voice_loading">Recherche des voix de ce téléviseur…</string>
     <string name="ask_ai_voice_none">Ce téléviseur n’a pas de voix pour cette langue. Les réponses dans cette langue s’affichent en texte.</string>
     <string name="ask_ai_voice_automatic">Automatique (voix par défaut du téléviseur)</string>
-    <string name="ask_ai_voice_option">Voix %1$d</string>
-    <string name="ask_ai_voice_option_hq">Voix %1$d · haute qualité</string>
+    <string name="ask_ai_voice_option">Voix <xliff:g id="value1">%1$d</xliff:g></string>
+    <string name="ask_ai_voice_option_hq">Voix <xliff:g id="value1">%1$d</xliff:g> · haute qualité</string>
     <string name="ask_ai_voice_done">Terminé</string>
     <string name="ask_ai_voice_mode_standard">Voix standard</string>
     <string name="ask_ai_voice_mode_premium">Voix IA premium</string>
@@ -500,7 +500,7 @@
     <string name="ask_ai_shortcut_body">Le bouton micro de la télécommande ouvre l’assistant du téléviseur. À la place, maintenez OK pendant la lecture pour interroger Ask AI.</string>
     <string name="ask_ai_shortcut_hold_ok">Maintenir OK pour demander</string>
     <string name="ask_ai_shortcut_off">Désactivé</string>
-    <string name="ask_ai_card_channel_number">Chaîne %1$d</string>
+    <string name="ask_ai_card_channel_number">Chaîne <xliff:g id="value1">%1$d</xliff:g></string>
     <string name="ask_ai_track_pick_audio">Cette vidéo n’indique pas la langue de chaque piste audio. Choisissez-en une :</string>
     <string name="ask_ai_track_pick_subtitles">Cette vidéo n’indique pas la langue de chaque piste de sous-titres. Choisissez-en une :</string>
     <string name="ask_ai_voice_sample">Bonjour ! Voici ma voix quand je réponds à vos questions.</string>

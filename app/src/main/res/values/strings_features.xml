@@ -514,20 +514,20 @@
     <!-- Translators: Heading above troubleshooting steps taken from the help articles. -->
     <string name="ask_ai_support_steps">Try these steps</string>
     <!-- Translators: Support contact line. %1$s = contact name (e.g. "GoatTV support"), %2$s = phone, e-mail or link. -->
-    <string name="ask_ai_support_contact">Still not working? Contact %1$s:</string>
-    <string name="ask_ai_contact_phone">Phone or SMS: %1$s</string>
-    <string name="ask_ai_contact_whatsapp">WhatsApp: %1$s</string>
-    <string name="ask_ai_contact_email">Email: %1$s</string>
-    <string name="ask_ai_contact_telegram">Telegram: %1$s</string>
-    <string name="ask_ai_contact_website">Website: %1$s</string>
-    <string name="ask_ai_sub_devices">Your %1$s subscription allows %2$s.</string>
-    <string name="ask_ai_sub_devices_unknown">Your provider didn’t report a screen limit for %1$s. Your provider can tell you how many screens you can use.</string>
+    <string name="ask_ai_support_contact">Still not working? Contact <xliff:g id="value1">%1$s</xliff:g>:</string>
+    <string name="ask_ai_contact_phone">Phone or SMS: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_whatsapp">WhatsApp: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_email">Email: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_telegram">Telegram: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_website">Website: <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_sub_devices">Your <xliff:g id="value1">%1$s</xliff:g> subscription allows <xliff:g id="value2">%2$s</xliff:g>.</string>
+    <string name="ask_ai_sub_devices_unknown">Your provider didn’t report a screen limit for <xliff:g id="value1">%1$s</xliff:g>. Your provider can tell you how many screens you can use.</string>
     <string name="ask_ai_contact_title_contact">Your support contact</string>
     <string name="ask_ai_contact_title_renew">Renewing your subscription</string>
     <string name="ask_ai_contact_title_upgrade">Upgrading your subscription</string>
-    <string name="ask_ai_contact_who">Contact %1$s</string>
-    <string name="ask_ai_contact_summary">For help with your subscription, contact %1$s.</string>
-    <string name="ask_ai_contact_renewal">How to renew: %1$s</string>
+    <string name="ask_ai_contact_who">Contact <xliff:g id="value1">%1$s</xliff:g></string>
+    <string name="ask_ai_contact_summary">For help with your subscription, contact <xliff:g id="value1">%1$s</xliff:g>.</string>
+    <string name="ask_ai_contact_renewal">How to renew: <xliff:g id="value1">%1$s</xliff:g></string>
     <string name="ask_ai_contact_neutral">For help with your subscription or renewal, please contact the provider you purchased your subscription from.</string>
     <!-- Translators: Shown after troubleshooting steps when no specific support contact is known. About technical help, not renewal. -->
     <string name="ask_ai_contact_neutral_technical">If you still need technical help, please contact the provider you purchased your subscription from.</string>
@@ -783,8 +783,8 @@
     <string name="ask_ai_action_confirm">Do you want me to do that?</string>
     <string name="ask_ai_action_confirm_multiscreen_clear">Remove every channel from Multiscreen?</string>
     <plurals name="ask_ai_action_confirm_sleep">
-        <item quantity="one">Stop playing in %1$d minute?</item>
-        <item quantity="other">Stop playing in %1$d minutes?</item>
+        <item quantity="one">Stop playing in <xliff:g id="value1">%1$d</xliff:g> minute?</item>
+        <item quantity="other">Stop playing in <xliff:g id="value1">%1$d</xliff:g> minutes?</item>
     </plurals>
     <string name="ask_ai_action_yes">Yes</string>
     <string name="ask_ai_action_no">No</string>
@@ -869,8 +869,8 @@
     <string name="ask_ai_voice_loading">Looking for voices on this TV…</string>
     <string name="ask_ai_voice_none">This TV has no voice for this language. Answers in it are shown as text.</string>
     <string name="ask_ai_voice_automatic">Automatic (TV default)</string>
-    <string name="ask_ai_voice_option">Voice %1$d</string>
-    <string name="ask_ai_voice_option_hq">Voice %1$d · high quality</string>
+    <string name="ask_ai_voice_option">Voice <xliff:g id="value1">%1$d</xliff:g></string>
+    <string name="ask_ai_voice_option_hq">Voice <xliff:g id="value1">%1$d</xliff:g> · high quality</string>
     <string name="ask_ai_voice_done">Done</string>
     <string name="ask_ai_voice_mode_standard">Standard voice</string>
     <string name="ask_ai_voice_mode_premium">Premium AI voice</string>
@@ -882,7 +882,7 @@
     <string name="ask_ai_shortcut_body">Your remote’s microphone button opens the TV’s assistant. Instead, you can hold OK while watching to ask Ask AI.</string>
     <string name="ask_ai_shortcut_hold_ok">Hold OK to ask</string>
     <string name="ask_ai_shortcut_off">Off</string>
-    <string name="ask_ai_card_channel_number">Channel %1$d</string>
+    <string name="ask_ai_card_channel_number">Channel <xliff:g id="value1">%1$d</xliff:g></string>
     <string name="ask_ai_track_pick_audio">This video doesn’t say which language each audio track is. Pick one:</string>
     <string name="ask_ai_track_pick_subtitles">This video doesn’t say which language each subtitle track is. Pick one:</string>
     <string name="ask_ai_voice_sample">Hi! This is how I’ll sound when I answer your questions.</string>

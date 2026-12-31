@@ -2177,16 +2177,16 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_remote_shortcuts_long">Hold</string>
     <string name="settings_remote_shortcuts_action">What it does</string>
     <string name="settings_remote_shortcuts_replace">Replace shortcut?</string>
-    <string name="settings_remote_shortcuts_replace_message">%1$s already does: %2$s. Replace it with: %3$s?</string>
+    <string name="settings_remote_shortcuts_replace_message"><xliff:g id="value1">%1$s</xliff:g> already does: <xliff:g id="value2">%2$s</xliff:g>. Replace it with: <xliff:g id="value3">%3$s</xliff:g>?</string>
     <string name="settings_remote_shortcuts_replace_button">Replace</string>
     <string name="settings_remote_shortcuts_remove">Remove this shortcut?</string>
     <string name="settings_remote_shortcuts_remove_button">Remove</string>
-    <string name="settings_remote_shortcuts_item">%1$s · %2$s</string>
-    <string name="settings_remote_shortcuts_open">Open %1$s</string>
+    <string name="settings_remote_shortcuts_item"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_open">Open <xliff:g id="value1">%1$s</xliff:g></string>
     <string name="settings_remote_shortcuts_channel_list">Channel list (while watching TV)</string>
     <string name="settings_remote_shortcuts_recent_channels">Recent channels (while watching TV)</string>
     <string name="settings_remote_shortcuts_favorite">Add or remove Favorite (while watching)</string>
-    <string name="settings_remote_key_button">Button %1$s</string>
+    <string name="settings_remote_key_button">Button <xliff:g id="value1">%1$s</xliff:g></string>
     <string name="settings_remote_key_guide">Guide button</string>
     <string name="settings_remote_key_info">Info button</string>
     <string name="settings_remote_key_captions">Subtitles button</string>

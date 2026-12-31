@@ -1097,16 +1097,16 @@
     <string name="settings_remote_shortcuts_long">Mantener</string>
     <string name="settings_remote_shortcuts_action">Qué hace</string>
     <string name="settings_remote_shortcuts_replace">¿Reemplazar atajo?</string>
-    <string name="settings_remote_shortcuts_replace_message">%1$s ya hace: %2$s. ¿Reemplazarlo por: %3$s?</string>
+    <string name="settings_remote_shortcuts_replace_message"><xliff:g id="value1">%1$s</xliff:g> ya hace: <xliff:g id="value2">%2$s</xliff:g>. ¿Reemplazarlo por: <xliff:g id="value3">%3$s</xliff:g>?</string>
     <string name="settings_remote_shortcuts_replace_button">Reemplazar</string>
     <string name="settings_remote_shortcuts_remove">¿Quitar este atajo?</string>
     <string name="settings_remote_shortcuts_remove_button">Quitar</string>
-    <string name="settings_remote_shortcuts_item">%1$s · %2$s</string>
-    <string name="settings_remote_shortcuts_open">Abrir %1$s</string>
+    <string name="settings_remote_shortcuts_item"><xliff:g id="value1">%1$s</xliff:g> · <xliff:g id="value2">%2$s</xliff:g></string>
+    <string name="settings_remote_shortcuts_open">Abrir <xliff:g id="value1">%1$s</xliff:g></string>
     <string name="settings_remote_shortcuts_channel_list">Lista de canales (viendo TV)</string>
     <string name="settings_remote_shortcuts_recent_channels">Canales recientes (viendo TV)</string>
     <string name="settings_remote_shortcuts_favorite">Añadir o quitar de Favoritos (viendo)</string>
-    <string name="settings_remote_key_button">Botón %1$s</string>
+    <string name="settings_remote_key_button">Botón <xliff:g id="value1">%1$s</xliff:g></string>
     <string name="settings_remote_key_guide">Botón Guía</string>
     <string name="settings_remote_key_info">Botón Info</string>
     <string name="settings_remote_key_captions">Botón Subtítulos</string>
