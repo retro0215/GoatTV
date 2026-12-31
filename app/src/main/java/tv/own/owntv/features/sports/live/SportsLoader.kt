@@ -194,7 +194,8 @@ class SportsLoader(
                 continue
             }
             store.refresh()
-            refreshes++
+            // Only an answer confirms anything: after a failed refresh a missing grant may still be a lapsed one.
+            if ((store.state.value as? SportsLiveState.Content)?.stale == false) refreshes++
         }
     }
 

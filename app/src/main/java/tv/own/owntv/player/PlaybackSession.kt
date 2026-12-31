@@ -71,10 +71,33 @@ class PlaybackSession(private val context: Context) {
      * app's own focus request, so this is done here, with the same duck as a transient focus loss. Nothing else about
      * the session changes: no pause, no focus change, no engine change.
      */
-    fun setAssistantDuck(on: Boolean) {
+    fun setAssistantDuck(on: Boolean, preview: PlaybackEngine? = null) {
         if (assistantDucked == on) return
         assistantDucked = on
-        if (on) duck() else if (!focusDucked) unduck()
+        if (on) {
+            if (engine != null) duck() else preview?.let(::duckPreview)
+        } else {
+            restorePreview()
+            if (!focusDucked) unduck()
+        }
+    }
+
+    /** With no player open, the audible Live TV or Sports preview is what an announcement is spoken over. */
+    private var duckedPreview: Pair<PlaybackEngine, DuckState>? = null
+
+    private fun duckPreview(e: PlaybackEngine) {
+        val current = e.volume.value
+        val state = DuckState(DUCK_PERCENT)
+        val target = state.duck(current) ?: return
+        duckedPreview = e to state
+        scope.launch { runCatching { e.adjustVolume(target - current) } }
+    }
+
+    private fun restorePreview() {
+        val (e, state) = duckedPreview ?: return
+        duckedPreview = null
+        val pending = state.take() ?: return
+        scope.launch { runCatching { pending.levelToRestore(e.volume.value)?.let { e.adjustVolume(it - e.volume.value) } } }
     }
 
     /**
@@ -102,6 +125,7 @@ class PlaybackSession(private val context: Context) {
 
     private fun select(engine: PlaybackEngine?) {
         if (this.engine === engine) return
+        restorePreview()
         collectJob?.cancel()
         // A different engine (or none) starts a fresh session as far as controllers are concerned, so the
         // next publish must send the metadata even if the title happens to match.

@@ -23,6 +23,9 @@ interface AskAiEngine {
      */
     fun forgetSubscription() = Unit
 
+    /** The last [capabilities] got no answer (offline, busy), which is not the same as the service saying no. */
+    val unanswered: Boolean get() = false
+
     /** Call 1 with the last turns of the conversation, so follow-ups ("the second one", "in Spanish") are understood. */
     suspend fun interpret(question: String, kidsProfile: Boolean, context: List<AskAiContextTurn>): AskAiIntent =
         interpret(question, kidsProfile)

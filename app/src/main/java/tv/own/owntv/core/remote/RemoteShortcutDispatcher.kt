@@ -31,6 +31,9 @@ object RemoteShortcutDispatcher {
     @Volatile var browseHandler: ((RemoteShortcutAction) -> Boolean)? = null
     @Volatile var playerHandler: ((RemoteShortcutAction) -> Boolean)? = null
 
+    /** Told about every key taken here, because the shell's own key handler never sees it. */
+    @Volatile var onKeyTaken: (() -> Unit)? = null
+
     /** True while Settings -> Remote shortcuts is open: no shortcut acts there, every button reaches the editor. */
     @Volatile var paused: Boolean = false
 
@@ -49,6 +52,7 @@ object RemoteShortcutDispatcher {
             )
             else -> RemoteShortcutPresses.Outcome.Pass
         }
+        if (outcome != RemoteShortcutPresses.Outcome.Pass) onKeyTaken?.invoke()
         return when (outcome) {
             RemoteShortcutPresses.Outcome.Pass -> false
             RemoteShortcutPresses.Outcome.Consume -> true

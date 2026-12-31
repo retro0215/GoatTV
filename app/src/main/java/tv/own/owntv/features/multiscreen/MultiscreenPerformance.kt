@@ -244,6 +244,9 @@ internal class PerformanceMode(
         return Action.Apply(swap)
     }
 
+    /** Multiscreen was opened again: a trial cut short by leaving is not judged by the time spent away. */
+    fun reopened() { trial = null }
+
     /** The screen made [swap]. */
     fun applied(swap: PerformancePlanner.Swap, atMs: Long) {
         originals[swap.to.id] = originals.remove(swap.from.id) ?: swap.from

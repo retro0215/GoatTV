@@ -69,8 +69,16 @@ class CatalogTitleBackfillTest {
     }
 
     @Test
-    fun `an install with no stored version counts as the current rules`() {
-        assertEquals(ProviderCatalogMetadataParser.RULES_VERSION, CatalogTitleBackfill.BASELINE_VERSION)
+    fun `an update from 4_6_6 re-reads the titles once, so old and new copies of a film group together`() = runBlocking {
+        assertEquals(1, CatalogTitleBackfill.BASELINE_VERSION) // what 4.6.6 left behind (it stored no version)
+        val old = parsedRow(1, "Heat (1995)").copy(name = "VIP-AR: Heat (1995)", canonicalTitle = "VIP-AR: Heat", titleSignature = "viparheat")
+        val movies = FakeRows("movies", listOf(old, parsedRow(2, "Heat (1995)")))
+        val version = FakeVersion(CatalogTitleBackfill.BASELINE_VERSION)
+        val first = CatalogTitleBackfill(listOf(movies), version, waitForIdle = {}).run()
+        assertTrue(first.fullPass)
+        assertEquals(listOf(1L), movies.writes)
+        assertEquals(movies.rows.getValue(2).titleSignature, movies.rows.getValue(1).titleSignature)
+        assertFalse(CatalogTitleBackfill(listOf(movies), version, waitForIdle = {}).run().fullPass)
     }
 
     @Test

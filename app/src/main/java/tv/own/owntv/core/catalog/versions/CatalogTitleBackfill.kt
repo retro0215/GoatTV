@@ -73,9 +73,9 @@ class CatalogTitleBackfill(
         const val PAGE_SIZE = 500
 
         /**
-         * The rules version an install with no stored version is on. The parser has not changed since
-         * schema v31 introduced these fields, so every row written since then already matches version 1
-         * and only rows with an empty signature need work — no full pass on the first run.
+         * The rules version an install with no stored version is on. It was not stored before
+         * version 2, so such an install has rows of version 1 and gets one full pass; a new install finds
+         * nothing to rewrite in it.
          */
         const val BASELINE_VERSION = 1
 

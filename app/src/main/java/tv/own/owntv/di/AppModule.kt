@@ -122,7 +122,7 @@ val appModule = module {
             engine = { tv.own.owntv.features.askai.AskAiEngines.customerClient(get()) },
             subscription = kotlinx.coroutines.flow.combine(
                 settings.activeProfileId, settings.defaultSourceId, get<tv.own.owntv.core.database.dao.SourceDao>().observeAll(),
-            ) { profile, source, all -> Triple(profile, source, all.map { listOf(it.id, it.url, it.username) }) }, // an edited playlist is another account
+            ) { profile, source, all -> Triple(profile, source, all.map { listOf(it.id, it.url, it.username, it.mac) }) }, // an edited playlist is another account
         ).also { tv.own.owntv.features.askai.AskAiAccess.current = it }
     }
     singleOf(::DiagnosticFixes)

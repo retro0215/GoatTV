@@ -280,7 +280,7 @@ fun MultiscreenScreen(
 
     // ---- P2-E: Performance Mode (prototype). Off unless the customer turns it on in a tile's menu. ----
     val performanceOn by vm.performanceMode.collectAsStateWithLifecycle()
-    val performance = remember { PerformanceMode() }
+    val performance = remember { vm.performance.also { it.reopened() } }
     var performanceSwapped by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var performanceHint by remember { mutableStateOf(false) }
     /** Stop the tile's stream first, then put [to] in its place (never two streams for one tile). */
@@ -312,7 +312,7 @@ fun MultiscreenScreen(
                 gridShown = gridShown,
                 dropping = dropping,
                 tiles = tiles.mapIndexed { i, ch ->
-                    PerformancePlanner.Tile(i, ch, msState.measuredHeight(ch.id), audible = i == audioFocusIndex, fullscreen = ch.id == fullscreenChannelId)
+                    PerformancePlanner.Tile(i, ch, msState.measuredHeight(ch.id), audible = i == audioFocusIndex || ch.id == msState.audibleId.value, fullscreen = ch.id == fullscreenChannelId)
                 },
                 siblingsOf = { siblings[it.id].orEmpty() },
                 heightOf = msState::measuredHeight,

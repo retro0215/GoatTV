@@ -1,6 +1,7 @@
 package tv.own.owntv.features.askai
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -235,21 +236,26 @@ fun AskAiPlayerOverlay(
         }
     }
 
+    // Back does one thing at a time, then closes.
+    val back: () -> Unit = {
+        when {
+            hearing is AskAiHearing.Listening || hearing is AskAiHearing.Finishing -> mic.cancel()
+            speaker.speaking.value -> speaker.stop()
+            status is AskAiStatus.Thinking -> vm.cancel()
+            else -> close()
+        }
+    }
+    // Android 16 sends Back here and not as a key; without this the player underneath would close instead.
+    BackHandler(onBack = back)
+
     Box(
         modifier
             .fillMaxSize()
             .onPreviewKeyEvent { e ->
-                // Any key stops the spoken reply at once (Phase 2); Back does one thing at a time, then closes.
+                // Any key stops the spoken reply at once (Phase 2).
                 if (e.type == KeyEventType.KeyDown && speaker.speaking.value && e.key != Key.Back) { speaker.stop(); return@onPreviewKeyEvent false }
                 if (e.key != Key.Back) return@onPreviewKeyEvent false
-                if (e.type == KeyEventType.KeyUp) {
-                    when {
-                        hearing is AskAiHearing.Listening || hearing is AskAiHearing.Finishing -> mic.cancel()
-                        speaker.speaking.value -> speaker.stop()
-                        status is AskAiStatus.Thinking -> vm.cancel()
-                        else -> close()
-                    }
-                }
+                if (e.type == KeyEventType.KeyUp) back()
                 true // the player underneath never sees this Back
             },
     ) {

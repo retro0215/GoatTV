@@ -75,6 +75,8 @@ jobs:
       PUSHWOOSH_SUPREME_DEVICE_API_TOKEN: ${{ secrets.PUSHWOOSH_SUPREME_DEVICE_API_TOKEN }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      # Not a secret. Without it a published app could never show Ask AI; with it, the service still decides who sees it.
+      ASK_AI_SERVICE_URL: https://ask-ai-production-fgqjq.ondigitalocean.app
 
       # Set at runtime via $GITHUB_ENV in the "Name the APK" step. Declared here (empty) so static
       # linters don't flag the later ${{ env.APK_OUT }} references as "context access might be invalid".

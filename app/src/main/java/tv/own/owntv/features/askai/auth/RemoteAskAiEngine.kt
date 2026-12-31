@@ -111,6 +111,10 @@ class RemoteAskAiEngine(
     @Volatile
     private var capabilityCache: Pair<Long, Set<String>>? = null
 
+    @Volatile
+    override var unanswered: Boolean = false
+        private set
+
     /** Counts the subscriptions: an answer asked for before a change of playlist is not kept for the new one. */
     private val generation = java.util.concurrent.atomic.AtomicInteger()
 
@@ -127,7 +131,8 @@ class RemoteAskAiEngine(
         val now = clock()
         val asked = generation.get()
         capabilityCache?.let { (at, set) -> if (now - at < CAPABILITY_TTL_MS) return set }
-        fun stale(): Set<String> = capabilityCache?.takeIf { now - it.first < CAPABILITY_STALE_MS }?.second ?: emptySet()
+        unanswered = false
+        fun stale(): Set<String> = capabilityCache.also { unanswered = true }?.takeIf { now - it.first < CAPABILITY_STALE_MS }?.second ?: emptySet()
         val set = try {
             val r = auth.send("GET", PATH_GRANT, null)
             when {

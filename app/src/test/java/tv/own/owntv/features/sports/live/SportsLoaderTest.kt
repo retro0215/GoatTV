@@ -39,6 +39,7 @@ class SportsLoaderTest {
         var homeCalls = 0
         var eventsCalls = 0
         var onHome: () -> Unit = {}
+        var serverDown = false
         var schedulerStarts = 0
         var schedulerStops = 0
         var matcherStarts = 0
@@ -48,11 +49,13 @@ class SportsLoaderTest {
             override suspend fun home(): SportsApiResult<SportsHomePayload> {
                 homeCalls++
                 onHome()
+                if (serverDown) return SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
                 return SportsApiResult.Success(SportsHomePayload(0L, "c0", emptyList(), emptyList(), emptyList()))
             }
             override suspend fun eventsSince(cursor: String): SportsApiResult<SportsEventsPayload> {
                 eventsCalls++
                 onHome()
+                if (serverDown) return SportsApiResult.Unavailable(SportsApiResult.Reason.NETWORK)
                 return SportsApiResult.Success(SportsEventsPayload("c1", emptyList()))
             }
             override suspend fun eventsForSport(sport: String, fromMs: Long, toMs: Long) = SportsApiResult.Success(SportsEventsPayload("c0", emptyList()))
@@ -179,6 +182,22 @@ class SportsLoaderTest {
         advanceTimeBy(10 * second); runCurrent()
         assertTrue(job.isCompleted)
         assertTrue(r.lines.any { it.startsWith("background end reason=done") })
+    }
+
+    @Test fun aFailedRefreshAfterPlaybackDoesNotEndTheFill() = runTest {
+        val r = Rig(this)
+        val job = backgroundScope.launch { r.loader.runBackground(sportsShown = true, startDelayMs = 0) }
+        advanceTimeBy(5 * second); runCurrent()
+        r.playing = true
+        advanceTimeBy(3 * minute); runCurrent()
+        r.network = false; r.serverDown = true; r.playing = false
+        val before = r.homeCalls + r.eventsCalls
+        advanceTimeBy(5 * minute); runCurrent()
+        assertTrue("it tried", r.homeCalls + r.eventsCalls > before)
+        assertFalse("a failed refresh says nothing about the grant", job.isCompleted)
+        r.serverDown = false; r.network = true; r.fillPending = false
+        advanceTimeBy(12 * minute); runCurrent()
+        assertTrue(job.isCompleted)
     }
 
     @Test fun aVideoAlreadyPlayingWhenItWouldStartKeepsItWaiting() = runTest {

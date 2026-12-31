@@ -494,6 +494,7 @@ fun OwnTVShell(
         onDispose {
             tv.own.owntv.core.remote.RemoteShortcutDispatcher.browseScope = tv.own.owntv.core.remote.RemoteShortcutScope.NONE
             tv.own.owntv.core.remote.RemoteShortcutDispatcher.browseHandler = null
+            tv.own.owntv.core.remote.RemoteShortcutDispatcher.onKeyTaken = null
         }
     }
     val dockPlayer = {
@@ -740,9 +741,16 @@ fun OwnTVShell(
     if (askAiVm != null && announcer != null) {
         tv.own.owntv.features.askai.AskAiAnnouncer(
             vm = askAiVm, speaker = announcer, busy = askAiOverlay != null || selectedSection == MainSection.ASK_AI || isMultiscreen,
-            announcing = announcing, duck = { on -> playbackSession.setAssistantDuck(on) },
+            announcing = announcing, duck = { on -> playbackSession.setAssistantDuck(on, preview = liveVm.previewEngine) },
         )
     }
+    // A button that runs a remote shortcut never reaches the shell's key handler, but it ends an announcement too.
+    androidx.compose.runtime.SideEffect {
+        tv.own.owntv.core.remote.RemoteShortcutDispatcher.onKeyTaken = announcer?.let { { announcing.keyPressed(it) } }
+    }
+    // Its panel belongs to the video it was opened over: it closes when full screen ends (a film that ran out, a
+    // reminder, a profile switch), so it never opens the microphone on the next video.
+    LaunchedEffect(playerMode) { if (playerMode != PlayerMode.FULLSCREEN) askAiOverlay = null }
     // Ask AI was switched off for this customer: its screen and its panel over the player close.
     LaunchedEffect(askAiOn) {
         if (!askAiOn) {

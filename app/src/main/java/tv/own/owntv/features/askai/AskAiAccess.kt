@@ -31,6 +31,8 @@ class AskAiAccess(
     private var last: Any? = NONE
     private var checkedAt: Long? = null
     private var quickLeft = 0
+    /** The quick rechecks for "no answer" were given once since the last answer. */
+    private var quickGiven = false
 
     /** Runs while the app is in the foreground. */
     suspend fun watch() {
@@ -41,6 +43,7 @@ class AskAiAccess(
                 _open.value = false
                 checkedAt = null
                 quickLeft = 0
+                quickGiven = false
                 service.forgetSubscription()
             }
             last = current
@@ -49,20 +52,26 @@ class AskAiAccess(
                 val wait = checkedAt?.let { it + pause() - now() } ?: 0
                 if (wait > 0) delay(wait)
                 val was = _open.value
+                var silent = false
                 _open.value = try {
                     service.capabilities().isNotEmpty()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    silent = true
                     false
                 }
+                silent = silent || service.unanswered
                 checkedAt = now()
-                quickLeft = if (_open.value) 0 else if (was) QUICK_RECHECKS else maxOf(0, quickLeft - 1)
+                // Wi-Fi that comes up after the TV must not hide Ask AI for an hour; a refusal is not asked again early.
+                val soon = was || (silent && !quickGiven)
+                quickLeft = if (_open.value) 0 else if (soon) QUICK_RECHECKS else maxOf(0, quickLeft - 1)
+                quickGiven = !_open.value && (quickGiven || soon)
             }
         }
     }
 
-    /** Just closed (a short network break, a playlist renewal): asked again soon a few times, then once an hour. */
+    /** Just closed or not answered (a short network break, a playlist renewal): asked again soon a few times, then once an hour. */
     private fun pause(): Long = if (_open.value) OPEN_RECHECK_MS else if (quickLeft > 0) QUICK_RECHECK_MS else CLOSED_RECHECK_MS
 
     companion object {

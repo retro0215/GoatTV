@@ -134,6 +134,7 @@ class MultiscreenViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val audioFocusIndex: StateFlow<Int> = store.audioFocusIndex
+    internal val performance get() = store.performance
 
     /** The device's tile limit — the same value the store enforces, so the UI can never disagree. */
     val maxTiles: Int = store.maxTiles

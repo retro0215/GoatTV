@@ -116,4 +116,45 @@ class AskAiAccessTest {
         assertTrue(test.open.value)
         assertEquals(0, s.asked)
     }
+
+    @Test
+    fun anUnansweredFirstCheckIsAskedAgainSoon_aRefusalIsNot() = runTest {
+        var silent = true
+        val s = object : AskAiEngine {
+            var asked = 0
+            override val unanswered get() = silent
+            override suspend fun capabilities(): Set<String> { asked++; return if (silent) emptySet() else setOf("discover") }
+            override suspend fun interpret(question: String, kidsProfile: Boolean): AskAiIntent = error("not used")
+            override suspend fun rank(intent: AskAiIntent, candidates: AskAiCandidates, kidsProfile: Boolean): AskAiRanking = error("not used")
+        }
+        val a = AskAiAccess(false, { s }, source, now = { currentTime })
+        backgroundScope.launch { a.watch() }
+        advanceTimeBy(AskAiAccess.START_DELAY_MS + 1); runCurrent()
+        assertFalse(a.open.value)
+        silent = false // Wi-Fi came up
+        advanceTimeBy(AskAiAccess.QUICK_RECHECK_MS); runCurrent()
+        assertTrue(a.open.value)
+
+        silent = true // an outage that lasts: a few quick tries, then once an hour
+        val b = AskAiAccess(false, { s }, source, now = { currentTime })
+        backgroundScope.launch { b.watch() }
+        val before = s.asked
+        a.open.value // (its own checks go on too)
+        advanceTimeBy(AskAiAccess.START_DELAY_MS + 3 * AskAiAccess.QUICK_RECHECK_MS + 10); runCurrent()
+        assertFalse(b.open.value)
+        assertTrue(s.asked > before)
+    }
+
+    @Test
+    fun aLongOutageIsNotAskedQuicklyForEver() = runTest {
+        val s = Service { error("offline") }
+        val a = access(s)
+        backgroundScope.launch { a.watch() }
+        advanceTimeBy(AskAiAccess.START_DELAY_MS + AskAiAccess.QUICK_RECHECKS * AskAiAccess.QUICK_RECHECK_MS + 1); runCurrent()
+        assertEquals(1 + AskAiAccess.QUICK_RECHECKS, s.asked)
+        advanceTimeBy(AskAiAccess.CLOSED_RECHECK_MS - 1_000); runCurrent()
+        assertEquals(1 + AskAiAccess.QUICK_RECHECKS, s.asked)
+        advanceTimeBy(2_000); runCurrent()
+        assertEquals("then once an hour", 2 + AskAiAccess.QUICK_RECHECKS, s.asked)
+    }
 }

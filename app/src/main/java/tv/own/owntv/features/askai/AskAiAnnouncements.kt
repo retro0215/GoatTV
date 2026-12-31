@@ -254,7 +254,8 @@ internal suspend fun announce(a: AskAiAnnouncement, vm: AskAiViewModel, speaker:
         if (spoke != true) return vm.announcementFailed(a)
         vm.announcementHeard(a)
         duck(true)
-        speaker.speaking.first { !it }
+        // A voice engine that dies says nothing: the sound comes back after the longest announcement in any case.
+        withTimeoutOrNull(SPEECH_LIMIT_MS) { speaker.speaking.first { !it } }
     } finally {
         announcing.end()
         duck(false)
@@ -265,3 +266,4 @@ internal suspend fun announce(a: AskAiAnnouncement, vm: AskAiViewModel, speaker:
 private const val SETTLE_MS = 6_000L
 private const val RECHECK_MS = 30_000L
 private const val START_LIMIT_MS = 10_000L
+internal const val SPEECH_LIMIT_MS = 120_000L // 720 characters at a slow voice take about a minute
