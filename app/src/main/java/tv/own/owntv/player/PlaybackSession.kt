@@ -75,10 +75,11 @@ class PlaybackSession(private val context: Context) {
      * the session changes: no pause, no focus change, no engine change.
      */
     fun setAssistantDuck(on: Boolean, preview: PlaybackEngine? = null) {
-        if (assistantDucked == on) return
-        assistantDucked = on
+        // Before the check below: a player that ends during the announcement clears that flag, Home is still spoken over.
         _homePreviewDucked.value = on
         PlaybackEngineInstances.hero?.ducked = on
+        if (assistantDucked == on) return
+        assistantDucked = on
         if (on) {
             if (engine != null) duck() else preview?.let(::duckPreview)
         } else {

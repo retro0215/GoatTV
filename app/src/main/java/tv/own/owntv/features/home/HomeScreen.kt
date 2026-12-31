@@ -1983,7 +1983,7 @@ private fun HeroPreviewSurface(
         val session = koinInject<tv.own.owntv.player.PlaybackSession>()
         LaunchedEffect(youtubePlayer) {
             val p = youtubePlayer ?: return@LaunchedEffect
-            var lowered = false
+            var lowered: Boolean? = null // a new player may remember the level of the last one
             session.homePreviewDucked.collect { on ->
                 if (on != lowered) p.setVolume(if (on) tv.own.owntv.player.PlaybackSession.DUCK_PERCENT else 100)
                 lowered = on

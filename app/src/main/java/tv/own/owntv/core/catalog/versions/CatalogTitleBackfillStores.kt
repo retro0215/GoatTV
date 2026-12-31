@@ -23,12 +23,13 @@ fun catalogTitleBackfill(
     waitForIdle = {
         // A catalogue sync always goes first; between pages, leave the writer to the app.
         syncs.active.first { it.isEmpty() }
-        delay(PAGE_PAUSE_MS)
+        delay(if (tv.own.owntv.player.PlaybackActivity.activeNow()) PAGE_PAUSE_PLAYING_MS else PAGE_PAUSE_MS)
     },
 )
 
 /** Pause between two backfill pages, so a long pass never holds the database writer for long. */
 private const val PAGE_PAUSE_MS = 25L
+private const val PAGE_PAUSE_PLAYING_MS = 250L // gentler while a video plays; never a full stop, so a long evening of TV cannot keep it from finishing
 
 private class MovieTitleRows(private val dao: MovieDao) : TitleRowStore {
     override val label = "movies"

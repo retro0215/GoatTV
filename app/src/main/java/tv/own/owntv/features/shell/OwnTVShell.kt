@@ -746,7 +746,8 @@ fun OwnTVShell(
         // Android 16 sends Back as a callback, not as a key. Composed only while something is read, so it is asked first:
         // that Back ends the voice (earlier Android versions end it with the key itself, which then still does its job).
         val reading by announcing.active.collectAsStateWithLifecycle()
-        if (reading) BackHandler { announcing.keyPressed(announcer) }
+        val heard by announcer.speaking.collectAsStateWithLifecycle()
+        if (reading && heard && android.os.Build.VERSION.SDK_INT >= 36) BackHandler { announcing.keyPressed(announcer) }
     }
     // A button that runs a remote shortcut never reaches the shell's key handler, but it ends an announcement too.
     androidx.compose.runtime.SideEffect {
