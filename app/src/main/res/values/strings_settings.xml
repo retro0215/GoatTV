@@ -2171,7 +2171,8 @@ Resync and remove missing titles also allows removing titles the provider no lon
     <string name="settings_remote_shortcuts_help">The arrows, OK, Back, Home, volume, channel, playback, number, Menu and voice buttons always keep their usual jobs, so they can\'t be assigned. Shortcuts don\'t act in Multiscreen or Ask AI, or while a panel is open over the video.</string>
     <string name="settings_remote_shortcuts_press">Press the button to use</string>
     <string name="settings_remote_shortcuts_press_hint">Back cancels.</string>
-    <string name="settings_remote_shortcuts_reserved">GoatTV already uses this button. Try another one, such as Guide, Info or a colored button.</string>
+    <!-- Translators: Shown when the pressed remote button cannot be assigned. "app_name" is the brand name. -->
+    <string name="settings_remote_shortcuts_reserved"><xliff:g id="app_name">%1$s</xliff:g> already uses this button. Try another one, such as Guide, Info or a colored button.</string>
     <string name="settings_remote_shortcuts_when">When to act</string>
     <string name="settings_remote_shortcuts_short">Press</string>
     <string name="settings_remote_shortcuts_long">Hold</string>

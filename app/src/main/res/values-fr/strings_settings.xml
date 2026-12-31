@@ -1091,7 +1091,7 @@
     <string name="settings_remote_shortcuts_help">Les flèches, OK, Retour, Accueil, volume, chaîne, lecture, chiffres, Menu et voix gardent toujours leur rôle habituel : ils ne peuvent pas être attribués. Les raccourcis n\'agissent pas dans Multi-écran ni dans Ask AI, ni quand un panneau est ouvert sur la vidéo.</string>
     <string name="settings_remote_shortcuts_press">Appuyez sur le bouton à utiliser</string>
     <string name="settings_remote_shortcuts_press_hint">Retour annule.</string>
-    <string name="settings_remote_shortcuts_reserved">GoatTV utilise déjà ce bouton. Essayez-en un autre, comme Guide, Info ou un bouton de couleur.</string>
+    <string name="settings_remote_shortcuts_reserved"><xliff:g id="app_name">%1$s</xliff:g> utilise déjà ce bouton. Essayez-en un autre, comme Guide, Info ou un bouton de couleur.</string>
     <string name="settings_remote_shortcuts_when">Quand agir</string>
     <string name="settings_remote_shortcuts_short">Appui</string>
     <string name="settings_remote_shortcuts_long">Appui long</string>

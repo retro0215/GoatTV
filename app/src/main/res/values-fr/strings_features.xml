@@ -492,7 +492,7 @@
     <string name="ask_ai_voice_done">Terminé</string>
     <string name="ask_ai_voice_mode_standard">Voix standard</string>
     <string name="ask_ai_voice_mode_premium">Voix IA premium</string>
-    <string name="ask_ai_voice_premium_note">Une voix naturelle de GoatTV. Quand elle n’est pas disponible, la voix standard répond à sa place.</string>
+    <string name="ask_ai_voice_premium_note">Une voix naturelle de <xliff:g id="app_name">%1$s</xliff:g>. Quand elle n’est pas disponible, la voix standard répond à sa place.</string>
     <string name="ask_ai_voice_premium_label">Voix premium</string>
     <string name="ask_ai_voice_premium_female">Voix féminine</string>
     <string name="ask_ai_voice_premium_male">Voix masculine</string>

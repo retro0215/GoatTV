@@ -874,7 +874,8 @@
     <string name="ask_ai_voice_done">Done</string>
     <string name="ask_ai_voice_mode_standard">Standard voice</string>
     <string name="ask_ai_voice_mode_premium">Premium AI voice</string>
-    <string name="ask_ai_voice_premium_note">A natural voice from GoatTV. When it is busy or unavailable, the standard voice answers instead.</string>
+    <!-- Translators: Note under the Premium voice choice. "app_name" is the brand name. -->
+    <string name="ask_ai_voice_premium_note">A natural voice from <xliff:g id="app_name">%1$s</xliff:g>. When it is busy or unavailable, the standard voice answers instead.</string>
     <string name="ask_ai_voice_premium_label">Premium voice</string>
     <string name="ask_ai_voice_premium_female">Female voice</string>
     <string name="ask_ai_voice_premium_male">Male voice</string>

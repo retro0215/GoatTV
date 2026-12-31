@@ -228,7 +228,7 @@ private fun CaptureKeyDialog(reserved: Boolean, onKey: (Int) -> Unit, onDismiss:
             Text(stringResource(R.string.settings_remote_shortcuts_press), style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
             Spacer(Modifier.height(10.dp))
             if (reserved) {
-                Text(stringResource(R.string.settings_remote_shortcuts_reserved), style = MaterialTheme.typography.bodyMedium, color = colors.primary)
+                Text(stringResource(R.string.settings_remote_shortcuts_reserved, stringResource(R.string.app_name)), style = MaterialTheme.typography.bodyMedium, color = colors.primary)
                 Spacer(Modifier.height(8.dp))
             }
             Text(stringResource(R.string.settings_remote_shortcuts_press_hint), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

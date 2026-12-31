@@ -113,7 +113,7 @@ internal fun AskAiVoicePanel(
                     }
                 }
                 if (voice.premiumAllowed && mode == AskAiVoiceMode.PREMIUM) {
-                    Text(stringResource(R.string.ask_ai_voice_premium_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.ask_ai_voice_premium_note, stringResource(R.string.app_name)), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     Label(stringResource(R.string.ask_ai_voice_premium_label))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         AskAiPremiumVoice.entries.forEach { pv ->

@@ -1091,7 +1091,7 @@
     <string name="settings_remote_shortcuts_help">Las flechas, OK, Atrás, Inicio, volumen, canal, reproducción, números, Menú y voz siempre conservan su función habitual, por eso no se pueden asignar. Los atajos no actúan en Multipantalla ni en Ask AI, ni con un panel abierto sobre el vídeo.</string>
     <string name="settings_remote_shortcuts_press">Pulsa el botón que quieres usar</string>
     <string name="settings_remote_shortcuts_press_hint">Atrás cancela.</string>
-    <string name="settings_remote_shortcuts_reserved">GoatTV ya usa este botón. Prueba otro, como Guía, Info o un botón de color.</string>
+    <string name="settings_remote_shortcuts_reserved"><xliff:g id="app_name">%1$s</xliff:g> ya usa este botón. Prueba otro, como Guía, Info o un botón de color.</string>
     <string name="settings_remote_shortcuts_when">Cuándo actúa</string>
     <string name="settings_remote_shortcuts_short">Pulsar</string>
     <string name="settings_remote_shortcuts_long">Mantener</string>
