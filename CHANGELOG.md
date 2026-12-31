@@ -1,5 +1,27 @@
 # Changelog
 
+## v4.6.7 — 2026-12-31
+
+One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.
+
+### Sports
+- Sports loads in the background after the app starts; the score on screen refreshes first after a full-screen game.
+
+### Player
+- A separate automatic frame-rate switch for Live TV and catch-up.
+- Better recovery of live streams after an interruption, more surround layouts, and hardware decoding for MPEG-2 and MPEG-4.
+- PLAY-ANR-001: leaving a 4K title that is still opening no longer freezes the app.
+
+### Guide
+- Each profile keeps its own Guide category; matching handles Arabic and other scripts.
+
+### Remote
+- Optional shortcuts for the extra buttons on the remote (Settings, off by default).
+
+### Ask AI
+- The Ask AI client for all four brands, switched off: nothing is shown until the service allows it for a brand and customer.
+- The privacy notice in English, Spanish and French: before Ask AI opens for the first time, in its preferences, and under Settings, About.
+
 ## v4.6.6 — 2026-12-17
 
 One combined update for all four brands (GoatTV, AllAccess, 5Star Ultra, Supreme TV), built from one commit.

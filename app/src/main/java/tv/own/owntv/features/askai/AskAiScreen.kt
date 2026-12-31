@@ -138,6 +138,16 @@ fun AskAiScreen(
     simulated: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    AskAiPrivacyGate(onLeave = actions.onBack) { AskAiScreenContent(vm, actions, simulated, modifier) }
+}
+
+@Composable
+private fun AskAiScreenContent(
+    vm: AskAiViewModel,
+    actions: AskAiActions,
+    simulated: Boolean,
+    modifier: Modifier,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val colors = OwnTVTheme.colors
     var question by remember { mutableStateOf("") }

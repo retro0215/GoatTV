@@ -9,6 +9,86 @@
 > (e.g. `(community PR #40 by @codeVerine)`). Issue numbers that are part of a title (e.g. `(#57)`) are
 > fine; explanatory parentheticals are not. Descriptions belong in CHANGELOG.md, never here.
 
+## v4.6.7 — 2026-12-31
+
+### ✨ What's new
+
+- **🏆 Sports Ready Sooner**
+   Scores load in the background after the app starts, so Sports opens faster.
+- **🎮 Remote Shortcuts**
+   Give the extra buttons on your remote a job of your own, in Settings.
+- **🎞️ Frame Rate for Live TV**
+   Set it separately from movies and series.
+- **📅 Guide Remembers Your Category**
+   Each profile returns to its own Guide category.
+
+### 🛠️ Fixes
+
+- **📡 Live TV recovers better after an interruption**
+- **🎬 Leaving a 4K title that is still loading no longer freezes the app**
+- **⚽ Live scores refresh first after a full-screen game**
+- **🌍 Better TV Guide matching for Arabic and other scripts**
+
+## allaccess-v4.6.7 — 2026-12-31
+
+### ✨ What's new
+
+- **🏆 Sports Ready Sooner**
+   Scores load in the background after the app starts, so Sports opens faster.
+- **🎮 Remote Shortcuts**
+   Give the extra buttons on your remote a job of your own, in Settings.
+- **🎞️ Frame Rate for Live TV**
+   Set it separately from movies and series.
+- **📅 Guide Remembers Your Category**
+   Each profile returns to its own Guide category.
+
+### 🛠️ Fixes
+
+- **📡 Live TV recovers better after an interruption**
+- **🎬 Leaving a 4K title that is still loading no longer freezes the app**
+- **⚽ Live scores refresh first after a full-screen game**
+- **🌍 Better TV Guide matching for Arabic and other scripts**
+
+## 5star-v4.6.7 — 2026-12-31
+
+### ✨ What's new
+
+- **🏆 Sports Ready Sooner**
+   Scores load in the background after the app starts, so Sports opens faster.
+- **🎮 Remote Shortcuts**
+   Give the extra buttons on your remote a job of your own, in Settings.
+- **🎞️ Frame Rate for Live TV**
+   Set it separately from movies and series.
+- **📅 Guide Remembers Your Category**
+   Each profile returns to its own Guide category.
+
+### 🛠️ Fixes
+
+- **📡 Live TV recovers better after an interruption**
+- **🎬 Leaving a 4K title that is still loading no longer freezes the app**
+- **⚽ Live scores refresh first after a full-screen game**
+- **🌍 Better TV Guide matching for Arabic and other scripts**
+
+## supreme-v4.6.7 — 2026-12-31
+
+### ✨ What's new
+
+- **🏆 Sports Ready Sooner**
+   Scores load in the background after the app starts, so Sports opens faster.
+- **🎮 Remote Shortcuts**
+   Give the extra buttons on your remote a job of your own, in Settings.
+- **🎞️ Frame Rate for Live TV**
+   Set it separately from movies and series.
+- **📅 Guide Remembers Your Category**
+   Each profile returns to its own Guide category.
+
+### 🛠️ Fixes
+
+- **📡 Live TV recovers better after an interruption**
+- **🎬 Leaving a 4K title that is still loading no longer freezes the app**
+- **⚽ Live scores refresh first after a full-screen game**
+- **🌍 Better TV Guide matching for Arabic and other scripts**
+
 ## v4.6.6 — 2026-12-17
 
 ### ✨ What's new

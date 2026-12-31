@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -58,6 +59,8 @@ internal fun AskAiPrefsPanel(
     val colors = OwnTVTheme.colors
     val handoff = remember { ModalFocusHandoff() }
     val first = remember { FocusRequester() }
+    val privacyFocus = remember { FocusRequester() }
+    var privacy by remember { mutableStateOf(false) }
     var resetDone by remember { mutableStateOf(false) }
     val appLocale = LocalConfiguration.current.locales[0]
     val close = { handoff.handBack(returnFocus); onDismiss() }
@@ -115,10 +118,12 @@ internal fun AskAiPrefsPanel(
                     }
                     Choice(stringResource(R.string.ask_ai_prefs_region_any), prefs.region == null) { onRegion(null) }
                 }
+                Choice(stringResource(R.string.ask_ai_privacy_title), selected = false, Modifier.padding(top = 6.dp).focusRequester(privacyFocus)) { privacy = true }
             }
             Spacer(Modifier.height(16.dp))
             Choice(stringResource(R.string.ask_ai_voice_done), selected = false) { close() }
         }
+        if (privacy) AskAiPrivacyNotice(button = R.string.settings_close, onButton = { privacy = false }, onBack = { privacy = false }, returnFocus = privacyFocus)
     }
 }
 

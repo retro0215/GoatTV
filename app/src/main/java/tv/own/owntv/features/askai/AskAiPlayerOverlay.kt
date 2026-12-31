@@ -94,6 +94,19 @@ fun AskAiPlayerOverlay(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    AskAiPrivacyGate(onLeave = onClose) { AskAiPlayerOverlayContent(vm, control, actions, start, duck, onClose, modifier) }
+}
+
+@Composable
+private fun AskAiPlayerOverlayContent(
+    vm: AskAiViewModel,
+    control: AskAiPlayerControl,
+    actions: AskAiActions,
+    start: AskAiOverlayStart,
+    duck: (Boolean) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
     val colors = OwnTVTheme.colors
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()

@@ -1736,6 +1736,8 @@ private const val TELEGRAM_LINK = "t.me/owntvplayer"
 private fun AboutDialog(onDismiss: () -> Unit) {
     val colors = OwnTVTheme.colors
     val focus = remember { FocusRequester() }
+    val privacyFocus = remember { FocusRequester() }
+    var privacy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     BackHandler { onDismiss() }
     Box(
@@ -1759,10 +1761,23 @@ private fun AboutDialog(onDismiss: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.settings_about_license), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
 
-
-
             Spacer(Modifier.height(20.dp))
+            OwnTVButton(
+                stringResource(R.string.ask_ai_privacy_title),
+                onClick = { privacy = true },
+                modifier = Modifier.focusRequester(privacyFocus),
+                style = OwnTVButtonStyle.SECONDARY,
+            )
+            Spacer(Modifier.height(10.dp))
             OwnTVButton(stringResource(R.string.settings_close), onClick = onDismiss, modifier = Modifier.focusRequester(focus))
+        }
+        if (privacy) {
+            tv.own.owntv.features.askai.AskAiPrivacyNotice(
+                button = R.string.settings_close,
+                onButton = { privacy = false },
+                onBack = { privacy = false },
+                returnFocus = privacyFocus, // focus never leaves this dialog for the Settings list
+            )
         }
     }
 }

@@ -1526,6 +1526,8 @@
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice premium fallback reason=${why.name.lowercase(Locale.ROOT)}
 1	log	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	ask ai voice premium play failed
 1	file-path	app/src/main/java/tv/own/owntv/features/askai/AskAiPremiumVoice.kt	askai-voice.wav
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrivacyNotice.kt	ask_ai_privacy
+1	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiPrivacyNotice.kt	shown_version
 1	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$id-$createdAt
 2	technical	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$ANNOUNCE
 2	preference-key	app/src/main/java/tv/own/owntv/features/askai/AskAiProfilePrefs.kt	$k.$DISLIKED
