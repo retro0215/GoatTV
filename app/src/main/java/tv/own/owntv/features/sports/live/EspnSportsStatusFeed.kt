@@ -770,7 +770,8 @@ class EspnSportsStatusFeed(
         // starves; todays never asked still go first). The rate and what is asked stay the same.
         val live = if (lastWasLiveInView || priority(first, isActive(first.league), focus, cfg, now) == 0) null
         else due.filter { u -> u.league in focus && cache[u.key]?.takeIf { !it.restored }?.matches?.any { hot(it, now) } == true }
-            .minByOrNull { lastAttemptMs[it.key] ?: Long.MIN_VALUE }
+            // a row with many live competitions (all of soccer) would hold back the leagues off screen: usual order there
+            .takeIf { it.size <= MAX_LIVE_FIRST }?.minByOrNull { lastAttemptMs[it.key] ?: Long.MIN_VALUE }
         val best = live ?: first
         val path = EspnScoreboard.pathFor(best.league) ?: return Pick.Wait(IDLE_WAIT_MS)
         // Game Stats priority: while a viewer-requested summary waits for a token the scoreboard takes none (it is woken
@@ -807,6 +808,8 @@ class EspnSportsStatusFeed(
         const val INACTIVE_INTERVAL_MS = 60 * 60_000L
         /** At most this many scoreboard requests on the wire at once (the budget still decides how many in total). */
         const val MAX_IN_FLIGHT = 2
+        /** Live leagues on screen go first only when no more than this many are due at once. */
+        private const val MAX_LIVE_FIRST = 2
         /** Upcoming event days asked ahead for a league that lists its events (UFC: the next two cards). */
         const val UPCOMING_EVENT_DAYS = 2
         /** Priority class of soccer look-ahead days: after every other class, never starved up ([priority]). */

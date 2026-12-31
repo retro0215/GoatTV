@@ -1981,7 +1981,8 @@ private fun HeroPreviewSurface(
 
         // An announcement is read over the trailer: lower it, then back to full (the player's own level).
         val session = koinInject<tv.own.owntv.player.PlaybackSession>()
-        LaunchedEffect(youtubePlayer) {
+        LaunchedEffect(youtubePlayer, previewAudioEnabled) {
+            if (!previewAudioEnabled) return@LaunchedEffect // muted: a volume call could turn the sound on
             val p = youtubePlayer ?: return@LaunchedEffect
             var lowered: Boolean? = null // a new player may remember the level of the last one
             session.homePreviewDucked.collect { on ->
