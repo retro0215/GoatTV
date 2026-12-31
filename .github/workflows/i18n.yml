@@ -109,10 +109,19 @@ jobs:
           SUPABASE_URL: https://i18n-check.invalid
           SUPABASE_ANON_KEY: i18n-check
           PUSHWOOSH_GOAT_DEVICE_API_TOKEN: i18n-check
-        run: >-
-          ./gradlew :app:assembleStandardGoatDebug :app:assembleStandardGoatRelease
-          -x :app:processStandardGoatDebugGoogleServices -x :app:processStandardGoatReleaseGoogleServices
-          --no-configuration-cache --console=plain
+        run: |
+          mkdir -p app/src/goat
+          cat > app/src/goat/google-services.json <<'JSON'
+          {
+            "project_info": {"project_number": "1", "project_id": "i18n-check", "storage_bucket": "i18n-check.invalid"},
+            "client": [{
+              "client_info": {"mobilesdk_app_id": "1:1:android:1", "android_client_info": {"package_name": "tv.own.owntv"}},
+              "oauth_client": [], "api_key": [{"current_key": "i18n-check"}], "services": {}
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+          ./gradlew :app:assembleStandardGoatDebug :app:assembleStandardGoatRelease --no-configuration-cache --console=plain
       - name: Verify pseudolocale packaging
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
