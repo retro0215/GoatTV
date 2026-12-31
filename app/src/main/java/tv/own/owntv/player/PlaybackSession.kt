@@ -64,6 +64,9 @@ class PlaybackSession(private val context: Context) {
     /** Why a duck is in force: another app's transient focus, and/or Ask AI listening or speaking over the player. */
     private var focusDucked = false
     private var assistantDucked = false
+    private val _homePreviewDucked = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Home's own previews are not engines of this session: the hero player is lowered here, the YouTube trailer reads this. */
+    val homePreviewDucked: kotlinx.coroutines.flow.StateFlow<Boolean> get() = _homePreviewDucked
 
     /**
      * Ask AI over the player (Phase 3): quieter while the microphone is open and while the reply is spoken, then the
@@ -74,6 +77,8 @@ class PlaybackSession(private val context: Context) {
     fun setAssistantDuck(on: Boolean, preview: PlaybackEngine? = null) {
         if (assistantDucked == on) return
         assistantDucked = on
+        _homePreviewDucked.value = on
+        PlaybackEngineInstances.hero?.ducked = on
         if (on) {
             if (engine != null) duck() else preview?.let(::duckPreview)
         } else {
@@ -320,7 +325,7 @@ class PlaybackSession(private val context: Context) {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val SESSION_TAG = "OwnTV"
         /** How far down a manual duck goes — quiet enough to talk over, loud enough not to look broken. */
         const val DUCK_PERCENT = 25
@@ -353,7 +358,7 @@ internal class SessionTransport(
 
     private fun unlessCovered(block: (PlaybackEngine) -> Unit) = withEngine { if (!covered()) block(it) }
 
-    private companion object {
+    internal companion object {
         const val SEEK_STEP_MS = 30_000L
     }
 }

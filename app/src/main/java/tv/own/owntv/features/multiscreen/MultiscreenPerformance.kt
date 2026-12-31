@@ -244,8 +244,14 @@ internal class PerformanceMode(
         return Action.Apply(swap)
     }
 
-    /** Multiscreen was opened again: a trial cut short by leaving is not judged by the time spent away. */
-    fun reopened() { trial = null }
+    /** Multiscreen was opened again: a trial cut short by leaving is judged from now, not by the time spent away. */
+    fun reopened(atMs: Long) { trial = trial?.copy(sinceMs = atMs) }
+
+    /** The customer took this tile away: adding that channel again later is their own choice, not a swap. */
+    fun forget(channelId: Long) {
+        originals.remove(channelId)
+        if (trial?.swap?.to?.id == channelId) trial = null
+    }
 
     /** The screen made [swap]. */
     fun applied(swap: PerformancePlanner.Swap, atMs: Long) {

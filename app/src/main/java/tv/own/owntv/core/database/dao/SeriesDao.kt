@@ -407,6 +407,11 @@ interface SeriesDao {
     @Query(tv.own.owntv.core.catalog.versions.VersionSql.SERIES_TITLE_MISSING_PAGE)
     suspend fun titleMissingPage(after: Long, limit: Int): List<tv.own.owntv.core.catalog.versions.TitleRow>
 
+    @androidx.room.Transaction
+    suspend fun updateDerivedTitles(rows: List<Pair<Long, tv.own.owntv.core.catalog.ProviderCatalogMetadata>>) = rows.forEach { (id, p) ->
+        updateDerivedTitle(id, p.canonicalTitle, p.titleSignature, p.parsedYear, p.language, p.qualityRank, p.capabilities)
+    }
+
     @Query(tv.own.owntv.core.catalog.versions.VersionSql.SERIES_UPDATE_DERIVED)
     suspend fun updateDerivedTitle(
         id: Long,

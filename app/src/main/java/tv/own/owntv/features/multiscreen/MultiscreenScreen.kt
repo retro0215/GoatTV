@@ -280,7 +280,7 @@ fun MultiscreenScreen(
 
     // ---- P2-E: Performance Mode (prototype). Off unless the customer turns it on in a tile's menu. ----
     val performanceOn by vm.performanceMode.collectAsStateWithLifecycle()
-    val performance = remember { vm.performance.also { it.reopened() } }
+    val performance = remember { vm.performance.also { it.reopened(android.os.SystemClock.elapsedRealtime()) } }
     var performanceSwapped by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var performanceHint by remember { mutableStateOf(false) }
     /** Stop the tile's stream first, then put [to] in its place (never two streams for one tile). */

@@ -157,4 +157,19 @@ class AskAiAccessTest {
         advanceTimeBy(2_000); runCurrent()
         assertEquals("then once an hour", 2 + AskAiAccess.QUICK_RECHECKS, s.asked)
     }
+
+    @Test
+    fun aRefusalAfterAnOutageGivesTheNextOutageItsQuickChecksBack() = runTest {
+        val s = Service { error("offline") }
+        val a = access(s)
+        backgroundScope.launch { a.watch() }
+        advanceTimeBy(AskAiAccess.START_DELAY_MS + AskAiAccess.QUICK_RECHECKS * AskAiAccess.QUICK_RECHECK_MS + 1); runCurrent()
+        s.allowed = { emptySet() }
+        advanceTimeBy(AskAiAccess.CLOSED_RECHECK_MS); runCurrent()
+        s.allowed = { error("offline") }
+        advanceTimeBy(AskAiAccess.CLOSED_RECHECK_MS); runCurrent()
+        s.allowed = { setOf("discover") }
+        advanceTimeBy(AskAiAccess.QUICK_RECHECK_MS + 1); runCurrent()
+        assertTrue(a.open.value)
+    }
 }

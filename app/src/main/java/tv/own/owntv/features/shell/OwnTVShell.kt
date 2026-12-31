@@ -743,13 +743,17 @@ fun OwnTVShell(
             vm = askAiVm, speaker = announcer, busy = askAiOverlay != null || selectedSection == MainSection.ASK_AI || isMultiscreen,
             announcing = announcing, duck = { on -> playbackSession.setAssistantDuck(on, preview = liveVm.previewEngine) },
         )
+        // Android 16 sends Back as a callback, not as a key. Composed only while something is read, so it is asked first:
+        // that Back ends the voice (earlier Android versions end it with the key itself, which then still does its job).
+        val reading by announcing.active.collectAsStateWithLifecycle()
+        if (reading) BackHandler { announcing.keyPressed(announcer) }
     }
     // A button that runs a remote shortcut never reaches the shell's key handler, but it ends an announcement too.
     androidx.compose.runtime.SideEffect {
         tv.own.owntv.core.remote.RemoteShortcutDispatcher.onKeyTaken = announcer?.let { { announcing.keyPressed(it) } }
     }
-    // Its panel belongs to the video it was opened over: it closes when full screen ends (a film that ran out, a
-    // reminder, a profile switch), so it never opens the microphone on the next video.
+    // Its panel belongs to full screen: it closes when that ends (a film that ran out, a profile switch), so it never
+    // opens the microphone on the next video.
     LaunchedEffect(playerMode) { if (playerMode != PlayerMode.FULLSCREEN) askAiOverlay = null }
     // Ask AI was switched off for this customer: its screen and its panel over the player close.
     LaunchedEffect(askAiOn) {

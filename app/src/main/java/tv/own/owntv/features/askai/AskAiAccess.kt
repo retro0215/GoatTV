@@ -66,7 +66,7 @@ class AskAiAccess(
                 // Wi-Fi that comes up after the TV must not hide Ask AI for an hour; a refusal is not asked again early.
                 val soon = was || (silent && !quickGiven)
                 quickLeft = if (_open.value) 0 else if (soon) QUICK_RECHECKS else maxOf(0, quickLeft - 1)
-                quickGiven = !_open.value && (quickGiven || soon)
+                quickGiven = silent && !_open.value && (quickGiven || soon)
             }
         }
     }

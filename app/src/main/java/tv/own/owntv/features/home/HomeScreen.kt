@@ -1979,6 +1979,17 @@ private fun HeroPreviewSurface(
             p.loadVideo(videoKey, 0f)
         }
 
+        // An announcement is read over the trailer: lower it, then back to full (the player's own level).
+        val session = koinInject<tv.own.owntv.player.PlaybackSession>()
+        LaunchedEffect(youtubePlayer) {
+            val p = youtubePlayer ?: return@LaunchedEffect
+            var lowered = false
+            session.homePreviewDucked.collect { on ->
+                if (on != lowered) p.setVolume(if (on) tv.own.owntv.player.PlaybackSession.DUCK_PERCENT else 100)
+                lowered = on
+            }
+        }
+
         DisposableEffect(playerView) {
             val listener = object : AbstractYouTubePlayerListener() {
                 override fun onReady(youTubePlayer: YouTubePlayer) {

@@ -37,6 +37,7 @@ private class MovieTitleRows(private val dao: MovieDao) : TitleRowStore {
     override suspend fun writeDerived(id: Long, parsed: ProviderCatalogMetadata) = dao.updateDerivedTitle(
         id, parsed.canonicalTitle, parsed.titleSignature, parsed.parsedYear, parsed.language, parsed.qualityRank, parsed.capabilities,
     )
+    override suspend fun writePage(rows: List<Pair<Long, ProviderCatalogMetadata>>) = dao.updateDerivedTitles(rows)
 }
 
 private class SeriesTitleRows(private val dao: SeriesDao) : TitleRowStore {
@@ -46,4 +47,5 @@ private class SeriesTitleRows(private val dao: SeriesDao) : TitleRowStore {
     override suspend fun writeDerived(id: Long, parsed: ProviderCatalogMetadata) = dao.updateDerivedTitle(
         id, parsed.canonicalTitle, parsed.titleSignature, parsed.parsedYear, parsed.language, parsed.qualityRank, parsed.capabilities,
     )
+    override suspend fun writePage(rows: List<Pair<Long, ProviderCatalogMetadata>>) = dao.updateDerivedTitles(rows)
 }

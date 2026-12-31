@@ -271,4 +271,26 @@ class MultiscreenPerformanceTest {
         assertNull(tick(m, g, 50_000, on = false))
         assertTrue(m.swapped.isEmpty())
     }
+
+    @Test fun `leaving Multiscreen keeps the original, taking the tile away forgets it`() {
+        val store = MultiscreenStore()
+        listOf(news, fhd).forEach { store.addChannel(it) }
+        val g = Grid(mutableListOf(news, fhd)).apply { heights[fhd.id] = 1080; heights[sd.id] = 720 }
+        val a = tick(store.performance, g, 0) as Action.Apply
+        assertTrue(store.replaceChannel(1, a.swap.to)); store.performance.applied(a.swap, 0)
+        store.performance.reopened(500_000) // the grid was left and opened again
+        assertEquals(mapOf(a.swap.to.id to fhd), store.performance.swapped)
+        store.removeChannel(a.swap.to.id)
+        assertTrue("added again later it is the customer's own choice", store.performance.swapped.isEmpty())
+    }
+
+    @Test fun `a trial cut short by leaving is judged after coming back`() {
+        val g = Grid(mutableListOf(news, fhd)).apply { heights[fhd.id] = 1080 }
+        val m = PerformanceMode()
+        val a = tick(m, g, 0) as Action.Apply
+        g.run(a); m.applied(a.swap, 0)
+        m.reopened(500_000)
+        assertNull("time away does not count", tick(m, g, 501_000))
+        assertTrue(tick(m, g, 500_000 + PerformanceMode.VERIFY_TIMEOUT_MS) is Action.Restore)
+    }
 }

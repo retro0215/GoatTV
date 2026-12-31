@@ -9,6 +9,8 @@ interface TitleRowStore {
     val label: String
     suspend fun page(after: Long, limit: Int, missingOnly: Boolean): List<TitleRow>
     suspend fun writeDerived(id: Long, parsed: ProviderCatalogMetadata)
+    /** One page's changes; the real tables write them in one transaction (one disk flush, one refresh of the screens). */
+    suspend fun writePage(rows: List<Pair<Long, ProviderCatalogMetadata>>) = rows.forEach { (id, parsed) -> writeDerived(id, parsed) }
 }
 
 /** Which parse rules the stored derived fields were written with. */
@@ -51,13 +53,9 @@ class CatalogTitleBackfill(
                 waitForIdle()
                 val page = store.page(after, pageSize, missingOnly = !fullPass)
                 if (page.isEmpty()) break
-                for (row in page) {
-                    val parsed = parse(row.name, row.year)
-                    if (row.differsFrom(parsed)) {
-                        store.writeDerived(row.id, parsed)
-                        written++
-                    }
-                }
+                val changed = page.mapNotNull { row -> parse(row.name, row.year).takeIf { row.differsFrom(it) }?.let { row.id to it } }
+                if (changed.isNotEmpty()) store.writePage(changed)
+                written += changed.size
                 scanned += page.size
                 after = page.last().id
                 if (page.size < pageSize) break

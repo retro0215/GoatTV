@@ -46,11 +46,17 @@ class HeroPreviewEngine(
     /** Audio preference: On = audible, Off = muted. */
     @Volatile private var previewAudioEnabled = true
 
+    /** An announcement is being read aloud: the preview is lowered, never paused. */
+    var ducked = false
+        set(on) { if (field != on) { field = on; player?.volume = level() } }
+
+    private fun level() = if (!previewAudioEnabled) 0f else if (ducked) PlaybackSession.DUCK_PERCENT / 100f else 1f
+
     init {
         settings?.livePreviewAudio
             ?.onEach { 
                 previewAudioEnabled = it
-                player?.volume = if (it) 1f else 0f
+                player?.volume = level()
             }
             ?.launchIn(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate))
 
@@ -164,7 +170,7 @@ class HeroPreviewEngine(
                 builtForSoftware = wantSoftware
             }
             surface?.let { p.setVideoSurface(it) }
-            p.volume = if (previewAudioEnabled) 1f else 0f
+            p.volume = level()
             p.repeatMode = Player.REPEAT_MODE_ONE
             p.setMediaItem(MediaItem.fromUri(url), startPositionMs)
             p.prepare()
@@ -225,7 +231,7 @@ class HeroPreviewEngine(
             .setAudioAttributes(audioAttributes, false) // Shell / PlaybackSession handles focus
             .build()
             .apply {
-                volume = if (previewAudioEnabled) 1f else 0f
+                volume = level()
                 addListener(listener)
             }
     }
