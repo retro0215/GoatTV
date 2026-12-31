@@ -474,8 +474,8 @@
     <string name="ask_ai_card_series">Series</string>
     <!-- Translators: Ask AI answer when it shows titles from the customer's library. -->
     <plurals name="ask_ai_picks">
-        <item quantity="one">Here is <xliff:g id="count">%d</xliff:g> pick from your library.</item>
-        <item quantity="other">Here are <xliff:g id="count">%d</xliff:g> picks from your library.</item>
+        <item quantity="one">Here is <xliff:g id="count">%1$d</xliff:g> pick from your library.</item>
+        <item quantity="other">Here are <xliff:g id="count">%1$d</xliff:g> picks from your library.</item>
     </plurals>
     <!-- Translators: Ask AI answer for a title or channel search. "query" is what the customer asked for. -->
     <string name="ask_ai_title_matches">Here is what I found for “<xliff:g id="query">%1$s</xliff:g>”.</string>
@@ -783,8 +783,8 @@
     <string name="ask_ai_action_confirm">Do you want me to do that?</string>
     <string name="ask_ai_action_confirm_multiscreen_clear">Remove every channel from Multiscreen?</string>
     <plurals name="ask_ai_action_confirm_sleep">
-        <item quantity="one">Stop playing in %d minute?</item>
-        <item quantity="other">Stop playing in %d minutes?</item>
+        <item quantity="one">Stop playing in %1$d minute?</item>
+        <item quantity="other">Stop playing in %1$d minutes?</item>
     </plurals>
     <string name="ask_ai_action_yes">Yes</string>
     <string name="ask_ai_action_no">No</string>
@@ -797,8 +797,8 @@
     <string name="ask_ai_sub_expires">Your <xliff:g id="playlist">%1$s</xliff:g> subscription expires on <xliff:g id="date">%2$s</xliff:g> (<xliff:g id="days">%3$s</xliff:g>).</string>
     <!-- Translators: Days until a subscription ends. -->
     <plurals name="ask_ai_sub_days_left">
-        <item quantity="one"><xliff:g id="count">%d</xliff:g> day left</item>
-        <item quantity="other"><xliff:g id="count">%d</xliff:g> days left</item>
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> day left</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> days left</item>
     </plurals>
     <!-- Translators: The subscription ends today. -->
     <string name="ask_ai_sub_last_day">ends today</string>
@@ -828,8 +828,8 @@
     <string name="ask_ai_sub_no_playlist">Add a playlist first, then ask again.</string>
     <!-- Translators: Number of streams the subscription allows at the same time. -->
     <plurals name="ask_ai_sub_connections">
-        <item quantity="one"><xliff:g id="count">%d</xliff:g> screen at a time</item>
-        <item quantity="other"><xliff:g id="count">%d</xliff:g> screens at a time</item>
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> screen at a time</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> screens at a time</item>
     </plurals>
     <!-- Translators: How to renew, shown with every subscription answer. Ask AI never renews or charges. -->
     <string name="ask_ai_sub_renew">To renew, contact the provider or reseller you bought your subscription from. Ask AI can’t renew or charge anything.</string>

@@ -312,7 +312,7 @@ fun AskAiPlayerOverlay(
                                     color = if (focused) colors.onPrimaryContainer else colors.onSurface,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
-                                track.codec?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1) }
+                                track.codec?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         }
                     }
@@ -339,7 +339,7 @@ fun AskAiPlayerOverlay(
                         ) { focused ->
                             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                                 Text(card.title, style = MaterialTheme.typography.titleSmall, color = if (focused) colors.onPrimaryContainer else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(cardMeta(card), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1)
+                                Text(cardMeta(card), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

@@ -454,24 +454,24 @@
     <string name="ask_ai_voice_unavailable">La entrada por voz no está disponible en este dispositivo. Pulsa OK en el campo de la pregunta para escribir.</string>
     <string name="ask_ai_voice_prompt">Pregunta por películas, series o deportes</string>
     <plurals name="ask_ai_picks">
-        <item quantity="one">Aquí tienes <xliff:g id="count">%d</xliff:g> sugerencia de tu biblioteca.</item>
-        <item quantity="many">Aquí tienes <xliff:g id="count">%d</xliff:g> sugerencias de tu biblioteca.</item>
-        <item quantity="other">Aquí tienes <xliff:g id="count">%d</xliff:g> sugerencias de tu biblioteca.</item>
+        <item quantity="one">Aquí tienes <xliff:g id="count">%1$d</xliff:g> sugerencia de tu biblioteca.</item>
+        <item quantity="many">Aquí tienes <xliff:g id="count">%1$d</xliff:g> sugerencias de tu biblioteca.</item>
+        <item quantity="other">Aquí tienes <xliff:g id="count">%1$d</xliff:g> sugerencias de tu biblioteca.</item>
     </plurals>
     <plurals name="ask_ai_action_confirm_sleep">
-        <item quantity="one">¿Dejar de reproducir dentro de %d minuto?</item>
-        <item quantity="many">¿Dejar de reproducir dentro de %d minutos?</item>
-        <item quantity="other">¿Dejar de reproducir dentro de %d minutos?</item>
+        <item quantity="one">¿Dejar de reproducir dentro de %1$d minuto?</item>
+        <item quantity="many">¿Dejar de reproducir dentro de %1$d minutos?</item>
+        <item quantity="other">¿Dejar de reproducir dentro de %1$d minutos?</item>
     </plurals>
     <plurals name="ask_ai_sub_days_left">
-        <item quantity="one">queda <xliff:g id="count">%d</xliff:g> día</item>
-        <item quantity="many">quedan <xliff:g id="count">%d</xliff:g> días</item>
-        <item quantity="other">quedan <xliff:g id="count">%d</xliff:g> días</item>
+        <item quantity="one">queda <xliff:g id="count">%1$d</xliff:g> día</item>
+        <item quantity="many">quedan <xliff:g id="count">%1$d</xliff:g> días</item>
+        <item quantity="other">quedan <xliff:g id="count">%1$d</xliff:g> días</item>
     </plurals>
     <plurals name="ask_ai_sub_connections">
-        <item quantity="one"><xliff:g id="count">%d</xliff:g> pantalla a la vez</item>
-        <item quantity="many"><xliff:g id="count">%d</xliff:g> pantallas a la vez</item>
-        <item quantity="other"><xliff:g id="count">%d</xliff:g> pantallas a la vez</item>
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> pantalla a la vez</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> pantallas a la vez</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> pantallas a la vez</item>
     </plurals>
     <!-- Ask AI voice replies (2.0 Phase 2) -->
     <string name="ask_ai_voice_title">Respuestas habladas</string>

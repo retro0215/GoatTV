@@ -17,6 +17,19 @@ interface TitleRowStore {
 interface TitleRulesVersionStore {
     suspend fun read(): Int
     suspend fun write(version: Int)
+    /** How far an unfinished full pass came ([TitlePassProgress.text]); cleared by [write]. */
+    suspend fun progress(): String? = null
+    suspend fun saveProgress(text: String) {}
+}
+
+/** Everything up to row [after] of [label] is done for rules [version]. */
+internal data class TitlePassProgress(val version: Int, val label: String, val after: Long) {
+    val text get() = "$version:$label:$after"
+    companion object {
+        fun of(text: String?): TitlePassProgress? = text?.split(':')?.takeIf { it.size == 3 }?.let { (v, l, a) ->
+            TitlePassProgress(v.toIntOrNull() ?: return null, l, a.toLongOrNull() ?: return null)
+        }
+    }
 }
 
 /**
@@ -27,7 +40,8 @@ interface TitleRulesVersionStore {
  *   and the existing backfill only ran for playlists with Now Trending on. Every run fills them.
  * - **Rules changed:** when [ProviderCatalogMetadataParser.RULES_VERSION] is newer than the stored one,
  *   every row is re-parsed once and only rows whose result differs are written; then the new version is
- *   stored. An interrupted pass leaves the old version stored, so it simply runs again.
+ *   stored. An interrupted pass (a big catalogue takes minutes, and Android may stop background work) goes on from its
+ *   last saved row at the next start: rows a sync writes meanwhile already have the current rules.
  *
  * Pages of [pageSize] rows in id order (a rowid range read, never one whole-catalogue query). Before each
  * page it waits through [waitForIdle], so a catalogue sync always goes first, and only the derived
@@ -47,8 +61,12 @@ class CatalogTitleBackfill(
         val fullPass = versions.read() < currentVersion
         var scanned = 0
         var written = 0
-        for (store in stores) {
-            var after = 0L
+        val resume = if (fullPass) TitlePassProgress.of(versions.progress())?.takeIf { p -> p.version == currentVersion && stores.any { it.label == p.label } } else null
+        val from = resume?.let { p -> stores.indexOfFirst { it.label == p.label } } ?: 0
+        for ((i, store) in stores.withIndex()) {
+            if (i < from) continue
+            var after = if (i == from) resume?.after ?: 0L else 0L
+            var pages = 0
             while (true) {
                 waitForIdle()
                 val page = store.page(after, pageSize, missingOnly = !fullPass)
@@ -59,6 +77,7 @@ class CatalogTitleBackfill(
                 scanned += page.size
                 after = page.last().id
                 if (page.size < pageSize) break
+                if (fullPass && ++pages % SAVE_EVERY_PAGES == 0) versions.saveProgress(TitlePassProgress(currentVersion, store.label, after).text)
             }
             SafeLog.i(TAG, "${store.label}: scanned=$scanned written=$written fullPass=$fullPass")
         }
@@ -69,6 +88,7 @@ class CatalogTitleBackfill(
     companion object {
         private const val TAG = "CatalogTitleBackfill"
         const val PAGE_SIZE = 500
+        const val SAVE_EVERY_PAGES = 20
 
         /**
          * The rules version an install with no stored version is on. It was not stored before

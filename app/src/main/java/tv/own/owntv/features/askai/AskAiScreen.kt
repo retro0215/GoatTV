@@ -504,7 +504,7 @@ private fun ConversationPanel(
             style = MaterialTheme.typography.labelSmall,
             color = if (voiceMissing) colors.tertiary else colors.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-            maxLines = 2,
+            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }

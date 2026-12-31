@@ -177,6 +177,7 @@ class SettingsRepository(
         val ACTIVE_PROFILE = longPreferencesKey("active_profile_id")
         val ONBOARDING_IMPORTED_SOURCE = longPreferencesKey("onboarding_imported_source_id")
         val CATALOG_TITLE_RULES_VERSION = intPreferencesKey("catalog_title_rules_version")
+        val CATALOG_TITLE_PROGRESS = stringPreferencesKey("catalog_title_progress")
         val MOVIE_VERSION_CHOICES = stringPreferencesKey("movie_version_choices")
         val SERIES_VERSION_CHOICES = stringPreferencesKey("series_version_choices")
         /** BUG-036: series each profile removed from its history, kept out of Watch Next (WatchNextSuppression). */
@@ -1947,7 +1948,13 @@ class SettingsRepository(
         context.dataStore.data.first()[Keys.CATALOG_TITLE_RULES_VERSION] ?: default
 
     suspend fun setCatalogTitleRulesVersion(version: Int) {
-        context.dataStore.edit { it[Keys.CATALOG_TITLE_RULES_VERSION] = version }
+        context.dataStore.edit { it[Keys.CATALOG_TITLE_RULES_VERSION] = version; it.remove(Keys.CATALOG_TITLE_PROGRESS) }
+    }
+
+    suspend fun catalogTitleProgress(): String? = context.dataStore.data.first()[Keys.CATALOG_TITLE_PROGRESS]
+
+    suspend fun setCatalogTitleProgress(text: String) {
+        context.dataStore.edit { it[Keys.CATALOG_TITLE_PROGRESS] = text }
     }
 
     /**

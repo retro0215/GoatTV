@@ -274,6 +274,7 @@
 1	regex	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	^\\s*($LANGUAGE_CODES)(?=\\s*[|:_-])
 1	technical	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	__unmatchable_${rawName.hashCode().toUInt().toString(16)}
 1	technical	app/src/main/java/tv/own/owntv/core/catalog/ProviderCatalogMetadata.kt	•
+1	preference-key	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfill.kt	$version:$label:$after
 1	log	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfill.kt	${store.label}: scanned=$scanned written=$written fullPass=$fullPass
 1	log	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfill.kt	CatalogTitleBackfill
 1	log	app/src/main/java/tv/own/owntv/core/catalog/versions/CatalogTitleBackfillStores.kt	movies
@@ -2111,6 +2112,7 @@
 29	empty	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	\0
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	$HISTORY_ENABLED_PREFIX$profileId
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	auto_frame_rate_live
+1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	catalog_title_progress
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	catalog_title_rules_version
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	history_enabled_
 1	preference-key	app/src/main/java/tv/own/owntv/features/settings/data/SettingsRepository.kt	last_${sectionKeyName(section)}_category_$profileId

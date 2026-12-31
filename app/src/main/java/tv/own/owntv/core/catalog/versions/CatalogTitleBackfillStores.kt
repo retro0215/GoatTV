@@ -19,6 +19,8 @@ fun catalogTitleBackfill(
     versions = object : TitleRulesVersionStore {
         override suspend fun read(): Int = settings.catalogTitleRulesVersion(CatalogTitleBackfill.BASELINE_VERSION)
         override suspend fun write(version: Int) = settings.setCatalogTitleRulesVersion(version)
+        override suspend fun progress(): String? = settings.catalogTitleProgress()
+        override suspend fun saveProgress(text: String) = settings.setCatalogTitleProgress(text)
     },
     waitForIdle = {
         // A catalogue sync always goes first; between pages, leave the writer to the app.
