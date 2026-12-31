@@ -102,13 +102,22 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools   # the default also asks for "tools", which Google removed
-      - name: Assemble standard debug + release APKs
-        run: ./gradlew :app:assembleStandardDebug :app:assembleStandardRelease --console=plain
+      # GoatTV stands for all four brands here: the strings and the locale filter are shared. Only the resource tables
+      # are inspected, so placeholders replace the real settings; these APKs are never signed, uploaded or installed.
+      - name: Assemble standard GoatTV debug + release APKs
+        env:
+          SUPABASE_URL: https://i18n-check.invalid
+          SUPABASE_ANON_KEY: i18n-check
+          PUSHWOOSH_GOAT_DEVICE_API_TOKEN: i18n-check
+        run: >-
+          ./gradlew :app:assembleStandardGoatDebug :app:assembleStandardGoatRelease
+          -x :app:processStandardGoatDebugGoogleServices -x :app:processStandardGoatReleaseGoogleServices
+          --no-configuration-cache --console=plain
       - name: Verify pseudolocale packaging
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
-          DBG=$(ls app/build/outputs/apk/standard/debug/*.apk | head -1)
-          REL=$(ls app/build/outputs/apk/standard/release/*.apk | head -1)
+          DBG=$(ls app/build/outputs/apk/standardGoat/debug/*.apk | head -1)
+          REL=$(ls app/build/outputs/apk/standardGoat/release/*.apk | head -1)
           python3 tools/i18n/check_pseudo_locales.py --apk "$DBG" --mode debug
           python3 tools/i18n/check_pseudo_locales.py --apk "$REL" --mode release
