@@ -145,6 +145,8 @@ class EspnSportsStatusFeed(
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
     /** When the screen first asked for the current leagues: a league-day never asked is overdue from then. */
     private var demandSinceMs = 0L
+    /** The last request was a live league on screen, taken before the usual order ([pick]). */
+    private var lastWasLiveInView = false
     /** The persistent cache was read back since the in-memory answers were last dropped. */
     private var restoredFromDisk = false
     /** New answers not yet written to the persistent cache, and when it was last written (writes are throttled). */
@@ -761,8 +763,15 @@ class EspnSportsStatusFeed(
         }
         onPopulating(all.any { !it.lookAhead && isActive(it.league) && it.key !in lastAttemptMs })
         fillPending = all.any { u -> u.key !in lastAttemptMs && (if (u.lookAhead) u.firstAhead && !aheadHeld else isActive(u.league)) }
-        val best = due.minWithOrNull(order(focus, isActive, cfg, now))
+        val first = due.minWithOrNull(order(focus, isActive, cfg, now))
             ?: return Pick.Wait(nextDue.coerceIn(IDLE_WAIT_MS, MAX_WAIT_MS))
+        // After a full-screen game the other days have all waited long and would go before the live score the viewer is
+        // looking at. A due live league on screen takes every other request (never two in a row, so nothing else
+        // starves; todays never asked still go first). The rate and what is asked stay the same.
+        val live = if (lastWasLiveInView || priority(first, isActive(first.league), focus, cfg, now) == 0) null
+        else due.filter { u -> u.league in focus && cache[u.key]?.takeIf { !it.restored }?.matches?.any { hot(it, now) } == true }
+            .minByOrNull { lastAttemptMs[it.key] ?: Long.MIN_VALUE }
+        val best = live ?: first
         val path = EspnScoreboard.pathFor(best.league) ?: return Pick.Wait(IDLE_WAIT_MS)
         // Game Stats priority: while a viewer-requested summary waits for a token the scoreboard takes none (it is woken
         // when the summary is done). Otherwise, once today's active leagues are in, one token always stays in the bucket
@@ -776,6 +785,7 @@ class EspnSportsStatusFeed(
             return Pick.Wait(if (ms == Long.MAX_VALUE) TOKEN_RETRY_MS else ms.coerceIn(MIN_WAIT_MS, TOKEN_RETRY_MS))
         }
         lastAttemptMs[best.key] = now
+        lastWasLiveInView = live != null
         inFlight += best.key
         return Pick.Go(best, path, now)
     }

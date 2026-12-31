@@ -186,6 +186,25 @@ class SportsFastScoresTest {
         assertEquals(15, r.t.urls.map { leagueOf(it) to day(it) }.toSet().count { it.first in five })
     }
 
+    @Test fun afterAFullScreenGameTheLiveScoreOnScreenComesBeforeTheOverdueRest() = runTest {
+        var visible = true
+        val all = seven + setOf("epl", "laliga", "serie-a", "bundesliga", "ligue-1", "liga-mx")
+        val r = rig(focus = { setOf("nhl") }, active = null, visible = { visible }) { url -> if (url.contains("hockey/nhl") && day(url) == "20261208") liveBoard() else board() }
+        r.read(all)
+        start(r)
+        advanceTimeBy(3 * min); runCurrent()
+        visible = false // a game plays full screen: nothing is asked, everything else is overdue afterwards
+        advanceTimeBy(5 * min); runCurrent()
+        val before = r.t.urls.size
+        visible = true
+        advanceTimeBy(65 * sec); runCurrent()
+        val after = r.t.urls.drop(before).map { leagueOf(it) to day(it) }
+        assertTrue("$after", ("nhl" to "20261208") in after.take(2))
+        assertTrue("the score goes on refreshing: $after", after.count { it == "nhl" to "20261208" } >= 2)
+        assertTrue("the rest goes on too: $after", after.count { it.first != "nhl" } >= after.size / 2)
+        assertTrue("never two in a row", after.zipWithNext().none { (a, b) -> a == b })
+    }
+
     @Test fun nothingIsAskedWhileHiddenUngrantedOrInFixtureMode() = runTest {
         var visible = false; var allowed = true; var paused = false
         val r = rig(visible = { visible }, allowed = { allowed }, paused = { paused })
