@@ -58,7 +58,7 @@ class AskAiPrivacyNoticeTest {
             assertTrue(name, Regex("AskAiPrivacyGate\\(onLeave = .+\\) \\{ ${Regex.escape(content)}").containsMatchIn(code))
             assertEquals("$name: the content is only reached through the gate", 2, code.split(content).size - 1)
         }
-        assertTrue("leaving drops a voice-key request", file("$dir/AskAiScreen.kt").contains("onLeave = { vm.takeListenRequest(); actions.onBack() }"))
+        assertTrue("leaving drops a voice-key request", file("$dir/AskAiScreen.kt").contains("onDispose { vm.takeListenRequest() }"))
         assertTrue(file("$dir/AskAiPrefsPanel.kt").contains("AskAiPrivacyNotice("))
         assertTrue(file("src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt").contains("askai.AskAiPrivacyNotice("))
     }

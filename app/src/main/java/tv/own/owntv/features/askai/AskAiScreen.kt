@@ -44,6 +44,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -138,8 +139,9 @@ fun AskAiScreen(
     simulated: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // leaving also drops a voice-key request, so the microphone cannot open by itself on a later visit
-    AskAiPrivacyGate(onLeave = { vm.takeListenRequest(); actions.onBack() }) { AskAiScreenContent(vm, actions, simulated, modifier) }
+    // leaving in any way drops an unused voice-key request, so the microphone cannot open by itself on a later visit
+    DisposableEffect(Unit) { onDispose { vm.takeListenRequest() } }
+    AskAiPrivacyGate(onLeave = actions.onBack) { AskAiScreenContent(vm, actions, simulated, modifier) }
 }
 
 @Composable
